@@ -24,6 +24,8 @@ REASON_NEEDS_PLUGIN = "needs_plugin"
 REASON_FOLDER_UNREADABLE = "folder_unreadable"
 REASON_FOLDER_MISSING = "folder_missing"
 REASON_MANIFEST_INVALID = "manifest_invalid"
+REASON_OLD_FORMAT = "old_format"
+REASON_OLD_FORMAT_NO_UPDATE = "old_format_no_update"
 REASON_INSTALL_RECORD_MISSING = "install_record_missing"
 REASON_CRASHED = "crashed"
 REASON_UNAVAILABLE = "unavailable"
@@ -38,6 +40,7 @@ BUTTON_TURN_ON_DEVELOPER = "turn_on_developer"
 BUTTON_OPEN_CATALOG = "open_catalog"
 BUTTON_TURN_ON_NEEDED = "turn_on_needed_plugin"
 BUTTON_SHOW_LOG = "show_log"
+BUTTON_UPDATE_TO_FIX = "update_to_fix"
 BUTTON_DELETE_DATA = "delete_data"
 
 HELD_BUTTONS: Dict[str, str] = {
@@ -49,6 +52,8 @@ HELD_BUTTONS: Dict[str, str] = {
     REASON_NEEDS_PLUGIN: BUTTON_TURN_ON_NEEDED,
     REASON_CRASHED: BUTTON_SHOW_LOG,
     REASON_MANIFEST_INVALID: BUTTON_SHOW_LOG,
+    REASON_OLD_FORMAT: BUTTON_UPDATE_TO_FIX,
+    REASON_OLD_FORMAT_NO_UPDATE: BUTTON_SHOW_LOG,
     REASON_UNAVAILABLE: BUTTON_SHOW_LOG,
 }
 

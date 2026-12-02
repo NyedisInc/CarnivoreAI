@@ -72,10 +72,10 @@ def _reason_problems(row: Dict[str, str], reason: str, reasons: Set[str]) -> Lis
 
 
 def _tool_problems(row: Dict[str, str], tool: str, reach: Dict[str, Set[str]]) -> List[str]:
-    from src.core.mcp import beast_mode, deprecated_tools, tools
+    from src.core.mcp import beast_mode, deprecated_tools, restored_tools, tools
 
     path, verbs = row["Path"], _verbs(row)
-    if tool not in tools._TOOLS or tool in deprecated_tools.DEPRECATED:
+    if tool not in tools._TOOLS or tool in deprecated_tools.DEPRECATED | restored_tools.RESTORED_OFF:
         return [f"{path}: {tool} is not a registered, switched-on tool"]
     problems: List[str] = []
     handler = handler_reference(cp.first_ticked(row["Where"]))

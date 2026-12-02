@@ -14,6 +14,7 @@ from src.api.catalog_required_routes import run_required_pass
 from src.config import mcp_launch, settings
 from src.core import config_writer
 from src.core.mcp import channel as channel_events
+from src.core.mcp import events as mcp_events
 from src.core.mcp import agent_tool_switches, instructions, pending, token_store, tools, trusted_proxy
 from src.core.mcp.write_tools import gate_enabled
 from src.api.error_response import api_error
@@ -80,6 +81,7 @@ async def mcp_status() -> dict:
         "gate_cross_session_actions": gate_enabled(),
         "channels": channel_events.channels_enabled(),
         "channel_streams": channel_events.REGISTRY.count(),
+        "events_enabled": mcp_events.is_events_enabled(),
         "agent_huddle_tools": switches.huddle,
         "agent_swarm_tools": switches.swarm,
         "agent_app_settings_tools": switches.app_settings,
@@ -201,6 +203,17 @@ async def put_channels(body: EnabledBody) -> dict:
     return await _write_mcp_flag("channels", body.enabled, "channels")
 
 
+@router.put("/events")
+async def put_events_enabled(body: EnabledBody) -> dict:
+    """Turn OpenAI MCP Events webhook subscriptions (``mcp.events_enabled``) on or off; owner only, default off.
+
+    Description: written through ``config_writer``; read live on every ``initialize`` and ``events/*`` call and
+      folded into the MCP session fingerprint so connected clients re-discover capabilities without a restart.
+    Inputs: body (EnabledBody). Output: {enabled}. Raises: HTTPException 500 when config.json is unwritable.
+    """
+    return await _write_mcp_flag("events_enabled", body.enabled, "events")
+
+
 def _migrator(request: Request) -> Any:
     migrator = getattr(request.app.state, "mcp_bridge_migrator", None)
     if migrator is None:
@@ -272,4 +285,5 @@ async def revoke_token(token_id: str) -> dict:
     if not found:
         raise HTTPException(status_code=404, detail="no such token")
     pending.get_store().deny_for_caller(f"mcp-token:{token_id}")
+    await asyncio.to_thread(mcp_events.get_dispatcher().revoke_principal, f"mcp-token:{token_id}")
     return {"revoked": token_id}

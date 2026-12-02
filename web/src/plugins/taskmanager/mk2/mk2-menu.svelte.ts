@@ -28,11 +28,11 @@ export const MK2_STATE = {
 export type Mk2SideState = { 'project-colors': boolean; 'status-bar': boolean; 'task-state': TaskState; 'hidden-statuses': HideableStatus[] };
 
 export const MK2_ACTIONS = [
-  { id: 'group-by-area', labelKey: 'cplug.huddle.view.area', kind: 'switch', group: 'view' },
-  { id: 'density-compact', labelKey: 'cplug.huddle.tm.state_compact', kind: 'choice', group: 'density' },
-  { id: 'density-cozy', labelKey: 'cplug.huddle.tm.state_opened', kind: 'choice', group: 'density' },
-  { id: 'density-detailed', labelKey: 'cplug.huddle.tm.state_detailed', kind: 'choice', group: 'density' },
-  { id: 'accordion', labelKey: 'cplug.huddle.accordion', kind: 'switch', group: 'show' },
+  { id: 'group-by-area', labelKey: 'cplug.taskmanager.view.area', kind: 'switch', group: 'view' },
+  { id: 'density-compact', labelKey: 'cplug.taskmanager.tm.state_compact', kind: 'choice', group: 'density' },
+  { id: 'density-cozy', labelKey: 'cplug.taskmanager.tm.state_opened', kind: 'choice', group: 'density' },
+  { id: 'density-detailed', labelKey: 'cplug.taskmanager.tm.state_detailed', kind: 'choice', group: 'density' },
+  { id: 'accordion', labelKey: 'cplug.taskmanager.accordion', kind: 'switch', group: 'show' },
   { id: 'show-completed', labelKey: 'opscenter.cell.task_manager_mk2.show_completed', kind: 'switch', group: 'show' },
   { id: 'show-counts', labelKey: 'opscenter.cell.task_manager_mk2.show_counts', kind: 'switch', group: 'show' },
   { id: 'project-colors', labelKey: 'opscenter.cell.task_manager_mk2.project_colors', kind: 'switch', group: 'show' },

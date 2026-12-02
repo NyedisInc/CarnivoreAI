@@ -268,3 +268,27 @@ def test_invalid_mcp_config_block_reads_disabled():
     assert _mcp_block({"enabled": False}).enabled is False
     assert _mcp_block({"enabled": "maybe"}).enabled is False
     assert _mcp_block("nonsense").enabled is False
+
+
+def test_low_mcp_rate_key_ignores_unverified_session_and_bearer_headers():
+    from src.api import mcp_routes
+
+    def make_req(headers):
+        return Request({
+            "type": "http",
+            "method": "POST",
+            "path": "/mcp",
+            "query_string": b"",
+            "client": ("127.0.0.1", 55555),
+            "headers": headers,
+        })
+
+    k1 = mcp_routes._rate_key(make_req([(b"x-carnivore-session", b"forged-a")]))
+    k2 = mcp_routes._rate_key(make_req([(b"x-carnivore-session", b"forged-b")]))
+    k3 = mcp_routes._rate_key(make_req([(b"authorization", b"Bearer cmcp_forged_1")]))
+    k4 = mcp_routes._rate_key(make_req([(b"authorization", b"Bearer cmcp_forged_2")]))
+    assert k1 == k2 == k3 == k4 == "127.0.0.1"
+
+    authed = make_req([])
+    authed.state.mcp_caller_id = "ses_verified_1"
+    assert mcp_routes._rate_key(authed).startswith("agent:")

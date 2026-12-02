@@ -19,11 +19,15 @@ from src.core.stats import agent_names
 logger = structlog.get_logger()
 
 V2_KEY = "v2"
-MAX_V2_BYTES = 350 * 1024
+MAX_V2_BYTES = 450 * 1024
 MAX_CONV_META = 5000
 MAX_USAGE_5M = 2000
 MAX_ACTIVITY = 2000
+MAX_ACTIVITY_HOUR = 1000
+MAX_ACTIVITY_5M = 1000
 MAX_QUOTA = 1500
+MAX_QUOTA_HOUR = 750
+MAX_QUOTA_5M = 750
 MAX_CONVERSATIONS = 500
 MAX_EVENTS = 200
 MAX_MCP = 1000
@@ -151,6 +155,26 @@ def _export_conv_meta(
     return out
 
 
+def _cap_5m_whole_hours(rows: List[List[Any]], ts_index: int, limit: int) -> List[List[Any]]:
+    if len(rows) <= limit:
+        return rows
+    by_hour: Dict[int, List[List[Any]]] = {}
+    for row in rows:
+        hour = (int(row[ts_index]) // 3600) * 3600
+        by_hour.setdefault(hour, []).append(row)
+    kept: List[List[Any]] = []
+    for hour in sorted(by_hour, reverse=True):
+        group = by_hour[hour]
+        if len(kept) + len(group) <= limit:
+            kept.extend(group)
+        elif not kept:
+            kept.extend(group[:limit])
+            break
+        else:
+            break
+    return kept
+
+
 def _export_usage_5m(
     conn: sqlite3.Connection,
     tables: FrozenSet[str],
@@ -178,19 +202,28 @@ def _export_usage_5m(
         "ORDER BY bucket_5m DESC, s.conversation_id ASC, m.name ASC, p.name ASC",
         (cutoff_24h,),
     ).fetchall()
-    kept: List[List[Any]] = []
+    merged: Dict[Tuple[str, int, str, str], List[Any]] = {}
     for r in rows:
-        proj = str(r[5])
-        if not _project_allowed(proj, allow_projects, revoked_projects):
+        raw_proj = str(r[5])
+        if not _project_allowed(raw_proj, allow_projects, revoked_projects):
             continue
         cid = str(r[0])
-        aname = names.get(agent_names.root_of(cid))
-        kept.append([
-            cid, int(r[1]), r[2], r[3], str(r[4]), proj, str(r[6]), str(r[7]),
-            int(r[8]), int(r[9]), int(r[10]), int(r[11]), int(r[12]), int(r[13]), int(r[14]), aname,
-        ])
-        if len(kept) >= MAX_USAGE_5M:
-            break
+        b5 = int(r[1])
+        model = str(r[4]) or "unknown"
+        proj = raw_proj or "unknown"
+        key = (cid, b5, model, proj)
+        cur = merged.get(key)
+        if cur is None:
+            aname = names.get(agent_names.root_of(cid))
+            merged[key] = [
+                cid, b5, r[2], r[3], model, proj, str(r[6]), str(r[7]),
+                int(r[8]), int(r[9]), int(r[10]), int(r[11]), int(r[12]), int(r[13]), int(r[14]), aname,
+            ]
+        else:
+            for idx in range(8, 15):
+                cur[idx] += int(r[idx])
+    kept = sorted(merged.values(), key=lambda item: (-item[1], item[0], item[4], item[5]))
+    kept = _cap_5m_whole_hours(kept, 1, MAX_USAGE_5M)
     kept.sort(key=lambda item: (item[1], item[0], item[4], item[5]))
     return kept
 
@@ -217,12 +250,13 @@ def _export_activity(
         ):
             cov_5m[int(b)] = int(round(min(300.0, float(obs or 0))))
 
-    out: List[List[Any]] = []
+    hourly: List[List[Any]] = []
+    five_m: List[List[Any]] = []
     specs = (
-        ("activity_hour", 3600, cutoff_30d, "a.t", cov_hour),
-        ("activity_minute", 300, cutoff_24h, "(a.t / 300) * 300", cov_5m),
+        ("activity_hour", 3600, cutoff_30d, "a.t", cov_hour, hourly),
+        ("activity_minute", 300, cutoff_24h, "(a.t / 300) * 300", cov_5m, five_m),
     )
-    for table, grain, cutoff, bucket_expr, cov_map in specs:
+    for table, grain, cutoff, bucket_expr, cov_map, bucket_out in specs:
         if table not in tables:
             continue
         rows = conn.execute(
@@ -241,15 +275,18 @@ def _export_activity(
             if not _project_allowed(proj, allow_projects, revoked_projects):
                 continue
             bts = int(r[1])
-            out.append([
+            bucket_out.append([
                 str(r[0]), bts, grain, r[2], r[3], str(r[4] or ""), proj,
                 int(round(float(r[6] or 0))), int(round(float(r[7] or 0))),
                 int(round(float(r[8] or 0))), int(r[9] or 0), int(r[10] or 0),
                 int(round(float(r[11] or 0))), int(round(float(r[12] or 0))),
                 cov_map.get(bts, 0),
             ])
-    out.sort(key=lambda item: (-item[1], item[2], item[0], item[6]))
-    out = out[:MAX_ACTIVITY]
+    hourly.sort(key=lambda item: (-item[1], item[0], item[6]))
+    hourly = hourly[:MAX_ACTIVITY_HOUR]
+    five_m.sort(key=lambda item: (-item[1], item[0], item[6]))
+    five_m = _cap_5m_whole_hours(five_m, 1, MAX_ACTIVITY_5M)
+    out = hourly + five_m
     out.sort(key=lambda item: (item[2], item[1], item[0], item[6]))
     return out
 
@@ -260,9 +297,13 @@ def _export_quota(
     cutoff_30d: int,
     cutoff_24h: int,
 ) -> List[List[Any]]:
-    out: List[List[Any]] = []
-    specs = (("quota_hour", 3600, cutoff_30d, "t"), ("quota_minute", 300, cutoff_24h, "(t / 300) * 300"))
-    for table, grain, cutoff, bucket_expr in specs:
+    hourly: List[List[Any]] = []
+    five_m: List[List[Any]] = []
+    specs = (
+        ("quota_hour", 3600, cutoff_30d, "t", hourly),
+        ("quota_minute", 300, cutoff_24h, "(t / 300) * 300", five_m),
+    )
+    for table, grain, cutoff, bucket_expr, bucket_out in specs:
         if table not in tables:
             continue
         by_key: Dict[Tuple[int, str, str, str], Tuple[Optional[float], Optional[int], str, int]] = {}
@@ -280,9 +321,12 @@ def _export_quota(
             if prev is None or (fetched or 0) >= (prev[1] or 0):
                 by_key[key] = (util, fetched, state, max(hit, prev[3] if prev is not None else 0))
         for (bts, provider, acct, window), (util, fetched, state, hit) in by_key.items():
-            out.append([bts, grain, provider, acct, window, util, fetched, state, hit])
-    out.sort(key=lambda item: (-item[0], item[1], item[2], item[3], item[4]))
-    out = out[:MAX_QUOTA]
+            bucket_out.append([bts, grain, provider, acct, window, util, fetched, state, hit])
+    hourly.sort(key=lambda item: (-item[0], item[2], item[3], item[4]))
+    hourly = hourly[:MAX_QUOTA_HOUR]
+    five_m.sort(key=lambda item: (-item[0], item[2], item[3], item[4]))
+    five_m = _cap_5m_whole_hours(five_m, 0, MAX_QUOTA_5M)
+    out = hourly + five_m
     out.sort(key=lambda item: (item[1], item[0], item[2], item[3], item[4]))
     return out
 
@@ -460,21 +504,106 @@ def _canonical_size(payload: Dict[str, Any]) -> int:
     return len(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii"))
 
 
+def _drop_oldest_5m_hour(
+    rows: List[List[Any]], ts_index: int, grain_index: Optional[int] = None
+) -> Tuple[List[List[Any]], bool]:
+    hours = {
+        (int(r[ts_index]) // 3600) * 3600
+        for r in rows
+        if grain_index is None or r[grain_index] == 300
+    }
+    if not hours:
+        return rows, False
+    oldest = min(hours)
+    kept = [
+        r for r in rows
+        if not ((grain_index is None or r[grain_index] == 300) and (int(r[ts_index]) // 3600) * 3600 == oldest)
+    ]
+    return kept, len(kept) < len(rows)
+
+
+def _drop_oldest_hourly(
+    rows: List[List[Any]], ts_index: int, grain_index: int, before_ts: Optional[int] = None
+) -> Tuple[List[List[Any]], bool]:
+    candidates = [
+        idx for idx, r in enumerate(rows)
+        if r[grain_index] == 3600 and (before_ts is None or int(r[ts_index]) < before_ts)
+    ]
+    if not candidates:
+        return rows, False
+    candidates.sort(key=lambda idx: (int(rows[idx][ts_index]), idx))
+    cut = max(1, len(candidates) // 4)
+    drop = set(candidates[:cut])
+    return [r for idx, r in enumerate(rows) if idx not in drop], True
+
+
+def _trim_conv_meta_to_bytes(cm: Dict[str, List[str]], max_cm_bytes: int) -> Dict[str, List[str]]:
+    if not cm:
+        return cm
+    if len(json.dumps(cm, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")) <= max_cm_bytes:
+        return cm
+    keys = list(cm.keys())
+    lo, hi = 0, len(keys)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        sample = {k: cm[k] for k in keys[:mid]}
+        if len(json.dumps(sample, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")) <= max_cm_bytes:
+            lo = mid
+        else:
+            hi = mid - 1
+    return {k: cm[k] for k in keys[:lo]}
+
+
+def _trim_conv_meta_step(cm: Dict[str, List[str]]) -> Tuple[Dict[str, List[str]], bool]:
+    if not cm:
+        return cm, False
+    keys = list(cm.keys())
+    cut = max(1, len(keys) // 4)
+    return {k: cm[k] for k in keys[:-cut]}, True
+
+
 def _bound_payload(payload: Dict[str, Any], max_bytes: int = MAX_V2_BYTES) -> Dict[str, Any]:
     if _canonical_size(payload) <= max_bytes:
         return payload
     trimmed = {k: (list(v) if isinstance(v, list) else (dict(v) if isinstance(v, dict) else v)) for k, v in payload.items()}
-    list_sections = (
-        ("usage_5m", True),
-        ("activity", True),
-        ("quota", True),
-        ("mcp", True),
-        ("events", False),
-        ("conversations", False),
-    )
+
+    cm = trimmed.get("conv_meta")
+    if isinstance(cm, dict) and cm:
+        trimmed["conv_meta"] = _trim_conv_meta_to_bytes(cm, max(1024, max_bytes // 6))
+        if _canonical_size(trimmed) <= max_bytes:
+            return trimmed
+
+    latest_ts = 0
+    for r in trimmed.get("usage_5m") or ():
+        latest_ts = max(latest_ts, int(r[1]))
+    for r in trimmed.get("activity") or ():
+        latest_ts = max(latest_ts, int(r[1]))
+    for r in trimmed.get("quota") or ():
+        latest_ts = max(latest_ts, int(r[0]))
+    cutoff_24h = latest_ts - _SECONDS_24H if latest_ts > 0 else None
+
     while _canonical_size(trimmed) > max_bytes:
         progressed = False
-        for key, drop_head in list_sections:
+        for key, ts_idx, grain_idx in (("activity", 1, 2), ("quota", 0, 1)):
+            items = trimmed.get(key)
+            if isinstance(items, list) and items:
+                nxt, changed = _drop_oldest_5m_hour(items, ts_idx, grain_idx)
+                if changed:
+                    trimmed[key] = nxt
+                    progressed = True
+                    if _canonical_size(trimmed) <= max_bytes:
+                        return trimmed
+        if cutoff_24h is not None:
+            for key, ts_idx, grain_idx in (("activity", 1, 2), ("quota", 0, 1)):
+                items = trimmed.get(key)
+                if isinstance(items, list) and items:
+                    nxt, changed = _drop_oldest_hourly(items, ts_idx, grain_idx, before_ts=cutoff_24h)
+                    if changed:
+                        trimmed[key] = nxt
+                        progressed = True
+                        if _canonical_size(trimmed) <= max_bytes:
+                            return trimmed
+        for key, drop_head in (("conversations", False), ("mcp", True), ("events", False)):
             items = trimmed.get(key)
             if isinstance(items, list) and items:
                 cut = max(1, len(items) // 4)
@@ -482,13 +611,49 @@ def _bound_payload(payload: Dict[str, Any], max_bytes: int = MAX_V2_BYTES) -> Di
                 progressed = True
                 if _canonical_size(trimmed) <= max_bytes:
                     return trimmed
+        cm = trimmed.get("conv_meta")
+        if isinstance(cm, dict) and cm:
+            trimmed["conv_meta"], changed = _trim_conv_meta_step(cm)
+            if changed:
+                progressed = True
+                if _canonical_size(trimmed) <= max_bytes:
+                    return trimmed
         if not progressed:
-            cm = trimmed.get("conv_meta")
-            if isinstance(cm, dict) and cm:
-                keep = sorted(cm.keys())[: max(0, len(cm) - max(1, len(cm) // 4))]
-                trimmed["conv_meta"] = {k: cm[k] for k in keep}
+            break
+
+    while _canonical_size(trimmed) > max_bytes:
+        progressed = False
+        u5 = trimmed.get("usage_5m")
+        if isinstance(u5, list) and u5:
+            hours = {(int(r[1]) // 3600) * 3600 for r in u5}
+            if len(hours) > 1:
+                trimmed["usage_5m"], changed = _drop_oldest_5m_hour(u5, 1)
             else:
-                break
+                cut = max(1, len(u5) // 4)
+                trimmed["usage_5m"] = u5[cut:]
+                changed = True
+            if changed:
+                progressed = True
+                if _canonical_size(trimmed) <= max_bytes:
+                    return trimmed
+        for key, ts_idx, grain_idx in (("activity", 1, 2), ("quota", 0, 1)):
+            items = trimmed.get(key)
+            if isinstance(items, list) and items:
+                nxt, changed = _drop_oldest_hourly(items, ts_idx, grain_idx, before_ts=None)
+                if changed:
+                    trimmed[key] = nxt
+                    progressed = True
+                    if _canonical_size(trimmed) <= max_bytes:
+                        return trimmed
+        cm = trimmed.get("conv_meta")
+        if isinstance(cm, dict) and cm:
+            trimmed["conv_meta"], changed = _trim_conv_meta_step(cm)
+            if changed:
+                progressed = True
+                if _canonical_size(trimmed) <= max_bytes:
+                    return trimmed
+        if not progressed:
+            break
     return trimmed
 
 

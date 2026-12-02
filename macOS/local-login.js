@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const net = require('net');
 const os = require('os');
 const path = require('path');
+const { dataRoot } = require('./platform-dirs');
 const policy = require('./app-window-policy');
 
 const DOOR_TIMEOUT_MS = 5000;
@@ -13,7 +14,7 @@ const CHANNEL = 'carnivore:local-login';
 
 function defaultStateDir(env, home) {
   const named = env.CARNIVORE_STATE_DIR || env.CLOUDE_STATE_DIR;
-  return named || path.join(home, 'Library', 'Application Support', 'Carnivore');
+  return named || path.join(dataRoot(process.platform, env, home), 'Carnivore');
 }
 
 function doorPath(stateDir, home, doorFile) {

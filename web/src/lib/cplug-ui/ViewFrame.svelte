@@ -12,8 +12,11 @@
     import HostFrame from './HostFrame.svelte';
     import { frameTopics, type FrameTopicHandle } from './frame-topics';
     import { shareRelay } from './share-relay';
+    import { scrollBody } from './wheel-forward';
+    import { clickBody } from './click-forward';
     import { createTrailingLimiter } from './trailing-limiter';
     import { ACTIONS_WINDOW_MS, MAX_ACTION_LISTS, type ViewAction } from './view-actions';
+    import { BAR_WINDOW_MS, EMPTY_BAR, MAX_BARS, sameBar, type ViewBar } from './view-bar';
     import { widgetMenuGesture, type OpenWidgetMenu } from '../item-menu/widget-gesture';
 
     interface Props {
@@ -25,6 +28,7 @@
         visible?: boolean;
         bar?: boolean;
         fill?: boolean;
+        nameInHost?: boolean;
         onActions?: (actions: ViewAction[]) => void;
         onMenu?: OpenWidgetMenu;
         themeValues?: ThemeValues;
@@ -32,7 +36,7 @@
         t: Translate;
     }
 
-    const { plugin, view, surface, viewRole, onShow, visible = true, bar = true, fill = false, onActions, onMenu, themeValues, viewSrc, t }: Props = $props();
+    const { plugin, view, surface, viewRole, onShow, visible = true, bar = true, fill = false, nameInHost = false, onActions, onMenu, themeValues, viewSrc, t }: Props = $props();
     const role = $derived<ViewRole>(viewRole ?? surface);
     const declared = $derived(plugin.declared ?? { routes: [], tools: [] });
     let nonce = newNonce();
@@ -44,12 +48,29 @@
     let frameEl = $state<HTMLIFrameElement | null>(null);
     let armed = $state(false);
 
+    const SELF_FOCUS_MS = 300;
+    let selfFocus = false;
+    let selfFocusTimer: ReturnType<typeof setTimeout> | undefined;
+
     function arm(focusFrame = true): void {
         if (!armed) {
             armed = true;
             flushSync();
         }
-        if (focusFrame) frameEl?.focus();
+        if (focusFrame) {
+            selfFocus = true;
+            clearTimeout(selfFocusTimer);
+            selfFocusTimer = setTimeout(() => { selfFocus = false; }, SELF_FOCUS_MS);
+            frameEl?.focus();
+        }
+    }
+
+    function pressShield(event: PointerEvent): void {
+        if (event.button !== 0 || event.ctrlKey) return;
+        event.preventDefault();
+        const box = frameEl?.getBoundingClientRect();
+        arm();
+        if (box) bridge.send('click', clickBody(event, box));
     }
 
     function terminalRects(): Rect[] {
@@ -71,6 +92,29 @@
     let latestActions: ViewAction[] = [];
     const actionLimiter = createTrailingLimiter(MAX_ACTION_LISTS, ACTIONS_WINDOW_MS);
 
+    let viewBar = $state<ViewBar>(EMPTY_BAR);
+    let latestBar: ViewBar = EMPTY_BAR;
+    const barLimiter = createTrailingLimiter(MAX_BARS, BAR_WINDOW_MS);
+    const barOffered = $derived(surface === 'panel' && bar);
+
+    function takeBar(next: ViewBar): { ok: true } | { ok: false; error: string } {
+        if (!barOffered) return { ok: false, error: 'unavailable' };
+        if (sameBar(next, latestBar)) return { ok: true };
+        latestBar = next;
+        barLimiter.hit(() => { viewBar = latestBar; });
+        return { ok: true };
+    }
+
+    function clearBar(): void {
+        barLimiter.cancel();
+        latestBar = EMPTY_BAR;
+        viewBar = EMPTY_BAR;
+    }
+
+    function sendBarToggle(id: string, on: boolean): void {
+        bridge.send('action', { id, on, from: 'bar' });
+    }
+
     function takeActions(list: ViewAction[]): { ok: true } | { ok: false; error: string } {
         if (!onActions || surface !== 'panel') return { ok: false, error: 'unavailable' };
         latestActions = list;
@@ -87,8 +131,30 @@
         onMenu(at ? { x: box.left + Math.min(Math.max(at.x, 0), box.width), y: box.top + Math.min(Math.max(at.y, 0), box.height) } : null, frameEl);
     }
 
+    function takeEscape(): void {
+        if (surface !== 'panel' || !frameEl || document.activeElement !== frameEl) return;
+        frameEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    }
+
+    function forwardWheel(event: WheelEvent): void {
+        if (!frameEl) return;
+        bridge.send('scroll', scrollBody(event, frameEl.getBoundingClientRect()));
+    }
+
     export function sendAction(id: string, on?: boolean): void {
-        bridge.send('action', on === undefined ? { id } : { id, on });
+        bridge.send('action', on === undefined ? { id, from: 'menu' } : { id, on, from: 'menu' });
+    }
+
+    function offeredFeatures(): string[] {
+        const installed = Boolean(plugin.installKey);
+        const panel = surface === 'panel';
+        return [
+            ...(installed ? ['share', 'visible'] : []),
+            ...(installed && frameTopics().live() ? ['topic'] : []),
+            ...(installed && panel && onActions ? ['actions'] : []),
+            ...(installed && panel && onMenu ? ['menu'] : []),
+            ...(barOffered ? ['bar'] : []),
+        ];
     }
 
     function canSee(): boolean {
@@ -100,9 +166,11 @@
             nonce: activeNonce,
             get role() { return role; },
             get label() { return `${plugin.cplugId}/${view}`; },
-            features: () => (plugin.installKey ? ['share', 'visible', ...(frameTopics().live() ? ['topic'] : []), ...(surface === 'panel' && onActions ? ['actions'] : []), ...(surface === 'panel' && onMenu ? ['menu'] : [])] : []),
+            features: offeredFeatures,
             onActions: takeActions,
+            onBar: takeBar,
             onMenu: takeMenu,
+            onEscape: takeEscape,
             theme: () => themeValues ?? readTheme(),
             visible: canSee,
             onShare: (value, show) => {
@@ -119,7 +187,7 @@
             viewport: () => ({ w: window.innerWidth, h: window.innerHeight }),
             onState: (s) => { viewState = s; },
             onHitRegions: (rects) => { if (surface === 'overlay') declaredRects = rects; },
-            onReload: () => { src = null; failed = true; declaredRects = []; actionLimiter.cancel(); onActions?.([]); },
+            onReload: () => { src = null; failed = true; declaredRects = []; actionLimiter.cancel(); onActions?.([]); clearBar(); },
         });
     }
 
@@ -163,6 +231,7 @@
             armed = role === 'menu';
             viewState = '';
             declaredRects = [];
+            clearBar();
         }
         src = viewSrc;
         failed = false;
@@ -199,7 +268,7 @@
         const stopFocus = keepFocusOut(document, window, () => frameEl, () => surface === 'panel' && armed);
         const disarm = (event: Event): void => { if (armed && event.target !== frameEl) armed = false; };
         document.addEventListener('focusin', disarm, true);
-        const rearm = (): void => { armed = false; };
+        const rearm = (): void => { if (selfFocus) { selfFocus = false; return; } armed = false; };
         window.addEventListener('focus', rearm);
         hasMounted = true;
         unshare = plugin.installKey ? shareRelay.register(plugin.installKey, nonce, (value) => bridge.send('shared', { value })) : () => undefined;
@@ -221,8 +290,10 @@
             topicHandle?.release();
             topicHandle = null;
             actionLimiter.cancel();
+            barLimiter.cancel();
             document.removeEventListener('focusin', disarm, true);
             window.removeEventListener('focus', rearm);
+            clearTimeout(selfFocusTimer);
         };
     });
 </script>
@@ -252,9 +323,10 @@
         {/key}
         {#if surface === 'panel' && !armed}
             <button type="button" class="cu-gate__shield" data-cplug-gate data-base-exempt="an invisible click shield over a frame, not a drawn control" aria-label={t('cplug_ui.panel_activate')}
-                onpointerdown={(e) => { if (e.button === 0 && !e.ctrlKey) { e.preventDefault(); arm(); } }}
+                onpointerdown={pressShield}
                 onmousedown={(e) => { if (e.button === 0 && !e.ctrlKey) e.preventDefault(); }}
                 onclick={(e) => { if (!e.ctrlKey) arm(); }}
+                onwheel={forwardWheel}
                 {...(onMenu ? widgetMenuGesture(onMenu) : {})}></button>
         {/if}
         </div>
@@ -262,7 +334,7 @@
 {/snippet}
 
 {#if surface === 'panel'}
-    <HostFrame name={plugin.name} unverified={plugin.unverified} note={failed ? t('cplug_ui.could_not_draw') : null} {bar} {fill} {t}>
+    <HostFrame name={plugin.name} unverified={plugin.unverified} note={failed ? t('cplug_ui.could_not_draw') : null} {bar} {fill} {nameInHost} own={viewBar} onToggle={sendBarToggle} {t}>
         {@render frame()}
     </HostFrame>
 {:else if !failed}

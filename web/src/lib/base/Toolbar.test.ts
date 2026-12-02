@@ -52,9 +52,21 @@ test('a slot left out draws nothing; band, wrap, role, class and attributes', ()
 });
 
 test('a phone scrolls a plain bar sideways and leaves a --wrap bar wrapping', () => {
-    const phone = cssRules(toolbarCss).filter((r) => r.within.some((w) => w.includes('max-width: 767px')));
+    const phone = cssRules(toolbarCss).filter((r) => r.within.some((w) => w.includes('max-width: 767px')) && r.selector.startsWith('.oc-toolbar:not('));
     const scroll = phone.find((r) => r.decls['overflow-x'] === 'auto');
     expect(scroll?.selector).toBe('.oc-toolbar:not(.oc-toolbar--wrap)');
     expect(scroll?.decls['flex-wrap']).toBe('nowrap');
     expect(phone.every((r) => r.selector.includes(':not(.oc-toolbar--wrap)'))).toBe(true);
+});
+
+test('merged is the ONE-BAR variant: it implies wrap and dissolves the extras at both widths; wrap lets the extras wrap', () => {
+    expect(bar({ merged: true }).className).toBe('oc-toolbar oc-toolbar--wrap oc-toolbar--merged');
+    const rules = cssRules(toolbarCss);
+    expect(rules.filter((r) => r.selector === '.oc-toolbar--merged .oc-toolbar__extras').map((r) => r.decls.display)).toEqual(['contents', 'contents']);
+    expect(rules.find((r) => r.selector === '.oc-toolbar--wrap .oc-toolbar__extras' && r.within.length === 1)?.decls['flex-wrap']).toBe('wrap');
+});
+
+test('the phone chips row of a merged bar outranks the frame\'s one-line tool row rule, which loads later in the same layer', () => {
+    const chips = cssRules(toolbarCss).find((r) => r.within.some((w) => w.includes('max-width: 767px')) && r.decls.flex === '1 1 100%' && r.selector.includes('__chips'));
+    expect(chips?.selector).toBe('.oc-toolbar.oc-toolbar--merged .oc-toolbar__extras .oc-toolbar__chips');
 });

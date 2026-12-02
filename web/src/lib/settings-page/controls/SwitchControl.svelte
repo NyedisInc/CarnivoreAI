@@ -9,6 +9,8 @@
     import { animationsState, refreshAnimations } from '../../motion/animations-state.svelte';
     import { rowLights, saveRowLights, startRowLights } from '../../motion/row-lights.svelte';
     import { railDockNames, saveRailDockNames, startRailDockNames } from '../../sidebar-widgets/rail-dock-names.svelte';
+    import { saveWaitingRow, sidebarWaitingRow, startWaitingRow } from '../../sidebar-waiting/waiting-row.svelte';
+    import { bellGroups, saveBellGroup, saveWaitingGroup, sidebarWaitingGroups, startBellGroups, startWaitingGroups } from '../../sidebar-waiting/waiting-groups.svelte';
     import { quietWatched, refreshQuietWatched, saveQuietWatched } from '../../notifications/quiet-watched.svelte';
     import { sectionShown, setSectionShown } from '../../drawer/section-visibility.svelte';
     import { settingsDoc } from '../settings-doc.svelte';
@@ -33,6 +35,9 @@
         if (c.kind === 'quiet-watched') return quietWatched.on;
         if (c.kind === 'row-lights') return rowLights.on;
         if (c.kind === 'rail-dock-names') return railDockNames.on;
+        if (c.kind === 'sidebar-waiting-row') return sidebarWaitingRow.on;
+        if (c.kind === 'sidebar-waiting-group') return sidebarWaitingGroups.groups[c.group];
+        if (c.kind === 'bell-group') return bellGroups.groups[c.group];
         if (c.kind === 'sidebar-section') return sectionShown(c.section === 'open' ? 'open' : 'sleeping');
         if (c.kind === 'crosstalk-card') return cardSettings[c.switch];
         return false;
@@ -41,6 +46,9 @@
     refreshQuietWatched();
     startRowLights();
     startRailDockNames();
+    startWaitingRow();
+    startWaitingGroups();
+    startBellGroups();
     const busy = $derived(settingsDoc.status[def.id]?.state === 'saving');
     const ready = $derived(def.control.kind !== 'config-toggle' || settingsDoc.summary !== null);
 
@@ -62,6 +70,14 @@
             void settingsDoc.track(def.id, async () => await saveRowLights(next));
         } else if (c.kind === 'rail-dock-names') {
             void settingsDoc.track(def.id, async () => await saveRailDockNames(next));
+        } else if (c.kind === 'sidebar-waiting-row') {
+            void settingsDoc.track(def.id, async () => await saveWaitingRow(next));
+        } else if (c.kind === 'sidebar-waiting-group') {
+            const group = c.group;
+            void settingsDoc.track(def.id, async () => await saveWaitingGroup(group, next));
+        } else if (c.kind === 'bell-group') {
+            const group = c.group;
+            void settingsDoc.track(def.id, async () => await saveBellGroup(group, next));
         } else if (c.kind === 'sidebar-section') {
             const section = c.section;
             void settingsDoc.track(def.id, async () => {

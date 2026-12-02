@@ -13,7 +13,7 @@ export interface WaitingMark {
 }
 
 const LOOK: Readonly<Record<WaitingKind, Pick<WaitingMark, 'icon' | 'color' | 'titleKey'>>> = Object.freeze({
-  question: { icon: SECTION_ICON.question, color: KIND_COLORS.question.color, titleKey: 'cplug.huddle.waiting.question' },
+  question: { icon: SECTION_ICON.question, color: KIND_COLORS.question.color, titleKey: 'cplug.taskmanager.waiting.question' },
   info: { icon: POST_KINDS.info.icon, color: POST_KINDS.info.color, titleKey: POST_KINDS.info.countKey },
 });
 

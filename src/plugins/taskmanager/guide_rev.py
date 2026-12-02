@@ -5,9 +5,10 @@ import hashlib
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, NamedTuple, Tuple
 
+from src.plugins.sdk import task_manager_seams as seams
 from src.plugins.taskmanager import guide_sections
 
-TASK_MANAGER_GUIDE_REV = 121
+TASK_MANAGER_GUIDE_REV = 123
 
 
 class Change(NamedTuple):
@@ -59,8 +60,8 @@ TASK_MANAGER_GUIDE_CHANGELOG: Tuple[Change, ...] = (
     Change(20, "Section 54 (skill section 21): a nudge now names ONE item. An open item nobody claimed, or an idle session with no claimed item "
          "told to pick up the next open one, starts \"huddle nudge:\" too; claim it with huddle_update state working, or ask."),
     Change(21, "Section 57 (skill sections 13 and 14): a fenced code block draws as a command area with a copy button, and a single "
-         "typed question takes command {text, lang?} (or a string): a copyable command above options that draw as pills, so a handoff "
-         "needs no trip out of the sidebar. The stored answer is unchanged."),
+         "typed question takes command {text, lang?} (or a string): a copyable command above options that draw as pills, so a command "
+         "the owner runs needs no trip out of the sidebar. The stored answer is unchanged."),
     Change(22, "Section 10: approvals are no longer shown in the huddle (no \"claude's approvals\" item, row, post or tell); huddle_item is gone "
          "from the tool schemas and ignored if passed, so read an approval's outcome with approval_wait."),
     Change(23, "Section 58: Joe may dismiss a question with a shift-click: every question comes back skipped:true (dismissed:true) and the "
@@ -142,7 +143,7 @@ TASK_MANAGER_GUIDE_CHANGELOG: Tuple[Change, ...] = (
     Change(78, "Section 29 (docs/task-manager.md section 87, #1789): the project lead IS the Swarm project agent (the old step-aside is gone); an asleep lead is woken by a tell; a lead "
                "cannot go on do not disturb (huddle_role_set dnd is refused for it) and taking the seat clears it; a gone (archived or deleted) lead moves the seat to the company agent, "
                "else SysOp, and the owner picks a new one. New owner-approved tools huddle_lead_set and huddle_leads_update, and the read-only huddle_leads_list."),
-    Change(79, "Section 32 (typed questions, #1797): a huddle_ask whose question carries a command (the handoff card with its ran it / failed pills) must hold that one question only; "
+    Change(79, "Section 32 (typed questions, #1797): a huddle_ask whose question carries a command (the command card with its ran it / failed pills) must hold that one question only; "
                "tapping a pill answers and sends the whole form, so a form mixing a command question with any other question is refused. Ask the rest in a separate huddle_ask."),
     Change(80, "Section 29 (docs/task-manager.md section 87): a company's HQ project is led by the COMPANY agent. huddle_lead_set with agent true on an HQ project, and the "
                "huddle_leads_update plan row promote_company, promote the session into the company agent, keeping its conversation."),
@@ -174,8 +175,8 @@ TASK_MANAGER_GUIDE_CHANGELOG: Tuple[Change, ...] = (
                "stored as an answer quoting it (notify dropped; the answer carries stored_as_answer_to and owner_guard; not_a_question does not change it). "
                "Review means ready to close: task_manager_update review (or done_by_claude, a batch update, a fork's parent_state or fork_state) is refused, naming each reason, "
                "while his message is unanswered, your question there is open, a forked task is not done (a fork with parent_state review counts its own new fork), "
-               "or a queued handoff (~/.handoff/pending/<name>.sh) the item text, review fields or thread names has no ~/.handoff/log/<name>.result yet. "
-               "Your question, a fork or a message naming a queued handoff on an item in review moves it back to open (review withdrawn). "
+               "or (until rev 122) a queued script the item named had not been run; since rev 122 that rule is a feature's own section. "
+               "Your question or a fork on an item in review moves it back to open (review withdrawn). "
                "Carnivore's own questions, a review board round and a cross_project reply are outside the answer guard; task_manager_answered_set is the way past your open question when he answered in the terminal."),
     Change(94, "Sections 3, 22 and 27 (Joe 2026-10-15, #1847): tasks are born open. Set or file state todo only when the owner explicitly asks to park that task (the add box's leading backlog word is his explicit ask), never to park your own follow-ups. A project's own skill or CLAUDE.md may override this default; the server does not refuse todo."),
     Change(95, "Sections 3 and 22 (Joe 2026-10-15, #1847): filing an add box entry, set state todo whenever his own text clearly asks to park it, in any words (a leading backlog, back burner or later, or plain wording like park this, for later, not now), not only a leading keyword; never when the text does not ask."),
@@ -221,8 +222,14 @@ TASK_MANAGER_GUIDE_CHANGELOG: Tuple[Change, ...] = (
                 "or answer before it. Also trimmed under the size cap (#2714): revision notes left the headings, repeats folded into sections 6 and 27."),
     Change(121, "Joe (ccsliinc), 2026-11-03, #2779: a file pasted into the add box rides its entry. task_manager_entries_list shows files [{id, name, mime, size, path}] on an entry "
                 "(an absolute path you can Read), and every item you file from the entry gets them attached as a quiet note on its thread."),
+    Change(122, "#3260: the tool descriptions, server errors and this guide say Task Manager where they said huddle; the add-box line an agent is told now starts "
+                "\"Task Manager inbox:\" (it was \"huddle inbox:\") and a nudge starts \"task manager nudge:\" (it was \"huddle nudge:\"); the rules and tool names are unchanged."),
+    Change(123, "Joe (ccsliinc), 2026-11-25, #3360, sections 4, 27, 31 and 32: a feature the owner turned on may add its own named section (read it with topic: <name>; "
+                "every answer then carries guide_sections {feature: rev}) and may refuse your update or fork with a reason, or take an item you post on out of review; "
+                "the queued handoff script rule left the core rules for such a feature. The wait callback and task_manager_wait_update take result skipped "
+                "(closed without running) beside cleared and failed. A wait names the owner by the generic words or the app-wide owner name and aliases (ui_preferences owner_display_name, owner_aliases)."),
 )
-TASK_MANAGER_GUIDE_HASH = "daeb0036c9f8cd7a5a0a7b72d798ca5093d806ae68a7fb25909bdff8d8cb5a1d"
+TASK_MANAGER_GUIDE_HASH = "984869631a8ee39e8bf06e9325adb5470777b92d34a590ff96110fd7a1d1bfb1"
 
 GUIDE_PATH = Path(__file__).resolve().parents[2] / "core" / "skills" / "bundled" / "huddle" / "SKILL.md"
 
@@ -246,13 +253,21 @@ def guide_answer(since_rev: Any = None, topic: Any = None, detail: bool = False)
     if since_rev not in (None, 0):
         return _changes_answer(since_rev)
     text = guide_text()
+    extra = [guide_sections.from_plugin(section) for section in seams.guide_sections()]
     if topic is not None:
         try:
-            section = guide_sections.find(guide_sections.parse(text)[1], topic)
+            section = guide_sections.find([*guide_sections.parse(text)[1], *extra], topic)
         except guide_sections.GuideTopicError as exc:
             raise ValueError(str(exc)) from exc
-        return {"topic": f"{section.number}. {section.title}", "guide": section.text}
-    return {"guide": text if detail else guide_sections.core_text(text)}
+        return {"topic": section.key or f"{section.number}. {section.title}", "guide": section.text}
+    if detail:
+        return {"guide": "\n".join([text.rstrip("\n") + "\n", *(s.text for s in extra)])}
+    return {"guide": guide_sections.core_text(text, extra)}
+
+
+def guide_section_revs() -> Dict[str, Any]:
+    revs = {section.plugin: section.rev for section in seams.guide_sections()}
+    return {"guide_sections": revs} if revs else {}
 
 
 def _changes_answer(since_rev: Any) -> Dict[str, Any]:

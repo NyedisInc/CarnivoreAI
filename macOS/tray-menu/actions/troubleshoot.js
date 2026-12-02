@@ -3,6 +3,7 @@
 
 const os = require('os');
 const path = require('path');
+const { dataRoot } = require('../../platform-dirs');
 const portTrust = require('../port-trust');
 const side = require('../side-state');
 const { pycacheEnv } = require('../../engine/payload-select');
@@ -15,7 +16,7 @@ const CRASH_NAME = /^(Carnivore|Electron|Python|python3)[^/]*\.(ips|crash)$/;
 
 function stateDir() {
   return process.env.CARNIVORE_STATE_DIR || process.env.CLOUDE_STATE_DIR
-    || path.join(os.homedir(), 'Library', 'Application Support', 'Carnivore');
+    || path.join(dataRoot(), 'Carnivore');
 }
 
 async function readDiagnostics(ctx) {

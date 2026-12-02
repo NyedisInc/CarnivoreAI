@@ -589,6 +589,7 @@ class SidecarRuntime:
             from src.core.plugin_health.boot import run_boot_report  # noqa: PLC0415
 
             await run_boot_report(self.host, self)
+            self.host.publish(CPLUGS_TOPIC)
         self.folder_watch.start()
 
     async def stop(self) -> None:

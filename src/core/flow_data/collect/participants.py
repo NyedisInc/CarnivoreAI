@@ -61,7 +61,7 @@ def resolve(activity: Any, seed_kind: str, seed_id: str, start: Optional[float],
             raise ValueError("a task manager item seed is an item number") from exc
         data = activity.huddle_item(item_id)
         if data is None:
-            raise SeedNotFound(f"huddle item {item_id} does not exist")
+            raise SeedNotFound(f"Task Manager item {item_id} does not exist")
         item = data["item"]
         lo, hi = _item_window(data, start, end, now)
         keys = {item["created_by"], *(m["author_key"] for m in data["messages"]), *(e["by"] for e in data["card_events"])}

@@ -5,7 +5,7 @@ from typing import Mapping, Tuple
 
 TABLE: Mapping[str, Tuple[str, str]] = {
     "task_manager_guide": ("task_manager.guide.get",
-                           "Read the Task Manager (huddle) rules before a write: core rules and an index, one topic, the whole "
+                           "Read the Task Manager rules before a write: core rules and an index, one topic, the whole "
                            "guide, or only what changed since a guide_rev."),
     "task_manager_tasks_list": ("task_manager.tasks.list",
                                 "List a Task Manager list's tasks as lean rows (id, title, status, group, unread), or one task in "

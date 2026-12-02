@@ -36,7 +36,7 @@
 
 {#snippet who()}
   {#if author === 'claude'}{@html claudeMark.svg}{:else}<Icon name="person-bust" size={14} />{/if}
-  <span class="hb-name">{t(author === 'claude' ? 'cplug.huddle.thread.claude' : 'cplug.huddle.thread.joe')}</span>
+  <span class="hb-name">{t(author === 'claude' ? 'cplug.taskmanager.thread.claude' : 'cplug.taskmanager.thread.joe')}</span>
 {/snippet}
 
 {#snippet defaultBody()}

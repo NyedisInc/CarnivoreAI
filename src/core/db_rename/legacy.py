@@ -1,5 +1,6 @@
 
 from __future__ import annotations
+from src.config import platform_dirs
 
 import os
 import sqlite3
@@ -182,7 +183,7 @@ def readable_db_path(state_dir: Path) -> Path:
 
 
 def script_default_db() -> str:
-    path = readable_db_path(Path("~/Library/Application Support/Carnivore").expanduser())
+    path = readable_db_path(platform_dirs.data_root() / "Carnivore")
     if not path.exists() or path.stat().st_size == 0:
         raise SystemExit(f"no database found at {path} (and no cloude.db beside it); pass --db explicitly")
     return str(path)

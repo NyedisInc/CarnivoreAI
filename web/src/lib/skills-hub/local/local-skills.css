@@ -25,8 +25,7 @@
         color: var(--oc-coral);
     }
 
-    .pledger .lsk-mark,
-    .lsk-sheet .lsk-mark {
+    .lsk-mark {
         padding: 0 6px;
         border: 1px solid var(--oc-line-faint);
         border-radius: var(--oc-radius-sm, 2px);

@@ -97,6 +97,7 @@ export function createOverlayHost(
 
     function close(): boolean {
         if (pendingOpen) {
+            if (typeof window !== 'undefined' && isHash(window.location?.hash)) return false;
             pendingOpen = null;
             return true;
         }

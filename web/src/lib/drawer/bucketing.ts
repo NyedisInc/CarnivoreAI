@@ -131,9 +131,14 @@ export function bands<T extends BucketRow>(rows: readonly T[]): Array<Band<T>> {
 }
 
 const CONSOLE_PROJECT_NAME = /^(console-[0-9a-z]+|home-terminal)$/;
+const TMUX_SESSION_PREFIX = /^(?:carnivore_|cloude_)/;
+const HOME_DIR_PATH = /^\/(?:Users|home)\/[^/]+\/?$/;
 
 export function isConsoleProject(row: BucketRow): boolean {
-    return row.working_dir === '~' || CONSOLE_PROJECT_NAME.test(String(row.project_name ?? ''));
+    if (row.working_dir === '~') return true;
+    if (CONSOLE_PROJECT_NAME.test(String(row.project_name ?? ''))) return true;
+    const bareName = String(row.name ?? '').replace(TMUX_SESSION_PREFIX, '');
+    return CONSOLE_PROJECT_NAME.test(bareName) && HOME_DIR_PATH.test(String(row.working_dir ?? ''));
 }
 
 function projectLabel(row: BucketRow): string {

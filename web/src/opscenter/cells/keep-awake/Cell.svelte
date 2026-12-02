@@ -64,7 +64,9 @@
   const mac = $derived.by((): { text: string; tone: 'held' | 'missing' | 'free' } | null => {
     if (!view) return null;
     if (view.macAwake) return { text: t('opscenter.keep_awake.mac_held'), tone: 'held' };
-    if (view.total > 0) return { text: t('opscenter.keep_awake.mac_not_held'), tone: 'missing' };
+    const why = view.macReason ? `: ${view.macReason}` : '';
+    if (view.macPartial) return { text: `${t('opscenter.keep_awake.mac_partial')}${why}`, tone: 'missing' };
+    if (view.total > 0) return { text: `${t('opscenter.keep_awake.mac_not_held')}${why}`, tone: 'missing' };
     return { text: t('opscenter.keep_awake.mac_free'), tone: 'free' };
   });
 

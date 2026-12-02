@@ -204,9 +204,13 @@ def start(open_db: Callable[[], Any], links_getter: Callable[[], Optional[peer_l
         if not sync.settings().get("enabled"):
             return
         records = await asyncio.to_thread(sync.status.all)
-        ids = [i for i, r in records.items() if r.get("state") == "refused" and r.get("reason") in RETRYABLE]
         views = {v.install_id: v for v in sync.peers()}
-        ready = await asyncio.to_thread(lambda: [i for i in ids if i in views and sync.gate(views[i]) is None])
+        ids = [
+            i for i in views
+            if i not in records
+            or (records[i].get("state") == "refused" and records[i].get("reason") in RETRYABLE)
+        ]
+        ready = await asyncio.to_thread(lambda: [i for i in ids if sync.gate(views[i]) is None])
         if ready:
             await sync.sync(ready)
 

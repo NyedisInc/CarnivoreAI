@@ -20,7 +20,7 @@ from src.core.tmux_listing_parse import is_plumbing_session
 
 logger = structlog.get_logger()
 
-_TMUX_FIELD_SEP = "\x1f"
+_TMUX_FIELD_SEP = "\t"
 
 _TMUX_FORMAT = _TMUX_FIELD_SEP.join([
     "#{session_name}",

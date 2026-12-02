@@ -32,7 +32,7 @@ ALPHA = re.compile(r"\balpha\b", re.IGNORECASE)
 def test_no_catalog_value_names_the_feature_pack_or_alpha() -> None:
     entries = [(m["key"], m["value"]) for m in ENTRY.finditer(CATALOG.read_text())]
     assert len(entries) > 1000
-    assert dict(entries)["cplug.huddle.swarm.rank.alpha"] == "SysOp"
+    assert dict(entries)["cplug.taskmanager.swarm.rank.alpha"] == "SysOp"
     bad = [f"{k}: {v}" for k, v in entries if k not in ALLOWED and not k.startswith(ALPHA_IS_THE_LEAD)
            and (ALPHA if k.startswith(PACK_MEANS_MACHINES) else OLD_NAME).search(v)]
     assert bad == []

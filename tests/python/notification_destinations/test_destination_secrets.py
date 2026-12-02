@@ -136,6 +136,9 @@ def test_sentinel_never_in_argv_logs_or_exceptions(monkeypatch, caplog):
         calls.append((list(argv), kw.get("input")))
         return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
 
+    from src.core import secret_store
+    from src.core.secret_store import macos
+    monkeypatch.setattr(secret_store, "backend_for", lambda platform=None: macos)
     monkeypatch.setattr(relay_keychain, "_refused_under_test", lambda service: False)
     monkeypatch.setattr(relay_keychain.subprocess, "run", fake_run)
     store = DestinationSecrets()

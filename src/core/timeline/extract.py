@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Dict, List, Mapping, Optional
+import threading
+from collections import OrderedDict
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 import structlog
 
@@ -22,6 +24,21 @@ from src.core.timeline.oversize import OversizeSerialError, stub_events
 from src.core.transcript_manifest.tail import line_serial
 
 log = structlog.get_logger()
+
+UNMAPPED_WARNED_MAX: int = 2048
+_unmapped_warned: "OrderedDict[Tuple[str, str], None]" = OrderedDict()
+_unmapped_lock = threading.Lock()
+
+
+def _warn_unmapped_once(conv: str, key: str) -> None:
+    pair = (conv, key)
+    with _unmapped_lock:
+        if pair in _unmapped_warned:
+            return
+        _unmapped_warned[pair] = None
+        while len(_unmapped_warned) > UNMAPPED_WARNED_MAX:
+            _unmapped_warned.popitem(last=False)
+    log.warning("timeline_unmapped_record", census_key=key, conv=conv)
 
 MAX_LINE_BYTES: int = 5 * 1024 * 1024
 VIA_DURATION, VIA_STOP_HOOK = "duration", "stop_hook"
@@ -166,7 +183,7 @@ def extract_record(ctx: ExtractContext, record: Mapping[str, Any], pos: Pos) -> 
     key = mapping.census_key(record)
     verdict = mapping.classify(key)
     if verdict == mapping.UNKNOWN_CLASS:
-        log.warning("timeline_unmapped_record", census_key=key, conv=ctx.conv)
+        _warn_unmapped_once(ctx.conv, key)
         _unknown(scope, key)
     elif verdict == mapping.MAPPED_CLASS:
         if record.get("forkedFrom") is not None:

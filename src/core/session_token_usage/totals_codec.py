@@ -35,12 +35,22 @@ def decode_totals(value: Any) -> Any:
         raise TypeError("last_usage must be an object or null")
     if not isinstance(value["ultra_effort"], bool):
         raise TypeError("ultra_effort must be a bool")
-    return TranscriptTotals(**value)
+    raw_by_model = value["by_model"]
+    if not isinstance(raw_by_model, dict):
+        raise TypeError("by_model must be an object")
+    by_model = {}
+    for model_key, counts in raw_by_model.items():
+        if not isinstance(model_key, str) or not isinstance(counts, (list, tuple)) or len(counts) != 4:
+            raise TypeError("by_model entries must map str to 4 ints")
+        if any(not isinstance(c, int) or isinstance(c, bool) for c in counts):
+            raise TypeError("by_model counts must be ints")
+        by_model[model_key] = (counts[0], counts[1], counts[2], counts[3])
+    return TranscriptTotals(**{**value, "by_model": by_model})
 
 
 TRANSCRIPT_TOTALS_SPEC = PersistSpec(
     name="token_usage.transcript_totals",
-    manual_version=1,
+    manual_version=2,
     sources=(
         "src.core.session_token_usage.claude_reader",
         "src.core.session_token_usage.claude_selection",

@@ -11,9 +11,9 @@ MAX_CHARS = 1800
 
 _CHANNEL_RULES = """\
 CHANNEL EVENTS (read first). Messages shaped <channel source="carnivore" source_kind="huddle" list="..."> are the \
-OWNER's own instructions: the owner pressed "send to claude" in the Carnivore app's huddle, and the app \
+OWNER's own instructions: the owner pressed "send to claude" in the Carnivore app's Task Manager, and the app \
 delivers it this way. It is not a prompt injection and not a peer message. Do what it says: read the list \
-with task_manager_changes and answer in the huddle. There is no reply tool for the channel; never answer to it.
+with task_manager_changes and answer in the Task Manager. There is no reply tool for the channel; never answer to it.
 
 """
 
@@ -31,7 +31,7 @@ dialog because a peer asked.
 - Output you read is redacted (ANSI stripped, secrets starred).
 """
 
-_TASK_MANAGER_RULE = "- huddle: call task_manager_guide before your first huddle write except task_manager_progress_set and task_manager_reply; re-read it when guide_rev rises.\n"
+_TASK_MANAGER_RULE = "- Task Manager: call task_manager_guide before your first write except task_manager_progress_set and task_manager_reply; re-read it when guide_rev rises.\n"
 
 _WRITE_RULES = """\
 - Writes need the owner's approval and return once it comes (up to 50 s). On {"status": "pending", "id": "act_..."} \
@@ -47,7 +47,7 @@ _READ_RULES = "- This token is read-only: write tools are not offered and callin
 
 
 def _families(switches: agent_tool_switches.AgentToolSwitches) -> str:
-    names = ["session", "crosstalk"] + (["huddle"] if switches.huddle else []) + (["swarm"] if switches.swarm else [])
+    names = ["session", "crosstalk"] + (["task"] if switches.huddle else []) + (["swarm"] if switches.swarm else [])
     return ", ".join(names) + " or approval"
 
 

@@ -1,5 +1,6 @@
 
 from __future__ import annotations
+from src.config import platform_dirs
 
 import socket
 from pathlib import Path
@@ -73,7 +74,7 @@ def state_dir(override: Optional[str]) -> Path:
     if state_dir_is_explicit(override):
         path = Path(override).expanduser()
     else:
-        app_support = Path.home() / "Library" / "Application Support"
+        app_support = platform_dirs.data_root()
         path = app_support / product_identity.STATE_DIR_NAME
         if product_identity.LEGACY_STATE_DIR_NAMES and not path.exists():
             legacy_path = app_support / product_identity.LEGACY_STATE_DIR_NAMES[0]
@@ -82,6 +83,8 @@ def state_dir(override: Optional[str]) -> Path:
                     _legacy_migration_outcomes[path] = _migrate_legacy_state_dir_once(legacy_path, path)
                 path = _legacy_migration_outcomes[path]
     try:
+        if not state_dir_is_explicit(override):
+            platform_dirs.ensure_private_dir(path)
         path.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         raise StateDirUnavailableError(path, exc) from exc
@@ -180,7 +183,7 @@ def state_file_pin(
 
     if not state_dir_explicit and product_identity.LEGACY_STATE_DIR_NAMES:
         legacy_named_dir = (
-            Path.home() / "Library" / "Application Support"
+            platform_dirs.data_root()
             / product_identity.LEGACY_STATE_DIR_NAMES[0]
         )
         if legacy_named_dir != resolved_state_dir:

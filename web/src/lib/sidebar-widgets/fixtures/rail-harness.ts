@@ -87,7 +87,7 @@ export async function setupRail(viewClass: 'desktop' | 'mobile' = 'desktop'): Pr
   tabFlags.closable = false;
   closedTabs.length = 0;
   if (!tabRegistry.get(HUDDLE)) {
-    registerTab({ id: HUDDLE, labelKey: 'cplug.huddle.tab', icon: 'swarm', order: 35, persist: false, widgetArea: 'glance', body: { component: FlyoutBodyFixture, titleActions: FlyoutActionsFixture } });
+    registerTab({ id: HUDDLE, labelKey: 'cplug.taskmanager.tab', icon: 'swarm', order: 35, persist: false, widgetArea: 'glance', body: { component: FlyoutBodyFixture, titleActions: FlyoutActionsFixture } });
   }
   for (const def of [menuTab, agentsTab, questionsTab]) if (!tabRegistry.get(def.id)) registerTab(def);
   registerTestTabs();

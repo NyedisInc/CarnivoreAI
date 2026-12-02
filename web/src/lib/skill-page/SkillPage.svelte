@@ -4,6 +4,7 @@
     import Icon from '../../opscenter/ui/Icon.svelte';
     import Page from '../../opscenter/ui/Page.svelte';
     import Button from '../base/Button.svelte';
+    import IconButton from '../base/IconButton.svelte';
     import { kindIcon } from '../catalog/card';
     import { MANAGER_KEYS } from '../manager-frame/manager-model';
     import { ledgerRowsOf } from '../skills-page/skill-state';
@@ -84,15 +85,14 @@
             onclick={() => skillFavorites.toggle(item.id)}
         ><Icon name="star" size={16} strokeWidth={1.4} fill={starred ? 'solid' : 'outline'} /></Button>
         {#if (group?.locations.length ?? 0) > 0}
-            <Button
-                variant="quiet"
-                size="sm"
+            <IconButton
+                variant="danger"
+                label={t('skp.top.remove', { name: item.name })}
                 data-act="remove-open"
-                aria-label={t('skp.top.remove', { name: item.name })}
                 aria-expanded={removing}
                 aria-controls="skp-rm"
                 onclick={() => (removing = !removing)}
-            ><Icon name="skull" size={18} strokeWidth={1.6} /></Button>
+            ><Icon name="skull" size={18} strokeWidth={1.6} /></IconButton>
         {/if}
     {/snippet}
     <div class="skp" data-skill-page={item.id}>

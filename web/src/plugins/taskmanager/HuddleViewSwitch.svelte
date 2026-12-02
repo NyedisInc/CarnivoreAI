@@ -12,22 +12,22 @@
 </script>
 
 {#if viewKeys}
-  <span class="hdv" role="group" aria-label={t('cplug.huddle.view.label')} data-task-manager-view={taskManagerPrefs.view}>
+  <span class="hdv" role="group" aria-label={t('cplug.taskmanager.view.label')} data-task-manager-view={taskManagerPrefs.view}>
     {#each VIEWS as view (view)}
       <button type="button" class="hdv-key" aria-pressed={taskManagerPrefs.view === view} data-task-manager-view-key={view}
-              title={t(`cplug.huddle.view.${view}_title`)} onclick={() => void setView(view)}>{t(`cplug.huddle.view.${view}`)}</button>
+              title={t(`cplug.taskmanager.view.${view}_title`)} onclick={() => void setView(view)}>{t(`cplug.taskmanager.view.${view}`)}</button>
     {/each}
   </span>
 {/if}
 {#if density}
-<span class="hdv hdv--density" role="group" aria-label={t('cplug.huddle.density.label')} data-task-manager-density={taskManagerPrefs.density}>
+<span class="hdv hdv--density" role="group" aria-label={t('cplug.taskmanager.density.label')} data-task-manager-density={taskManagerPrefs.density}>
   {#each DENSITIES as density (density)}
     <button type="button" class="hdv-key hdv-key--icon" aria-pressed={pressed(density)} data-huddle-density-key={density}
-            aria-label={t(`cplug.huddle.density.${density}`)} title={t(`cplug.huddle.density.${density}_title`)}
+            aria-label={t(`cplug.taskmanager.density.${density}`)} title={t(`cplug.taskmanager.density.${density}_title`)}
             onclick={() => pick(density)}><Icon name={`density-${density}`} size={12} /></button>
   {/each}
   <button type="button" class="hdv-key hdv-key--icon" aria-pressed={taskManagerPrefs.accordion} data-task-manager-accordion-key
-          aria-label={t('cplug.huddle.accordion')} title={t('cplug.huddle.accordion_title')}
+          aria-label={t('cplug.taskmanager.accordion')} title={t('cplug.taskmanager.accordion_title')}
           onclick={() => void setAccordion(!taskManagerPrefs.accordion)}><Icon name="list" size={12} /></button>
 </span>
 {/if}

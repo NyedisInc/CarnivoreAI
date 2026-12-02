@@ -46,6 +46,9 @@ class McpConfig(BaseModel):
         tool_overrides: the owner's per-tool on/off choices, ``{tool_name: bool}``, explicit choices only (default EMPTY,
             which leaves every tool at its default: on, except the names in ``tool_switches.DEFAULT_OFF``). Written only
             by ``PUT /mcp-admin/tools``; read live by ``src/core/mcp/tool_switches.py`` (issue #1824).
+        events_enabled: OpenAI MCP Events webhook subscriptions on ``POST /mcp`` (``events/list``, ``events/subscribe``,
+            ``events/unsubscribe``), default OFF. Must be explicitly enabled by the owner; keeps ``initialize`` dark
+            and returns -32601 for event methods while off. ``src/core/mcp/events/``.
     """
 
     enabled: bool = True
@@ -64,3 +67,4 @@ class McpConfig(BaseModel):
     agent_app_settings_tools: bool = True
     trusted_proxy_hosts: list[str] = Field(default_factory=list)
     tool_overrides: dict[str, bool] = Field(default_factory=dict)
+    events_enabled: bool = False

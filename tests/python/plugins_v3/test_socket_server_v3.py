@@ -551,7 +551,10 @@ async def test_socket_server_default_uid_remains_strict_and_allowed_peer_uid_ove
                 s.settimeout(2.0)
                 s.connect(str(real_sock))
                 s.sendall(b'{"jsonrpc":"2.0","id":1,"method":"sessions.list","params":{}}\n')
-                return s.recv(1024)
+                try:
+                    return s.recv(1024)
+                except ConnectionResetError:
+                    return b""
 
         assert await asyncio.to_thread(_probe_refused) == b""
     finally:

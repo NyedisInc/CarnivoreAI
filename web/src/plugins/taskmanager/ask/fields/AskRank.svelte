@@ -44,17 +44,17 @@
       <span class="hdq-pos">{at + 1}</span>
       <span class="hdq-rank-label"><TaskManagerMarkdown text={label(id)} inline /></span>
       <span class="hdq-moves">
-        <button type="button" class="oc-ibtn" aria-label={t('cplug.huddle.ask.move_up')} disabled={at === 0}
+        <button type="button" class="oc-ibtn" aria-label={t('cplug.taskmanager.ask.move_up')} disabled={at === 0}
                 data-ask-up={id} onclick={(event) => move(id, -1, event.currentTarget.closest('ol') as HTMLElement)}><Icon name="chevron-up" size={12} /></button>
-        <button type="button" class="oc-ibtn" aria-label={t('cplug.huddle.ask.move_down')} disabled={at === order.length - 1}
+        <button type="button" class="oc-ibtn" aria-label={t('cplug.taskmanager.ask.move_down')} disabled={at === order.length - 1}
                 data-ask-down={id} onclick={(event) => move(id, 1, event.currentTarget.closest('ol') as HTMLElement)}><Icon name="chevron-down" size={12} /></button>
       </span>
     </li>
   {/each}
 </ol>
 {#if question.recommend}
-  <div class="hdq-why"><span class="hdq-rec">{t('cplug.huddle.ask.rec')}</span> {t(same ? 'cplug.huddle.ask.rank_same' : 'cplug.huddle.ask.rank_differs')}{#if question.recommend.reason}: <TaskManagerMarkdown text={question.recommend.reason} inline />{/if}</div>
+  <div class="hdq-why"><span class="hdq-rec">{t('cplug.taskmanager.ask.rec')}</span> {t(same ? 'cplug.taskmanager.ask.rank_same' : 'cplug.taskmanager.ask.rank_differs')}{#if question.recommend.reason}: <TaskManagerMarkdown text={question.recommend.reason} inline />{/if}</div>
 {/if}
 {#if value?.touched !== true}
-  <div class="hdq-qfoot"><Button size="sm" data-ask-keep={question.id} onclick={() => onChange({ order: [...order], touched: true })}>{t('cplug.huddle.ask.keep_order')}</Button></div>
+  <div class="hdq-qfoot"><Button size="sm" data-ask-keep={question.id} onclick={() => onChange({ order: [...order], touched: true })}>{t('cplug.taskmanager.ask.keep_order')}</Button></div>
 {/if}

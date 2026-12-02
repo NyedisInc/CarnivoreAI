@@ -85,7 +85,7 @@ test('the upgrade keeps the pairing files together and retires only the venv aft
   const set = [];
   try {
     const { relocateUserData } = require('../../macOS/userdata-migration.js');
-    relocateUserData({ setPath: (n, p) => set.push([n, p]) });
+    relocateUserData({ setPath: (n, p) => set.push([n, p]) }, 'darwin');
   } finally {
     process.env.HOME = realHome;
   }

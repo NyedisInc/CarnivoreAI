@@ -29,6 +29,7 @@ MAX_TASKS: int = 200
 MAX_SKILL_BYTES: int = 64 * 1024
 MAX_TRANSCRIPTS: int = 20000
 HEAD_BYTES: int = 8192
+MAX_HEAD_LINE_BYTES: int = 256 * 1024
 TTL_SECONDS: float = 60.0
 DESCRIPTION_CHARS: int = 300
 
@@ -97,6 +98,10 @@ def _head_fact(path: str, size: int, mtime_ns: int) -> _Head:
     try:
         with open(path, "rb") as handle:
             head = handle.read(HEAD_BYTES)
+            if len(head) == HEAD_BYTES and (b"\n" not in head or (_RUN_TAG_RE.search(head) and not head.endswith(b"\n"))):
+                remaining = max(0, MAX_HEAD_LINE_BYTES - len(head))
+                if remaining:
+                    head += handle.readline(remaining)
     except OSError:
         return _Head(size, mtime_ns, None, None)
     for line in head.split(b"\n"):

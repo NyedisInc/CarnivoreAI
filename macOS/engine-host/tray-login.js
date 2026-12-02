@@ -1,7 +1,7 @@
 'use strict';
 
 function trayLogin({ strategy, installer, service, userData }) {
-  if (strategy !== 'launchd-agent' || !service) {
+  if (!require('./constants').isServiceStrategy(strategy) || !service) {
     if (!userData) return installer;
     return {
       isEnabled: () => installer.isEnabled(),

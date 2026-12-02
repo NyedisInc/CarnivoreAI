@@ -9,8 +9,8 @@
   import { MAX_HOURS, REPEAT_KINDS, editorDraft, type EditorDraft, type RepeatKind } from './task-manager-schedule';
 
   const PICK_KEY: Record<RepeatKind, string> = {
-    none: 'cplug.huddle.schedule.repeat_none', daily: 'cplug.huddle.schedule.repeat_daily_pick', weekly: 'cplug.huddle.schedule.repeat_weekly_pick',
-    hours: 'cplug.huddle.schedule.repeat_hours_pick', monthly: 'cplug.huddle.schedule.repeat_monthly_pick',
+    none: 'cplug.taskmanager.schedule.repeat_none', daily: 'cplug.taskmanager.schedule.repeat_daily_pick', weekly: 'cplug.taskmanager.schedule.repeat_weekly_pick',
+    hours: 'cplug.taskmanager.schedule.repeat_hours_pick', monthly: 'cplug.taskmanager.schedule.repeat_monthly_pick',
   };
   const DAYS = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, name: new Date(2026, 9, 5 + day).toLocaleDateString(undefined, { weekday: 'short' }).toLowerCase() }));
 
@@ -48,11 +48,11 @@
 </script>
 
 {#if scheduleEditor.open}
-  <ModalShell look="titlerow" title={t(item ? 'cplug.huddle.schedule.editor_edit' : 'cplug.huddle.schedule.editor_add')} onCancel={closeScheduleEditor}
+  <ModalShell look="titlerow" title={t(item ? 'cplug.taskmanager.schedule.editor_edit' : 'cplug.taskmanager.schedule.editor_add')} onCancel={closeScheduleEditor}
               width="min(32rem, calc(100vw - var(--oc-space-5)))" data-task-manager-schedule-editor={key}>
     <div class="hse-body">
       <label class="hse-field">
-        <span class="modal-label">{t('cplug.huddle.schedule.editor_project')}</span>
+        <span class="modal-label">{t('cplug.taskmanager.schedule.editor_project')}</span>
         {#if item}
           
           <span class="hse-fixed" data-task-manager-schedule-project-fixed={key}>{projectName}</span>
@@ -64,36 +64,36 @@
         {/if}
       </label>
       <label class="hse-field">
-        <span class="modal-label">{t('cplug.huddle.schedule.editor_title')}</span>
+        <span class="modal-label">{t('cplug.taskmanager.schedule.editor_title')}</span>
         <input class="oc-field" use:baseField type="text" bind:value={draft.title} data-task-manager-schedule-title={key} />
       </label>
       <label class="hse-field">
-        <span class="modal-label">{t('cplug.huddle.schedule.editor_text')}</span>
+        <span class="modal-label">{t('cplug.taskmanager.schedule.editor_text')}</span>
         <textarea class="oc-field hse-text" use:baseField rows="5" bind:value={draft.text} bind:this={first} data-task-manager-schedule-text={key}
-                  placeholder={t('cplug.huddle.schedule.editor_text_hint')}></textarea>
+                  placeholder={t('cplug.taskmanager.schedule.editor_text_hint')}></textarea>
       </label>
       <label class="hse-field">
-        <span class="modal-label">{t('cplug.huddle.schedule.editor_when')}</span>
-        <input class="oc-field" use:baseField type="datetime-local" bind:value={draft.when} aria-label={t('cplug.huddle.schedule.picker')} data-task-manager-schedule-input={key} />
+        <span class="modal-label">{t('cplug.taskmanager.schedule.editor_when')}</span>
+        <input class="oc-field" use:baseField type="datetime-local" bind:value={draft.when} aria-label={t('cplug.taskmanager.schedule.picker')} data-task-manager-schedule-input={key} />
       </label>
       <div class="hse-field">
-        <span class="modal-label">{t('cplug.huddle.schedule.repeat')}</span>
+        <span class="modal-label">{t('cplug.taskmanager.schedule.repeat')}</span>
         <div class="hse-repeat">
-          <select class="oc-field" value={draft.plan.kind} aria-label={t('cplug.huddle.schedule.repeat')} data-task-manager-repeat-kind={key}
+          <select class="oc-field" value={draft.plan.kind} aria-label={t('cplug.taskmanager.schedule.repeat')} data-task-manager-repeat-kind={key}
                   onchange={(event) => pickKind(event.currentTarget.value as RepeatKind)}>
             {#each REPEAT_KINDS as kind (kind)}<option value={kind}>{t(PICK_KEY[kind])}</option>{/each}
           </select>
           {#if draft.plan.kind === 'hours'}
             <input class="oc-field hse-number" use:baseField type="number" min="1" max={MAX_HOURS} bind:value={draft.plan.hours}
-                   aria-label={t('cplug.huddle.schedule.hours')} data-task-manager-repeat-hours={key} />
+                   aria-label={t('cplug.taskmanager.schedule.hours')} data-task-manager-repeat-hours={key} />
           {/if}
           {#if draft.plan.kind === 'monthly'}
             <input class="oc-field hse-number" use:baseField type="number" min="1" max="31" bind:value={draft.plan.monthday}
-                   aria-label={t('cplug.huddle.schedule.repeat_monthly_pick')} data-task-manager-repeat-monthday={key} />
+                   aria-label={t('cplug.taskmanager.schedule.repeat_monthly_pick')} data-task-manager-repeat-monthday={key} />
           {/if}
         </div>
         {#if draft.plan.kind === 'weekly'}
-          <div class="hse-days" role="group" aria-label={t('cplug.huddle.schedule.days')} data-task-manager-repeat-days={key}>
+          <div class="hse-days" role="group" aria-label={t('cplug.taskmanager.schedule.days')} data-task-manager-repeat-days={key}>
             {#each DAYS as one (one.day)}
               <button type="button" class="oc-btn oc-btn--sm" class:hse-day--on={draft.plan.days.includes(one.day)} aria-pressed={draft.plan.days.includes(one.day)}
                       data-task-manager-repeat-day={one.day} onclick={() => toggleDay(one.day)}>{one.name}</button>
@@ -103,11 +103,11 @@
       </div>
     </div>
     {#snippet footer()}
-      <button type="button" class="modal-btn modal-btn-secondary" data-task-manager-schedule-close onclick={closeScheduleEditor}>{t('cplug.huddle.row.note_cancel')}</button>
+      <button type="button" class="modal-btn modal-btn-secondary" data-task-manager-schedule-close onclick={closeScheduleEditor}>{t('cplug.taskmanager.row.note_cancel')}</button>
       <button type="button" class="modal-btn modal-btn-secondary" disabled={busy} data-task-manager-schedule-run={key}
-              onclick={() => void finish(runEditorNow)}>{t('cplug.huddle.schedule.run_now')}</button>
+              onclick={() => void finish(runEditorNow)}>{t('cplug.taskmanager.schedule.run_now')}</button>
       <button type="button" class="modal-btn modal-btn-confirm" disabled={busy} data-task-manager-schedule-save={key}
-              onclick={() => void finish(saveEditor)}>{t(item ? 'cplug.huddle.row.note_save' : 'cplug.huddle.schedule.editor_add_key')}</button>
+              onclick={() => void finish(saveEditor)}>{t(item ? 'cplug.taskmanager.row.note_save' : 'cplug.taskmanager.schedule.editor_add_key')}</button>
     {/snippet}
   </ModalShell>
 {/if}

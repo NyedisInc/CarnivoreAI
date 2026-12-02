@@ -8,6 +8,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+from pathlib import Path
 from contextlib import closing
 from datetime import datetime, timezone
 
@@ -104,8 +105,13 @@ class FarCodex:
         assert (self.dir / "thread_history_1.sqlite-wal").stat().st_size > 0
 
 
+def _tool_dirs() -> str:
+    return ":".join(dict.fromkeys(str(Path(found).parent) for t in ("sqlite3", "lsof") if (found := shutil.which(t))))
+
+
 def _fake_codex(rig) -> None:
     locks = '"$HOME/.codex/thread-writer-locks"'
+    rig.fake.set("path", f"/usr/bin:/bin:/usr/sbin:/sbin:{_tool_dirs()}")
     rig.fake.add_tool("codex", f'exec 3>>{locks}/{UUID}.lock 4>>{locks}/{CHILD}.lock\n'
                                'echo "fake-codex:$*"; exec /bin/sh\n')
     with closing(connect(db_path_for(rig.state), create=False)) as conn:
@@ -125,7 +131,7 @@ def _no_sqlite_path(rig) -> str:
         found = shutil.which(tool)
         if found:
             (shim / tool).symlink_to(found)
-    return f"{shim}:/bin"
+    return str(shim)
 
 
 _SCOPE_REF = re.compile(r'(?:"\$C"/|\.codex/)([^\s"\';|)]+)')
@@ -217,7 +223,7 @@ async def test_a_remote_codex_session_gets_the_far_record_transcript_bind_and_re
         assert (verdict.state, codex.record.verdict, codex.pane is not None) == (
             "unknown", "absent", True)
         assert "no sqlite3" in codex.detail
-        rig.fake.set("path", "/usr/bin:/bin:/usr/sbin:/sbin")
+        rig.fake.set("path", f"/usr/bin:/bin:/usr/sbin:/sbin:{_tool_dirs()}")
         far.history.execute("ALTER TABLE thread_turns RENAME TO thread_turns_v9")
         far.history.commit()
         await watcher.tick_once()

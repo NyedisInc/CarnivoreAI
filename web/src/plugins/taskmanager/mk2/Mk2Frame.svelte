@@ -1,4 +1,5 @@
 <script lang="ts">
+  /* waiting on the owner */
   import { setContext, untrack, type Snippet } from 'svelte';
   import { DETAIL_SLOT } from '../task-manager-detail-slot';
   import { BODY_OPTIONS, type BodyOptions } from '../task-manager-body-options';

@@ -1,4 +1,5 @@
 <script lang="ts">
+  /* waiting on the owner */
   import type { Snippet } from 'svelte';
   import { ApiError, addTerminalCell, declareWidgetActions, useFrameHeader, forwardMenuKey, menuRightClick, openSession, promptText, sessionRow, t, terminalAvailable, type DeclaredAction, type MenuNode, type PluginMenu } from '../../sdk';
   import { IconButton, MachineBadge, SessionFace, TaskMark } from '../../sdk/ui';
@@ -58,7 +59,7 @@
       if (action === 'sleep') await sleepAgent(agentId);
       else await wakeAgent(agentId, action === 'resume' ? 'resume' : 'fresh');
     } catch (error) {
-      onNotice(failure(error, 'cplug.huddle.chat.action_failed'));
+      onNotice(failure(error, 'cplug.taskmanager.chat.action_failed'));
     }
     await Promise.all([chat?.refresh(), refreshRoster()]);
   }
@@ -76,7 +77,7 @@
       if (isLeader && typed === null) return;
       await turnOffAgent(agentId, typed ?? undefined);
     } catch (error) {
-      onNotice(failure(error, 'cplug.huddle.chat.turn_off.failed'));
+      onNotice(failure(error, 'cplug.taskmanager.chat.turn_off.failed'));
     }
     await Promise.all([chat?.refresh(), refreshRoster()]);
   }
@@ -87,7 +88,7 @@
     try {
       await exportAgent(agentId, name);
     } catch (error) {
-      onNotice(failure(error, 'cplug.huddle.chat.export_failed'));
+      onNotice(failure(error, 'cplug.taskmanager.chat.export_failed'));
     }
   }
 
@@ -121,23 +122,23 @@
 
   function agentMenu(): PluginMenu | null {
     if (!hasMenu) return null;
-    const nodes: MenuNode[] = actions.map((action) => ({ id: action.replace('_', '-'), label: t(`cplug.huddle.chat.menu_${action}`), run: () => void run(action) }));
-    if (canTerminal) nodes.push({ id: 'terminal', label: t('cplug.huddle.chat.terminal'), title: t('cplug.huddle.chat.terminal_title'), run: () => void openTerminal() });
+    const nodes: MenuNode[] = actions.map((action) => ({ id: action.replace('_', '-'), label: t(`cplug.taskmanager.chat.menu_${action}`), run: () => void run(action) }));
+    if (canTerminal) nodes.push({ id: 'terminal', label: t('cplug.taskmanager.chat.terminal'), title: t('cplug.taskmanager.chat.terminal_title'), run: () => void openTerminal() });
     for (const item of extra) nodes.push({ id: item.key, label: item.label, run: item.run });
     if (canRewind) {
-      nodes.push({ id: 'rewind', label: t('cplug.huddle.chat.menu_rewind'), run: () => (rewindOpen = true) });
-      nodes.push({ id: 'export', label: t('cplug.huddle.chat.menu_export'), run: () => void exportCraft() });
+      nodes.push({ id: 'rewind', label: t('cplug.taskmanager.chat.menu_rewind'), run: () => (rewindOpen = true) });
+      nodes.push({ id: 'export', label: t('cplug.taskmanager.chat.menu_export'), run: () => void exportCraft() });
     }
     if (canRename && agentId !== null) nodes.push({ id: 'rename-agent', label: t('leader.rename.menu'), run: () => void rename() });
     if (canTurnOff) {
-      const label = t('cplug.huddle.chat.menu_turn_off');
+      const label = t('cplug.taskmanager.chat.menu_turn_off');
       nodes.push(isLeader
         ? { id: 'turn-off-agent', label, danger: true, sep: true, run: () => void turnOff() }
         : { id: 'turn-off-agent', label, danger: true, sep: true, children: [
-            { id: 'turn-off-confirm', label: t('cplug.huddle.chat.turn_off.confirm', { name }), danger: true, run: () => void turnOff() },
+            { id: 'turn-off-confirm', label: t('cplug.taskmanager.chat.turn_off.confirm', { name }), danger: true, run: () => void turnOff() },
           ] });
     }
-    return { label: t('cplug.huddle.chat.menu'), nodes };
+    return { label: t('cplug.taskmanager.chat.menu'), nodes };
   }
 
   const frame = useFrameHeader();
@@ -158,20 +159,20 @@
     <span class="hdc-who-led" data-chat-bar-led={status ?? 'none'}>
       <SessionFace row={{ ...(row ?? {}), activity_status: status }} />
     </span>
-    <span class="hdc-name"><TaskMark rank={agent?.rank} />{name || t('cplug.huddle.chat.title')}</span>
+    <span class="hdc-name"><TaskMark rank={agent?.rank} />{name || t('cplug.taskmanager.chat.title')}</span>
   {/if}
   <MachineBadge hostKey={agent?.host_key} label={agent?.host_label} state={row?.host_state} />
   
-  {#if agent?.state === 'torn_down'}<span class="hdc-state" data-agent-state="torn_down">{t('cplug.huddle.chat.state.torn_down')}</span>{/if}
+  {#if agent?.state === 'torn_down'}<span class="hdc-state" data-agent-state="torn_down">{t('cplug.taskmanager.chat.state.torn_down')}</span>{/if}
   {@render tabs?.()}
   <span class="hdc-spacer"></span>
-  <button type="button" class="oc-btn oc-btn--sm hdc-filter" aria-pressed={waitingOnly} title={t('cplug.huddle.chat.filter_label')}
+  <button type="button" class="oc-btn oc-btn--sm hdc-filter" aria-pressed={waitingOnly} title={t('cplug.taskmanager.chat.filter_label')}
           disabled={waiting === 0 && !waitingOnly} onclick={() => (waitingOnly = !waitingOnly)}>
-    {waitingOnly ? t('cplug.huddle.chat.filter_all') : t('cplug.huddle.chat.filter_waiting', { count: waiting })}
+    {waitingOnly ? t('cplug.taskmanager.chat.filter_all') : t('cplug.taskmanager.chat.filter_waiting', { count: waiting })}
   </button>
   {#if agentId !== null && agent && agent.state !== 'torn_down'}
     
-    <span class="hdc-brain"><IconButton label={t('cplug.huddle.chat.memory.open')} icon="brain" variant="quiet" iconSize={14}
+    <span class="hdc-brain"><IconButton label={t('cplug.taskmanager.chat.memory.open')} icon="brain" variant="quiet" iconSize={14}
                                           pressed={memoryOpen} data-chat-memory onclick={() => (memoryOpen = !memoryOpen)} /></span>
   {/if}
   {@render trail?.()}

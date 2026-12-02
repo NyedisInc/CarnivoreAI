@@ -5,6 +5,7 @@
 const path = require('path');
 
 /* Kill Port Holder */
+const LSOF_PATH = process.platform === 'darwin' ? '/usr/sbin/lsof' : '/usr/bin/lsof';
 const KILL_GRACE_MS = 3000;
 /* Kill Port Holder */
 const NEVER_KILL = Object.freeze(['tmux', 'Electron', 'Carnivore', 'launchd', 'kernel_task']);
@@ -103,7 +104,7 @@ async function listenersViaNetstat(port, deps) {
 
 /* could not be read */
 async function listenersViaLsof(port, deps) {
-  const out = await run(deps.execFile, '/usr/sbin/lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-F', 'pcu'], 1);
+  const out = await run(deps.execFile, LSOF_PATH, ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-F', 'pcu'], 1);
   return out === null ? null : parseLsof(out);
 }
 

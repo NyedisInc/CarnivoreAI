@@ -41,9 +41,6 @@
   "web/src/lib/catalog/CatalogRows.svelte": {
    "buttons": 2
   },
-  "web/src/lib/catalog/CatalogScreen.svelte": {
-   "buttons": 1
-  },
   "web/src/lib/catalog/ConfirmSheet.svelte": {
    "buttons": 2,
    "checkbox": 1
@@ -554,7 +551,7 @@
   }
  },
  "totals": {
-  "buttons": 279,
+  "buttons": 278,
   "checkbox": 7,
   "exempt": 49,
   "fields": 60,

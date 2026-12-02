@@ -8,6 +8,7 @@ import structlog
 
 from src.core.agent_families import DEFAULT_FAMILY
 from src.core.agent_wrappers import derive_accepts_model
+from src.core.launch_profiles.launch_shell import launch_shell
 from src.core.slash_command_labels import (
     MIGRATION_APPENDED_COMMANDS,
     append_missing_commands,
@@ -28,7 +29,7 @@ def probe_shell_function(
         lambda argv: subprocess.run(argv, capture_output=True, timeout=10)
     )
     try:
-        result = run(["zsh", "-ic", f"type {name}"])
+        result = run([launch_shell().path, "-ic", f"type {name}"])
         return result.returncode == 0
     except Exception as e:
         logger.warning("probe_shell_function_failed", name=name, error=str(e))

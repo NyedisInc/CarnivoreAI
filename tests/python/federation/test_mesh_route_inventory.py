@@ -186,6 +186,7 @@ def test_the_member_gate_over_the_real_app(env, monkeypatch, capsys, tmp_path):
     assert set(_peer_rows()) | sockets == set(mesh_powers.ROUTES)
 
     monkeypatch.setattr(pair_sync, "PAIR", None)
+    monkeypatch.setattr(app.state, "stats_store", None, raising=False)
     _install_jobs_host(env, monkeypatch, tmp_path)
     jobs_seen: dict = {}
     data_seen: dict = {}

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import os
 import sqlite3
+import time
 from typing import Any, Dict, Optional
 
 import structlog
@@ -195,7 +196,7 @@ async def join(app_state: Any, session_uuid: str, *, specialty: Optional[str] = 
                                     + (f" and {name} is running again as a plain session." if woke else ".")) from exc
     await routing.tell(app_state, leader["id"], MEMBER_JOINED.format(name=agent["display_name"], agent_id=agent["id"],
                                                                       session_uuid=session_uuid),
-                       source="wake_prompt", authority="data", ref=f"member_joined:{agent['id']}", reason="crosstalk")
+                       source="wake_prompt", authority="data", ref=f"member_joined:{agent['id']}:{time.time_ns()}", reason="crosstalk")
     return await body.run_db(lambda c: store.get_agent(c, agent["id"])) or agent
 
 
@@ -366,4 +367,4 @@ async def bind_new_session(app_state: Any, plan: Dict[str, Any], session_id: str
     logger.info("swarm_member_launched", agent_id=agent["id"], leader_id=leader["id"], session_id=session_id)
     await routing.tell(app_state, leader["id"], MEMBER_JOINED.format(name=agent["display_name"], agent_id=agent["id"],
                                                                       session_uuid=key),
-                       source="wake_prompt", authority="data", ref=f"member_joined:{agent['id']}", reason="crosstalk")
+                       source="wake_prompt", authority="data", ref=f"member_joined:{agent['id']}:{time.time_ns()}", reason="crosstalk")

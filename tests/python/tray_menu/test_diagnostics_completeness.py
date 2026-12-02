@@ -16,6 +16,7 @@ os.environ.setdefault("JWT_SECRET", "testjwtnotreal")
 pytest.importorskip("fastapi")
 
 # ruff: noqa: E402
+from tests.helpers.platform_home import data_root_under, log_root_under, no_xdg  # noqa: F401
 from src.config import settings
 from src.core.diagnostics import builder, launchd_facts, log_tails, tmux_facts
 from src.core.server_log import breadcrumb, locate
@@ -165,7 +166,7 @@ def test_worst_case_bundle_serializes_under_the_tray_buffer(home, tmp_path, monk
     (tmp_path / "st").mkdir()
     monkeypatch.setattr(builder, "_run", lambda argv: None)
     nasty = ("\x01\"\\\n" * 9 + "\u4e2d\U0001f600\n") * 12000
-    logs = home / "Library" / "Logs" / "Carnivore"
+    logs = log_root_under(home) / "Carnivore"
     logs.mkdir(parents=True)
     for name in log_tails.MENUBAR_LOG_NAMES:
         (logs / name).write_text(nasty * 2)
@@ -213,7 +214,7 @@ def test_a_poisoned_breadcrumb_falls_back_without_reading_the_named_file(home):
 
 def test_dev_log_path_is_accepted(home):
     dev = locate.dev_log_file()
-    assert dev.parts[-4:] == ("Logs", "Carnivore", "dev", "server.log")
+    assert dev == log_root_under(home) / "Carnivore" / "dev" / "server.log"
     assert locate.validated_log_path(str(dev)) == dev
     assert locate.validated_log_path(str(dev.parent / "other.log")) is None
     assert locate.validated_log_path(str(dev.parent / ".." / "dev" / "server.log")) is None
@@ -297,7 +298,7 @@ def test_bundle_has_the_new_sections_and_home_is_shortened(home, tmp_path, monke
     monkeypatch.setattr(settings, "state_dir_override", str(tmp_path / "st"))
     (tmp_path / "st").mkdir()
     monkeypatch.setattr(builder, "_run", lambda argv: None)
-    log = home / "Library" / "Logs" / "Carnivore" / "menubar.log"
+    log = log_root_under(home) / "Carnivore" / "menubar.log"
     log.parent.mkdir(parents=True)
     log.write_text(f"started in {home}/proj with {FAKE_SECRET}\n")
     bundle = builder.build_bundle(mode="offline")

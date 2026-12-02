@@ -19,9 +19,17 @@ function quitPlan({ intent, noticeShown, engineSurvivesQuit, systemQuit = false 
   };
 }
 
+function quitGateDecision({ realQuit, systemQuit, platform = 'darwin' }) {
+  const allowQuit = platform === 'linux' || realQuit === true || systemQuit === true;
+  return { allowQuit, hideApp: !allowQuit };
+}
+
+function dockVisibilityDecision({ presentWindows }) {
+  return presentWindows > 0 ? 'show' : 'hide';
+}
+
 function windowCloseDecision({ platform }) {
-  void platform;
-  return { quitApp: false };
+  return { quitApp: platform === 'linux' };
 }
 
 function dockClickOrder({ windowOpen, serverRunning, statusWindowAvailable, trayAvailable }) {
@@ -54,6 +62,6 @@ function trayPresenceDecision({ wanted, hasTray }) {
 
 module.exports = {
   LOGIN_LAUNCH_ARG, ENGINE_SURVIVES_CMDQ, QUIT_INTENTS,
-  launchDecision, quitPlan, windowCloseDecision, dockClickOrder, dockClickDecision, secondInstanceDecision,
+  launchDecision, quitPlan, quitGateDecision, dockVisibilityDecision, windowCloseDecision, dockClickOrder, dockClickDecision, secondInstanceDecision,
   menuBarIconWanted, trayPresenceDecision,
 };

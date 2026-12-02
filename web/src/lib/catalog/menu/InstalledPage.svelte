@@ -3,7 +3,7 @@
     import type { Snippet } from 'svelte';
     import type { Translate } from '../../sessions/types';
     import InstalledKindScreen from './InstalledKindScreen.svelte';
-    import { kindPlural, type MenuSources } from './model';
+    import { kindPlural, showsRealPage, type MenuSources } from './model';
     import type { MenuKind, MenuNode } from './route';
 
     interface Props {
@@ -20,7 +20,7 @@
     const kind = $derived(node.scope === 'look' ? (node.page === 'consent' ? 'plugin' : 'mod') : node.kind);
     const entries = $derived(node.scope === 'look' && node.page === 'flagged' ? sources.flagged : sources.installed[kind]);
     const entry = $derived(node.scope === 'installed' && node.page === 'item' ? entries.find((e) => e.key === node.key) : undefined);
-    const realPage = $derived(node.scope === 'installed' && node.kind !== 'loadout' && !entry?.catalogId);
+    const realPage = $derived(showsRealPage(node, sources));
 </script>
 
 {#if node.scope === 'installed' && realPage}

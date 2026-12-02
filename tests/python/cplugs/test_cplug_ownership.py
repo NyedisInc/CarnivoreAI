@@ -41,7 +41,7 @@ def test_a_well_formed_block_parses():
 
 
 @pytest.mark.parametrize("block", [
-    {"strings": ["cplug.huddle.x"]},
+    {"strings": ["cplug.taskmanager.x"]},
     {"routes": ["search"]},
     {"routes": ["/../huddle"]},
     {"styles": ["../huddle/a.css"]},

@@ -13,6 +13,7 @@ from src.core.agent_families import INTERACTIVE_SHELL
 from src.core.agent_wrappers import _DISABLE_ALTERNATE_SCREEN, render_script_invocation
 from src.core.launch_profiles.permissions import permission_flags
 from src.core.desktop_app.payload_bytecode import bytecode_flags
+from src.core.launch_profiles import launch_shell
 from src.core.shell_init import rc_prefixed
 
 STAGING_PREFIX = "CARNIVORE_LAUNCH_SECRET_"
@@ -97,11 +98,11 @@ def render_structured(profile: LaunchProfile, model: Optional[str], app_args: Se
         else:
             body = " ".join(['codex "$@"', words]) if words else 'codex "$@"'
         if codex_fallback is not None:
-            fallback = ("print -u2 -- 'Codex resolves to an alias or function; "
-                        "this requested model needs a native Codex profile'; exit 1") if refuse_fallback else (
-                            f"source {shlex.quote(str(codex_fallback))} \"$@\"")
-            body = ("if [[ \"$(whence -w codex 2>/dev/null)\" == 'codex: command' ]]; then "
-                    f"{body}; else {fallback}; fi")
+            fallback = ("echo 'Codex resolves to an alias or function; "
+                        "this requested model needs a native Codex profile' >&2; exit 1") if refuse_fallback else (
+                            launch_shell.source_file(str(codex_fallback)))
+            body = ("case \"$(command -v codex 2>/dev/null)\" in "
+                    f"/*) {body};; *) {fallback};; esac")
     steps: List[str] = []
     preamble = env_preamble(env_set, env_unset, secret_names)
     if preamble:
@@ -114,7 +115,7 @@ def render_structured(profile: LaunchProfile, model: Optional[str], app_args: Se
         steps.append(profile.before_launch.strip())
     steps.append(body)
     inner = "; ".join(steps)
-    outer = rc_prefixed(inner) if profile.shell_profile else f"zsh -c {shlex.quote(inner)}"
+    outer = rc_prefixed(inner) if profile.shell_profile else launch_shell.wrap(inner, source_rc=False)
     args = ([a for a in fallback_args if a] if codex_fallback is not None else
             [a for a in app_args if a and not (codex_server_args and a == "--dangerously-bypass-approvals-and-sandbox")])
     return outer + (" _ " + " ".join(shlex.quote(a) for a in args) if args else "")

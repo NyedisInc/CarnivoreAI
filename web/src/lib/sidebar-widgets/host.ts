@@ -1,5 +1,5 @@
 import { mountPanel } from '../mount';
-import { DRAWER_LIST_ID, DRAWER_SEARCH_ID, DRAWER_STATS_ID } from '../drawer-tabs/drawer-tabs';
+import { DRAWER_LIST_ID, DRAWER_SEARCH_ID, DRAWER_STATS_ID, DRAWER_WAITING_ID } from '../drawer-tabs/drawer-tabs';
 import { sidebarWidgets, type SidebarWidgetRegistry } from './registry';
 import { isMountedPart } from './types';
 import { SESSION_LIST_WIDGET, SIDEBAR_STATS_WIDGET } from './widget-ids';
@@ -13,6 +13,7 @@ export type SidebarLayout = Readonly<Record<SidebarSlot, string>>;
 export const RAIL_LAYOUT: SidebarLayout = Object.freeze({
   [`${SIDEBAR_STATS_WIDGET}.bar`]: DRAWER_STATS_ID,
   [`${SESSION_LIST_WIDGET}.search`]: DRAWER_SEARCH_ID,
+  [`${SESSION_LIST_WIDGET}.waiting`]: DRAWER_WAITING_ID,
   [`${SESSION_LIST_WIDGET}.controls`]: SIDEBAR_TOPBAR_CONTROLS_ID,
   [`${SESSION_LIST_WIDGET}.tree`]: DRAWER_LIST_ID,
 });

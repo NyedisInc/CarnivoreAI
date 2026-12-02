@@ -270,7 +270,7 @@ def _signed_own(page: Dict[str, Any], store: Any, open_app: Callable[[], sqlite3
         if include_v2:
             v2_payload = _own_v2(store, open_app)
             if v2_payload is not None:
-                stamp = max(int(page["until_revision"]), v2_export.stats_revision(store))
+                stamp = int(page["until_revision"]) + v2_export.stats_revision(store)
                 v2_signed = v2_export.sign_v2(v2_payload, stamp, signing, epoch)
                 if v2_signed is not None:
                     out.update(v2_signed)
@@ -286,7 +286,8 @@ def serve_stream(store: Any, open_app: Callable[[], sqlite3.Connection], *, call
         if include_v2 and cursor is None and page.get("available") is True:
             v2_payload = _own_v2(store, open_app)
             if v2_payload is not None:
-                page = {**page, "v2": v2_payload}
+                stamp = int(page["until_revision"]) + v2_export.stats_revision(store)
+                page = {**page, "v2": v2_payload, "v2_rev": stamp}
         return page
     if stream == "relay":
         return _relay_page(store, open_app, caller, since_revision, until_revision, cursor, max_bytes, signed_form, withheld, include_v2=include_v2)
@@ -308,4 +309,5 @@ def serve_stream(store: Any, open_app: Callable[[], sqlite3.Connection], *, call
             v2_payload = _own_v2(store, open_app)
             if v2_payload is not None:
                 page["v2"] = v2_payload
+                page["v2_rev"] = int(page["until_revision"]) + v2_export.stats_revision(store)
     return page

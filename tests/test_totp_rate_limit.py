@@ -219,3 +219,29 @@ def test_xff_ignored_when_trust_proxy_false(client):
         f"XFF should be ignored when trust_proxy_headers=False; "
         f"6th status: {responses[5].status_code}"
     )
+
+
+def test_low_rate_limit_key_walks_xff_right_to_left_skipping_trusted_proxies(monkeypatch):
+    from types import SimpleNamespace
+    from starlette.requests import Request
+    from src.api import auth as auth_mod
+
+    cfg = SimpleNamespace(
+        auth_rate_limits=SimpleNamespace(trust_proxy_headers=True),
+        mcp=SimpleNamespace(trusted_proxy_hosts=["10.0.0.9"]),
+    )
+    monkeypatch.setattr(type(auth_mod.settings), "load_auth_config", lambda self: cfg)
+
+    def req(xff: str) -> Request:
+        return Request({
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/auth/verify",
+            "query_string": b"",
+            "client": ("10.0.0.9", 50000),
+            "headers": [(b"x-forwarded-for", xff.encode())],
+        })
+
+    assert auth_mod._rate_limit_key(req("1.2.3.4, 198.51.100.7")) == "198.51.100.7"
+    assert auth_mod._rate_limit_key(req("1.2.3.4, 198.51.100.7, 10.0.0.9")) == "198.51.100.7"
+    assert auth_mod._rate_limit_key(req("10.0.0.9")) == "10.0.0.9"

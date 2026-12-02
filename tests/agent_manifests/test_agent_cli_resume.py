@@ -50,7 +50,9 @@ def test_resume_is_quoted_gated_flagged_and_swapped_in_on_restart(tmp_path):
     LaunchProfileStore(config).approve_resume_prefix("opencode")
     swapped = asyncio.run(restart_seam._with_agent_resume(settings, replayed, "carnivore_oc", "oc"))
     assert swapped.command == rc_prefixed("opencode --session sess-42")
-    assert "source ~/.zshrc" in swapped.command and ".local/bin" in swapped.command
+    from src.core.launch_profiles.launch_shell import launch_shell
+    rc_marker = ". ~/.zshrc" if "~/.zshrc" in launch_shell().rc else "-ic"
+    assert rc_marker in swapped.command and ".local/bin" in swapped.command
 
 
 def test_unapproved_prefix_raises_an_approvals_card_that_approves_it(tmp_path, monkeypatch):

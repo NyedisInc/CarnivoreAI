@@ -88,8 +88,8 @@ class CapabilityBaseline:
         if self.views is None:
             object.__setattr__(self, "views", {})
 
-    def canonical_sha(self) -> str:
-        doc = {
+    def as_wire(self) -> Dict[str, Any]:
+        return {
             "permissions": sorted(self.permissions),
             "network_hosts": {
                 k: [sorted(v[0]), list(v[1]), v[2]] for k, v in sorted(self.network_hosts.items())
@@ -129,7 +129,9 @@ class CapabilityBaseline:
             "owns_files": sorted(self.owns_files),
             "ui_contribute_slots": sorted(self.ui_contribute_slots),
         }
-        return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+    def canonical_sha(self) -> str:
+        return hashlib.sha256(json.dumps(self.as_wire(), sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
 def extract_baseline(manifest: Any) -> CapabilityBaseline:

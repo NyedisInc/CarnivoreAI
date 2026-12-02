@@ -15,6 +15,8 @@ export interface AutoSleepState {
   keep_awake: string[];
   keep_awake_session_uuids: string[];
   mac_awake: boolean;
+  mac_awake_state?: string;
+  mac_awake_reason?: string | null;
 }
 
 export const SLEEPABLE_FAMILIES: readonly string[] = ['claude', 'codex', 'custom'];

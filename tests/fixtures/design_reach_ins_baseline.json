@@ -356,7 +356,7 @@
    "global": 1
   },
   "web/src/lib/widgets-page/widgets-page.css": {
-   "hook": 10,
+   "hook": 8,
    "private-write": 22
   },
   "web/src/lib/zone-shell/TabKey.svelte": {
@@ -473,6 +473,27 @@
   "web/src/plugins/devwidgetlab/lab-menu.css": {
    "hook": 3
   },
+  "web/src/plugins/reviewboard/ClosedReviews.svelte": {
+   "private-write": 2
+  },
+  "web/src/plugins/reviewboard/board.css": {
+   "private-write": 9
+  },
+  "web/src/plugins/reviewboard/header.css": {
+   "hook": 1,
+   "private-write": 2
+  },
+  "web/src/plugins/reviewboard/tray.css": {
+   "hook": 3,
+   "private-write": 3
+  },
+  "web/src/plugins/save/RestorePoints.svelte": {
+   "global": 1,
+   "hook": 1
+  },
+  "web/src/plugins/share/ShareModal.svelte": {
+   "hook": 2
+  },
   "web/src/plugins/taskmanager/HuddleBody.svelte": {
    "global": 1,
    "hook": 2
@@ -510,32 +531,11 @@
   },
   "web/src/plugins/taskmanager/swarm/characters/characters.css": {
    "important": 6
-  },
-  "web/src/plugins/reviewboard/ClosedReviews.svelte": {
-   "private-write": 2
-  },
-  "web/src/plugins/reviewboard/board.css": {
-   "private-write": 9
-  },
-  "web/src/plugins/reviewboard/header.css": {
-   "hook": 1,
-   "private-write": 2
-  },
-  "web/src/plugins/reviewboard/tray.css": {
-   "hook": 3,
-   "private-write": 3
-  },
-  "web/src/plugins/save/RestorePoints.svelte": {
-   "global": 1,
-   "hook": 1
-  },
-  "web/src/plugins/share/ShareModal.svelte": {
-   "hook": 2
   }
  },
  "totals": {
   "global": 99,
-  "hook": 239,
+  "hook": 237,
   "important": 74,
   "private-write": 134
  }

@@ -151,7 +151,7 @@
 
   function partyName(party: BurstParty): string {
     const crumb = party.path[party.path.length - 1];
-    return party.owner ? t('cplug.huddle.chat.you') : (crumb?.name ?? '');
+    return party.owner ? t('cplug.taskmanager.chat.you') : (crumb?.name ?? '');
   }
 
   function foldKinds(entries: readonly { kind: string; event?: string }[]): string {
@@ -173,14 +173,14 @@
         if (!(await reply(quote.item, text, [], false))) throw new Error('');
       } else {
         const outcome = await postOrder(agentId, quote ? quotedOrder(quote, text) : text);
-        if (outcome.outcome === 'waking') notice = t('cplug.huddle.chat.sent_waking');
+        if (outcome.outcome === 'waking') notice = t('cplug.taskmanager.chat.sent_waking');
       }
       draft = '';
       pinned = true;
       attached.clear();
       quote = null;
     } catch (error) {
-      notice = failure(error, 'cplug.huddle.chat.send_failed');
+      notice = failure(error, 'cplug.taskmanager.chat.send_failed');
     } finally {
       sending = false;
       void chat?.refresh();
@@ -239,20 +239,20 @@
   {/if}
   {#if agent?.placement_reason}
     <p class="hdc-placed" data-chat-placed>
-      {t('cplug.huddle.chat.placed', { computer: agent.host_key && agent.host_key !== 'local' && agent.host_label ? agent.host_label : t('cplug.huddle.chat.placed_here'), reason: agent.placement_reason })}
+      {t('cplug.taskmanager.chat.placed', { computer: agent.host_key && agent.host_key !== 'local' && agent.host_label ? agent.host_label : t('cplug.taskmanager.chat.placed_here'), reason: agent.placement_reason })}
     </p>
   {/if}
 
   <div class="hdc-pane">
   <div class="hdc-scroll" bind:this={scroller} onscroll={onScroll} onwheel={() => (jumping = false)} ontouchstart={() => (jumping = false)}>
     {#if agentId === null}
-      <p class="hdc-note">{t('cplug.huddle.chat.no_agent')}</p>
+      <p class="hdc-note">{t('cplug.taskmanager.chat.no_agent')}</p>
     {:else if view.status === 'loading'}
-      <p class="hdc-note">{t('cplug.huddle.chat.loading')}</p>
+      <p class="hdc-note">{t('cplug.taskmanager.chat.loading')}</p>
     {:else if view.status === 'error' && !agent}
-      <p class="hdc-note">{t('cplug.huddle.chat.error')}</p>
+      <p class="hdc-note">{t('cplug.taskmanager.chat.error')}</p>
     {:else if shown.length === 0}
-      <p class="hdc-note">{waitingOnly ? t('cplug.huddle.chat.filter_empty') : t('cplug.huddle.chat.empty')}</p>
+      <p class="hdc-note">{waitingOnly ? t('cplug.taskmanager.chat.filter_empty') : t('cplug.taskmanager.chat.empty')}</p>
     {:else}
       <ol class="hdc-list">
         {#each rows as row (row.kind === 'fold' ? row.id : row.entry.id)}
@@ -261,7 +261,7 @@
               <details class="hdc-fold">
                 <summary class="hdc-fold-sum">
                   <span class="hdc-fold-caret" aria-hidden="true"><Icon name="chevron-down" size={10} /></span>
-                  <span class="hdc-fold-count">{t('cplug.huddle.chat.fold.events', { count: row.entries.length })}</span>
+                  <span class="hdc-fold-count">{t('cplug.taskmanager.chat.fold.events', { count: row.entries.length })}</span>
                   <span class="hdc-fold-kinds">{foldKinds(row.entries)}</span>
                 </summary>
                 <ol class="hdc-fold-list">
@@ -293,9 +293,9 @@
                   <ChatCard item={entry.item} card={entry.card} agentName={name} question={questionOf(entry)} head={headRow} {now} />
                 {:else if entry.kind === 'owner' || entry.kind === 'agent'}
                   <div class="hdc-msg hdc-msg--{entry.kind}">
-                    {#if party}{@render headRow()}{:else}<span class="hdc-who">{#if entry.kind === 'owner'}{t('cplug.huddle.chat.you')}{:else}<TaskMark rank={agent?.rank} />{name}{/if}</span>{/if}
+                    {#if party}{@render headRow()}{:else}<span class="hdc-who">{#if entry.kind === 'owner'}{t('cplug.taskmanager.chat.you')}{:else}<TaskMark rank={agent?.rank} />{name}{/if}</span>{/if}
                     {#if entry.kind === 'agent'}<div class="hdc-text"><ChatMarkdown source={entry.text} /></div>
-                      {#if entry.draft}<span class="hdc-draft" class:hdc-draft--stopped={entry.draft === 'stopped'} data-chat-draft={entry.draft}>{t(entry.draft === 'stopped' ? 'cplug.huddle.chat.draft.stopped' : 'cplug.huddle.chat.draft.writing')}</span>{/if}
+                      {#if entry.draft}<span class="hdc-draft" class:hdc-draft--stopped={entry.draft === 'stopped'} data-chat-draft={entry.draft}>{t(entry.draft === 'stopped' ? 'cplug.taskmanager.chat.draft.stopped' : 'cplug.taskmanager.chat.draft.writing')}</span>{/if}
                     {:else}
                       {@const sent = sessionId ? splitSentText(entry.text) : { text: entry.text, images: [] }}
                       {#if sent.text}<p class="hdc-text hdc-text--plain">{sent.text}</p>{/if}
@@ -314,7 +314,7 @@
               </div>
               {#if entry.kind !== 'event'}
                 <button type="button" class="oc-ibtn oc-ibtn--bare hdc-quote" data-chat-quote={entry.id}
-                        aria-label={t('cplug.huddle.chat.quote')} title={t('cplug.huddle.chat.quote')} onclick={() => quoteEntry(entry)}>
+                        aria-label={t('cplug.taskmanager.chat.quote')} title={t('cplug.taskmanager.chat.quote')} onclick={() => quoteEntry(entry)}>
                   <Icon name="quote" size={12} />
                 </button>
               {/if}
@@ -326,8 +326,8 @@
   </div>
   {#if !pinned}
     <div class="hdc-latest">
-      <IconButton label={unseen > 0 ? t('cplug.huddle.chat.latest_new', { count: unseen }) : t('cplug.huddle.chat.latest')}
-                  tooltip={t('cplug.huddle.chat.latest')} data-chat-latest data-chat-latest-count={unseen} onclick={jumpToLatest}>
+      <IconButton label={unseen > 0 ? t('cplug.taskmanager.chat.latest_new', { count: unseen }) : t('cplug.taskmanager.chat.latest')}
+                  tooltip={t('cplug.taskmanager.chat.latest')} data-chat-latest data-chat-latest-count={unseen} onclick={jumpToLatest}>
         <Icon name="chevron-down" size={12} />
         {#if unseen > 0}<span class="hdc-latest-count" aria-hidden="true">{unseen}</span>{/if}
       </IconButton>
@@ -336,7 +336,7 @@
   </div>
 
   {#if thinking}
-    <div class="hdc-thinking" role="status" aria-label={t('cplug.huddle.chat.thinking', { name })} data-chat-thinking>
+    <div class="hdc-thinking" role="status" aria-label={t('cplug.taskmanager.chat.thinking', { name })} data-chat-thinking>
       <ChatAvatar party={selfParty} {name} {looks} pose="working" />
       <span class="hdc-bubble" class:hdc-bubble--still={still} aria-hidden="true"><i></i><i></i><i></i></span>
     </div>
@@ -346,22 +346,22 @@
   {#if quote}
     <div class="hdc-quoted" data-chat-quoted={quote.entryId} data-quote-item={quote.item?.id ?? undefined}>
       <span class="hdc-quoted-text">{quote.text}</span>
-      <button type="button" class="oc-ibtn oc-ibtn--bare hdc-quoted-clear" aria-label={t('cplug.huddle.chat.quote_clear')} onclick={() => (quote = null)}><Icon name="close" size={10} /></button>
+      <button type="button" class="oc-ibtn oc-ibtn--bare hdc-quoted-clear" aria-label={t('cplug.taskmanager.chat.quote_clear')} onclick={() => (quote = null)}><Icon name="close" size={10} /></button>
     </div>
   {/if}
   <form class="hdc-compose" class:hdc-compose--drop={dropping} data-chat-compose ondragover={onDragOver} ondragleave={() => (dropping = false)} ondrop={onDrop}
         onsubmit={(event) => { event.preventDefault(); void send(); }}>
     {#if attached.chips.length}<TaskManagerChips chips={attached.chips} onRemove={attached.remove} />{/if}
     <textarea class="oc-field hdc-input" rows="2" bind:this={input} bind:value={draft} onkeydown={onKeydown} onpaste={onPaste} maxlength="4000"
-              disabled={agentId === null} aria-label={t('cplug.huddle.chat.compose_label', { name })}
-              placeholder={ghost || t('cplug.huddle.chat.compose_placeholder', { name })} data-chat-ghost={ghost ? '' : undefined}></textarea>
+              disabled={agentId === null} aria-label={t('cplug.taskmanager.chat.compose_label', { name })}
+              placeholder={ghost || t('cplug.taskmanager.chat.compose_placeholder', { name })} data-chat-ghost={ghost ? '' : undefined}></textarea>
     
     <div class="hdc-keys">
       {#if agentId !== null}
         <input type="file" multiple hidden bind:this={picker} onchange={onPick} data-chat-attach-input />
-        <IconButton label={t('cplug.huddle.chat.attach')} icon="paperclip" iconSize={14} variant="quiet" data-chat-attach onclick={() => picker?.click()} />
+        <IconButton label={t('cplug.taskmanager.chat.attach')} icon="paperclip" iconSize={14} variant="quiet" data-chat-attach onclick={() => picker?.click()} />
       {/if}
-      <button type="submit" class="oc-btn oc-btn--sm hdc-send" class:oc-btn--confirm={ready && !sending && !attached.busy && agentId !== null} disabled={sending || attached.busy || !ready || agentId === null}>{t('cplug.huddle.chat.send')}</button>
+      <button type="submit" class="oc-btn oc-btn--sm hdc-send" class:oc-btn--confirm={ready && !sending && !attached.busy && agentId !== null} disabled={sending || attached.busy || !ready || agentId === null}>{t('cplug.taskmanager.chat.send')}</button>
     </div>
   </form>
 </section>

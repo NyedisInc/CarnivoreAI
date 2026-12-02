@@ -3,16 +3,33 @@ import type { PickerRow } from './picker-model';
 
 export interface AccountAnswer { accountId: string; pinned: boolean }
 
+const ACCOUNT_PROVIDER: Record<string, string> = {
+    claude: 'claude',
+    codex: 'codex',
+    agy: 'antigravity',
+    antigravity: 'antigravity',
+};
+
+function providerForRow(row: PickerRow | undefined): string | null {
+    if (!row) return null;
+    const family = row.data?.family;
+    if (family !== undefined) {
+        if (family === '') return 'claude';
+        return ACCOUNT_PROVIDER[family] ?? null;
+    }
+    return ACCOUNT_PROVIDER[row.harness] ?? (row.icon === 'logo-antigravity' ? 'antigravity' : null);
+}
+
 export function appliesTo(row: PickerRow | undefined, answer: RestartAccounts | null): boolean {
     if (!row || !answer || answer.options.length === 0) return false;
     const family = row.data?.family;
-    if (family !== undefined) return (family === '' || family === 'claude' || family === 'codex') && row.followsActive !== false;
-    return (row.harness === 'claude' || row.harness === 'codex') && row.followsActive === true;
+    if (family !== undefined) return providerForRow(row) !== null && row.followsActive !== false;
+    return providerForRow(row) !== null && row.followsActive === true;
 }
 
 export function viewFor(row: PickerRow | undefined, answer: RestartAccounts | null): RestartAccounts | null {
     if (!answer) return null;
-    const provider = (row?.data?.family || row?.harness) === 'codex' ? 'codex' : 'claude';
+    const provider = providerForRow(row) ?? 'claude';
     const options = answer.options.filter((o) => (o.provider ?? 'claude') === provider);
     const byProvider = answer.selected_by_provider;
     return { ...answer, options, selected_id: byProvider ? (byProvider[provider] ?? null) : answer.selected_id };

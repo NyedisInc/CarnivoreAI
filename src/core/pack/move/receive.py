@@ -50,13 +50,19 @@ def _working_dir(root: str, rel: str) -> str:
 
 
 def check(target: MoveTarget, sender: str, body: Mapping[str, Any]) -> Dict[str, Any]:
-    check_allowed(target.env, body["project_uid"], None)
-    if body.get("mode") in ("copy", "fresh"):
-        rule = restrict.check(target.env.restrictions(), restrict.ACTION_HOST_AGENTS, project_uid=body["project_uid"], live_agents=restrict.live_agents())
-        if rule is not None:
-            raise MigrateRefused("pack_restricted", f"this computer's own restriction {rule} refuses that", 403, rule)
     with closing(target.env.open_db()) as conn:
-        project = conn.execute("SELECT * FROM projects WHERE uid = ?", (body["project_uid"],)).fetchone()
+        project = conn.execute(
+            "SELECT p.*, c.uid AS company_uid FROM projects p "
+            "LEFT JOIN companies c ON c.id = p.company_id WHERE p.uid = ?",
+            (body["project_uid"],),
+        ).fetchone()
+        company_uid = project["company_uid"] if project is not None else None
+        check_allowed(target.env, body["project_uid"], company_uid)
+        if body.get("mode") in ("copy", "fresh"):
+            rule = restrict.check(target.env.restrictions(), restrict.ACTION_HOST_AGENTS, project_uid=body["project_uid"],
+                                  company_uid=company_uid, live_agents=restrict.live_agents())
+            if rule is not None:
+                raise MigrateRefused("pack_restricted", f"this computer's own restriction {rule} refuses that", 403, rule)
         if project is None or project["archived_at"] is not None:
             raise MigrateRefused("project_not_on_target", "this computer does not hold that project yet; make a replica of it here first")
         if project["pack_state"] == home.MOVED_AWAY:

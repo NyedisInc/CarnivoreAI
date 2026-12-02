@@ -9,6 +9,8 @@ from .catalog import METRICS
 
 USAGE_METRICS: frozenset[str] = frozenset(k for k, (_, table) in METRICS.items()
                                           if table in ("minute_usage", "minute_counters"))
+PACK_METRICS: frozenset[str] = frozenset(k for k, (_, table) in METRICS.items()
+                                         if table in ("minute_usage", "minute_counters", "activity_minutes", "quota_minutes"))
 
 
 CLOCK_METRICS: frozenset[str] = frozenset(("observed_seconds", "running_seconds",
@@ -68,8 +70,10 @@ def summarise(*, published_sources: int, activity_metrics: Iterable[str], live_b
               sides_before: dict | None = None, sides_after: dict | None = None,
               pack_imported: bool = False) -> PassChanges:
     changes = PassChanges(metrics=set(activity_metrics))
-    if published_sources > 0 or pack_imported:
+    if published_sources > 0:
         changes.metrics |= USAGE_METRICS
+    if pack_imported:
+        changes.metrics |= PACK_METRICS
     if sides_after is None:
         moved = published_sources > 0 or "starts" in changes.metrics
         changes.dimensions = changes.coverage = changes.tripwires = moved

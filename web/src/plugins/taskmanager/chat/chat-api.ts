@@ -170,6 +170,7 @@ export async function resumeConversation(id: number, conversationUuid: string): 
   await authFetch(`/swarm/agents/${id}/wake`, { method: 'POST', body: JSON.stringify({ conversation_uuid: conversationUuid }) });
 }
 
+/* waiting on the owner */
 export interface SwarmWaitingItem {
   kind: 'card' | 'review' | 'approval';
   id: string;

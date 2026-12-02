@@ -48,7 +48,7 @@ BREW_TMUX = _skew_tmux()
 SESSION = "carnivore_skewtest"
 
 
-pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="the payload tmux binaries are macOS builds")
+pytestmark = [pytest.mark.skipif(sys.platform != "darwin", reason="the payload tmux binaries are macOS builds"), pytest.mark.mac_gui_session]
 
 
 @pytest.fixture(autouse=True)

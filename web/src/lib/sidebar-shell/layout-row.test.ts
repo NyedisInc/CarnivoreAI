@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLegacyDrawer, paintDrawer, type LegacyWindow } from './legacy-fixture';
 import { setSleepingFolded } from '../drawer/sleep-fold.svelte';
 import { unmountPanel } from '../mount';
@@ -106,7 +106,8 @@ describe('a saved Layout row', () => {
         expect(members.querySelector('[data-name="cloude_nap"]')).toBeNull();
         const fold = members.querySelector('.sb-sleep-fold')!;
         expect(fold).not.toBeNull();
-        expect(fold.textContent!.trim()).toBe('1 asleep');
+        expect(fold.querySelector('[data-sleep-fold-toggle]')!.textContent!.trim()).toBe('1 asleep');
+        expect(fold.querySelector<HTMLElement>('[data-sleep-fold-tip]')!.hidden).toBe(true);
         expect(fold.querySelector('.sb-sleep-fold__names')).toBeNull();
         w.SessionSidebarArrangement.toggleCollapsed('layout:l1');
         paintWith();
@@ -128,5 +129,24 @@ describe('a saved Layout row', () => {
         expect(listEl.querySelector('.session-sidebar-layout__members [data-name="cloude_a"]')).toBeNull();
         (layoutRow().querySelector('.session-sidebar-row-subtitle') as HTMLElement).click();
         expect(listEl.querySelector('.session-sidebar-layout__members [data-name="cloude_a"]')).not.toBeNull();
+    });
+
+    it('expands a collapsed Layout when clicking its name and collapses when clicking an already-open expanded Layout (#3411)', () => {
+        const openLayout = vi.fn();
+        w.CloudeWeb.layoutPage = { openLayout, current: () => null };
+        w.CloudeWeb.layouts.list = () => [{ layout_uuid: 'l1', name: 'focus', members: [{ session_uuid: 'su-a' }], colour: 'teal', gradient: null, animation: 'none' }];
+        paint();
+        w.SessionSidebarArrangement.toggleCollapsed('layout:l1');
+        paint();
+        expect(listEl.querySelector('.session-sidebar-layout__members [data-name="cloude_a"]')).toBeNull();
+        (layoutRow().querySelector('.session-sidebar-row-name') as HTMLElement).click();
+        expect(listEl.querySelector('.session-sidebar-layout__members [data-name="cloude_a"]')).not.toBeNull();
+        expect(openLayout).toHaveBeenCalledWith('l1');
+        w.CloudeWeb.layoutPage = { openLayout, current: () => ({ uuid: 'l1' }) };
+        paint();
+        openLayout.mockClear();
+        (layoutRow().querySelector('.session-sidebar-row-name') as HTMLElement).click();
+        expect(listEl.querySelector('.session-sidebar-layout__members [data-name="cloude_a"]')).toBeNull();
+        expect(openLayout).not.toHaveBeenCalled();
     });
 });

@@ -1,5 +1,6 @@
 
 import asyncio
+import re
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
 from pathlib import Path
@@ -14,24 +15,57 @@ from src.api.error_response import api_error
 logger = structlog.get_logger()
 router = APIRouter()
 
+_HOST_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?$")
+_OWNER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+_REPO_RE = re.compile(r"^[A-Za-z0-9._][A-Za-z0-9._-]{0,99}$")
+_SSH_SCP_RE = re.compile(r"^[A-Za-z0-9._-]+@([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?):([^:]+)$")
+
 
 def _extract_repo_name(url: str) -> Optional[str]:
     if not url:
         return None
-    url = url.strip().rstrip("/")
-    if url.endswith(".git"):
-        url = url[:-4]
-    if "@" in url and ":" in url and "://" not in url:
-        url = url.split(":", 1)[1]
-    if "://" in url:
-        url = url.split("://", 1)[1]
-    if url.lower().startswith("github.com/"):
-        url = url[len("github.com/"):]
-    parts = [p for p in url.split("/") if p]
-    if len(parts) < 2:
+    raw = url.strip()
+    if not raw or raw.startswith("-") or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw):
         return None
-    name = parts[-1]
-    if not name or any(ch in name for ch in ("..", "/", "\\", "\x00")) or name.strip() != name:
+    raw = raw.rstrip("/")
+    if raw.endswith(".git"):
+        raw = raw[:-4]
+
+    path_part: Optional[str] = None
+    if "://" in raw:
+        scheme, rest = raw.split("://", 1)
+        scheme_l = scheme.lower()
+        if scheme_l not in ("https", "ssh"):
+            return None
+        if "/" not in rest:
+            return None
+        authority, path_part = rest.split("/", 1)
+        if scheme_l == "ssh" and "@" in authority:
+            user, authority = authority.split("@", 1)
+            if not user or not _OWNER_RE.match(user):
+                return None
+        if not _HOST_RE.match(authority):
+            return None
+    elif (m := _SSH_SCP_RE.match(raw)) is not None:
+        path_part = m.group(2)
+    else:
+        if ":" in raw:
+            return None
+        segs = raw.split("/")
+        if len(segs) == 3 and "." in segs[0] and _HOST_RE.match(segs[0]):
+            path_part = f"{segs[1]}/{segs[2]}"
+        elif len(segs) == 2:
+            path_part = raw
+        else:
+            return None
+
+    parts = path_part.split("/")
+    if len(parts) != 2:
+        return None
+    owner, name = parts
+    if not _OWNER_RE.match(owner) or not _REPO_RE.match(name):
+        return None
+    if owner in (".", "..") or name in (".", "..") or ".." in owner or ".." in name:
         return None
     return name
 
@@ -80,7 +114,8 @@ async def clone_project_from_github(body: CloneProjectRequest):
             ),
         )
 
-    repo_name = _extract_repo_name(body.repo_url)
+    repo_url = body.repo_url.strip()
+    repo_name = _extract_repo_name(repo_url)
     if not repo_name:
         raise HTTPException(
             status_code=400,
@@ -115,7 +150,7 @@ async def clone_project_from_github(body: CloneProjectRequest):
 
     try:
         proc = await asyncio.create_subprocess_exec(
-            "gh", "repo", "clone", body.repo_url, str(target),
+            "gh", "repo", "clone", repo_url, str(target), "--", "-c", "core.hooksPath=/dev/null",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )

@@ -70,6 +70,7 @@ export const icons: Readonly<Record<string, string | SizedIcon>> = {
   "plus": "<path d=\"M12 4v16M4 12h16\"/>",
   "minus": "<path d=\"M4 12h16\"/>",
   "arrow": "<path d=\"M4 12h16m-6-6 6 6-6 6\"/>",
+  "alert-triangle": "<path d=\"M12 3.5 21.5 20h-19Z\"/><path d=\"M12 10v4.5m0 2.9h.01\"/>",
   "chevron-left": { path: "<path d=\"M8.5 2 3.5 7l5 5\"/>", viewBox: "0 0 14 14" },
   "shelf-grid": { path: "<path d=\"M1.5 1.5h4.5v4.5H1.5zM8 1.5h4.5v4.5H8zM1.5 8H6v4.5H1.5zM8 8h4.5v4.5H8z\"/>", viewBox: "0 0 14 14" },
   "shelf-list": { path: "<path d=\"M1.5 3h11M1.5 7h11M1.5 11h11\"/>", viewBox: "0 0 14 14" },

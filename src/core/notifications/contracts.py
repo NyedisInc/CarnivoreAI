@@ -96,6 +96,7 @@ class Sender(Protocol):
 Sink = Callable[[NotifyEvent], None]
 
 _sink: Optional[Sink] = None
+_listeners: list[Sink] = []
 
 
 def install_sink(fn: Sink) -> None:
@@ -108,15 +109,31 @@ def uninstall_sink() -> None:
     _sink = None
 
 
+def add_listener(fn: Sink) -> None:
+    if fn not in _listeners:
+        _listeners.append(fn)
+
+
+def remove_listener(fn: Sink) -> None:
+    try:
+        _listeners.remove(fn)
+    except ValueError:
+        pass
+
+
 def sink_installed() -> bool:
     return _sink is not None
 
 
 def emit(event: NotifyEvent) -> None:
     sink = _sink
-    if sink is None:
-        return
-    try:
-        sink(event)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("notify_emit_sink_failed", type_id=event.type_id, error_type=type(exc).__name__)
+    if sink is not None:
+        try:
+            sink(event)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("notify_emit_sink_failed", type_id=event.type_id, error_type=type(exc).__name__)
+    for listener in list(_listeners):
+        try:
+            listener(event)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("notify_emit_listener_failed", type_id=event.type_id, error_type=type(exc).__name__)

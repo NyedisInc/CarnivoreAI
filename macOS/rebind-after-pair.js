@@ -116,7 +116,7 @@ function startRestart(deps) {
   restartPromise = (async () => {
     const { serverManager } = deps;
     try {
-      const result = await serverManager.restart();
+      const result = deps.restartEngine ? await deps.restartEngine() : await serverManager.restart();
       restartInFlight = false;
       if (result && result.refused) {
         finished = true;
@@ -144,7 +144,7 @@ async function settleBeforeFirstWindow(deps) {
   }
   if (autoRestartsThisLaunch >= 1 || finished) return false;
   const manager = deps.serverManager;
-  if ((manager.serviceOwnsEngine && manager.serviceOwnsEngine()) || manager.ownedProcess === false) return false;
+  if ((!deps.restartEngine && manager.serviceOwnsEngine && manager.serviceOwnsEngine()) || (!deps.restartEngine && manager.ownedProcess === false)) return false;
   const until = Date.now() + SETTLE_WAIT_MS;
   for (;;) {
     if (deps.appWindow && deps.appWindow.isOpen && deps.appWindow.isOpen()) return false;

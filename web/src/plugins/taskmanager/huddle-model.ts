@@ -1,7 +1,8 @@
 
 import type { AskAnswer, AskQuestion } from './ask/ask-model';
 
-export type TaskManagerActor = 'joe' | 'claude';
+export const OWNER_ROLE = 'joe' as const;
+export type TaskManagerActor = typeof OWNER_ROLE | 'claude';
 
 export const STORED_STATES = ['open', 'todo', 'waiting', 'review', 'done'] as const;
 
@@ -248,9 +249,9 @@ export function isAgentList(key: string): boolean {
 }
 
 export function listFallback(key: string): { key: string; id: string } {
-  if (key === ALL_LIST) return { key: 'cplug.huddle.list.shared', id: key };
-  if (isAgentList(key)) return { key: 'cplug.huddle.list.agent', id: key.slice('agent:'.length) };
-  return { key: 'cplug.huddle.list.project', id: key };
+  if (key === ALL_LIST) return { key: 'cplug.taskmanager.list.shared', id: key };
+  if (isAgentList(key)) return { key: 'cplug.taskmanager.list.agent', id: key.slice('agent:'.length) };
+  return { key: 'cplug.taskmanager.list.project', id: key };
 }
 
 export function listProjectId(list: string): number | null {
@@ -266,7 +267,7 @@ export function isApproved(state: TaskManagerState): boolean {
 }
 
 export function stateKey(state: TaskManagerState): string {
-  return `cplug.huddle.state.${state}`;
+  return `cplug.taskmanager.state.${state}`;
 }
 
 export function visibleItems(items: readonly HuddleItem[], hideCompleted: boolean): HuddleItem[] {

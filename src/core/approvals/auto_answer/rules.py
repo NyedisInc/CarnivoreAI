@@ -9,10 +9,10 @@ from typing import Any, Awaitable, Callable, Optional, Sequence, Tuple
 
 import structlog
 
-from src.core.approvals import carried_trust, cli_trust, dev_channels, effort_nudge, mcp_multi
+from src.core.approvals import carried_trust, cli_trust, codex_update_prompt, dev_channels, effort_nudge, mcp_multi
 from src.core.approvals.auto_answer import catalog, desk, mcp_installed, pane_cwd
 from src.core.approvals.extract import CHROME_ACCEPT_LABEL, CHROME_DECLINE_LABEL, DEV_CHANNELS_ACCEPT, is_chrome_prompt
-from src.core.session_startup_gate import SCREEN_BYPASS_PERMISSIONS, SCREEN_EFFORT_NUDGE, SCREEN_MCP_SERVER, SCREEN_TRUST
+from src.core.session_startup_gate import SCREEN_BYPASS_PERMISSIONS, SCREEN_CODEX_UPDATE, SCREEN_EFFORT_NUDGE, SCREEN_MCP_SERVER, SCREEN_TRUST
 from src.core.swarm.auto_trust import (GATE_AWAITING, is_claude_trust_dialog, is_home_variant, is_plain_imports_dialog, plain_dialog_folder,
                                        shows_folder)
 
@@ -52,6 +52,7 @@ class Ctx:
     info: Callable[[str], Awaitable[Any]]
     seams: Seams
     socket: Optional[str] = None
+    grid_on: bool = True
 
 
 Guard = Callable[[Ctx], Awaitable[Verdict]]
@@ -68,6 +69,7 @@ class ScreenRule:
     needs_pid: bool = False
     pick: Optional[Callable[[Any], str]] = None
     slot: str = ""
+    slot_always: bool = False
 
     def label_for(self, dialog: Any) -> str:
         return self.pick(dialog) if self.pick is not None else self.label
@@ -217,8 +219,13 @@ async def _trust_permissions_guard(ctx: Ctx) -> Verdict:
     work, folder = await _measured_folder(ctx)
     if work is None or folder is None:
         return Verdict(WAIT, "not_measured")
-    carried = await asyncio.to_thread(ctx.seams.lookup, folder)
-    evidence = "carried" if carried is not None else await asyncio.to_thread(_scope_evidence, ctx, folder)
+    if await asyncio.to_thread(ctx.seams.in_agent_slot, folder):
+        evidence = "agent_slot"
+    elif not ctx.grid_on:
+        return Verdict(DECLINE, "grid_off")
+    else:
+        carried = await asyncio.to_thread(ctx.seams.lookup, folder)
+        evidence = "carried" if carried is not None else await asyncio.to_thread(_scope_evidence, ctx, folder)
     if evidence is None:
         return Verdict(DECLINE, "not_a_project")
     if not _variant_shows_folder(ctx.dialog, work):
@@ -227,7 +234,14 @@ async def _trust_permissions_guard(ctx: Ctx) -> Verdict:
 
 
 async def _bypass_accept_guard(ctx: Ctx) -> Verdict:
-    return Verdict(ALLOW, evidence="beast_on")
+    if ctx.grid_on:
+        return Verdict(ALLOW, evidence="beast_on")
+    _work, folder = await _measured_folder(ctx)
+    if folder is None:
+        return Verdict(WAIT, "not_measured")
+    if await asyncio.to_thread(ctx.seams.in_agent_slot, folder):
+        return Verdict(ALLOW, evidence="agent_slot")
+    return Verdict(DECLINE, "grid_off")
 
 
 async def _mcp_server_guard(ctx: Ctx) -> Verdict:
@@ -251,6 +265,21 @@ def _effort_keep_label(dialog: Any) -> str:
 
 async def _effort_keep_guard(ctx: Ctx) -> Verdict:
     return Verdict(ALLOW, evidence="keep_current")
+
+
+def is_codex_update_dialog(dialog: Any) -> bool:
+    return (dialog is not None and getattr(dialog, "family", None) == "codex" and getattr(dialog, "startup_kind", None) == SCREEN_CODEX_UPDATE
+            and bool(dialog.rows) and codex_update_prompt.is_known_shape([str(r.label).strip() for r in dialog.rows])
+            and dialog.index_of(codex_update_prompt.SKIP_LABEL) is not None)
+
+
+async def _codex_update_skip_guard(ctx: Ctx) -> Verdict:
+    info = await ctx.info(ctx.session_id)
+    if info is None:
+        return Verdict(WAIT, "not_measured")
+    if getattr(info, "agent_family", None) != "codex":
+        return Verdict(DECLINE, "not_codex")
+    return Verdict(ALLOW, evidence="skip_only")
 
 
 async def _mcp_servers_guard(ctx: Ctx) -> Verdict:
@@ -282,8 +311,8 @@ RULES: Tuple[ScreenRule, ...] = (
     ScreenRule(catalog.info_for(catalog.RULE_CHROME_ACCEPT), is_chrome_prompt, CHROME_ACCEPT_LABEL, _chrome_accept_guard),
     ScreenRule(catalog.info_for(catalog.RULE_CHROME_DECLINE), is_chrome_prompt, CHROME_DECLINE_LABEL, _chrome_decline_guard),
     ScreenRule(catalog.info_for(catalog.RULE_TRUST_PERMISSIONS), is_trust_permissions_dialog, carried_trust.YES_LABEL,
-               _trust_permissions_guard, needs_gate=True),
-    ScreenRule(catalog.info_for(catalog.RULE_BYPASS_ACCEPT), is_bypass_dialog, BYPASS_ACCEPT_LABEL, _bypass_accept_guard),
+               _trust_permissions_guard, needs_gate=True, slot_always=True),
+    ScreenRule(catalog.info_for(catalog.RULE_BYPASS_ACCEPT), is_bypass_dialog, BYPASS_ACCEPT_LABEL, _bypass_accept_guard, slot_always=True),
     ScreenRule(catalog.info_for(catalog.RULE_MCP_SERVER), is_mcp_server_dialog, MCP_APPROVE_LABEL, _mcp_server_guard, needs_gate=True),
     ScreenRule(catalog.info_for(catalog.RULE_MCP_SERVER), is_mcp_servers_dialog, mcp_multi.SUBMIT_LABEL, _mcp_servers_guard, needs_gate=True),
     ScreenRule(catalog.info_for(catalog.RULE_EFFORT_KEEP), is_effort_dialog, "Keep", _effort_keep_guard, pick=_effort_keep_label),
@@ -291,6 +320,7 @@ RULES: Tuple[ScreenRule, ...] = (
                _desk_trust_guard, needs_gate=False, slot="desk"),
     ScreenRule(catalog.info_for(catalog.RULE_CLI_TRUST), lambda d: cli_trust.safe_label(d) is not None, "Trust this folder",
                _cli_trust_guard, pick=cli_trust.safe_label),
+    ScreenRule(catalog.info_for(catalog.RULE_CODEX_UPDATE_SKIP), is_codex_update_dialog, codex_update_prompt.SKIP_LABEL, _codex_update_skip_guard),
 )
 
 

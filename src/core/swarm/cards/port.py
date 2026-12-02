@@ -53,5 +53,5 @@ async def _mirror(card_id: int, before: str, after: str, reason: str = "") -> No
 
 def get() -> CardPort:
     if _port is None:
-        raise CardsOff("the huddle plugin is off, so there are no cards")
+        raise CardsOff("the Task Manager plugin is off, so there are no cards")
     return _port

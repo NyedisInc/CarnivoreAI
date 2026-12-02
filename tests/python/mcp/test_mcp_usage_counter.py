@@ -189,3 +189,32 @@ def test_the_mcp_tool_is_a_read_tool_that_leaves_out_all_zero_rows(world):
     assert len(tools._TOOLS["mcp_usage"][0]) < 400
     for bad in ({"days": 0}, {"days": 91}, {"days": "7"}, {"days": True}, {"surplus": 1}):
         assert asyncio.run(tools.call_tool(VIEW, AgentCaller("a", "a", "a"), "mcp_usage", bad))["isError"] is True
+
+
+def test_mcp_usage_and_session_usage_pass_plain_pack_scope(world, monkeypatch):
+    import inspect
+    from fastapi.params import Query as FastAPIQuery
+    from src.api import session_usage_routes
+
+    for fn in (mcp_usage_routes.get_mcp_usage, session_usage_routes.sessions_usage):
+        default = inspect.signature(fn).parameters["scope"].default
+        assert default == "pack" and not isinstance(default, FastAPIQuery), fn.__name__
+
+    seen_mcp: list = []
+    seen_ses: list = []
+
+    async def rec_mcp(*args, **kwargs):
+        seen_mcp.append(kwargs)
+        return {"tools": [], "zero_call_tools": []}
+
+    async def rec_ses(*args, **kwargs):
+        seen_ses.append(kwargs)
+        return {"state": "no_stats", "days": kwargs.get("days", 30), "measured_since": None, "by_session": {}}
+
+    monkeypatch.setattr(mcp_usage_routes, "get_mcp_usage", rec_mcp)
+    monkeypatch.setattr(session_usage_routes, "sessions_usage", rec_ses)
+    caller = AgentCaller("ses_a", "cloude_a", "ses_a")
+    assert not asyncio.run(tools.call_tool(VIEW, caller, "mcp_usage", {"days": 7})).get("isError")
+    assert not asyncio.run(tools.call_tool(VIEW, caller, "session_usage_get", {"days": 7})).get("isError")
+    assert seen_mcp == [{"days": 7, "scope": "pack"}]
+    assert seen_ses == [{"days": 7, "scope": "pack"}]

@@ -14,6 +14,10 @@ vitest web/src/lib/i18n/coverage.test.ts
 vitest web/src/plugins/boundaries.test.ts
 pytest tests/python/cplugs/test_cplug_sections.py
 pytest tests/python/cplugs/test_huddle_public_ratchet.py
+# The Task Manager's old name stays out of user-facing text; its ceilings and allow-lists only go down (#3260).
+pytest tests/python/naming/test_no_user_facing_huddle.py
+# Its code names are capped file by file and renamed as files are touched (Joe (ccsliinc), 2026-12-01); the baseline only goes down.
+pytest tests/python/naming/test_huddle_code_name_cap.py
 vitest web/src/lib/legacy-globals.test.ts
 vitest web/src/lib/base/theme-contract.test.ts
 vitest web/src/lib/base/modal-btn-default.test.ts
@@ -34,9 +38,14 @@ pytest tests/python/design_legacy/test_legacy_listing.py
 vitest web/src/lib/item-menu/menu-conformance.test.ts
 vitest web/src/lib/sidebar-shell/band-conformance.test.ts
 vitest web/src/lib/drawer-tabs/drawer-strips.test.ts
-pytest tests/python/design_system/test_frame_regions_owned.py
-pytest tests/python/design_system/test_frame_header_controls.py
 pytest tests/python/design_system/test_frame_geometry.py
 vitest web/src/lib/menu-page/menu-frames.test.ts
+# One body everywhere (one-body plan, 2026-11-30): a page inside a page is hosted, one body and the rows in the host regions.
+vitest web/src/opscenter/ui/Page.hosted.render.test.ts
+# Every real hosted spot in warez and the pack page is one body, and a warez installed tab shows one search box (one-body slice 2).
+vitest web/src/lib/catalog/menu/InstalledSkillsOneBody.render.test.ts
+vitest web/src/lib/catalog/WarezInstalledSearch.render.test.ts
+# Warez installed widgets is one body: its lens groups a toolbar facet, its pane the host's detail region, one search box (one-body slice 3).
+vitest web/src/lib/widgets-page/WidgetsScreen.hosted.render.test.ts
 # The server keymap snapshot (src/core/keymap/registry.json) must match client/js/keymap/: any client/ commit runs this, so it cannot go stale (#2786).
 pytest tests/python/keymap/test_clash_mirror.py

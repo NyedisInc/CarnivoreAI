@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from datetime import datetime
-from typing import Any, Awaitable, Callable, Literal, NoReturn, ParamSpec, TypeVar
+from typing import Annotated, Any, Awaitable, Callable, Literal, NoReturn, ParamSpec, TypeVar
 from uuid import UUID
 
 import structlog
@@ -132,7 +132,7 @@ async def get_coverage(request: Request) -> dict[str, Any]:
 
 
 @router.get("/live", response_model=None)
-async def get_live(request: Request, scope: Literal["local", "pack"] = Query("pack")) -> dict[str, Any]:
+async def get_live(request: Request, scope: Annotated[Literal["local", "pack"], Query()] = "pack") -> dict[str, Any]:
     """The live snapshot: scheduler metrics, plus the cached v2 view (with Pack mesh telemetry when ``scope='pack'``) when stats are on."""
     scheduler = getattr(request.app.state, "stats_scheduler", None)
     if scheduler is None:
@@ -217,7 +217,7 @@ async def get_contributions(
     model: str | None = None,
     agent_kind: str | None = None,
     conversation_id: str | None = None,
-    scope: Literal["local", "pack"] = Query("pack"),
+    scope: Annotated[Literal["local", "pack"], Query()] = "pack",
     limit: int = Query(50, ge=1, le=200),
     cursor: int = Query(0, ge=0, le=100000),
 ) -> dict[str, Any]:
@@ -244,7 +244,7 @@ async def get_dimensions(
     project: str | None = None, model: str | None = None,
     agent_kind: str | None = None, conversation_id: str | None = None,
     account_id: str | None = None, window: str | None = None,
-    scope: Literal["local", "pack"] = Query("pack"),
+    scope: Annotated[Literal["local", "pack"], Query()] = "pack",
     limit: int = Query(50, ge=1, le=200), cursor: int = Query(0, ge=0, le=100000),
 ) -> dict[str, Any]:
     """Distinct values of one dimension (or the Pack's computers for `host`) under optional filters and a range, paged. 422 on a bad range or filter."""

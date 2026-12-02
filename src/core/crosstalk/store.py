@@ -34,27 +34,30 @@ def _notify() -> None:
     global _change_event, _change_seq
     with _change_lock:
         _change_seq += 1
+        event, loop = _change_event, _change_loop
     resource_push.notify(CROSSTALK)
-    if _change_event is not None and _change_loop is not None:
+    if event is not None and loop is not None:
         try:
-            _change_loop.call_soon_threadsafe(_change_event.set)
+            loop.call_soon_threadsafe(event.set)
         except RuntimeError:
             pass
 
 
 def version() -> int:
-    return _change_seq
+    with _change_lock:
+        return _change_seq
 
 
 async def changed(timeout: float, since: int) -> bool:
     global _change_event, _change_loop
     loop = asyncio.get_running_loop()
-    if _change_seq != since:
-        return True
-    if _change_event is None or _change_event.is_set() or _change_loop is not loop:
-        _change_event = asyncio.Event()
-    _change_loop = loop
-    event = _change_event
+    with _change_lock:
+        if _change_seq != since:
+            return True
+        if _change_event is None or _change_event.is_set() or _change_loop is not loop:
+            _change_event = asyncio.Event()
+        _change_loop = loop
+        event = _change_event
     try:
         await asyncio.wait_for(event.wait(), timeout)
         return True

@@ -9,6 +9,16 @@ const OPEN_BIN = '/usr/bin/open';
 
 const TERMINAL_BUNDLE_ID = 'com.apple.Terminal';
 
+const TERMINAL_BUNDLE_IDS = Object.freeze([
+  'com.apple.Terminal',
+  'com.googlecode.iterm2',
+  'com.mitchellh.ghostty',
+  'com.github.wez.wezterm',
+  'net.kovidgoyal.kitty',
+  'dev.warp.Warp-Stable',
+  'org.alacritty',
+]);
+
 function shellSingleQuote(value) {
   return "'" + String(value).replace(/'/g, "'\\''") + "'";
 }
@@ -32,7 +42,8 @@ function detectDefaultCommandHandler(probePath, callback, deps) {
     'ObjC.import("AppKit");',
     'var u = $.NSURL.fileURLWithPath($(' + JSON.stringify(probePath) + '));',
     'var a = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL(u);',
-    'a.isNil() ? "" : ObjC.unwrap(a.path);',
+    'var b = a.isNil() ? $() : $.NSBundle.bundleWithURL(a).bundleIdentifier;',
+    'b.isNil() ? "" : ObjC.unwrap(b);',
   ].join('\n');
 
   deps.execFile('osascript', ['-l', 'JavaScript', '-e', jxa], (error, stdout) => {
@@ -76,20 +87,21 @@ function openServerLogInDefaultTerminal(logPath, scriptPath, callback, deps) {
 
   detectDefaultCommandHandler(
     scriptPath,
-    (handlerPath) => {
-      if (!handlerPath) return runFallback('no .command handler registered');
+    (handlerBundleId) => {
+      if (!handlerBundleId) return runFallback('no .command handler registered');
+      if (!TERMINAL_BUNDLE_IDS.includes(handlerBundleId)) {
+        return runFallback('default .command handler is not an allowlisted terminal: ' + handlerBundleId);
+      }
 
-      Promise.resolve(deps.shell.openPath(scriptPath))
-        .then((openError) => {
-          if (openError) return runFallback(openError);
-          callback({
-            opened: true,
-            handlerPath,
-            usedFallback: false,
-            error: null,
-          });
-        })
-        .catch((thrown) => runFallback(thrown));
+      deps.execFile(OPEN_BIN, ['-b', handlerBundleId, scriptPath], (openError) => {
+        if (openError) return runFallback(openError);
+        callback({
+          opened: true,
+          handlerPath: handlerBundleId,
+          usedFallback: false,
+          error: null,
+        });
+      });
     },
     deps
   );
@@ -97,6 +109,7 @@ function openServerLogInDefaultTerminal(logPath, scriptPath, callback, deps) {
 
 module.exports = {
   DEFAULT_SCRIPT_BASENAME,
+  TERMINAL_BUNDLE_IDS,
   shellSingleQuote,
   buildTailCommandScript,
   detectDefaultCommandHandler,

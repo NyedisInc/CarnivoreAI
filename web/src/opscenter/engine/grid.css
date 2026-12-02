@@ -77,8 +77,9 @@
 }
 
 .oc-gutter:hover::before,
-.oc-gutter[data-lit]::before {
-  background: var(--oc-line-panel);
+.oc-gutter[data-lit]::before,
+.oc-gutter[data-line-lit]::before {
+  background: var(--oc-orange);
 }
 
 .oc-gutter:focus-visible {

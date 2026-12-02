@@ -10,7 +10,12 @@ export interface FootAccountRow {
   short_name?: string | null;
 }
 
-const FAMILY_PROVIDER: Record<string, string> = { claude: 'claude', codex: 'codex' };
+const FAMILY_PROVIDER: Record<string, string> = {
+  claude: 'claude',
+  codex: 'codex',
+  agy: 'antigravity',
+  antigravity: 'antigravity',
+};
 
 export function footAccount(
   family: string | null | undefined,

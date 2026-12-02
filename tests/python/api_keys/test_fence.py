@@ -66,6 +66,8 @@ def test_every_fence_prefix_still_matches_a_real_route():
         if owner and not (root / "src" / "plugins" / owner.group(1)).is_dir():
             continue
         assert any(fence._matches(p, prefix) for p in paths), (prefix, family)
+    for pattern, family in fence.FENCED_PATTERNS:
+        assert any(pattern.match(p) for p in paths), (pattern.pattern, family)
 
 
 def test_a_key_with_no_request_context_is_refused(key_store, live_key):
@@ -110,3 +112,92 @@ def test_the_save_freeze_clear_route_is_the_owners_alone(client, owner_jwt, key_
     cleared = client.post(path, headers=bearer(owner_jwt))
     assert cleared.status_code == 200 and cleared.json() == {"cleared": True}
     assert not (tmp_path / VK.FREEZE_FILE).exists()
+
+
+@pytest.mark.parametrize(
+    "method,path,body",
+    [
+        ("GET", "/api/v1/config-files/tree?root=user", None),
+        ("GET", "/api/v1/config-files/read?root=user&path=settings.json", None),
+        ("POST", "/api/v1/config-files/write", {"root": "user", "path": "settings.json", "content": "{}"}),
+        ("POST", "/api/v1/config-files/create", {"root": "user", "path": "x.md", "content": ""}),
+        ("GET", "/api/v1/files/open", None),
+        ("POST", "/api/v1/files/open/path", {"path": "/tmp/x"}),
+        ("GET", "/api/v1/phone-link", None),
+        ("POST", "/api/v1/computers/invites", {}),
+        ("GET", "/api/v1/computers/knocks", None),
+        ("POST", "/api/v1/computers/add/preview", {"host": "127.0.0.1"}),
+        ("PUT", "/api/v1/computers/peers/inst_1/direction", {"direction": "one_way"}),
+        ("GET", "/api/v1/federation/pending-pairs", None),
+        ("GET", "/api/v1/federation/grants", None),
+        ("POST", "/api/v1/federation/key/rotate", {}),
+        ("GET", "/api/v1/pack/relay-approval", None),
+        ("GET", "/api/v1/beast-mode", None),
+        ("PUT", "/api/v1/mcp-admin/trusted-proxies", {"hosts": []}),
+        ("PUT", "/api/v1/mcp-admin/agent-tools", {"enabled": True}),
+        ("PUT", "/api/v1/mcp-admin/settings", {"enabled": True}),
+        ("PUT", "/api/v1/mcp-admin/channels", {"enabled": True}),
+        ("POST", "/api/v1/config/import", {"bundle": {}}),
+        ("GET", "/api/v1/sessions/ses_1/spectator-links", None),
+        ("POST", "/api/v1/sessions/ses_1/spectator-links", {"ttl_seconds": 3600}),
+        ("DELETE", "/api/v1/sessions/ses_1/spectator-links/lnk_1", None),
+    ],
+)
+def test_h1_m1_sensitive_routes_refuse_api_key(client, key_store, live_key, method, path, body):
+    """H1/M1 (#3415): credential/trust-minting and filesystem routes refuse ``cak_`` API keys with 403."""
+    _, secret = live_key
+    r = client.request(method, path, json=body, headers=bearer(secret))
+    assert r.status_code == 403 and r.json()["detail"] == FORBIDDEN, (method, path, r.status_code, r.text)
+
+
+def test_h2_cplug_put_activate_runtime_refuses_api_key(client, key_store, live_key, monkeypatch):
+    from src.plugins.host import owner_switch
+
+    called = []
+    monkeypatch.setattr(owner_switch, "write", lambda *a, **kw: called.append((a, kw)))
+    _, secret = live_key
+    for flag in (True, False):
+        r = client.put(
+            "/api/v1/cplugs/taskmanager",
+            json={"revision": 0, "activate_runtime": flag},
+            headers=bearer(secret),
+        )
+        assert r.status_code == 403 and r.json()["detail"] == FORBIDDEN, (flag, r.status_code, r.text)
+    assert called == []
+
+
+def test_cplug_put_consent_echo_refuses_api_key(client, key_store, live_key, monkeypatch):
+    from src.plugins.host import state as owner_state
+
+    called = []
+    monkeypatch.setattr(owner_state, "update", lambda *a, **kw: called.append((a, kw)))
+    _, secret = live_key
+    consent = {"digest": "d", "body_sha": "b", "grants_sha": "g", "ticks": []}
+    for body in ({"revision": 0, "enabled": True, "consent": consent}, {"revision": 0, "consent": consent}):
+        r = client.put("/api/v1/cplugs/taskmanager", json=body, headers=bearer(secret))
+        assert r.status_code == 403 and r.json()["detail"] == FORBIDDEN, (body, r.status_code, r.text)
+    assert called == []
+
+
+def test_m4_require_peer_forwards_request_so_api_key_works_when_unfenced_and_fails_when_fenced(key_store, live_key, owner_jwt):
+    from fastapi import Depends, FastAPI
+    from fastapi.testclient import TestClient
+
+    from src.api.peer_auth import require_peer
+
+    mini = FastAPI()
+
+    @mini.get("/api/v1/unfenced-peer", dependencies=[Depends(require_peer("sessions"))])
+    async def unfenced():
+        return {"ok": True}
+
+    @mini.get("/api/v1/federation/grants", dependencies=[Depends(require_peer("sessions"))])
+    async def fenced():
+        return {"ok": True}
+
+    tc = TestClient(mini)
+    _, secret = live_key
+    assert tc.get("/api/v1/unfenced-peer", headers=bearer(secret)).status_code == 200
+    fenced_resp = tc.get("/api/v1/federation/grants", headers=bearer(secret))
+    assert fenced_resp.status_code == 403 and fenced_resp.json()["detail"] == FORBIDDEN
+    assert tc.get("/api/v1/federation/grants", headers=bearer(owner_jwt)).status_code == 200

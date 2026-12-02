@@ -61,7 +61,7 @@ def server_codes() -> Set[str]:
 
 
 def catalog_keys() -> Set[str]:
-    return set(re.findall(r"'cplug\.huddle\.refused\.([a-z0-9_]+)'\s*:", CATALOG.read_text(encoding="utf-8")))
+    return set(re.findall(r"'cplug\.taskmanager\.refused\.([a-z0-9_]+)'\s*:", CATALOG.read_text(encoding="utf-8")))
 
 
 def test_the_scan_sees_the_codes_it_must_cover():
@@ -72,7 +72,7 @@ def test_the_scan_sees_the_codes_it_must_cover():
 
 def test_every_server_refusal_code_has_catalog_words():
     missing = sorted(server_codes() - catalog_keys())
-    assert not missing, f"add cplug.huddle.refused.<code> to {CATALOG.relative_to(ROOT)} for: {', '.join(missing)}"
+    assert not missing, f"add cplug.taskmanager.refused.<code> to {CATALOG.relative_to(ROOT)} for: {', '.join(missing)}"
 
 
 def test_the_client_fallback_has_words():

@@ -168,6 +168,12 @@ def test_resolve_refuses_before_running_tmux(stub: Stub, monkeypatch: pytest.Mon
     assert stub.calls() == []
 
 
+def test_a_server_that_exits_as_we_connect_is_not_running(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
+    stub.answer({"list-sessions": ["", "server exited unexpectedly\n", 1]})
+    with pytest.raises(TmuxNotRunning):
+        _resolve(stub, monkeypatch)
+
+
 def test_no_server_running_says_sessions_are_gone(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
     stub.answer({"list-sessions": ["", f"no server running on {stub.socket_path}\n", 1]})
     with pytest.raises(TmuxNotRunning) as err:

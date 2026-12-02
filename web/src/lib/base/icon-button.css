@@ -61,6 +61,13 @@
     --_btn-fill-hover: transparent;
   }
 
+  :where([data-btn][data-size='icon'][data-tone='danger'][aria-expanded='true']) {
+    --_btn-edge: var(--oc-coral);
+    --_btn-edge-hover: var(--oc-coral);
+    --_btn-fill: color-mix(in oklab, var(--oc-coral) 14%, transparent);
+    --_btn-fill-hover: color-mix(in oklab, var(--oc-coral) 14%, transparent);
+  }
+
   :where([data-btn][data-size='icon'][data-tone='strong']) {
     --_btn-ink: var(--oc-text-primary);
     --_btn-ink-hover: var(--oc-text-primary);
@@ -68,6 +75,20 @@
 
   :where([data-btn][data-size='icon'][data-tone='close'], .oc-ibtn--close) {
     --_btn-ink-hover: var(--oc-coral);
+  }
+
+  :where([data-btn][data-size='icon'][data-tone='pin']) {
+    --_btn-ink: var(--oc-text-muted);
+    --_btn-ink-hover: var(--oc-orange);
+    --_btn-fill-hover: var(--oc-ground-hover);
+  }
+
+  :where([data-btn][data-size='icon'][data-tone='pin']:is(:focus-visible, [aria-pressed='true'], [aria-expanded='true'])) {
+    --_btn-ink: var(--oc-orange);
+  }
+
+  :where([data-btn][data-size='icon'][data-tone='pin']:focus-visible) {
+    --_btn-fill: var(--oc-ground-hover);
   }
 
   :where([data-btn][data-size='icon'][data-tone='float'], .oc-ibtn--float) {

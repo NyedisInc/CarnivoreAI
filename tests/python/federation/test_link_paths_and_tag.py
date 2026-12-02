@@ -175,7 +175,10 @@ def test_the_pair_socket_serves_our_uid_only(tmp_path):
         reader, writer = await asyncio.open_unix_connection(path)
         writer.write(b"BEGIN\n")
         await writer.drain()
-        line = await asyncio.wait_for(reader.readline(), timeout=3)
+        try:
+            line = await asyncio.wait_for(reader.readline(), timeout=3)
+        except ConnectionResetError:
+            line = b""
         writer.close()
         return line
 

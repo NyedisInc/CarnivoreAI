@@ -358,3 +358,46 @@ def test_a_crlf_credential_never_kills_the_stream_request_or_heartbeat_threads(f
     assert alive == [True, True]
     reply = json.loads(out.get_nowait())
     assert reply["id"] == 5 and "refused" in reply["error"]["message"]
+
+
+@pytest.mark.parametrize("status,body", [
+    (401, b'{"detail":"Unauthorized"}'),
+    (403, b'{"detail":"Forbidden"}'),
+    (404, b'{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"stale"}}'),
+    (413, b'{"detail":"Request Entity Too Large"}'),
+    (429, b'{"detail":"Too Many Requests"}'),
+    (500, b'{"detail":"Internal Server Error"}'),
+    (200, b'{"detail":"not a jsonrpc envelope"}'),
+    (200, b'[]'),
+])
+def test_relay_routes_non_200_and_non_jsonrpc_bodies_through_fail_with_request_id(status: int, body: bytes) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("stdio_bridge_relay", BRIDGE)
+    sb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sb)
+    emitted: list = []
+    up = sb.Upstream.__new__(sb.Upstream)
+    up.emitter = type("E", (), {"emit": lambda self, msg: emitted.append(msg)})()
+    batch = [{"jsonrpc": "2.0", "id": 42, "method": "tools/list"}, {"jsonrpc": "2.0", "method": "notifications/ping"}]
+
+    up._relay(status, {"content-type": "application/json"}, body, batch)
+    assert len(emitted) == 1
+    assert emitted[0]["jsonrpc"] == "2.0" and emitted[0]["id"] == 42
+    assert f"HTTP {status}" in emitted[0]["error"]["message"]
+
+
+def test_relay_passes_through_valid_jsonrpc_200_batch() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("stdio_bridge_relay_ok", BRIDGE)
+    sb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sb)
+    emitted: list = []
+    up = sb.Upstream.__new__(sb.Upstream)
+    up.emitter = type("E", (), {"emit": lambda self, msg: emitted.append(msg)})()
+    payload = [{"jsonrpc": "2.0", "id": 1, "result": {"ok": True}}, {"jsonrpc": "2.0", "id": 2, "result": {"ok": True}}]
+    batch = [{"jsonrpc": "2.0", "id": 1, "method": "ping"}, {"jsonrpc": "2.0", "id": 2, "method": "ping"}]
+
+    up._relay(200, {"content-type": "application/json"}, json.dumps(payload).encode(), batch)
+    assert emitted == [payload]

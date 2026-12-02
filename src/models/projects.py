@@ -1,6 +1,6 @@
 
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from src.core.descriptions.limits import LONG_DESCRIPTION_MAX, SHORT_DESCRIPTION_MAX
 
@@ -213,6 +213,19 @@ class CloneProjectRequest(BaseModel):
         None,
         description="Override auto-detected repo name as the project display name.",
     )
+
+    @field_validator("repo_url")
+    @classmethod
+    def _reject_unsafe_repo_url(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if not cleaned or cleaned.startswith("-"):
+            raise ValueError("repo_url must not be empty or start with '-'")
+        if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in cleaned):
+            raise ValueError("repo_url must not contain whitespace or control characters")
+        lower = cleaned.lower()
+        if lower.startswith(("file:", "ext::", "fd::", "http://", "git://")):
+            raise ValueError("repo_url scheme is not allowed; use https://, ssh://, git@, or owner/repo")
+        return cleaned
 
 
 class ProjectMoveRequest(BaseModel):

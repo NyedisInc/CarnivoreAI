@@ -7,7 +7,7 @@ import {
 import { dialogCode, CLAUDE_HEADER } from '../code-review/dialog-code';
 import { itemCode, lineRisks, type RiskId } from '../code-review/risk';
 
-export type CardKind = 'startup' | 'bash' | 'edit' | 'permission' | 'question' | 'plan' | 'agent' | 'codex' | 'unreadable' | 'dialog';
+export type CardKind = 'startup' | 'bash' | 'edit' | 'permission' | 'question' | 'plan' | 'agent' | 'codex' | 'unreadable' | 'dialog' | 'waiting';
 
 export type CardTone = 'startup' | 'perm' | 'ask' | 'plan' | 'agent' | 'codex' | 'raw';
 
@@ -42,6 +42,7 @@ export interface CardContract {
   facts: CardFact[];
   raw: CardRaw | null;
   chip: CardChip;
+  badge?: Words;
 }
 
 export interface CardContext {
@@ -268,6 +269,21 @@ function agentCard(item: ApprovalItem, rows: readonly ListingRowLike[]): Pick<Ca
   };
 }
 
+function slugWords(prefix: string, slug: string): Words {
+  const key = `${prefix}${slug}`;
+  return t(key) === key ? { text: slug } : { key };
+}
+
+function waitingCard(item: ApprovalItem): Pick<CardContract, 'who' | 'kind' | 'tone' | 'headline' | 'facts' | 'raw' | 'chip' | 'badge'> {
+  const title = item.title?.trim() || item.id;
+  return {
+    who: title, kind: 'waiting', tone: 'startup', chip: 'none', raw: null,
+    badge: slugWords('approvals.waiting.kind.', item.kind ?? ''),
+    headline: { key: 'approvals.card.hl.waiting', params: { title } },
+    facts: item.reason ? [{ id: 'why', value: [slugWords('approvals.waiting.reason.', item.reason)], wrap: true }] : [],
+  };
+}
+
 export function cardContract(item: ApprovalItem, ctx: CardContext = {}): CardContract {
   const rows = Array.isArray(ctx.rows) ? ctx.rows : [];
   const base = { who: itemSessionName(item), where: item.project ?? '', host: isRemote(item) ? hostName(item) : null };
@@ -275,7 +291,9 @@ export function cardContract(item: ApprovalItem, ctx: CardContext = {}): CardCon
   const who = base.who;
   const chip: CardChip = item.beast_would_answer === true ? 'beast' : item.kind === 'permission' && item.plain_yes ? 'none' : 'waits';
   let card: Pick<CardContract, 'kind' | 'tone' | 'headline' | 'facts' | 'raw'> & Partial<Pick<CardContract, 'who' | 'chip'>>;
-  if (item.source === 'agent_action') {
+  if (item.source === 'waiting') {
+    card = waitingCard(item);
+  } else if (item.source === 'agent_action') {
     card = agentCard(item, rows);
   } else if (isStartupPrompt(item)) {
     const reason = startupReadOnlyReason(item.kind);

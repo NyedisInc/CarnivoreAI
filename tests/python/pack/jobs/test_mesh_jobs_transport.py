@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 import pytest
+import structlog
 from fastapi import HTTPException
 
 from src.api import peer_auth, project_replica_routes as routes
@@ -265,7 +266,17 @@ def test_gh_login_style_lookups_stay_star_only(world, monkeypatch):
     assert routes.find_peer("c-label", members=True) is member
 
 
-def test_nothing_secret_reaches_a_log(world, capsys):
+@pytest.fixture()
+def plain_structlog():
+    saved = structlog.get_config()
+    structlog.reset_defaults()
+    try:
+        yield
+    finally:
+        structlog.configure(**saved)
+
+
+def test_nothing_secret_reaches_a_log(world, capsys, plain_structlog):
     member_link.log.info("probe", marker=SECRET)
     seen = capsys.readouterr()
     assert SECRET in seen.out + seen.err, "the capture must be able to see a log line"

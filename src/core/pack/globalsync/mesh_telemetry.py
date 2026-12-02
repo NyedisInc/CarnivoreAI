@@ -172,12 +172,32 @@ def _format_reset_stamp(value: Any) -> Optional[Any]:
     return _finite_float(value, lo=0.0, hi=telemetry_kind.MAX_EPOCH, digits=1)
 
 
+def _pick_ledger_window(windows: List[UsageWindow], *, short: bool) -> Optional[UsageWindow]:
+    legacy = ("five_hour", "primary") if short else ("seven_day", "secondary")
+    exact = next((w for w in windows if w.kind in legacy), None)
+    if exact is not None:
+        return exact
+    matches: List[UsageWindow] = []
+    for w in windows:
+        ws = w.window_seconds
+        if isinstance(ws, (int, float)) and ws > 0:
+            is_short = ws <= 18000
+        else:
+            lbl = (w.label or "").lower()
+            is_short = lbl.endswith("5h") or w.kind.endswith("5h")
+        if is_short == short:
+            matches.append(w)
+    if not matches:
+        return None
+    return max(matches, key=lambda w: (float(w.used_pct or 0.0), 1 if w.resets_at is not None else 0))
+
+
 def _sanitize_ledger_entry(raw: Any) -> Optional[Dict[str, Any]]:
     if isinstance(raw, AccountUsage):
         if raw.relayed:
             return None
-        five_h = next((w for w in raw.windows if w.kind in ("five_hour", "primary")), None)
-        seven_d = next((w for w in raw.windows if w.kind in ("seven_day", "secondary")), None)
+        five_h = _pick_ledger_window(list(raw.windows), short=True)
+        seven_d = _pick_ledger_window(list(raw.windows), short=False)
         acct_key = peer_ledger.identity_key(raw.provider, raw.identity)
         item: Dict[str, Any] = {
             "provider": raw.provider,
@@ -587,9 +607,10 @@ def ledger_rows_from_telemetry(
 
             windows: List[UsageWindow] = []
             if acct.get("five_hour_pct") is not None:
+                short_kind = "five_hour" if provider == "claude" else ("gemini-5h" if provider == "antigravity" else "primary")
                 windows.append(
                     UsageWindow(
-                        kind="five_hour" if provider == "claude" else "primary",
+                        kind=short_kind,
                         label="5h",
                         used_pct=float(acct["five_hour_pct"]),
                         window_seconds=18000,
@@ -597,9 +618,10 @@ def ledger_rows_from_telemetry(
                     )
                 )
             if acct.get("seven_day_pct") is not None:
+                long_kind = "seven_day" if provider == "claude" else ("gemini-weekly" if provider == "antigravity" else "secondary")
                 windows.append(
                     UsageWindow(
-                        kind="seven_day" if provider == "claude" else "secondary",
+                        kind=long_kind,
                         label="7d",
                         used_pct=float(acct["seven_day_pct"]),
                         window_seconds=604800,

@@ -162,7 +162,7 @@ def apply(plan: Plan, db: Path, root: Path, projects: Dict[str, str], out: TextI
 
 
 def main(argv: Optional[Sequence[str]] = None, out: TextIO = sys.stdout) -> int:
-    parser = argparse.ArgumentParser(description="move the huddle's older files into the Task Manager folder (dry run by default)")
+    parser = argparse.ArgumentParser(description="move files from the old cplugs/huddle folder into the Task Manager folder (dry run by default)")
     parser.add_argument("--work-db", type=Path, required=True, help="carnivore.db, which holds the Task Manager's work_ tables")
     parser.add_argument("--root", required=True)
     parser.add_argument("--projects-db", type=Path, default=None)

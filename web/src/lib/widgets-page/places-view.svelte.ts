@@ -9,6 +9,8 @@ export interface PlacesView {
     st: 'all' | 'placed' | 'off' | 'options';
 }
 
+export const STATE_LENS: readonly PlacesView['st'][] = ['all', 'placed', 'off', 'options'];
+
 export const view: PlacesView = $state({ place: 'any', board: '', sort: 'group', show: 'all', group: 'all', st: 'all' });
 
 export function setPlace(place: 'any' | PlaceId): void {

@@ -17,9 +17,9 @@ describe('agent lists', () => {
   test('a null project id falls back to the agent id, never a project label', () => {
     expect(isAgentList('agent:5')).toBe(true);
     expect(isAgentList('5')).toBe(false);
-    expect(listFallback('agent:5')).toEqual({ key: 'cplug.huddle.list.agent', id: '5' });
-    expect(listFallback('7')).toEqual({ key: 'cplug.huddle.list.project', id: '7' });
-    expect((enCatalog as Record<string, string>)['cplug.huddle.list.agent']).toBe('agent {id}');
+    expect(listFallback('agent:5')).toEqual({ key: 'cplug.taskmanager.list.agent', id: '5' });
+    expect(listFallback('7')).toEqual({ key: 'cplug.taskmanager.list.project', id: '7' });
+    expect((enCatalog as Record<string, string>)['cplug.taskmanager.list.agent']).toBe('agent {id}');
   });
 
   test('moving never offers an agent list as a target (#2567 u124-04)', () => {

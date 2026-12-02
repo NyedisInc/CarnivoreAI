@@ -30,6 +30,7 @@
   import { listenExpandedMenuHotkeys } from '../drawer-tabs/menu-hotkeys';
   import { phoneFlag } from '../drawer/phone-flag.svelte';
   import { hideMainView, showMainView } from './main-view';
+  import { registerMainAreaLayer } from './main-area-layers';
   import { MENU_FLYOUT } from './widget-ids';
   import { isMountedPart, isTabBodyPart, type SidebarWidget } from './types';
 
@@ -99,7 +100,12 @@
     const view = def?.mainView;
     if (!view || (def?.mainViewOnPhone === false && phoneFlag.value)) return;
     showMainView(view, def?.id);
-    return () => hideMainView();
+    const opened = active;
+    const offLayer = registerMainAreaLayer({ origin: 'sidebar', open: () => activeFlyout() === opened, close });
+    return () => {
+      offLayer();
+      hideMainView();
+    };
   });
   const titleRow = $derived(widget?.id !== MENU_FLYOUT);
 

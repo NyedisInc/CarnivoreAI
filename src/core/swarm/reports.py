@@ -65,7 +65,7 @@ async def file(app_state: Any, agent: Dict[str, Any], text: str) -> int:
         raise ReportRefused("you have no parent to report to")
     port = thread_port.get()
     if port is None:
-        raise ReportRefused("the huddle plugin is off, so there is nowhere to post the report")
+        raise ReportRefused("the Task Manager plugin is off, so there is nowhere to post the report")
     parent = await body.run_db(lambda c: store.get_agent(c, agent["parent_id"]))
     waiting = await body.run_db(lambda c: store.list_reports(c, agent_id=agent["id"]))
     if parent is None or parent["torn_down_at"] is not None:

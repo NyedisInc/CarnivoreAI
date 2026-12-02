@@ -8,9 +8,9 @@ export type Mk2ChipId = (typeof MK2_CHIP_ORDER)[number];
 
 export const MK2_CHIP_LABEL: Readonly<Record<Mk2ChipId, string>> = Object.freeze({
   all: 'opscenter.cell.task_manager_mk2.chip.all',
-  needs_you: 'cplug.huddle.section.needs_you',
+  needs_you: 'cplug.taskmanager.section.needs_you',
   unread: 'opscenter.cell.task_manager_mk2.chip.unread',
-  scheduled: 'cplug.huddle.section.scheduled',
+  scheduled: 'cplug.taskmanager.section.scheduled',
 });
 
 export const MK2_CHIP_ICON: Readonly<Record<Mk2ChipId, string>> = Object.freeze({

@@ -65,6 +65,9 @@ class FakeManager:
         self._sidecars = FakeSidecars()
         self.infos: list = []
 
+    def _writable_datastore_connection(self):
+        return None
+
     async def list_session_infos(self) -> list:
         return list(self.infos)
 

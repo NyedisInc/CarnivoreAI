@@ -12,19 +12,21 @@
     below?: Snippet;
     band?: boolean;
     wrap?: boolean;
+    merged?: boolean;
     label?: string;
     role?: string;
     class?: string;
   }
 
   let {
-    search, filters, extras, end, below, band = false, wrap = false, label, role = 'toolbar', class: extra = '', ...rest
+    search, filters, extras, end, below, band = false, wrap = false, merged = false, label, role = 'toolbar', class: extra = '',
+    ...rest
   }: Props = $props();
 </script>
 
 <div
   {...rest}
-  class={['oc-toolbar', band && 'oc-toolbar--band', wrap && 'oc-toolbar--wrap', extra]}
+  class={['oc-toolbar', band && 'oc-toolbar--band', (wrap || merged) && 'oc-toolbar--wrap', merged && 'oc-toolbar--merged', extra]}
   {role}
   aria-label={label}
   use:scrollFade

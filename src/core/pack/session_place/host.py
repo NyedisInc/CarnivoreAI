@@ -215,7 +215,7 @@ async def _launch(app: Any, host: Any, deps: Any, seams: Seams, caller: str, bod
     if body.family != "shell":
         if not deps.harness_present(body.family):
             raise JobError("no_harness", f"{body.family} is not installed on this computer", 409)
-        pick = await asyncio.to_thread(deps.resolve_account, body.family, body.account_key, caller)
+        pick = await asyncio.to_thread(deps.resolve_account, body.family, body.account_key, caller, None)
     root = os.path.realpath(str(project["root"]))
     async with _COPY_LOCKS.hold(root):
         live = [f for f in await seams.live_folders(app) if _inside(f, root)]

@@ -80,7 +80,7 @@ def test_impact_chart_and_tripwire_take_uuids_and_impact_defaults(monkeypatch, w
     _call("stats_impact_get", {"annotation_id": UID})
     _call("stats_chart_get", {"chart_id": UID})
     _call("stats_tripwire_get", {"tripwire_id": UID})
-    assert impact[0][1] == {"annotation_id": UUID(UID), "metric": "estimated_cost_nano_usd", "days": 7}
+    assert impact[0][1] == {"annotation_id": UUID(UID), "metric": "estimated_cost_nano_usd", "days": 7, "scope": "pack"}
     assert chart[0][0][1] == UUID(UID) and wire[0][0][1] == UUID(UID)
 
 
@@ -151,3 +151,61 @@ def test_the_drill_downs_ship_switched_off_and_the_core_five_stay_on() -> None:
     on = set(NAMES) - off
     assert on == {"stats_catalog_get", "stats_settings_get", "stats_live_get", "stats_query_run", "stats_query_batch_run"}
     assert tool_switches.RARELY_USED <= set(tools.tool_names())
+
+
+def test_scoped_stats_route_defaults_are_plain_pack_strings():
+    import inspect
+    from fastapi.params import Query as FastAPIQuery
+    from src.api import stats_event_routes, stats_insight_routes, stats_routes
+
+    for fn in (stats_routes.get_live, stats_routes.get_contributions, stats_routes.get_dimensions,
+               stats_insight_routes.get_conversations, stats_insight_routes.get_impact, stats_event_routes.get_event_log):
+        default = inspect.signature(fn).parameters["scope"].default
+        assert default == "pack" and not isinstance(default, FastAPIQuery), fn.__name__
+
+
+def test_all_scoped_stats_adapters_pass_plain_pack_scope(monkeypatch, world):
+    recorders = {
+        "stats_live_get": _record(monkeypatch, "src.api.stats_routes:get_live"),
+        "stats_contributions_list": _record(monkeypatch, "src.api.stats_routes:get_contributions"),
+        "stats_dimensions_list": _record(monkeypatch, "src.api.stats_routes:get_dimensions"),
+        "stats_conversations_list": _record(monkeypatch, "src.api.stats_insight_routes:get_conversations"),
+        "stats_impact_get": _record(monkeypatch, "src.api.stats_insight_routes:get_impact"),
+        "stats_events_list": _record(monkeypatch, "src.api.stats_event_routes:get_event_log"),
+    }
+    calls = {
+        "stats_live_get": {},
+        "stats_contributions_list": {"metric": "total_tokens", "from": FROM, "to": TO},
+        "stats_dimensions_list": {"dimension": "model"},
+        "stats_conversations_list": {"from": FROM, "to": TO},
+        "stats_impact_get": {"annotation_id": UID},
+        "stats_events_list": {"from": FROM, "to": TO},
+    }
+    for name, args in calls.items():
+        res = _call(name, args)
+        assert not res.get("isError"), (name, res)
+        assert recorders[name][0][1]["scope"] == "pack", name
+
+
+def test_stats_contributions_list_runs_against_real_route_without_422(tmp_path):
+    from types import SimpleNamespace
+    from src.core.stats import config as stats_config
+    from src.core.stats.store import StatsStore
+
+    store = StatsStore(tmp_path)
+    store.initialize()
+    stats_config.ensure_schema(store)
+    rev = stats_config.get_settings(store)["revision"]
+    stats_config.update_settings(store, enabled=True, revision=rev)
+
+    class RealView(View):
+        def __init__(self):
+            self.app = SimpleNamespace(state=SimpleNamespace(stats_store=store))
+
+    answer = asyncio.run(tools.call_tool(
+        RealView(), PANE, "stats_contributions_list",
+        {"metric": "total_tokens", "from": FROM, "to": TO},
+    ))
+    assert not answer.get("isError"), answer
+    body = json.loads(answer["content"][0]["text"])
+    assert "items" in body and body["items"] == []

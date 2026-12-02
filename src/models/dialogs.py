@@ -72,8 +72,8 @@ class DialogResponse(BaseModel):
 class ApprovalItem(BaseModel):
     """One thing waiting on the owner, from any provider (``GET /api/v1/approvals``).
 
-    ``source`` is ``dialog`` (an agent's open dialog), ``agent_action`` (an MCP gate) or
-    ``startup_prompt`` (a session parked on a startup screen whose options could not be read:
+    ``source`` is ``dialog`` (an agent's open dialog), ``agent_action`` (an MCP gate), ``waiting`` (anything a registered source puts in front of
+    the owner, #3401) or ``startup_prompt`` (a session parked on a startup screen whose options could not be read:
     read-only, ``kind`` names the screen, ``body`` is the redacted screen text, no rows; Task Manager
     item 63). A startup screen whose options WERE read is a ``dialog`` item with ``startup_kind``.
     ``host`` is ``local`` or a peer host key; for a peer's item ``session_id`` is the
@@ -109,6 +109,9 @@ class ApprovalItem(BaseModel):
     questions: List[Dict[str, Any]] = Field(default_factory=list, max_length=8)
     questions_fingerprint: Optional[str] = Field(default=None, max_length=128)
     questions_state: Optional[str] = Field(default=None, max_length=32)
+    title: Optional[str] = Field(default=None, max_length=400)
+    reason: Optional[str] = Field(default=None, max_length=64)
+    target: Optional[str] = Field(default=None, max_length=400)
     caller: Optional[str] = Field(default=None, max_length=400)
     action: Optional[str] = Field(default=None, max_length=64)
     external_client: Optional[str] = Field(default=None, max_length=200)

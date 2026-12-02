@@ -61,8 +61,12 @@ def test_fixture_allowlist_is_scoped_by_value_not_by_path() -> None:
 
 
 def test_no_dead_allowlist_entries() -> None:
-    files = [p for pattern in ("*.py", "*.node.mjs")
-             for p in (REPO_ROOT / "tests").rglob(pattern)]
+    self_path = Path(__file__).resolve()
+    files = [
+        p for pattern in ("*.py", "*.node.mjs")
+        for p in (REPO_ROOT / "tests").rglob(pattern)
+        if p.resolve() != self_path
+    ]
     files += sorted((REPO_ROOT / "tests" / "fixtures").glob("*.json"))
     hay = "\n".join(p.read_text(errors="replace") for p in files)
     for literal in _allowlist_regexes():

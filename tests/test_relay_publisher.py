@@ -225,6 +225,9 @@ def test_the_production_keychain_item_is_refused_under_test(monkeypatch):
 
 
 def test_a_keychain_write_puts_the_secret_on_stdin_never_in_argv(monkeypatch):
+    from src.core import secret_store
+    from src.core.secret_store import macos
+    monkeypatch.setattr(secret_store, "backend_for", lambda platform=None: macos)
     seen: list[dict] = []
 
     def run(argv, **kwargs):

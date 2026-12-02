@@ -110,9 +110,9 @@ afterEach(() => {
 
 describe('the repeat rule on the client', () => {
   const tr = (key: string, params: Record<string, string | number> = {}): string => ({
-    'cplug.huddle.schedule.repeat_daily': `daily ${params.time}`, 'cplug.huddle.schedule.repeat_weekdays': `weekdays ${params.time}`,
-    'cplug.huddle.schedule.repeat_hour': 'every hour', 'cplug.huddle.schedule.repeat_hours': `every ${params.n} hours`,
-    'cplug.huddle.schedule.repeat_monthly': `monthly on day ${params.day} ${params.time}`,
+    'cplug.taskmanager.schedule.repeat_daily': `daily ${params.time}`, 'cplug.taskmanager.schedule.repeat_weekdays': `weekdays ${params.time}`,
+    'cplug.taskmanager.schedule.repeat_hour': 'every hour', 'cplug.taskmanager.schedule.repeat_hours': `every ${params.n} hours`,
+    'cplug.taskmanager.schedule.repeat_monthly': `monthly on day ${params.day} ${params.time}`,
   } as Record<string, string>)[key] ?? key;
 
   test('labels: daily, weekdays, picked days, hours, monthly', () => {

@@ -327,7 +327,9 @@ async def apply_version(
             catalog_mod_gates.check_mod_consent(body.consent, mod_facts)
 
         async with _cplug_reload_lock(request, row):
+            held = None
             if row.kind == KIND_CPLUG:
+                held = await asyncio.to_thread(catalog_cplug_gates.held_before_update, request, row)
                 await catalog_cplug_gates.stop_before_update(request, row)
             try:
                 updated = await asyncio.to_thread(
@@ -344,7 +346,7 @@ async def apply_version(
                     await catalog_cplug_gates.resume_after_failed_update(request, row)
                 raise
             if row.kind == KIND_CPLUG:
-                await asyncio.to_thread(catalog_cplug_gates.strip_grant_after_update, request, updated)
+                await asyncio.to_thread(catalog_cplug_gates.strip_grant_after_update, request, updated, held)
     finally:
         await asyncio.to_thread(discard_staging, staging)
 

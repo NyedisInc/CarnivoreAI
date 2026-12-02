@@ -80,13 +80,25 @@ def _note(blob_id: str, peer: str, kind: Any, size: int, state: str, **extra: An
             blobs.ledger_note(conn, blob_id, peer, "in", kind, size, state, **extra)
 
 
+async def _read_chunk(request: Request, limit: int = blobs.CHUNK_BYTES) -> bytes:
+    declared = (request.headers.get("content-length") or "").strip()
+    if declared.isascii() and declared.isdigit() and int(declared) > limit:
+        raise blobs.BlobError("chunk_too_large", 413)
+    buf = bytearray()
+    async for piece in request.stream():
+        if len(buf) + len(piece) > limit:
+            raise blobs.BlobError("chunk_too_large", 413)
+        buf.extend(piece)
+    return bytes(buf)
+
+
 @router.put("/blobs/{blob_id}")
 async def put_chunk(blob_id: str, request: Request, offset: int = Query(ge=0), principal: Principal = Depends(_require_replica)) -> Any:
     """Append one chunk at exactly the current size (the sender resumes from ``received`` on a 409). Output: {received}."""
     peer = _peer_only(principal)
     member = is_member(principal)
-    data = await request.body()
     try:
+        data = await _read_chunk(request)
         size = await run_in_threadpool(lambda: inbox(member).put(blob_id, offset, data, request.headers.get("x-chunk-sha256", ""), peer, strict_owner=member))
         if offset == 0:
             await run_in_threadpool(_note, blob_id, peer, None, size, "receiving")

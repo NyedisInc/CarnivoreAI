@@ -1,5 +1,7 @@
 import type { Attachment } from 'svelte/attachments';
 import { cascadeBandFold, toggleBandFold } from './heading-fold';
+import { repaintDrawerRows } from './interaction-globals';
+import { toggleSleepFoldBand } from '../drawer/sleep-fold.svelte';
 import { watchCascadeHint } from './cascade-hint';
 import { renameGroup } from './heading-group-actions';
 import { itemMenuState, openItemMenu } from '../item-menu/open.svelte';
@@ -8,6 +10,7 @@ import type { ItemMenuType } from '../item-menu/types';
 import { groupUuidOf } from '../drawer/group-store';
 import { focusHeading, onSectionKeydown, onSectionPointerDown, sectionDragTookClick } from './section-drag';
 import { sectionTargetOf } from './section-heading';
+import { onGroupAuxClick, onGroupMiddleDown } from './group-middle-click';
 
 const owned = new WeakSet<Element>();
 
@@ -85,6 +88,11 @@ function onClick(e: MouseEvent): void {
     if (toggle) {
         e.stopPropagation();
         const key = toggle.getAttribute('data-group-toggle') || '';
+        if (!e.shiftKey && toggle.closest('[data-sleep-fold-project="1"]')) {
+            toggleSleepFoldBand(key);
+            repaintDrawerRows();
+            return;
+        }
         if (e.shiftKey) cascadeBandFold(key);
         else toggleBandFold(key);
         return;
@@ -105,6 +113,7 @@ function onContextMenu(e: MouseEvent): void {
 }
 
 function onMousedown(e: MouseEvent): void {
+    onGroupMiddleDown(e);
     if (e.shiftKey && (e.target as Element | null)?.closest?.('[data-group-toggle]')) e.preventDefault();
 }
 
@@ -144,6 +153,7 @@ export function headingEvents(): Attachment<HTMLElement> {
         owned.add(node);
         node.addEventListener('click', onClick);
         node.addEventListener('contextmenu', onContextMenu);
+        node.addEventListener('auxclick', onGroupAuxClick);
         node.addEventListener('keydown', onKeydown);
         node.addEventListener('mousedown', onMousedown);
         node.addEventListener('pointerdown', onPointerdown);
@@ -155,6 +165,7 @@ export function headingEvents(): Attachment<HTMLElement> {
             owned.delete(node);
             node.removeEventListener('click', onClick);
             node.removeEventListener('contextmenu', onContextMenu);
+            node.removeEventListener('auxclick', onGroupAuxClick);
             node.removeEventListener('keydown', onKeydown);
         };
     };

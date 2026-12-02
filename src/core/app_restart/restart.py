@@ -57,7 +57,9 @@ def engine_dir() -> Path:
     override = os.environ.get("CARNIVORE_ENGINE_DIR")
     if override:
         return Path(override)
-    return Path.home() / "Library" / "Application Support" / MENUBAR_STATE_DIR_NAME / "server"
+    from src.config import platform_dirs
+
+    return platform_dirs.data_root() / MENUBAR_STATE_DIR_NAME / "server"
 
 
 def is_installed_engine_root(project_root: Path) -> bool:

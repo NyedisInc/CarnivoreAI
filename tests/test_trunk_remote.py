@@ -217,7 +217,15 @@ def test_default_falls_back_to_origin_slug_and_refuses_without_a_github_origin(
 
 
 def test_python_and_bash_agree_on_this_repo_checkout() -> None:
-    py_result = trunk_remote_name(REPO)
+    try:
+        py_result = trunk_remote_name(REPO)
+    except TrunkRemoteError:
+        urls = subprocess.run(["git", "-C", str(REPO), "remote", "-v"], capture_output=True, text=True, check=False).stdout
+        if "github.com" in urls:
+            raise
+        rc, _, _ = bash_trunk_remote(REPO)
+        assert rc != 0, "python refused on the real checkout but the bash helper answered"
+        return
     rc, out, err = bash_trunk_remote(REPO)
     assert rc == 0, f"bash helper refused on the real checkout: {err}"
     assert out == py_result

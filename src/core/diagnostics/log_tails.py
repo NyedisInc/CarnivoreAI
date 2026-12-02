@@ -14,6 +14,7 @@ from typing import Any, BinaryIO, Callable, Dict, List, Optional
 import structlog
 
 from src.core.server_log import breadcrumb, locate
+from src.config import platform_dirs
 
 logger = structlog.get_logger()
 
@@ -68,10 +69,10 @@ def _own_regular_files(candidates: List[str]) -> List[Path]:
 
 def known_logs(mode: str, state_dir: Optional[Path]) -> List[LogSpec]:
     home = Path.home()
-    menubar_logs = home / "Library" / "Logs" / MENUBAR_LOG_DIR_NAME
+    menubar_logs = platform_dirs.log_root() / MENUBAR_LOG_DIR_NAME
     specs = _server_log_specs(mode, state_dir)
     specs.append(LogSpec("server.log (app default)", locate.default_log_path(), "default"))
-    specs.append(LogSpec("launchd.log", home / "Library" / "Logs" / locate.LAUNCHD_LOG_DIR_NAME / locate.LAUNCHD_LOG_FILE_NAME,
+    specs.append(LogSpec("launchd.log", platform_dirs.log_root() / locate.LAUNCHD_LOG_DIR_NAME / locate.LAUNCHD_LOG_FILE_NAME,
                           "launch agent"))
     specs.append(LogSpec(STARTUP_ERRORS_NAME, locate.default_log_path().parent / STARTUP_ERRORS_NAME, "app"))
     specs.extend(LogSpec(name, menubar_logs / name, "menubar") for name in MENUBAR_LOG_NAMES)

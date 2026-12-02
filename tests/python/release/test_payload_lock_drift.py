@@ -15,7 +15,7 @@ LOCK = PAYLOAD / "runtime.lock"
 BUILD = PAYLOAD / "build-payload.sh"
 DROPPED = {"pytest", "pytest-asyncio", "playwright", "pillow"}
 MUST_BE_LOCKED = {"fastapi", "starlette", "uvicorn", "backports-zstd", "orjson"}
-PAYLOAD_PYTHON = {"python_version": "3.12", "python_full_version": "3.12.15", "sys_platform": "darwin"}
+PAYLOAD_PYTHON = {"python_version": "3.12", "python_full_version": "3.12.15", "sys_platform": "darwin", "platform_machine": "arm64"}
 
 
 def runtime_requirements(path: Path = REQUIREMENTS) -> list[Requirement]:

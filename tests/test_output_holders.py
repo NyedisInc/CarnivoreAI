@@ -83,7 +83,7 @@ def test_the_root_itself_holding_the_file_does_not_count(tmp_path):
 def test_a_holder_outside_the_root_s_tree_does_not_count(tmp_path):
     output = tmp_path / "b4.output"
     with open(output, "ab") as sink:
-        child = subprocess.Popen(["/bin/sh", "-c", "sleep 30"], stdout=sink, stderr=sink)
+        child = subprocess.Popen(["/bin/sh", "-c", "exec sleep 30"], stdout=sink, stderr=sink)
     try:
         table = _table()
         assert _wait_for(lambda: probe_output_holders(

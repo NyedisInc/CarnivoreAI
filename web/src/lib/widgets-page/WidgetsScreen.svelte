@@ -1,11 +1,12 @@
 <!-- the page frame the reading pane -->
 <script lang="ts">
-    import { Button, IconButton } from '../base';
+    import { Button } from '../base';
     import { openPluginStudio } from '../plugin-studio/screen-host';
     import { captureOpener, restoreOpenerFocus } from '../dialog-frame/opener-focus';
     import Page from '../../opscenter/ui/Page.svelte';
     import PageToolbar, { type ToolbarFacet } from '../../opscenter/ui/PageToolbar.svelte';
     import SearchField from '../../opscenter/ui/SearchField.svelte';
+    import { insetHost } from '../../opscenter/ui/page-inset';
     import { createManagerController } from '../manager-frame/manager-controller.svelte';
     import { MANAGER_KEYS } from '../manager-frame/manager-model';
     import type { ManagerAdapter } from '../manager-frame/types';
@@ -27,7 +28,7 @@
     import WidgetPane from './WidgetPane.svelte';
     import { PLACES } from './places';
     import { boardList } from './places-state.svelte';
-    import { resetView, setPlace, view } from './places-view.svelte';
+    import { STATE_LENS, resetView, setPlace, view } from './places-view.svelte';
     import { resetBars } from './places-writes';
     import { showToast } from './undo-toast';
 
@@ -40,6 +41,8 @@
     }
 
     const { adapter, t = appT, embedded = false, settingsFor, previews = true }: Props = $props();
+
+    const hosted = !!insetHost();
 
     // svelte-ignore state_referenced_locally
     const ctl = createManagerController(adapter ?? createWidgetsAdapter(t), t(MANAGER_KEYS.errorTitle));
@@ -160,35 +163,48 @@
     const boards = $derived(boardList());
     const boardOptions = $derived(boards.map((one) => ({ value: one.id, label: one.name })));
     const facets = $derived.by<ToolbarFacet[]>(() => {
-        const list: ToolbarFacet[] = [{ id: 'sort', label: t('widgets.places.sort.label'), value: view.sort, options: sortOptions }, { id: 'fits', label: t('widgets.places.facet.fits'), value: view.place, options: fitsOptions }];
+        const list: ToolbarFacet[] = hosted ? [groupFacet, stateFacet] : [];
+        list.push({ id: 'sort', label: t('widgets.places.sort.label'), value: view.sort, options: sortOptions }, { id: 'fits', label: t('widgets.places.facet.fits'), value: view.place, options: fitsOptions });
         if (view.place !== 'any') list.push({ id: 'show', label: t('widgets.places.facet.show'), value: view.show, options: showOptions });
         if (boardOptions.length > 1) list.push({ id: 'board', label: t('widgets.places.facet.board'), value: view.board, options: boardOptions });
         return list;
     });
 
     function facet(id: string, next: string): void {
-        if (id === 'sort') view.sort = next === 'name' ? 'name' : 'group';
+        if (id === 'group') view.group = next;
+        else if (id === 'st') view.st = STATE_LENS.find((one) => one === next) ?? 'all';
+        else if (id === 'sort') view.sort = next === 'name' ? 'name' : 'group';
         else if (id === 'fits') setPlace(next as typeof view.place);
         else if (id === 'show') view.show = next === 'fits' ? 'fits' : 'all';
         else if (id === 'board') view.board = next;
     }
     const lens = $derived(lensRows(ctl.items as readonly WidgetItem[], query, t));
+    const groupFacet = $derived<ToolbarFacet>({
+        id: 'group',
+        label: t('widgets.places.rail.groups'),
+        value: view.group,
+        options: lens.groups.map((row) => ({ value: row.id, label: row.label })),
+    });
+    const stateFacet = $derived<ToolbarFacet>({
+        id: 'st',
+        label: t('widgets.places.rail.state'),
+        value: view.st,
+        options: [{ value: 'all', label: t('widgets.places.facet.show_all') }, ...lens.states.map((row) => ({ value: row.id, label: row.label }))],
+    });
     /* the reading pane */
     const openItem = $derived(selectedId === null || tab !== 'widgets' ? undefined : (ctl.items.find((one) => one.id === selectedId) as WidgetItem | undefined));
     const showLens = $derived(tab === 'widgets' && ctl.status.kind !== 'loading' && ctl.status.kind !== 'error');
 </script>
 
 {#snippet searchBox()}
-    <span class="wp-find">
-        <SearchField value={query} onInput={(next) => (query = next)} ariaLabel={t(MANAGER_KEYS.searchLabel)} placeholder={t('widgets.page.filter_placeholder')} />
-        {#if query !== ''}<IconButton variant="close" icon="close" iconSize={10} data-k="clear-find" label={t(MANAGER_KEYS.clear)} onclick={() => (query = '')} />{/if}
-    </span>
+    <SearchField value={query} onInput={(next) => (query = next)} ariaLabel={t(MANAGER_KEYS.searchLabel)} placeholder={t('widgets.page.filter_placeholder')} clearLabel={t(MANAGER_KEYS.clear)} />
 {/snippet}
 
 {#snippet toolbar()}
     <PageToolbar
         showSearch={false}
         {facets}
+        framedFacets
         onFacet={facet}
         showView={false}
         view="cards"
@@ -228,7 +244,7 @@
         scroll="self"
         find={tab === 'widgets' ? searchBox : undefined}
         bar={tab === 'widgets' ? toolbar : undefined}
-        side={showLens ? rail : undefined}
+        side={showLens && !hosted ? rail : undefined}
         sideLabel={lensLabel(lens)}
         detail={openItem ? pane : undefined}
         detailTitle={openItem?.name}

@@ -5,6 +5,7 @@ import { approvals, inboxFocus, refreshApprovals, startApprovals } from './appro
 import { t } from '../i18n/index.svelte';
 import type { ApprovalItem } from './approvals-model';
 import { toastSurface } from '../toast-surface';
+import { isWaiting, openWaiting } from './waiting';
 
 export const APPROVALS_PANEL_ID = 'approvals-panel';
 
@@ -18,6 +19,11 @@ export function closePanel(): void {
 }
 
 export function jumpToApproval(item: ApprovalItem): void {
+  if (isWaiting(item)) {
+    closePanel();
+    openWaiting(item);
+    return;
+  }
   const nav = (hostWindow() as { ToastNavigate?: { go(toast: { session_id?: string }): Promise<boolean> } } | null)?.ToastNavigate;
   if (item.session_id && nav) void nav.go({ session_id: item.session_id });
   closePanel();
@@ -56,7 +62,7 @@ function sayAlreadyAnswered(): void {
 
 type ListingSurface = { listSessions?(): Promise<unknown> };
 
-/* cannot be read */
+/* cannot be read waiting on the owner */
 async function sessionStillWaits(sessionId: string): Promise<boolean> {
   try {
     const rows = await (hostWindow() as { API?: ListingSurface } | null)?.API?.listSessions?.();

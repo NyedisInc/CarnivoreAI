@@ -76,14 +76,15 @@ assert.ok(events.includes('spawn') && !events.includes('error'));
 assert.equal(packaged.spawned.args.includes('--stop-tmux'), false, 'keeping the sessions passes no --stop-tmux');
 fs.rmSync(path.dirname(packaged.spawned.args[0]), { recursive: true });
 fs.rmSync(resources, { recursive: true });
-assert.equal(path.dirname(uninstall.NUKE_LOG_FILE), os.tmpdir());
-assert.notEqual(path.dirname(uninstall.NUKE_LOG_FILE), '/tmp');
+const nukeLogDir = process.platform === 'linux' && process.env.XDG_RUNTIME_DIR ? process.env.XDG_RUNTIME_DIR : os.tmpdir();
+assert.equal(path.dirname(uninstall.NUKE_LOG_FILE), nukeLogDir);
+if (process.platform === 'darwin' || process.env.XDG_RUNTIME_DIR) assert.notEqual(path.dirname(uninstall.NUKE_LOG_FILE), '/tmp');
 confirmWindow.promptForNukeConfirmation = async () => true;
 const nukeRun = { stream: null, file: null, exec: null };
 const nukeCtx = {
-  app: { isPackaged: true, quit: () => {} }, dialog: { showErrorBox: () => {}, showMessageBox: async () => ({}) },
+  app: { isPackaged: true, quit: () => {} }, requestQuit: () => {}, dialog: { showErrorBox: () => {}, showMessageBox: async () => ({}) },
   serverManager: { stop: async () => {}, getProjectRoot: () => '/tmp/dir with "quote" and $(touch x)' }, stopStatsPolling: () => {},
-  fs: { createWriteStream: (file) => { nukeRun.file = file; return { write: () => {}, end: () => {} }; }, existsSync: () => false },
+  fs: { createWriteStream: (file, opts) => { nukeRun.file = file; nukeRun.opts = opts; return { write: () => {}, end: () => {} }; }, existsSync: () => false },
   exec: () => assert.fail('nuke must not build a shell string'),
   execFile: (cmd, argv, opts, done) => { nukeRun.exec = { cmd, argv, opts }; done(null, '', ''); },
 };
@@ -91,4 +92,6 @@ await uninstall.nuke(nukeCtx);
 assert.equal(nukeRun.exec.cmd, '/bin/bash');
 assert.deepEqual(nukeRun.exec.argv, ['/tmp/dir with "quote" and $(touch x)/nuke.sh', '--skip-confirm', '--system']);
 assert.equal(nukeRun.file, uninstall.NUKE_LOG_FILE);
+assert.ok(nukeRun.opts.flags & fs.constants.O_NOFOLLOW, 'the nuke log never follows a symlink at its predictable name');
+assert.equal(nukeRun.opts.mode, 0o600);
 console.log('ok test_tray_uninstall');

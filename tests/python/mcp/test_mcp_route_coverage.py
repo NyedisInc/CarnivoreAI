@@ -4,7 +4,7 @@ Every authenticated route of the real app has exactly one decision: a tool calls
 tool modules' source), or ``route_coverage_ledger.json`` has a row for it:
 
 - ``tool:<name>``: an existing, SWITCHED-ON tool covers it through a service rather than the route function.
-- ``retired:<name>``: a tool exists but is switched off by default (``deprecated_tools.DEPRECATED``, which ``tool_switches.DEFAULT_OFF`` mirrors; read here because the suite's conftest
+- ``retired:<name>``: a tool exists but is switched off by default (``deprecated_tools.DEPRECATED`` plus ``restored_tools.RESTORED_OFF``, which ``tool_switches.DEFAULT_OFF`` mirrors; read here because the suite's conftest
   replaces ``DEFAULT_OFF``), so an agent cannot use it
   unless the owner turns it on. Not coverage; listed apart so the debt stays visible.
 - ``out:<reason>``: it gets no tool, on purpose (``REASONS``).
@@ -37,7 +37,9 @@ os.environ.setdefault("JWT_SECRET", "testjwtnotreal")
 from fastapi.routing import APIRoute  # noqa: E402
 
 from src.api.auth import require_auth  # noqa: E402
-from src.core.mcp import deprecated_tools, tools  # noqa: E402
+from src.core.mcp import deprecated_tools, restored_tools, tools  # noqa: E402
+
+SWITCHED_OFF = deprecated_tools.DEPRECATED | restored_tools.RESTORED_OFF
 from src.main import app  # noqa: E402
 from src.plugins.host import renamed, runtime  # noqa: E402
 from tests.test_route_auth_inventory import _dep_calls, _walk  # noqa: E402
@@ -125,7 +127,7 @@ def route_strings(text: str, switched_off: Iterable[str] = ()) -> Set[Tuple[str,
     return found
 
 
-def called_route_functions(source_dir: Path = MCP_SOURCE, switched_off: Iterable[str] = deprecated_tools.DEPRECATED) -> Set[Tuple[str, str]]:
+def called_route_functions(source_dir: Path = MCP_SOURCE, switched_off: Iterable[str] = SWITCHED_OFF) -> Set[Tuple[str, str]]:
     """The (module, function) pairs the SWITCHED-ON MCP tool code calls: a ``RouteTool`` route string, or a function imported from ``src.api`` / ``src.plugins``.
 
     Why source and not runtime: a tool imports its route lazily inside its handler, so only the text says which route it reaches.
@@ -197,7 +199,7 @@ def test_every_authenticated_route_has_exactly_one_decision(world) -> None:
     """No route is undecided, stale or covered twice: ledger_problems finds nothing on the real app."""
     routes, called, rows = world
     assert len(routes) > 800 and len(called) > 100
-    assert ledger_problems(routes, called, rows, tools.tool_names(), deprecated_tools.DEPRECATED) == []
+    assert ledger_problems(routes, called, rows, tools.tool_names(), SWITCHED_OFF) == []
 
 
 

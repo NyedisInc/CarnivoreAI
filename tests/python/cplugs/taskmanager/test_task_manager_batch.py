@@ -155,7 +155,7 @@ def test_changes_never_thins_an_item_the_pane_was_not_sent(manager):
     assert ok and ext["items"][0]["text"] == "item 0"
 
 
-def test_a_new_message_on_an_owner_reopened_item_comes_in_full(manager):
+def test_a_new_message_on_an_owner_reopened_item_comes_in_full(manager, owner_joe):
     (a,) = _items(manager, 1)
     store = huddle_store(manager)
     assert call(manager, "task_manager_update", {"item": a, "state": "waiting", "waiting_on": "Joe runs the staging restart", "wait_kind": "install"})[0]

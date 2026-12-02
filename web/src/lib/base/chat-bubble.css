@@ -112,6 +112,7 @@
     overflow-wrap: anywhere;
   }
 
+  /* waiting on the owner */
   .hb--waiting {
     border-color: var(--_post);
   }

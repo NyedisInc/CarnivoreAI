@@ -117,7 +117,7 @@ class World:
         async def unlisted(session_id: str) -> bool:
             return False
 
-        return AgentDeps(create, nothing, lambda sid: None, nothing, unlisted, nothing, lambda f, k, c: AccountPick("work", {}, "work", "same"),
+        return AgentDeps(create, nothing, lambda sid: None, nothing, unlisted, nothing, lambda f, k, c, ident=None: AccountPick("work", {}, "work", "same"),
                          harness_present=lambda family: True)
 
     async def carry(self, project: Dict[str, Any], install_id: str, label: str) -> Dict[str, Any]:

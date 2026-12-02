@@ -47,39 +47,82 @@ class Presence:
     uid: Optional[str]
     home_install_id: str
     present_on: Optional[Set[str]]
+    company_uid: Optional[str] = None
 
 
 def lookup_project(conn: sqlite3.Connection, project: Optional[str], self_id: str) -> Presence:
     if not project:
-        return Presence(None, self_id, None)
+        return Presence(None, self_id, None, None)
     cols = {r[1] for r in conn.execute("PRAGMA table_info(projects)")}
     p2 = {"uid", "home_install_id"} <= cols
-    row = conn.execute(f"SELECT {'uid, home_install_id' if p2 else 'NULL, NULL'} FROM projects WHERE display_name = ? OR root = ? LIMIT 1",
-                       (project, project)).fetchone()
+    has_co = ("company_id" in cols and table_exists(conn, "companies")
+              and "uid" in {r[1] for r in conn.execute("PRAGMA table_info(companies)")})
+    if p2 and has_co:
+        row = conn.execute(
+            "SELECT p.uid, p.home_install_id, c.uid FROM projects p "
+            "LEFT JOIN companies c ON c.id = p.company_id WHERE p.display_name = ? OR p.root = ? LIMIT 1",
+            (project, project),
+        ).fetchone()
+    elif p2:
+        row = conn.execute("SELECT uid, home_install_id, NULL FROM projects WHERE display_name = ? OR root = ? LIMIT 1",
+                           (project, project)).fetchone()
+    else:
+        row = conn.execute("SELECT NULL, NULL, NULL FROM projects WHERE display_name = ? OR root = ? LIMIT 1",
+                           (project, project)).fetchone()
     if row is None:
-        return Presence(None, self_id, {self_id})
-    uid, home = row[0], row[1] or self_id
+        return Presence(None, self_id, {self_id}, None)
+    uid, home, company_uid = row[0], row[1] or self_id, row[2]
     present = {home, self_id}
     if uid and table_exists(conn, "project_replicas"):
         present |= {r[0] for r in conn.execute("SELECT install_id FROM project_replicas WHERE project_uid = ?", (uid,))}
-    return Presence(uid, home, present)
+    return Presence(uid, home, present, company_uid)
 
 
-def machine_inputs(wired: Any, presence: Presence, self_snapshot: Dict[str, Any], live_agents: int, remote: bool) -> List[rule.MachineInput]:
+def _peer_live_agents(snapshot: Optional[Dict[str, Any]], hosted: int = 0) -> Optional[int]:
+    snap_count: Optional[int] = None
+    if isinstance(snapshot, dict):
+        raw = snapshot.get("live_agents")
+        if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 0:
+            snap_count = raw
+        else:
+            agents = snapshot.get("agents")
+            if isinstance(agents, dict) and isinstance(agents.get("rows"), list):
+                snap_count = len(agents["rows"])
+    if snap_count is None:
+        return hosted if hosted > 0 else None
+    return max(snap_count, hosted)
+
+
+def _peer_hosted_counts(conn: sqlite3.Connection) -> Dict[str, int]:
+    try:
+        rows = conn.execute(
+            "SELECT a.host_key, COUNT(*) FROM swarm_agents a JOIN swarm_wakes w ON w.agent_id = a.id AND w.ended_at IS NULL "
+            "WHERE a.torn_down_at IS NULL AND a.host_key IS NOT NULL AND a.host_key != 'local' GROUP BY a.host_key"
+        ).fetchall()
+        return {str(r[0]): int(r[1]) for r in rows}
+    except sqlite3.Error:
+        return {}
+
+
+def machine_inputs(wired: Any, presence: Presence, self_snapshot: Dict[str, Any], live_agents: int, remote: bool,
+                   peer_hosted: Optional[Dict[str, int]] = None) -> List[rule.MachineInput]:
     me = wired.runtime
     out = [rule.MachineInput(me.install_id, me.label, self_snapshot, True, True, presence.home_install_id == me.install_id,
                              presence.present_on is None or me.install_id in presence.present_on, live_agents)]
     if not remote:
         return out
     roster = me.roster
+    hosted_map = peer_hosted or {}
     for peer in wired.peers():
         if direction.contained(peer.install_id):
             continue
         entry = roster.entries.get(peer.install_id)
         live = roster.peer_state(peer) == "connected" and entry is not None
-        out.append(rule.MachineInput(peer.install_id, peer.label or (entry.label if entry else ""), entry.snapshot if live else None, live,
+        snap = entry.snapshot if live else None
+        peer_agents = _peer_live_agents(snap, hosted_map.get(getattr(peer, "key", ""), 0))
+        out.append(rule.MachineInput(peer.install_id, peer.label or (entry.label if entry else ""), snap, live,
                                      False, presence.home_install_id == peer.install_id,
-                                     presence.present_on is None or peer.install_id in presence.present_on, None))
+                                     presence.present_on is None or peer.install_id in presence.present_on, peer_agents))
     return out
 
 
@@ -88,7 +131,8 @@ def _gather(wired: Any, request: Request, remote: bool) -> Dict[str, Any]:
     with closing(wired.open_db()) as conn:
         presence = lookup_project(conn, request.project, me.install_id)
         live = _live_agents(conn)
-    return {"settings": me.operating_settings(), "machines": machine_inputs(wired, presence, me.own_snapshot(), live, remote), "presence": presence}
+        peer_hosted = _peer_hosted_counts(conn) if remote else {}
+    return {"settings": me.operating_settings(), "machines": machine_inputs(wired, presence, me.own_snapshot(), live, remote, peer_hosted), "presence": presence}
 
 
 def _live_agents(conn: sqlite3.Connection) -> int:
@@ -131,7 +175,7 @@ async def place(request: Request, *, wired: Any = None, decide: Optional[enhance
     got = await asyncio.to_thread(_gather, wired, request, use_remote)
     settings, machines, presence = got["settings"], got["machines"], got["presence"]
     decision = rule.decide(machines, request.workload, auto_distribute=settings.auto_distribute, needs=request.needs,
-                           project_uid=presence.uid, prefer=request.prefer)
+                           project_uid=presence.uid, company_uid=presence.company_uid, prefer=request.prefer)
     if request.machine:
         decision = _explicit(machines, decision, request.machine)
     elif settings.placement_mode == "enhanced" and decision.chosen is not None and not decision.stayed_home:

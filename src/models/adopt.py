@@ -67,6 +67,12 @@ class AttachableSession(BaseModel):
         None,
         description="sessions.id this one was forked from; None = not a fork",
     )
+    project_id: Optional[int] = Field(
+        None, description="projects.id this instance is bound to; None = none or unknown",
+    )
+    project_name: Optional[str] = Field(
+        None, description="Display name of that project; None = none or unknown",
+    )
     status: str = Field(
         default="unknown",
         description=(

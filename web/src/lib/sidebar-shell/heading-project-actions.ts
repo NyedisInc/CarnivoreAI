@@ -26,6 +26,10 @@ function allRows(): readonly Row[] {
     return hg().SessionSidebar?.rows?.<Row>() ?? [];
 }
 
+export function awakeRows(rows: Row[]): Row[] {
+    return rows.filter((r) => !r.asleep && r.closed !== true && !isBrowser(r));
+}
+
 export function projectRows(key: string): Row[] {
     const all = allRows();
     const agents = all.filter((r) => {
@@ -105,7 +109,7 @@ function releaseIfThisTab(row: Row): void {
 
 export async function sleepRows(rows: Row[], label: string): Promise<{ slept: number; failed: number }> {
     const api = hg().API;
-    const targets = rows.filter((r) => !r.asleep && r.closed !== true && !isBrowser(r));
+    const targets = awakeRows(rows);
     if (!targets.length || !api) {
         announce(t('sidebar.heading.sleep_none', { name: label }));
         return { slept: 0, failed: 0 };

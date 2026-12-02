@@ -41,6 +41,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
     folder_unreadable: 'plugins.page.health.reason.folder_unreadable',
     folder_missing: 'plugins.page.health.reason.folder_missing',
     manifest_invalid: 'plugins.page.health.reason.manifest_invalid',
+    old_format: 'plugins.page.health.reason.old_format',
+    old_format_no_update: 'plugins.page.health.reason.old_format_no_update',
     install_record_missing: 'plugins.page.health.reason.install_record_missing',
     crashed: 'plugins.page.health.reason.crashed',
     unavailable: 'plugins.page.health.reason.unavailable',
@@ -57,6 +59,7 @@ const BUTTON_KEYS: Readonly<Record<string, string>> = {
     open_catalog: 'plugins.page.health.button.open_catalog',
     turn_on_needed_plugin: 'plugins.page.health.button.turn_on_needed_plugin',
     show_log: 'plugins.page.health.button.show_log',
+    update_to_fix: 'plugins.page.health.button.update_to_fix',
 };
 
 export function healthOf(report: HealthReport | null, plugin: Pick<CplugItem, 'cplugId' | 'publisher'>): HealthRow | undefined {

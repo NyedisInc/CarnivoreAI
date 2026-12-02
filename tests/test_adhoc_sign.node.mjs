@@ -90,10 +90,10 @@ test('package.json version is not the upstream 0.8.1', () => {
 });
 
 test('the app version reaches the web client from package.json alone', () => {
-    const sm = fs.readFileSync(path.join(macDir, 'server-manager.js'), 'utf8');
+    const sm = fs.readFileSync(path.join(macDir, 'engine', 'spawn-env.js'), 'utf8');
     assert.ok(
         sm.includes('CLOUDE_APP_VERSION') && sm.includes('app.getVersion()'),
-        'server-manager.js must inject app.getVersion() as CLOUDE_APP_VERSION'
+        'engine/spawn-env.js must inject app.getVersion() as CLOUDE_APP_VERSION'
     );
     const versionPy = fs.readFileSync(path.join(repoRoot, 'src', 'core', 'version.py'), 'utf8');
     assert.ok(

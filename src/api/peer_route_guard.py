@@ -111,7 +111,7 @@ async def _authenticate(conn: HTTPConnection, token: Optional[str]) -> bool:
     from fastapi.security import HTTPAuthorizationCredentials
 
     creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token) if token else None
-    await peer_auth.owner_check(conn, creds)  # type: ignore[arg-type]
+    await peer_auth.owner_check(conn, creds)
     return False
 
 

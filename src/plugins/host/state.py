@@ -20,7 +20,7 @@ logger = structlog.get_logger()
 STATE_DIR_NAME = registry_store.STATE_DIR_NAME
 STATE_VERSION = 1
 
-_STATE_FIELDS = ("enabled", "grants", "settings", "revision", "digest", "updated_at", "ui_slot_grants")
+STATE_FIELDS = ("enabled", "grants", "settings", "revision", "digest", "updated_at", "ui_slot_grants", "prior_consent")
 _IDENTITY_FIELDS = (
     "kind",
     "source",
@@ -62,6 +62,7 @@ class CplugState:
     stored: bool = False
     digest: str = ""
     ui_slot_grants: Tuple[str, ...] = ()
+    prior_consent: Optional[Mapping[str, Any]] = None
 
     def as_wire(self) -> Dict[str, Any]:
         grants_wire: Dict[str, Any] = {"app": list(self.grants)}
@@ -95,10 +96,10 @@ def default_state(manifest: Manifest) -> CplugState:
 def _extract_state_entry(item: Any) -> Optional[Dict[str, Any]]:
     if not isinstance(item, Mapping) or item.get("unstored") is True or "state_raw" in item:
         return None
-    has_state = any(k in item for k in _STATE_FIELDS) or isinstance(item.get("state_extra"), Mapping)
+    has_state = any(k in item for k in STATE_FIELDS) or isinstance(item.get("state_extra"), Mapping)
     if not has_state:
         return None
-    entry = {k: copy.deepcopy(item[k]) for k in _STATE_FIELDS if k in item}
+    entry = {k: copy.deepcopy(item[k]) for k in STATE_FIELDS if k in item}
     if isinstance(item.get("state_extra"), Mapping):
         entry.update(copy.deepcopy(item["state_extra"]))
     return entry
@@ -148,14 +149,14 @@ def _set_item_state(doc: Dict[str, Any], cplug_id: str, entry_out: Mapping[str, 
         if "settings" in entry_out:
             tomb["settings"] = copy.deepcopy(entry_out["settings"])
         return
-    core_part = {k: copy.deepcopy(v) for k, v in entry_out.items() if k in _STATE_FIELDS}
-    extra_part = {k: copy.deepcopy(v) for k, v in entry_out.items() if k not in _STATE_FIELDS and k not in _IDENTITY_FIELDS}
+    core_part = {k: copy.deepcopy(v) for k, v in entry_out.items() if k in STATE_FIELDS}
+    extra_part = {k: copy.deepcopy(v) for k, v in entry_out.items() if k not in STATE_FIELDS and k not in _IDENTITY_FIELDS}
     existing = items.get(cplug_id)
     if isinstance(existing, dict):
         existing.pop("unstored", None)
         existing.pop("state_raw", None)
         existing.pop("state_extra", None)
-        for field_name in _STATE_FIELDS:
+        for field_name in STATE_FIELDS:
             existing.pop(field_name, None)
         existing.update(core_part)
         if extra_part:
@@ -179,7 +180,8 @@ def _from_entry(manifest: Manifest, entry: Dict[str, Any]) -> CplugState:
                       grants=tuple(g for g in current_names(g for g in grants if isinstance(g, str)) if g in manifest.permissions), settings=dict(settings),
                       revision=revision if isinstance(revision, int) and revision >= 0 else 0, stored=True,
                       digest=entry["digest"] if isinstance(entry.get("digest"), str) else "",
-                      ui_slot_grants=slot_grants)
+                      ui_slot_grants=slot_grants,
+                      prior_consent=copy.deepcopy(entry["prior_consent"]) if isinstance(entry.get("prior_consent"), dict) else None)
 
 
 _core_off_logged: set = set()
@@ -262,6 +264,8 @@ def update(state_dir: Path, manifest: Manifest, expected_revision: Optional[int]
         if expected_revision is not None and expected_revision != current.revision:
             raise StaleRevision(current)
         changed = replace(mutate(current), revision=current.revision + 1, stored=True)
+        if changed.digest and changed.digest != current.digest:
+            changed = replace(changed, prior_consent=None)
         doc = _doc_for_update(state_dir)
         entry_out: Dict[str, Any] = {
             "enabled": changed.enabled,
@@ -273,6 +277,8 @@ def update(state_dir: Path, manifest: Manifest, expected_revision: Optional[int]
         }
         if changed.ui_slot_grants:
             entry_out["ui_slot_grants"] = list(changed.ui_slot_grants)
+        if changed.prior_consent:
+            entry_out["prior_consent"] = copy.deepcopy(dict(changed.prior_consent))
         _set_item_state(doc, manifest.id, entry_out)
         if not registry_store.save_document(state_dir, doc, log_event="cplug_host_state_write_failed"):
             raise StateWriteFailed(str(path))
@@ -296,10 +302,11 @@ def strip_consent(state_dir: Path, cplug_id: str) -> bool:
         if entry is None:
             tomb = doc.get("tombstones", {}).get(cplug_id)
             entry = dict(tomb["state"]) if isinstance(tomb, Mapping) and isinstance(tomb.get("state"), Mapping) else None
-        if not isinstance(entry, dict) or (not entry.get("grants") and not entry.get("digest") and not entry.get("ui_slot_grants")):
+        if not isinstance(entry, dict) or not any(entry.get(k) for k in ("grants", "digest", "ui_slot_grants", "prior_consent")):
             return False
         stripped = {**entry, "grants": [], "digest": "", "revision": int(entry.get("revision") or 0) + 1, "updated_at": time.time()}
         stripped.pop("ui_slot_grants", None)
+        stripped.pop("prior_consent", None)
         _set_item_state(doc, cplug_id, stripped)
         if not registry_store.save_document(state_dir, doc, log_event="cplug_host_state_write_failed"):
             raise StateWriteFailed(str(path))
@@ -331,7 +338,7 @@ def forget(state_dir: Path, cplug_id: str) -> bool:
         item = items.get(cplug_id)
         if _extract_state_entry(item) is not None:
             if isinstance(item, dict) and ("install_uuid" in item or "sideload_record" in item):
-                for field_name in _STATE_FIELDS:
+                for field_name in STATE_FIELDS:
                     item.pop(field_name, None)
                 item.pop("state_extra", None)
                 item.pop("state_raw", None)

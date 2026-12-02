@@ -11,7 +11,7 @@
   const sortOptions = $derived((['status', 'name', 'free', 'seen'] as const).map((k) => ({ value: k, label: t(`roster.sort.${k}`) })));
 </script>
 
-<div class="oc-toolbar rs-bar" role="search">
+<div class="oc-toolbar oc-toolbar--wrap rs-bar" role="search">
   <div class="oc-toolbar__search"><SearchField value={rosterUi.q} onInput={(v) => (rosterUi.q = v)} placeholder={t('roster.find.placeholder')} ariaLabel={t('roster.find.placeholder')} /></div>
   <div class="oc-toolbar__end">
     <FacetSelect id="sort" label={t('roster.sort.label')} options={sortOptions} value={rosterUi.sort} onChange={(v) => (rosterUi.sort = v as SortKey)} />

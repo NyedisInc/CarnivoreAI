@@ -29,6 +29,7 @@ FEEDBACK_CLIENT_KINDS: Tuple[str, ...] = (
     "AutoSleepError", "RecentOpen", "AccountSignedIn", "Attachment", "WriteFailed", "AgentOpen", "BeastError",
     "NotifyMuted", "ApprovalGone", "Bookmark", "BudgetHold",
     "WidgetsBars", "SwarmSwitchError", "LayoutOversize", "SwarmCardGone",
+    "SideloadError", "ItemSettingsError",
 )
 
 _NO_FINISHED_SEED: Tuple[str, ...] = ("sns", "twilio", "pagerduty")

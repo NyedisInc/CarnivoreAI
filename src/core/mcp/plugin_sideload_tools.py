@@ -35,7 +35,26 @@ def _require_on(request: Any) -> None:
 
 
 async def _load(call: ra.Call) -> Any:
-    return _warned(await _run_load(call))
+    try:
+        answer = await _run_load(call)
+    except HTTPException as exc:
+        coded = _coded(exc)
+        if coded is None:
+            raise
+        raise coded from exc
+    return _warned(answer)
+
+
+def _coded(exc: HTTPException) -> ToolError | None:
+    from src.core.mcp.write_tools import _detail
+
+    detail = exc.detail
+    code = detail.get("code") if isinstance(detail, dict) else None
+    if not isinstance(code, str) or not code:
+        return None
+    said = detail.get("detail") or detail.get("message") or detail.get("reason")
+    words = f"{code}: {said}" if isinstance(said, str) and said else code
+    return ToolError(_detail(HTTPException(status_code=exc.status_code, detail=words)))
 
 
 def _warned(answer: Any) -> Any:

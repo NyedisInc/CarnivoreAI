@@ -188,6 +188,41 @@
     white-space: normal;
   }
 
+  :where([data-btn='bar']) {
+    --_bar-k: var(--oc-yellow);
+    --_btn-h: var(--oc-control-h-sm);
+    --_btn-pad: var(--oc-space-2);
+    --_btn-fs: var(--oc-fs-micro);
+    --_btn-radius: 0;
+    --_btn-edge: var(--_bar-k);
+    --_btn-fill: var(--_bar-k);
+    --_btn-ink: var(--oc-ground-page);
+    --_btn-edge-hover: var(--oc-text-bright);
+    --_btn-fill-hover: color-mix(in oklab, var(--_bar-k) 78%, var(--oc-text-bright));
+    --_btn-ink-hover: var(--oc-ground-page);
+    --_btn-focus: var(--oc-text-bright);
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    gap: var(--oc-space-1-5);
+    text-align: left;
+    letter-spacing: var(--oc-tracking-caps);
+    text-transform: uppercase;
+  }
+
+  :where([data-btn='bar'][data-kind='approval']) { --_bar-k: var(--oc-cyan); }
+  :where([data-btn='bar'][data-kind='failure']) { --_bar-k: var(--oc-coral); }
+  :where([data-btn='bar'][data-kind='more']) {
+    --_btn-edge: var(--oc-line-panel);
+    --_btn-fill: var(--oc-ground-field);
+    --_btn-ink: var(--oc-text-secondary);
+    --_btn-edge-hover: var(--oc-text-secondary);
+    --_btn-fill-hover: var(--oc-ground-hover);
+    --_btn-ink-hover: var(--oc-text-bright);
+  }
+
+  :where([data-btn='bar'] + [data-btn='bar']) { margin-top: var(--oc-border); }
+
   :where([data-btn][data-size='sm']) {
     --_btn-h: var(--oc-control-h-sm);
     --_btn-pad: var(--oc-space-2);

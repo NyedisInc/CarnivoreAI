@@ -8,6 +8,7 @@ import structlog
 from src.config import settings
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.deprecated_tools import DEPRECATED
+from src.core.mcp.restored_tools import RESTORED_OFF
 
 logger = structlog.get_logger()
 
@@ -20,7 +21,7 @@ RARELY_USED: frozenset[str] = frozenset({
     "item_settings_list", "row_looks_list", "project_storage_check", "company_accounts_set", "session_group_icon_set",
     "session_group_rule_set", "project_merge_run",
 })
-SHIPPED_DEFAULT_OFF: frozenset[str] = DEPRECATED | RARELY_USED
+SHIPPED_DEFAULT_OFF: frozenset[str] = DEPRECATED | RESTORED_OFF | RARELY_USED
 DEFAULT_OFF: frozenset[str] = SHIPPED_DEFAULT_OFF
 ALWAYS_ON: frozenset[str] = frozenset({"whoami"})
 PANEL = "settings > advanced > mcp tools"

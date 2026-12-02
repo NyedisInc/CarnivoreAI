@@ -6,13 +6,13 @@ const path = require('node:path');
 const PENDING_STATES = Object.freeze(['available', 'downloading', 'ready']);
 const NO_UX = Object.freeze({ trayIcon: 'normal', menuRow: null, notify: false });
 
-function updateUxFor(update, autoOn) {
+function updateUxFor(update, autoOn, notifyOnly = false) {
   const state = update && update.state;
   if (autoOn === true || !PENDING_STATES.includes(state)) return NO_UX;
   const version = (update.version && String(update.version)) || '';
   return {
     trayIcon: 'update',
-    menuRow: { version, label: `update to ${version}: download, install and restart` },
+    menuRow: { version, label: notifyOnly ? `update ${version} available: open the download page` : `update to ${version}: download, install and restart` },
     notify: state === 'available',
   };
 }

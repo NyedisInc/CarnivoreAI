@@ -9,5 +9,5 @@ export const WORD_OF: Readonly<Record<string, string>> = {
 export function typeKey(name: string): string {
   const dot = name.lastIndexOf('.');
   const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
-  return `cplug.huddle.board.type.${WORD_OF[ext] ?? 'file'}`;
+  return `cplug.taskmanager.board.type.${WORD_OF[ext] ?? 'file'}`;
 }

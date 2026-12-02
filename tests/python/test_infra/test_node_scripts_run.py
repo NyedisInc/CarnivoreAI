@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,8 @@ def run_node_script(script: Path, timeout_s: float = NODE_TIMEOUT_S) -> tuple[in
 def test_node_script_passes_and_exits(script: Path) -> None:
     code, tail = run_node_script(script)
     assert code == 0, f"{script.name} exited {code}:\n{tail}"
+    if "SKIP-FILE:" in tail:
+        pytest.skip(tail.split("SKIP-FILE:", 1)[1].splitlines()[0].strip())
 
 
 def test_the_scripts_were_found() -> None:

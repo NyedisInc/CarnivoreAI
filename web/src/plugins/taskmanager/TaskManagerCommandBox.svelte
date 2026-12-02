@@ -28,7 +28,7 @@
   }
 
   $effect(() => () => clearTimeout(timer));
-  const label = $derived(copied ? t('cplug.huddle.command.copied') : t('cplug.huddle.command.copy'));
+  const label = $derived(copied ? t('cplug.taskmanager.command.copied') : t('cplug.taskmanager.command.copy'));
 </script>
 
 <div class="hcb" data-task-manager-command>

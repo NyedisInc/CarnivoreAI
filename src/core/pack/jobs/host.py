@@ -205,20 +205,24 @@ class Host:
                 raise JobError("bad_request", str(exc), 422) from exc
             host_admit.start_hold(self, caller, body.job_id, body.project_uid, work, member)
             try:
-                path = bundle_io.received_path(self.state_dir, body.snapshot_blob_id, sender=caller)
-            except blobs.BlobError as exc:
-                raise JobError(exc.code, "the snapshot blob is not here", exc.status) from exc
-            root = Path(project["root"])
-            root.mkdir(parents=True, exist_ok=True)
-            if not (root / ".git").exists():
-                gitio.run(["init", "-q"], cwd=str(root))
-            git_dir = gitio.out(gitio.run(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=str(root)))
-            if not bundle_io.verify(git_dir, str(path)):
-                raise JobError("bundle_unverified", "the snapshot bundle does not verify against this computer's copy of the project", 409)
-            self._meta_write(body.job_id, {"outputs": body.outputs, "deps": [d.path for d in body.dep_dirs], "scope": body.scope,
-                                           "changed": None, "air_gap": bool(body.air_gap) or bool(project.get("air_gap"))})
-            self.store.host_put(HostJob(job_id=body.job_id, caller_install=caller, project_uid=body.project_uid, state=HostState.PREPARING,
-                                        snapshot_commit=body.snapshot_commit, time_cap_s=body.time_cap_s, **self.agent.row_fields(body)))
+                try:
+                    path = bundle_io.received_path(self.state_dir, body.snapshot_blob_id, sender=caller)
+                except blobs.BlobError as exc:
+                    raise JobError(exc.code, "the snapshot blob is not here", exc.status) from exc
+                root = Path(project["root"])
+                root.mkdir(parents=True, exist_ok=True)
+                if not (root / ".git").exists():
+                    gitio.run(["init", "-q"], cwd=str(root))
+                git_dir = gitio.out(gitio.run(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=str(root)))
+                if not bundle_io.verify(git_dir, str(path)):
+                    raise JobError("bundle_unverified", "the snapshot bundle does not verify against this computer's copy of the project", 409)
+                self._meta_write(body.job_id, {"outputs": body.outputs, "deps": [d.path for d in body.dep_dirs], "scope": body.scope,
+                                               "changed": None, "air_gap": bool(body.air_gap) or bool(project.get("air_gap"))})
+                self.store.host_put(HostJob(job_id=body.job_id, caller_install=caller, project_uid=body.project_uid, state=HostState.PREPARING,
+                                            snapshot_commit=body.snapshot_commit, time_cap_s=body.time_cap_s, **self.agent.row_fields(body)))
+            except BaseException:
+                host_admit.drop(body.job_id)
+                raise
             return None, str(root), git_dir
 
         existing, root, git_dir = await asyncio.to_thread(sync)

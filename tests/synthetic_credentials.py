@@ -51,8 +51,14 @@ def google_api_key() -> str:
 
 
 def slack_bot_token() -> str:
-    digits = "56789"
-    ids = ["".join(secrets.choice(digits) for _ in range(13)) for _ in range(2)]
+    ids = []
+    for _ in range(2):
+        digits = ["5"]
+        while len(digits) < 13:
+            pick = secrets.choice("56789")
+            if pick != digits[-1]:
+                digits.append(pick)
+        ids.append("".join(digits))
     return "xo" + "xb-" + "-".join(ids) + "-" + synthetic_body(24)
 
 

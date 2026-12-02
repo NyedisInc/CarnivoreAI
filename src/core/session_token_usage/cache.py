@@ -30,6 +30,7 @@ class TranscriptTotals:
     last_message_id: Optional[str] = None
     malformed_lines: int = 0
     ultra_effort: bool = False
+    by_model: Dict[str, Tuple[int, int, int, int]] = field(default_factory=dict)
 
     @property
     def effective_effort(self) -> Optional[str]:
@@ -46,24 +47,33 @@ class TranscriptTotals:
         effort: Optional[str] = None,
         message_id: Optional[str],
     ) -> "TranscriptTotals":
+        inp = coerce_token_count(usage.get("input_tokens"))
+        out = coerce_token_count(usage.get("output_tokens"))
+        cache_read = coerce_token_count(usage.get("cache_read_input_tokens"))
+        cache_creation = coerce_token_count(usage.get("cache_creation_input_tokens"))
+        turn_model = model if model else self.last_model
+        bucket_key = turn_model or ""
+        updated_buckets = dict(self.by_model)
+        prev = updated_buckets.get(bucket_key, (0, 0, 0, 0))
+        updated_buckets[bucket_key] = (
+            prev[0] + inp,
+            prev[1] + cache_creation,
+            prev[2] + cache_read,
+            prev[3] + out,
+        )
         return TranscriptTotals(
-            input_tokens=self.input_tokens + coerce_token_count(usage.get("input_tokens")),
-            output_tokens=self.output_tokens + coerce_token_count(usage.get("output_tokens")),
-            cache_read_input_tokens=(
-                self.cache_read_input_tokens
-                + coerce_token_count(usage.get("cache_read_input_tokens"))
-            ),
-            cache_creation_input_tokens=(
-                self.cache_creation_input_tokens
-                + coerce_token_count(usage.get("cache_creation_input_tokens"))
-            ),
+            input_tokens=self.input_tokens + inp,
+            output_tokens=self.output_tokens + out,
+            cache_read_input_tokens=self.cache_read_input_tokens + cache_read,
+            cache_creation_input_tokens=self.cache_creation_input_tokens + cache_creation,
             last_usage=usage,
-            last_model=model if model else self.last_model,
+            last_model=turn_model,
             last_effort=effort if model else (effort or self.last_effort),
             last_model_display=None if model else self.last_model_display,
             last_message_id=message_id,
             malformed_lines=self.malformed_lines,
             ultra_effort=self.ultra_effort,
+            by_model=updated_buckets,
         )
 
     def plus_selection(

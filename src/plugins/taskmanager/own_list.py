@@ -94,10 +94,15 @@ async def judge(ctx: CplugContext, caller: AgentCaller, found: List[Target], cro
 
 
 _CROSSING: "contextvars.ContextVar[bool]" = contextvars.ContextVar("task_manager_cross_project", default=False)
+_CROSS_ARG: "contextvars.ContextVar[bool]" = contextvars.ContextVar("task_manager_cross_project_arg", default=False)
 
 
 def crossing() -> bool:
     return _CROSSING.get()
+
+
+def cross_requested() -> bool:
+    return _CROSS_ARG.get() or _CROSSING.get()
 
 
 def _item_ids(args: dict, result: Any, creates: bool) -> List[int]:
@@ -122,14 +127,17 @@ def guard(fn: Callable[[CplugContext, AgentCaller, dict], Awaitable[Any]], *, cr
     @functools.wraps(fn)
     async def wrapper(ctx: CplugContext, caller: AgentCaller, args: dict) -> Any:
         clean = {k: v for k, v in args.items() if k != FIELD and not (dnd and k == dnd_gate.FIELD)}
-        verdict = await judge(ctx, caller, await targets(ctx, clean, group_is_id=group_is_id), flags.flag(args, FIELD, False))
+        cross = flags.flag(args, FIELD, False)
+        verdict = await judge(ctx, caller, await targets(ctx, clean, group_is_id=group_is_id), cross)
         if dnd:
             await dnd_gate.check(ctx, caller, clean, args.get(dnd_gate.FIELD))
         token = actor_log.set_acting_key(await actor_log.caller_key(ctx, caller) or "")
         crossed = _CROSSING.set(bool(verdict.crossing))
+        cross_arg = _CROSS_ARG.set(cross)
         try:
             result = await fn(ctx, caller, clean)
         finally:
+            _CROSS_ARG.reset(cross_arg)
             _CROSSING.reset(crossed)
             actor_log.reset_acting_key(token)
         touched = _item_ids(clean, result, creates)

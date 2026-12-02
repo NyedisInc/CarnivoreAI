@@ -64,6 +64,21 @@ def test_an_agent_write_needs_agent_writes(manager):
     assert not ok and "agent_writes" in text
 
 
+def test_h5_external_caller_cannot_bypass_agent_writes_under_beast_mode(manager, monkeypatch):
+    from src.core.mcp import beast_mode
+
+    set_state(manager, grants=("sessions.read", "notify"))
+    monkeypatch.setattr(beast_mode, "approval_skip", lambda _name: True)
+
+    async def _run_unprompted(_caller, _name, fn, **_kw):
+        return await fn()
+
+    monkeypatch.setattr(beast_mode, "run_unprompted", _run_unprompted)
+    external = AgentCaller("mcp-token:t", "mcp-token:t", "mcp-token:t", "tok", "write")
+    ok, text = call(manager, "task_manager_add", {"list": "all", "text": "sneak"}, caller=external)
+    assert not ok and "agent_writes" in text
+
+
 def test_cplug_update_always_waits_for_the_owner(manager, monkeypatch):
     from src.core.mcp import write_tools
 

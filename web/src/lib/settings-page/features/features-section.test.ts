@@ -22,7 +22,7 @@ const WORDS: Record<string, string> = {
     'cplug.reviewboard.name': 'review board',
     'cplug.timemachine.name': 'time machine check',
     'cplug.acme.name': 'acme clock',
-    'cplug.huddle.name': 'task manager',
+    'cplug.taskmanager.name': 'task manager',
     'cplug.x.settings.mode': 'review mode',
 };
 const t: Translate = (key, params) => WORDS[key] ?? realT(key, params);
@@ -35,7 +35,7 @@ const REVIEWBOARD = row('reviewboard');
 const DEV = row('tmdevtools', { tier: 'dev' });
 const STORE = row('acme', { tier: 'catalog', runtime: 'sidecar', name: 'acme clock', publisher: 'acme' });
 const REVIEWBOARD_BARE = row('flow');
-const HUDDLE = row('taskmanager', { settings: { wrap: true }, settings_schema: { version: 1, fields: { wrap: { kind: 'boolean', labelKey: 'cplug.huddle.settings.wrap', default: true } } } });
+const HUDDLE = row('taskmanager', { settings: { wrap: true }, settings_schema: { version: 1, fields: { wrap: { kind: 'boolean', labelKey: 'cplug.taskmanager.settings.wrap', default: true } } } });
 
 let listing: CplugRow[] = [];
 let developerMode = false;

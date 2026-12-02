@@ -2545,11 +2545,13 @@
         "Install a plugin that declares a view and turn it on with third-party plugins enabled.",
         "Its overlay view appears; clicks outside its declared rectangles go to the app underneath.",
         "Turn the plugin or the master switch off and the frame is removed.",
-        "A view that declares the panel surface can also open as a tab of a terminal group: plus menu, widget, plugins, then the plugin's name."
+        "A view that declares the panel surface can also open as a tab of a terminal group: plus menu, widget, plugins, then the plugin's name.",
+        "A plugin view can show a short status and up to two icon toggles in the host's frame bar, after the third-party mark; in the sidebar slide-out the bar drops the repeated plugin name."
       ],
       "id": "custom-view-frame",
       "issues": [
-        2063
+        2063,
+        3450
       ],
       "keywords": [
         "plugins",
@@ -2568,7 +2570,7 @@
         "web/src/lib/cplug-ui/OverlayRoot.svelte",
         "web/src/lib/cplug-ui/bridge.ts"
       ],
-      "updated": "2026-10-22",
+      "updated": "2026-12-01",
       "where": [
         "Anywhere on screen for an overlay view, under popovers and above the page, outside the terminal grid."
       ]
@@ -2726,7 +2728,8 @@
         "Press Cmd-Q for a one-time notice that the engine keeps your agents running."
       ],
       "how_to": [
-        "Click the Dock icon to bring the window back where you left it; closing the window does not quit the app or stop the engine.",
+        "The Dock icon shows only while a Carnivore window is open; closing the last window hides it and the app keeps running from the menu bar icon.",
+        "Cmd-Q and the Dock icon's Quit close the windows and hide the Dock icon; the app, the engine and every tmux session keep running. Only the menu bar icon's Quit (or Quit and Stop Engine) really exits.",
         "Read the red number on the Dock icon: it is how many sessions are waiting on you, the same count as the menu bar icon's Need You row.",
         "Right-click or hold the Dock icon for New Session, Recent Projects and the sessions waiting on you.",
         "Watch the Dock icon hop once when a new question arrives while Carnivore is behind other windows.",
@@ -2753,7 +2756,7 @@
       "name": "Desktop Dock app",
       "since": "2026-10-23",
       "status": "beta",
-      "summary": "Carnivore runs as a regular Mac app in the Dock: closing the window leaves it running, the Dock icon shows how many sessions wait on you, a Dock menu starts new work, and a full menu bar (File, Edit, View, Go, Session, Window, Help) acts on the session in view.",
+      "summary": "Carnivore shows in the Dock only while a window is open: closing the window or pressing Cmd-Q leaves it running from the menu bar icon, whose Quit is the only way out, the Dock icon shows how many sessions wait on you, a Dock menu starts new work, and a full menu bar (File, Edit, View, Go, Session, Window, Help) acts on the session in view.",
       "surfaces": [
         "macOS/main.js",
         "macOS/dock-presence.js",
@@ -3374,7 +3377,7 @@
         "POST /api/v1/agent-actions/{id}/deny"
       ],
       "area": "drawers",
-      "description": "While the approval inbox has an open question, the sidebar rail grows a questions key below menu and agents: a question mark with the waiting count in yellow, whose glow pulses when a new one arrives. It opens a yellow slide-out over the agents list: a scrollable list of every open question, oldest first so nothing moves when a new one lands at the end. Each question is one cell outlined in the theme of the session it comes from (the session's own pin, its project default, else the global theme), holding the standard question card: one layout for every kind (a startup screen, bash, an edit, a question, a plan, an agent action, a codex approval, an unreadable prompt), with a kind badge and stripe, who and where, how long it has waited and one plain sentence saying what is asked, written from the structured data instead of claude's own text. Cards start open (click a head to fold one to that sentence); each shows its 2 to 4 facts (the folder, the command, what yes and no do, the risk), the raw text folded under details, every option as its own button in screen order in plain words, multi select, your own answer, approve and deny, a footer chip saying whether beast mode would answer it, it always waits for you, it is an mcp write or it is read only, and go to session. A card you fold stays folded while it waits. A session stopped on a startup screen (folder trust, an mcp server, the bypass permissions warning, external imports) shows that screen's warning and its real options, and your click presses exactly that one; nothing answers a startup screen for you, beast mode included. A startup screen whose options cannot be read safely (sign in, a picker, an unknown screen) stays a read only card that says why. Answering resolves the cell and it collapses out; the last answer removes the key and the slide-out closes back to agents. Keys on a focused cell: up and down move, enter opens a folded card, 1 to 9 press that option, enter submits a multi select, escape closes the slide-out. Controls are 44px tall on a phone. Questions from the paired computer show too. The tray icon doors are unchanged.",
+      "description": "While the approval inbox has an open question, the sidebar rail grows a questions key below menu and agents: a question mark with the waiting count in yellow, whose glow pulses when a new one arrives. It opens a yellow slide-out over the agents list: a scrollable list of every open question, oldest first so nothing moves when a new one lands at the end. Each question is one cell outlined in the theme of the session it comes from (the session's own pin, its project default, else the global theme), holding the standard question card: one layout for every kind (a startup screen, bash, an edit, a question, a plan, an agent action, a codex approval, an unreadable prompt), with a kind badge and stripe, who and where, how long it has waited and one plain sentence saying what is asked, written from the structured data instead of claude's own text. Cards start open (click a head to fold one to that sentence); each shows its 2 to 4 facts (the folder, the command, what yes and no do, the risk), the raw text folded under details, every option as its own button in screen order in plain words, multi select, your own answer, approve and deny, a footer chip saying whether beast mode would answer it, it always waits for you, it is an mcp write or it is read only, and go to session. A card you fold stays folded while it waits. A session stopped on a startup screen (folder trust, an mcp server, the bypass permissions warning, external imports) shows that screen's warning and its real options, and your click presses exactly that one; nothing answers a startup screen for you, beast mode included. A startup screen whose options cannot be read safely (sign in, a picker, an unknown screen) stays a read only card that says why. Answering resolves the cell and it collapses out; the last answer removes the key and the slide-out closes back to agents. Keys on a focused cell: up and down move, enter opens a folded card, 1 to 9 press that option, enter submits a multi select, escape closes the slide-out. Controls are 44px tall on a phone. Questions from the paired computer show too. The tray icon doors are unchanged. A plugin that needs your approval (its code changed, or it asks for a permission you have not granted) lights the same key and lists as a card in the same yellow, with a review button that opens that plugin's review box; with one waiting plugin and nothing else, a press on the key goes straight there instead of listing it. An optional line under the sidebar search (settings, appearance, sidebar, off by default) says how many things wait on you and names the first.",
       "docs": [
         "docs/approvals.md"
       ],
@@ -3392,7 +3395,8 @@
       "id": "drawer-questions-tab",
       "issues": [
         1192,
-        1774
+        1774,
+        3401
       ],
       "keywords": [
         "approvals",
@@ -3420,7 +3424,7 @@
         "web/src/lib/drawer-tabs/DrawerQuestions.svelte",
         "web/src/lib/sidebar-widgets/core-widgets.ts"
       ],
-      "updated": "2026-10-15",
+      "updated": "2026-11-27",
       "where": [
         "The sidebar rail: a question mark key with a count, shown only while something is waiting on you; it opens the questions slide-out."
       ]
@@ -6546,7 +6550,8 @@
         "On a phone, the back arrow at the top left leaves the page; the search sits beside the title and the filters and grid/list toggle share the one row below.",
         "A plugin's details are four tabs under a strip with its name, state and switch: overview, settings, permissions and data. Arrow keys move between the tabs, and the tab you pick stays picked as you open other plugins, remembered on this device.",
         "A plugin that has settings shows a gear on its card: press it to open the plugin's details on the settings tab. The same pane opens from #plugins/<plugin id>/settings. A feature's pane is the same, under Settings > features (#settings/features/<id>), and an old #plugins/<id>/settings link to a feature lands there. Restore points (save), the conversation index and usage stats keep their panels in their own details too.",
-        "A plugin waiting on a grant, or held because it could not start, shows a yellow strip under its name saying why. Press review to open its permissions tab: each permission is listed by risk with granted or not granted; tick each medium and high one yourself, there is no tick-all, then press grant. The tab also lists what the plugin used lately.",
+        "A plugin waiting on a grant, or held because it could not start, shows a yellow strip under its name saying why. Press review to open its permissions tab: each permission is listed by risk with granted or not granted; tick each medium and high one yourself, or tick the one check all box above the list to tick them all at once (press it again to clear them); nothing is granted until you press grant. The tab also lists what the plugin used lately.",
+        "A store plugin that updated with only new code (it asks for nothing it did not already hold) stays stopped and shows one short card instead: its name, both versions, same permissions, new code, what it holds and what it no longer asks for. Press confirm and run to start the new code, or not now to leave it stopped; an update that asks for more brings back the full permission sheet.",
         "A plugin that is on but needs another plugin that is off reads on, but doing nothing until a plugin it needs is on, and its details list what it is waiting for (the swarm plugin, for flow chart and nudge).",
         "A plugin's details list its dependencies: what it needs (other plugins, app features such as crosstalk or the save pipeline, the minimum app version), each marked ok, off or missing, and which plugins need it. A missing app feature or too old an app refuses turning it on and says why. Turning off a plugin that other plugins need asks first and names them.",
         "The data tab shows how much the plugin stores and its folder. Purge data asks first with the number of files and the size, and only deletes when you confirm; it is off while the plugin is on, so turn it off first.",
@@ -7350,7 +7355,8 @@
         "Press the note key in the board header to open the notes panel in the top right corner. Write markdown, switch to preview, and press ? for the list of what the preview understands. Drag the bottom left corner to resize it; the size is kept on this device. The words survive a reload: a prompt board keeps them in its draft, a payload board in this browser, until a send goes through. On a phone it opens as a sheet from the bottom.",
         "With the review board on, open a project on the projects page: under its session groups a closed reviews group lists that project's boards whose task is done (ticked), newest closed first, each with its task, revision count and how long ago it closed. Unfold it, press show all for the rest, and tap a row or open to bring the board back up as a page row. Reopen the task and the board leaves the group. Agents ask task_manager_boards_list with state closed and project set to the project's id.",
         "Claude calls task_manager_board_create or task_manager_board_revision_add with layer {kind: questions, v: 1, title, items: [...]} and no html. Answer in the frame; each question has a note key. Your answers autosave as the draft and Send hands them back to Claude as values and notes.",
-        "Claude runs a board live with task_manager_board_live_set (each call overwrites one working draft: no new revision, no card, the task stays where it is); say 'bookmark that' (task_manager_board_milestone_add) to freeze the draft as a named revision, and task_manager_board_live_stop ends the session. The board header shows a live mark, a bookmark key and an end key."
+        "Claude runs a board live with task_manager_board_live_set (each call overwrites one working draft: no new revision, no card, the task stays where it is); say 'bookmark that' (task_manager_board_milestone_add) to freeze the draft as a named revision, and task_manager_board_live_stop ends the session. The board header shows a live mark, a bookmark key and an end key.",
+        "Press the review boards key in the sidebar rail to see every board grouped by project, with closed boards folded under each project; press a row to open it as a page. On a board page, the send key at the right end of the header sends the draft without opening the prompts."
       ],
       "id": "reviewboard",
       "issues": [
@@ -7450,7 +7456,7 @@
         "src/plugins/reviewboard/layers/inject.py",
         "web/src/plugins/reviewboard/layer-payload.ts"
       ],
-      "updated": "2026-10-16",
+      "updated": "2026-11-27",
       "where": [
         "The review board plugin on the plugins page, with its boards folder setting.",
         "GET /api/v1/cplugs/reviewboard/boards and /boards/{slug}.",
@@ -7463,7 +7469,8 @@
         "The notes panel pinned top right of the board page, opened from the note key in the board header (the same markdown editor as the notepad widget, with its ? hints key).",
         "The closed reviews group on a project's page (the projects page, one project open), after its session groups, while the plugin is on; GET /api/v1/cplugs/reviewboard/boards?state=closed&project=<id> and task_manager_boards_list with state and project.",
         "A review board whose revision names a questions layer: the questions are drawn in the page frame (inline under their parts, or in a panel at the frame's edge). A rows layer draws a list of rows to review, each with its own picks and a note.",
-        "A live board in the review tab: a live state word, a draft mark at the end of the history track, and a live row with bookmark and end keys; its prompts can sit inline under their anchored rows. MCP: task_manager_board_live_set, _milestone_add and _live_stop; routes POST /boards/live, PUT /boards/{slug}/live, POST /boards/{slug}/live/milestone, /live/end and /live/send."
+        "A live board in the review tab: a live state word, a draft mark at the end of the history track, and a live row with bookmark and end keys; its prompts can sit inline under their anchored rows. MCP: task_manager_board_live_set, _milestone_add and _live_stop; routes POST /boards/live, PUT /boards/{slug}/live, POST /boards/{slug}/live/milestone, /live/end and /live/send.",
+        "The review boards key in the sidebar rail (its slide-out lists every board by project), and the send key at the right end of a board page's header."
       ]
     },
     {
@@ -52713,7 +52720,7 @@
       ],
       "issue": 3076,
       "landed_at": "2026-11-21T03:16:50Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a neon comet laps the border of a terminal window, or of a background tab, whose session is done and unread, asking or noticing, and stops when the state clears; settings, appearance, motion has the switch (on by default), the lap time and the unread comet color",
       "type": "added"
     },
@@ -52736,7 +52743,7 @@
       ],
       "issue": 3080,
       "landed_at": "2026-11-21T02:57:37Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a session whose sub-agent is parked on a running Monitor now shows the working light instead of gray, matched by the exact command running in a tool shell under that claude, and a parked sub-agent whose Monitor expired with no notice shows the hint 1 background agent stopped reporting on the row and foot bar, never as a color",
       "type": "fixed"
     },
@@ -52767,7 +52774,7 @@
       "issue": 2775,
       "landed_at": "2026-11-20T23:26:02Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a warez item opens in the page frame's detail pane, the same 360 to 560 px pane as automations, sessions and widgets, with the item's name and the close key in its head; the resizable drawer and its drag grip are gone",
       "type": "fixed"
     },
@@ -52777,7 +52784,7 @@
       "issue": 3070,
       "landed_at": "2026-11-21T02:39:38Z",
       "pr": 3070,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "bump pipeline: gate split into four input-keyed steps, final board and --status, smoke tier reruns failures once",
       "type": "internal"
     },
@@ -52788,7 +52795,7 @@
       ],
       "issue": 3078,
       "landed_at": "2026-11-21T03:11:19Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "carnivore remembers which mods you left on and puts one back if the settings file drops it, every carnivore tool reply ends with one plain sentence of what it did, and a short list of catalog items installs by default once and is tagged in warez",
       "type": "added"
     },
@@ -52838,7 +52845,7 @@
       "issue": 3070,
       "landed_at": "2026-11-21T02:39:38Z",
       "pr": 3070,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "full-suite runner: --recheck reruns only the failed tests of the last red run, and a narrow text or test-file fix carries a full run's green forward as a marked ledger row",
       "type": "internal"
     },
@@ -52849,7 +52856,7 @@
       ],
       "issue": 3079,
       "landed_at": "2026-11-21T03:38:32Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "hosted half of per-client sign-in, code only: a device session class minted by a device-signed route that copies the parent's sign in time, a per-device tombstone, revoke-all with a keep list and include_self, and relay link-status (signed reports with an increasing sequence, a hashed phone status key, one identical answer for unknown, offline and wrong-token reads); not deployed",
       "type": "internal"
     },
@@ -52859,7 +52866,7 @@
       "issue": 3070,
       "landed_at": "2026-11-21T17:38:18Z",
       "pr": 3070,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "public release export caches gate passes and stripped output by content hash, with an explicit --rescan-all",
       "type": "internal"
     },
@@ -52880,7 +52887,7 @@
       "issue": 3070,
       "landed_at": "2026-11-21T02:47:52Z",
       "pr": 3070,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "release build: clean install and early Electron check, plus an operator waiver for a lagging Electron pin",
       "type": "internal"
     },
@@ -52901,7 +52908,7 @@
       ],
       "issue": 3081,
       "landed_at": "2026-11-21T03:37:58Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "signing out of carnivore on one window, browser or phone no longer ends the computer's own session, so the phone link, relay and push stay up; there is a sign out of all devices with a confirm, a computer-account switch, and one client's sign in state no longer repaints another's",
       "type": "fixed"
     },
@@ -52913,7 +52920,7 @@
       "issue": 3071,
       "landed_at": "2026-11-21T00:57:44Z",
       "pr": 3071,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "skills page no longer asks the store for ratings of the skills that ship in the app",
       "type": "fixed"
     },
@@ -52949,7 +52956,7 @@
       "issue": 2775,
       "landed_at": "2026-11-20T16:21:24Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the automations header is the frame's own height like every other page, the themes bar, skill page header and the warez phone filters stop restyling the frame and use the base controls, and the widgets drawer row now lights while its page is open",
       "type": "fixed"
     },
@@ -52962,7 +52969,7 @@
       "issue": 2775,
       "landed_at": "2026-11-20T22:45:39Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the automations pane and quick view, the sessions panel and the widgets pane are the page frame's detail region (under the one header, 360 to 560 px, replacing the list on a narrow page), and the sessions lens rail and the warez menu sit on the frame's one fixed 208 px left bar, where a wider warez row ends in an ellipsis",
       "type": "fixed"
     },
@@ -52982,7 +52989,7 @@
       ],
       "issue": 3085,
       "landed_at": "2026-11-21T03:39:40Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the iPhone app tells you when a computer is signed out of carnivore instead of just saying link offline, and native dictation no longer ends or erases your words after a short pause: only send or cancel ends it",
       "type": "fixed"
     },
@@ -52993,7 +53000,7 @@
       ],
       "issue": 3077,
       "landed_at": "2026-11-21T02:56:39Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the load guard no longer strands an agent: it sizes a job the way the delegate tool does, never blocks ssh or wait loops, lets a second try of a refused command run here, and its refusal says what to do",
       "type": "fixed"
     },
@@ -53007,7 +53014,7 @@
       "issue": 2775,
       "landed_at": "2026-11-20T23:02:56Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the manager pages, warez and the swarm slide-out stop restyling the page frame: their phone tool row, omnibar controls, embedded pages and filled detail body are the frame's own rules, and the swarm slide-out's header buttons are base buttons at the page header's 26px, the close button too",
       "type": "fixed"
     },
@@ -53018,7 +53025,7 @@
       ],
       "issue": 3072,
       "landed_at": "2026-11-21T03:01:20Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the pack cpu meter shows busy cores over cores instead of the load average, so a computer waiting on disk no longer reads 100 percent while most of its cores are idle; an older peer without the figure still shows the load average",
       "type": "fixed"
     },
@@ -53029,7 +53036,7 @@
       ],
       "issue": 3073,
       "landed_at": "2026-11-21T02:59:05Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the phone mic no longer erases or stops dictation after a short pause: only send or cancel ends it, the words heard are kept when the recognizer ends or restarts, and a mic that keeps dropping says so while keeping your words",
       "type": "fixed"
     },
@@ -53069,7 +53076,7 @@
       ],
       "issue": 3191,
       "landed_at": "2026-11-22T05:13:28Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack mesh panel bridge: the legacy panel route runs through the shared apply, an alpha bridges older apps and signed panel records both ways without loops or reserve use, a mesh member's legacy panel-change is refused; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53080,7 +53087,7 @@
       ],
       "issue": 3185,
       "landed_at": "2026-11-22T04:37:31Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack mesh panel step: project and company names, colors, groups, pins and row order are written and applied as signed per item records with fractional list positions, seeded from the legacy ledger, applied through the legacy merge; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53091,7 +53098,7 @@
       ],
       "issue": 3123,
       "landed_at": "2026-11-21T19:26:06Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack usage charts no longer draw a fake spike every hour: another computer's hourly usage is spread evenly across the 5 minute and 1 minute bars of that hour (never into the future), and totals stay exactly the same",
       "type": "fixed"
     },
@@ -53102,7 +53109,7 @@
       ],
       "issue": 3127,
       "landed_at": "2026-11-21T19:26:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a big terminal burst no longer freezes the engine: the per-chunk decode and pattern scan run on a two thread pool instead of the event loop (median freeze under load 697 ms down to 111 ms); under heavy load less of a huge burst is shown before the resync redraw",
       "type": "fixed"
     },
@@ -53114,7 +53121,7 @@
       "issue": 3181,
       "landed_at": "2026-11-22T04:16:39Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a delegated command that finished between two status reads no longer shows empty output (the exit file is read before the output tail)",
       "type": "fixed"
     },
@@ -53125,7 +53132,7 @@
       ],
       "issue": 3087,
       "landed_at": "2026-11-21T06:36:57Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a finished session now shows unread unless it is the terminal you are actually on: terminals sitting in a layout grid no longer count as watched just because they are on screen, and reloading a window no longer clears unread on the ones you are not focused on",
       "type": "fixed"
     },
@@ -53136,7 +53143,7 @@
       ],
       "issue": 3170,
       "landed_at": "2026-11-22T02:23:47Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a login's owning computer can send its access token straight to another member over a direct member link when the alpha-signed yes and the receiver's own restriction allow it: the mesh.logins power, the credentials capability the receiver advertises only while it would take a login, and a member-aware sender that dials members on demand; one hop, never a refresh token; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53149,7 +53156,7 @@
       ],
       "issue": 3141,
       "landed_at": "2026-11-21T22:18:40Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a mass loss of conversation originals now freezes backup pruning until you clear it (and says so in backup health), a gone conversation with no vault copy is an error in backup health even if the vault was unplugged at the time, and moved files are no longer counted as lost",
       "type": "fixed"
     },
@@ -53160,7 +53167,7 @@
       ],
       "issue": 3164,
       "landed_at": "2026-11-22T01:45:20Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a member computer is dialed on demand when an action needs it and refused in plain words when it cannot be reached (no route through the alpha); removed, link-off, one-way, rotated-certificate, takeover-hold and mesh-off all close open member sockets and refuse the next request; the member crosstalk inbound routes read the mesh host row; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53171,7 +53178,7 @@
       ],
       "issue": 3107,
       "landed_at": "2026-11-21T17:27:48Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a member computer shows every pack computer with the state main reports for it, so a computer linked to main no longer reads offline there; a state the member cannot know reads unknown",
       "type": "fixed"
     },
@@ -53182,7 +53189,7 @@
       ],
       "issue": 3160,
       "landed_at": "2026-11-22T01:17:44Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a member computer's sessions read and drive over a mesh link like a paired computer's: hosts rows marked mesh (hidden from the star lists), one supervised link per mesh session, one set of helpers for the listing, events, terminal, forward guard and crosstalk; the mesh token challenge gets its own prefix and the mesh listener's boot start and stop are guarded; dark, no power opened, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53193,7 +53200,7 @@
       ],
       "issue": 3150,
       "landed_at": "2026-11-21T23:18:28Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a member link's grant is derived from the signed v2 computer list and the live pinned session, with a per-route power table that refuses by default; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53204,7 +53211,7 @@
       ],
       "issue": 3106,
       "landed_at": "2026-11-21T17:27:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a project marked for auto-delegate now gets its missing copy on a computer that becomes able to take work later (an updated app, changed restrictions), made by the keep-in-sync tick with the copy run's own rule and guards, so delegate no longer answers that the project is not on that computer",
       "type": "fixed"
     },
@@ -53216,7 +53223,7 @@
       ],
       "issue": 2803,
       "landed_at": "2026-11-21T22:54:50Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a restore never writes an older backup copy beside a conversation that is already on disk under another folder spelling (it answers present elsewhere and writes nothing), the restore point routes refuse an offloaded conversation and send it to the offload restore, and an offload ledger that cannot be read stops every restore and raises one sticky alert",
       "type": "fixed"
     },
@@ -53228,7 +53235,7 @@
       ],
       "issue": 2803,
       "landed_at": "2026-11-21T23:22:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a restore that stops now says why on the offloaded list and in the restore prompt (a copy already on disk elsewhere is named by its path), a project folder that cannot be searched stops the restore and is named, and a missing offload ledger no longer reads as nothing offloaded while files are still held",
       "type": "fixed"
     },
@@ -53239,7 +53246,7 @@
       ],
       "issue": 3118,
       "landed_at": "2026-11-21T18:24:45Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a session that only has background work, a shell still running while the agent sits at its prompt, shows a slow grey spinning light instead of green, raises no unread flag until the work ends, and a shell that listens on a port counts as a server and holds nothing back",
       "type": "added"
     },
@@ -53250,7 +53257,7 @@
       ],
       "issue": 3101,
       "landed_at": "2026-11-21T17:08:26Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a session whose sub-agent is parked waiting on its own background shell now reads working with a sub-agent instead of finished and unread, and that shell is no longer called a leftover, until the sub-agent really finishes",
       "type": "fixed"
     },
@@ -53260,7 +53267,7 @@
         "attention-comet"
       ],
       "landed_at": "2026-11-21T19:49:50Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tab or window whose session is asleep and flagged for follow-up (the green moon) now gets the attention comet, like any unread; the moon itself keeps no ring",
       "type": "added"
     },
@@ -53271,7 +53278,7 @@
       ],
       "issue": 3111,
       "landed_at": "2026-11-21T17:11:49Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "agent_spawn to a paired computer now waits for that computer's listing to show the new session before sending the task, instead of refusing a good session after one look, and a refusal names the created session",
       "type": "fixed"
     },
@@ -53282,7 +53289,7 @@
       ],
       "issue": 3105,
       "landed_at": "2026-11-21T18:42:57Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an agent can ask why a session is still awake: the session_status tool now carries sleep_verdict (the code, idle_since and threshold_minutes the cup shows), and it works with session chat off",
       "type": "fixed"
     },
@@ -53293,7 +53300,7 @@
       ],
       "issue": 3089,
       "landed_at": "2026-11-21T15:13:16Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an agent that created a session through MCP session_create can delete that session at once with no approval card, recorded in the approvals history; the creator is stored by session_uuid so it survives a restart, and every other delete still asks",
       "type": "changed"
     },
@@ -53304,7 +53311,7 @@
       ],
       "issue": 3131,
       "landed_at": "2026-11-21T20:10:37Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an antigravity session now resumes its own conversation on restart and recreate: the app reads the conversation id from agy's own log every watcher cycle, and the MCP wake, restart and recreate tools reopen a closed antigravity row that has no id yet instead of refusing it, or name why they cannot",
       "type": "fixed"
     },
@@ -53314,7 +53321,7 @@
         "launch-profiles-page"
       ],
       "landed_at": "2026-11-21T20:30:31Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an antigravity session wears the antigravity logo in its terminal tab and in the running sessions widget, and the logo is drawn in its four brand colors instead of one gray",
       "type": "fixed"
     },
@@ -53326,7 +53333,7 @@
       ],
       "issue": 2803,
       "landed_at": "2026-11-21T22:14:34Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an offloaded conversation is restored from the backup point its offload checked, never from a newer copy an import filed, so the held full copy is never removed for the wrong bytes; it goes back into the project folder its session resumes from (the session's current working folder), so a conversation captured under the old iCloud folder spelling no longer reads not found on resume",
       "type": "fixed"
     },
@@ -53338,7 +53345,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-22T03:28:03Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "antigravity (agy) sessions get a carnivore status line (mode, model, context bar, quota, cost), their status light reads agy's own state instead of the screen, and the terminal's foot stats bar now shows for them",
       "type": "added"
     },
@@ -53349,7 +53356,7 @@
       ],
       "issue": 3121,
       "landed_at": "2026-11-21T18:54:05Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "auto sleep no longer keeps a Claude session awake because of the agent's own listening port: only a dev server, tool shell or other child that listens counts, and the hover names the process holding a port",
       "type": "fixed"
     },
@@ -53360,7 +53367,7 @@
       ],
       "issue": 3105,
       "landed_at": "2026-11-21T17:23:16Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "auto sleep now counts idle time from a session's last real conversation record instead of file times that Claude Code touches hourly with no activity, so a restart no longer hides days of idleness; and every session shows why it is still awake (hover the coffee cup: \"awake: idle 12 of 60 min\", \"awake: open in a window\", and so on), also on the session listing, GET /auto-sleep and session_state_get",
       "type": "fixed"
     },
@@ -53371,7 +53378,7 @@
       ],
       "issue": 3125,
       "landed_at": "2026-11-21T19:33:20Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "auto-delegate no longer places a job on a computer that lacks the tools the project's setup runs (npm and node for npm ci, python for a venv), the refusal says which tool is missing, and a failed setup step now says which step died, for example setup step 1 of 3 (npm) failed",
       "type": "fixed"
     },
@@ -53380,7 +53387,7 @@
       "features": [],
       "issue": 3091,
       "landed_at": "2026-11-21T15:05:58Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "bump gate checks the plugin system with canaries, not every plugin",
       "type": "internal"
     },
@@ -53391,7 +53398,7 @@
       ],
       "issue": 3102,
       "landed_at": "2026-11-21T16:50:03Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "clicking, typing in or tabbing into a terminal in a layout now clears its unread dot and comet at once, including a follow-up mark, instead of leaving them up",
       "type": "fixed"
     },
@@ -53403,7 +53410,7 @@
       ],
       "issue": 2867,
       "landed_at": "2026-11-21T21:47:10Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "conversation backups can offload a closed session's conversations into the backup vault and put them back on request (offload is off by default): every surface that shows an offloaded conversation says so and offers restore (the sidebar row, the reopen offer, a mixed restart picker, the Sessions page closed rows, and deep search in both modes, with snippets read from the vault); bulk restore picks many offloaded sessions in the settings list or names many in one MCP call with one owner approval, restores them one at a time, starts no session, and raises a sticky alert when any fails; a purged conversation is rebuilt from the vault's chunk files alone",
       "type": "added"
     },
@@ -53414,7 +53421,7 @@
       ],
       "issue": 3108,
       "landed_at": "2026-11-21T17:27:54Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "deleting an account on its owner computer now removes its relayed copy from every pack computer: the owner tells each holder and drops the relay rows, and a computer also removes copies a sender no longer offers, credential and account row together, never touching a login its own owner made or a copy a live session is using",
       "type": "fixed"
     },
@@ -53423,7 +53430,7 @@
       "features": [],
       "issue": 3094,
       "landed_at": "2026-11-21T15:16:41Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "dist-at-merge skips its redundant second pass",
       "type": "internal"
     },
@@ -53434,7 +53441,7 @@
       ],
       "issue": 3128,
       "landed_at": "2026-11-21T20:11:03Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "every computer in the Pack now holds the whole Pack's usage rows, each filed under the computer it came from, so a member shows the same stats as the main once all computers run this build; project names now cross the link (never a folder path) and fold into the local project of the same name; a conversation two other computers both hold now counts once, so a main's totals can drop (a correction); an older computer keeps today's view until it updates",
       "type": "changed"
     },
@@ -53446,7 +53453,7 @@
       "issue": 3100,
       "landed_at": "2026-11-21T16:39:28Z",
       "pr": 3100,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "make a new group while filing a session: drag a session onto the + new group box that shows during a drag, or pick new group... in the row menu's add to, group branch",
       "type": "added"
     },
@@ -53457,7 +53464,7 @@
       ],
       "issue": 3158,
       "landed_at": "2026-11-22T00:26:38Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "member mesh sessions can carry HTTP: a peer-api stream into a loopback listener that names the pinned session behind every request and refuses anything else, the HELLO echo of the certificate each side presented, and the member token client; dark, no power opened, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53468,7 +53475,7 @@
       ],
       "issue": 3146,
       "landed_at": "2026-11-21T22:52:17Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "mesh link choice (about eight standing links, always-on computers first, failed peers backed off), on-demand links released after an idle time, true member link state in the computers view, the laptop hint in the v2 list, and the takeover v2 rule anchored at adoption; dark, nothing changes with the switch off",
       "type": "internal"
     },
@@ -53479,7 +53486,7 @@
       ],
       "issue": 3144,
       "landed_at": "2026-11-21T22:22:27Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "mesh links keep up through a takeover for 120 s, a session closes when its certificate is no longer pinned, refused lists are remembered by claimed sha and idle dial loops wake on kick instead of polling; dark, nothing changes with the switch off",
       "type": "internal"
     },
@@ -53490,7 +53497,7 @@
       ],
       "issue": 3168,
       "landed_at": "2026-11-22T02:16:17Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "mesh sessions: a rolled-back star commit puts a prior member row back instead of deleting it, a star unpair gives a live member session its row, an on-demand dial answers at once while one way or in a takeover hold, and a peer's tighten checks loosening inside the same config write so a stale read cannot undo a tightening; dark; with the switch off only the peer tighten write changes (it now checks loosening inside the config write for star peers too)",
       "type": "internal"
     },
@@ -53501,7 +53508,7 @@
       ],
       "issue": 3166,
       "landed_at": "2026-11-22T02:13:06Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh slice 4c-1: the signed record store is hardened for panel data (512 buckets, per-kind and per-origin caps, a local edit always beats the value held for its key, a signed withhold list so a forwarder skips computers an origin marked one way, memoized servable map and digest, tombstone garbage collection with floors) and gains the panel and withhold kinds with their key grammar and approval gate; dark, nothing writes a panel record yet, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53513,7 +53520,7 @@
       "issue": 3181,
       "landed_at": "2026-11-22T03:49:41Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh slice 6a: the receiver side of jobs between members (mesh.jobs narrowed to jobs and copies, a one-way computer receives no work, a look route, dark and closed), plus a race fix so a finished delegated command keeps its output",
       "type": "internal"
     },
@@ -53525,7 +53532,7 @@
       "issue": 3183,
       "landed_at": "2026-11-22T04:16:39Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh slice 6b: jobs and copies to a member computer travel over a direct member link (on-demand dial for jobs only, a plain refusal when unreachable, never through the alpha), dark behind the mesh switch",
       "type": "internal"
     },
@@ -53537,7 +53544,7 @@
       "issue": 3189,
       "landed_at": "2026-11-22T04:54:41Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh slice 6c-1: placement of a job on a member computer (fresh look, both sides' records, cap of four, no chaining, peer_left refusal, a finished result kept through a link flap), dark behind the mesh switch",
       "type": "internal"
     },
@@ -53549,7 +53556,7 @@
       "issue": 3176,
       "landed_at": "2026-11-22T03:01:59Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh slice 8b-2 part A: member-link login pushes retry a passing 401, dials run beside pushes, dial errors are contained (dark behind the mesh switch)",
       "type": "internal"
     },
@@ -53561,7 +53568,7 @@
       "issue": 3176,
       "landed_at": "2026-11-22T03:01:59Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh slice 8b-2 part B: Argent delegates over member links, one per receiving computer, nothing without a live delegate route, a 24 h ceiling check, revoked when the yes ends and not when a link drops (dark behind the mesh switch)",
       "type": "internal"
     },
@@ -53572,7 +53579,7 @@
       ],
       "issue": 3174,
       "landed_at": "2026-11-22T02:43:52Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "panel records in the Pack mesh store: a privileged alpha and home with a reserve, tombstones that expire the same time on every computer with a re-asserted delete, rows dropped after a lost yes or a withhold, and a batch write API; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53583,7 +53590,7 @@
       ],
       "issue": 3179,
       "landed_at": "2026-11-22T03:56:57Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "panel store follow-ups in the Pack mesh: a re-asserted delete and bridged edits never take the alpha's reserve, an origin that loses approval is dropped everywhere, an origin contained on one computer is stored but never applied, and prune is memoized; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53595,7 +53602,7 @@
       "issue": 3092,
       "landed_at": "2026-11-21T15:20:19Z",
       "pr": 3092,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "phone dictation keeps the screen awake while listening, and a locked screen no longer strands the mic: the words heard are kept and a tap listens again",
       "type": "fixed"
     },
@@ -53606,7 +53613,7 @@
       ],
       "issue": 3064,
       "landed_at": "2026-11-21T07:05:45Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "putting a stale session to sleep no longer closes a different live session that holds the same tmux name: sleep now checks the session's creation time first and refuses when it cannot tell",
       "type": "fixed"
     },
@@ -53617,7 +53624,7 @@
       ],
       "issue": 3130,
       "landed_at": "2026-11-21T19:44:09Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "restarting an Antigravity (agy) session no longer fails with command not found: the profile's resume command now runs through the shell rc and install-dir PATH",
       "type": "fixed"
     },
@@ -53628,7 +53635,7 @@
       ],
       "issue": 3162,
       "landed_at": "2026-11-22T01:27:58Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "signed shared records for the Pack mesh: a store of records each signed by the computer they came from and checked against the signed computer list, a logical clock so the newest write wins without trusting wall clocks, replay floors that outlive removals and key rotations, a bucketed exchange route and a gossip loop, and each computer's status card with its age; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53639,7 +53646,7 @@
       ],
       "issue": 3156,
       "landed_at": "2026-11-22T00:33:18Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "signed shared stats for the Pack mesh: each stats group and name list is signed by the computer it came from and checked against the signed computer list, the newest revision wins, and four relay fixes (a second forwarder keeps supplying after an unpair, a reset forwarder tells its downstream, a withheld project's name is not relayed, name lists are capped); dark, nothing changes with the mesh build switch off",
       "type": "security"
     },
@@ -53649,7 +53656,7 @@
         "app-updates"
       ],
       "landed_at": "2026-11-22T03:54:27Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "split arm64 and x64 Mac builds with ULFO instant-mount DMGs, stripped dead runtime payload/bundle weight (replaced Pillow with native sips, dropped unused Python stdlib/dead pyc/dev-only release assets/axios), eliminated Electron main-thread sync stalls and redundant startup rsync/probes, sped up backend cold start, PTY streaming and SQLite, and shrank/code-split the frontend bundle and runtime hot paths",
       "type": "changed"
     },
@@ -53660,7 +53667,7 @@
       ],
       "issue": 3132,
       "landed_at": "2026-11-21T20:25:39Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the 17th computer is refused by name: an invite or an add over ssh answers pack_full with the limit, and the signed computer list keeps its held copy instead of silently dropping the newest computer",
       "type": "fixed"
     },
@@ -53671,7 +53678,7 @@
       ],
       "issue": 2970,
       "landed_at": "2026-11-21T09:12:21Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the Task Manager widget's widget menu has one show-status checkbox per status type (done is the existing show completed switch), all ticked, and unticking one hides those tasks in that widget copy only (kept as the copy's own setting, so it survives a reload and never touches the other Task Manager views); the space above the widget's search row is now 12px, up from 8px, and the search row and chips now sit 12px in from the sides, on the title's left edge, and the status counts on the filter chips leave out hidden statuses",
       "type": "changed"
     },
@@ -53682,7 +53689,7 @@
       ],
       "issue": 3098,
       "landed_at": "2026-11-21T16:17:11Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the attention comet laps the border at an even speed on every edge and its tail keeps one length on any box shape, instead of whipping across the short edges, crawling along the long ones and stretching with the box",
       "type": "fixed"
     },
@@ -53694,7 +53701,7 @@
       ],
       "issue": 2803,
       "landed_at": "2026-11-21T23:51:44Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the backup vault location cannot be changed while conversations are offloaded (restore them first), a lost offload ledger is noticed by every part of the backup vault and not only the sweep, and the restore also looks for an existing copy under each managed login's projects folder",
       "type": "fixed"
     },
@@ -53705,7 +53712,7 @@
       ],
       "issue": 3152,
       "landed_at": "2026-11-21T23:46:33Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the member-link HTTP gate: a mesh token route and a power-first check that refuses by default, a member grant that holds no star scope and dies with its certificate, the reserve changed only at the alpha, and tighten no longer echoes error text; dark, nothing changes with the mesh build switch off",
       "type": "fixed"
     },
@@ -53716,7 +53723,7 @@
       ],
       "issue": 3116,
       "landed_at": "2026-11-21T17:10:12Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the one-line sentence under an MCP reply names the session by its sidebar name instead of its raw id, so the terminal reads listed session background jobs (Demo Session) and not (ses_01020304)",
       "type": "fixed"
     },
@@ -53727,7 +53734,7 @@
       ],
       "issue": 3104,
       "landed_at": "2026-11-21T17:27:12Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the pack listing is the top band of the sidebar by default, above pinned; a computer or owner that already reordered the sidebar keeps their order",
       "type": "fixed"
     },
@@ -53738,7 +53745,7 @@
       ],
       "issue": 3096,
       "landed_at": "2026-11-21T16:00:29Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the quiet-tool-rows and hide-hook-red mods are now one mod called info-mode (carnivore/info-mode), installed by default once per computer in place of quiet-tool-rows",
       "type": "changed"
     },
@@ -53750,7 +53757,7 @@
       "issue": 2978,
       "landed_at": "2026-11-21T09:05:29Z",
       "pr": 2978,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the reopen offer now appears when sessions are lost while the tmux server stays up, not only when the server itself goes away; a session you closed yourself is still never offered",
       "type": "fixed"
     },
@@ -53761,7 +53768,7 @@
       ],
       "issue": 3154,
       "landed_at": "2026-11-22T00:13:09Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the sender's login gate obeys the alpha-signed account-copy list: a local no on the login's owner wins, a one way or removed computer gets nothing, logins stay on the star link; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53770,7 +53777,7 @@
       "features": [],
       "issue": 3137,
       "landed_at": "2026-11-21T20:56:06Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the signed computer list can name up to 64 computers as a separate version 2 list sent in pieces through the exchange, dark behind the mesh build switch",
       "type": "internal"
     },
@@ -53781,7 +53788,7 @@
       ],
       "issue": 3139,
       "landed_at": "2026-11-21T21:24:09Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the takeover walk, the follow pins and a claim read and re-sign the version 2 computer list while the mesh build switch is on, so a Pack past 16 computers keeps following a takeover; dark, nothing changes with the switch off",
       "type": "internal"
     },
@@ -53790,7 +53797,7 @@
       "features": [],
       "issue": 2658,
       "landed_at": "2026-11-21T22:04:52Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the task manager widget and its all projects view now live in the task manager plugin and reach the app only through the plugin sdk; every page that draws widgets (the main window, pop-outs, the widgets page previews and the widget lab) still draws them, with the plugin on or off, and layouts, menus and looks are unchanged",
       "type": "internal"
     },
@@ -53802,7 +53809,7 @@
       ],
       "issue": 2531,
       "landed_at": "2026-11-21T23:34:12Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "there is one task manager widget now: the original task manager, all task managers and the flat tasks list are gone and the reshaped task manager (and its all task managers view) took their names; a saved dashboard, layout page, terminal page or widget bar that held an old one shows the new one in the same slot at the same size and is saved that way once, and every open in task manager link opens it; a restored pop-out window opens the new task manager, and its remembered view settings carry over",
       "type": "changed"
     },
@@ -53813,7 +53820,7 @@
       ],
       "issue": 3142,
       "landed_at": "2026-11-21T21:59:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "two members that both advertise the mesh and keep the link switch on link directly from the alpha-signed version 2 computer list, over a pinned mutual TLS link that carries only the handshake, liveness and the list; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53822,7 +53829,7 @@
       "features": [],
       "issue": 3095,
       "landed_at": "2026-11-21T15:49:03Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "version bumps scan every shipped library for known vulnerabilities and publish an SBOM; five flagged packages updated",
       "type": "internal"
     },
@@ -53832,7 +53839,7 @@
         "plugins-page"
       ],
       "landed_at": "2026-11-22T15:53:17Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "#3260 S2: a boot step carries a renamed plugin's stored entry (switch, grants, settings) and its install-ledger row to the new id once, with a reverse switch; no plugin sets renamed_from yet, so nothing changes today",
       "type": "internal"
     },
@@ -53842,7 +53849,7 @@
         "plugins-page"
       ],
       "landed_at": "2026-11-22T16:20:54Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "#3260 S3: a boot step merges a renamed plugin's attachments into the new id's folder file by file, each copy checked by sha256, and marks what it handed over; a marker is trusted only with its copy, so any failed or partial move is finished on a later boot; readers, the inventory and the crate export merge both folders per file, the inbox files are read and swept in both, and a delete takes the old copy too, so a removed file never comes back; the reverse switch refuses while the app runs and checks the copy twice before it deletes; no plugin sets renamed_from yet, so nothing moves today",
       "type": "internal"
     },
@@ -53854,7 +53861,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-22T05:45:39Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Antigravity (agy) sessions launch with the Carnivore plugin (delegate rules, launch line, MCP bridge when none is set) and OSC 7501 on, and now count as agents for auto sleep, wake and send, MCP health and the dialog gate",
       "type": "added"
     },
@@ -53865,7 +53872,7 @@
       ],
       "issue": 3215,
       "landed_at": "2026-11-22T08:24:33Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack mesh notification settings as a signed notify record kind: ticks, extras, defaults, mutes, styles, route cells and master switches reach every member over standing member links with the alpha down, destinations and every secret stay on the alpha link only, the legacy exchange keeps serving older apps without a loop; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53876,7 +53883,7 @@
       ],
       "issue": 3219,
       "landed_at": "2026-11-22T08:59:10Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack mesh notification settings: a restarted computer keeps its signed notification rows instead of dropping and re-signing them (the gate is computed before the store prunes), the store's prune re-runs when a computer switches its alpha off, and each computer has its own gate; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53887,7 +53894,7 @@
       ],
       "issue": 3199,
       "landed_at": "2026-11-22T06:53:49Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack mesh operating settings fixes: the shared record store is wiped on leaving or joining a Pack, the settings edit races and an unsigned alpha edit are closed, an older-app alpha freezes member writes, and three carried panel nits; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53898,7 +53905,7 @@
       ],
       "issue": 3195,
       "landed_at": "2026-11-22T05:56:23Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack mesh operating settings: placement mode, auto-distribute and the placement model become signed records any listed computer may change, the home alpha projects them into the settings document so older apps follow; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53909,7 +53916,7 @@
       ],
       "issue": 3207,
       "landed_at": "2026-11-22T07:19:07Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack mesh signed records over standing member links (status cards, names, pins, operating settings reach members with the alpha down), per-caller limit and shared views for the exchange, the second security reading, and mesh.data opened for the sync route alone; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53920,7 +53927,7 @@
       ],
       "issue": 3211,
       "landed_at": "2026-11-22T07:54:07Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack mesh signed shared data fixes: the record store is wiped only on a leave or a join of a different Pack, a store generation stops an in-flight pass from re-committing old rows after a wipe, the sync route limits before any list read, withholders are cached per write counter, and the settled-pair table is pruned; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -53931,7 +53938,7 @@
       ],
       "issue": 3284,
       "landed_at": "2026-11-23T03:28:57Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a computer the owner switched off in the Pack link switch can no longer be turned back on by a stale successor or a rolled back main computer: each switch carries the generation of the owner's last edit and a member refuses a computer list that turns on a computer it knows is off at an equal or newer edit; dark behind the mesh build switch, nothing a released app sends or stores changes",
       "type": "internal"
     },
@@ -53942,7 +53949,7 @@
       ],
       "issue": 3262,
       "landed_at": "2026-11-22T16:49:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a live session whose resumed conversation is held by an archived imported row with no tmux session now takes the conversation over instead of staying wrong forever; a live or tmux-named holder still refuses",
       "type": "fixed"
     },
@@ -53954,7 +53961,7 @@
       ],
       "issue": 3263,
       "landed_at": "2026-11-22T17:06:31Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a pack setting that cannot be saved now says so instead of calling the value invalid; the rest is pre-flip fixes of the pack mesh reviews, dark with the mesh switch off",
       "type": "fixed"
     },
@@ -53965,7 +53972,7 @@
       ],
       "issue": 3255,
       "landed_at": "2026-11-22T14:15:33Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a proof harness for the Pack mesh: it runs a real four-copy Pack on leased test slots, rehearses the flip day, shows members link without the alpha and that an older copy stays a star member, and checks the switch-off build answers like the pre-mesh base; a developer tool, no product code changes",
       "type": "internal"
     },
@@ -53976,7 +53983,7 @@
       ],
       "issue": 3273,
       "landed_at": "2026-11-22T20:30:50Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a recorded run of the two accepted weak spots of the Pack link switch (a restored backup of the main computer's settings, and a stale successor followed by the owner moving home to it) so the owner can accept or refuse each with evidence, a live look that a deleted member row comes back on the next tick without a restart, and the shared-data proof now requires the log line it only computed before; a developer tool, no product code changes",
       "type": "internal"
     },
@@ -53988,7 +53995,7 @@
       "issue": 3259,
       "landed_at": "2026-11-22T15:57:57Z",
       "pr": 0,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a session imported from a transcript shows in the sidebar, search and pins as a closed session and reopens on its conversation: only a fork child's conversation row is hidden as lineage, and the MCP reopen of such a session now resumes it instead of failing",
       "type": "fixed"
     },
@@ -53999,7 +54006,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-22T05:50:40Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "agy google accounts in the provider ledger: capture the live login, swap it in the keychain, show its limit windows, and rotate to the next login when one runs out",
       "type": "added"
     },
@@ -54010,7 +54017,7 @@
       ],
       "issue": 3223,
       "landed_at": "2026-11-22T09:30:32Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an owner-login route lists the logins this computer copied to a removed computer, dead now only for an Argent delegate whose DELETE answered 204 and otherwise dies by the stored expiry or expiry unknown; the removal sweep counts passes atomically, stops cleanly, notifies only on a change and clears through the database, and a frozen sender no longer kills a member delegate when star candidates are listed; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54022,7 +54029,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-22T05:24:28Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "antigravity (agy) sessions can move to another computer with their conversation (brain folder and store), show up as present or missing in transcript checks, appear in the transcript manifest, and their skills and rules sync across the pack",
       "type": "added"
     },
@@ -54034,7 +54041,7 @@
       ],
       "issue": 3250,
       "landed_at": "2026-11-22T13:04:37Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "changing a pack setting to a value that is not allowed now says which setting and why again, and a refused yes for a computer copy says the computer list could not be read; the rest is pre-flip follow-ups of the pack mesh reviews, dark with the mesh switch off",
       "type": "fixed"
     },
@@ -54047,7 +54054,7 @@
       "issue": 3261,
       "landed_at": "2026-11-22T16:45:17Z",
       "pr": 3261,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "conversation backups now capture Codex conversations run on a Codex account's own home, not only the default Codex home",
       "type": "fixed"
     },
@@ -54058,7 +54065,7 @@
       ],
       "issue": 3221,
       "landed_at": "2026-11-22T09:19:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "diff-only shadow-row import for the Pack mesh: a read-only pre-pass takes no write lock when a member's frame changes nothing, one shared project resolver, the listing claim keyed on the member computer, and hop-split probes in the cost harness; dark behind the mesh build switch, nothing changes with it off",
       "type": "internal"
     },
@@ -54068,7 +54075,7 @@
       "issue": 3286,
       "landed_at": "2026-11-23T02:34:32Z",
       "pr": 3286,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "eliminate threadpool starvation, event-loop DB blocks, git precheck fork storms, unbounded swarm wake retries, and multi-window launch storms",
       "type": "internal"
     },
@@ -54079,7 +54086,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-23T02:33:29Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "file names agy prints bare in its tool rows (Edited 1 file (a.py)) are clickable and open the path menu, resolved through the files its own transcript names",
       "type": "fixed"
     },
@@ -54090,7 +54097,7 @@
       ],
       "issue": 3209,
       "landed_at": "2026-11-22T07:34:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "jobs between members, receiver folder limits: a member's copy goes only into a new or empty folder inside the projects folder, apart from every project and git repository on any case, Unicode or alias spelling (also for the default folder), a root alias answers 409 instead of a server error, the apply re-checks the copy's folder before fetching, a member that keeps refusing sends is held off, and the receiver caps, restrictions and quota are tested; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54101,7 +54108,7 @@
       ],
       "issue": 3203,
       "landed_at": "2026-11-22T06:58:02Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "jobs between members, sending side leftovers: a member job that answers again gets a fresh wait window, a job in flight checks list presence only, each copy refusal has its own plain code and a job's own carry waits on an unreadable list, a keep-in-sync commit send never rides a link a job opened on demand, a read error cannot abort the keep-in-sync tick, passing refusals earn no long back-off, and the copy run names every listed member it skipped; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54113,7 +54120,7 @@
       ],
       "issue": 3279,
       "landed_at": "2026-11-22T19:47:17Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "lazy screens such as Pack settings and the account page open again: the page no longer loads the app entry under a different address than the screens import it from, which ran the app twice and made those screens fail",
       "type": "fixed"
     },
@@ -54124,7 +54131,7 @@
       ],
       "issue": 3187,
       "landed_at": "2026-11-22T05:36:09Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "member links cost: a pushed listing delta that only moves signal fields skips the shadow-row import while the mesh build switch is on, and the cost measurement is corrected (pooled datastore, app version, inside-thread hop time, quiet members); dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54135,7 +54142,7 @@
       ],
       "issue": 3201,
       "landed_at": "2026-11-22T06:43:11Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "member links cost: full listing frames of member computers are spread over 30 to 60 s, the receiver re-imports a pushed listing within about 120 s, and a member's listing is pushed up to 500 rows in a 2 MiB frame; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54146,7 +54153,7 @@
       ],
       "issue": 3205,
       "landed_at": "2026-11-22T08:41:11Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "member links cost: one listing attachment per member grant, a late member socket is no longer dropped by an oversize default frame, and the cost harness splits full from fast imports and measures the serve side; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54156,7 +54163,7 @@
       "issue": 3265,
       "landed_at": "2026-11-22T17:54:32Z",
       "pr": 3265,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "migrate steady UI animations and attention comet onto a shared 24fps clock and 4-edge GPU ribbons to cut CPU, GPU and WindowServer load",
       "type": "internal"
     },
@@ -54167,7 +54174,7 @@
       ],
       "issue": 3257,
       "landed_at": "2026-11-22T17:52:37Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "more proofs for the Pack mesh harness: data keeps flowing with the alpha stopped, a forwarder cannot pass altered data under another computer's name, a removed computer is cut off by every other computer, the 65th computer is refused in plain words, the pack page is timed at 64 computers, and going back to the switch-off build is safe; a developer tool, no product code changes",
       "type": "internal"
     },
@@ -54178,7 +54185,7 @@
       ],
       "issue": 3231,
       "landed_at": "2026-11-22T10:37:08Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "owner-login routes for rotate everything after a computer is removed: a walk record that notes a new claude sign-in without reading a token, a per-account status where dead now still needs a positive answer and a fresh sign-in is not claimed to end copies until measured, and a cancel of the argent delegates minted for removed computers; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54189,7 +54196,7 @@
       ],
       "issue": 3235,
       "landed_at": "2026-11-22T11:26:05Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh (dark, behind the build switch): a computer the owner switched off stays off across a takeover or a lost or corrupt computer list, and the mesh-only routes answer exactly like a missing path for every method, body and trailing slash",
       "type": "security"
     },
@@ -54200,7 +54207,7 @@
       ],
       "issue": 3242,
       "landed_at": "2026-11-22T12:01:44Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh (dark, behind the build switch): a member link never gets the unsigned stats stream, a removed computer leaves the stats importer at once, one slow member no longer holds the others' pulls, a member's project copy path with dot parts is refused, and reading a link's capabilities no longer keeps it up",
       "type": "security"
     },
@@ -54211,7 +54218,7 @@
       ],
       "issue": 3248,
       "landed_at": "2026-11-22T16:34:58Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh 5d-2d part 2, dark: the member session cost is re-measured after the import cuts with every row two ways and the 50 and 100 session options; a diagnostic record can no longer fill a required verdict slot; no product change",
       "type": "internal"
     },
@@ -54222,7 +54229,7 @@
       ],
       "issue": 3248,
       "landed_at": "2026-11-22T13:18:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh 5d-2d, dark: imports of member listings share one worker thread and build each imported row once while the mesh switch is on; a memory trace module and four default-off diagnostic flags in the cost harness; nothing changes with the mesh switch off",
       "type": "internal"
     },
@@ -54233,7 +54240,7 @@
       ],
       "issue": 3197,
       "landed_at": "2026-11-22T06:26:19Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh 6d-1: second security reader fixes for jobs between members (receiver cap of 4, confined replica registration, reduced look snapshot, blob owner checks, hostile result landing) and mesh.jobs opened in the table, dark behind the build-time switch",
       "type": "internal"
     },
@@ -54244,7 +54251,7 @@
       ],
       "issue": 3252,
       "landed_at": "2026-11-22T12:59:08Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh pre-flip checks, built dark: the Argent delegate label no longer reads the signed list on the event loop, placement explain and the jobs precheck say when member computers are not listed, and a read only finder names star-era leftover stats origins without deleting anything",
       "type": "internal"
     },
@@ -54256,7 +54263,7 @@
       "issue": 3193,
       "landed_at": "2026-11-22T05:32:59Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh slice 6c-2: project copies to linked members (home only, never a dial, copy guard on replica add and carry), a running member job waits for its computer, an unreadable signed list is not a removal, the per-member cap holds under concurrency, look shares no snapshot on a refusal, dark behind the mesh switch",
       "type": "internal"
     },
@@ -54268,7 +54275,7 @@
       "issue": 3291,
       "landed_at": "2026-11-23T04:53:01Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh: the removed-logins list keeps a line for a removed computer's unexpired copy after the owner deletes its account (a token-free record written by the orphan sweep, dark behind the mesh switch)",
       "type": "internal"
     },
@@ -54277,7 +54284,7 @@
       "features": [],
       "issue": 3260,
       "landed_at": "2026-11-22T15:48:58Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "plugin manifests may name one old id in renamed_from: requires of the old id read as the new one, an old id entering a host route, cplug_update or the gate is translated once to the current id, and the old route prefix is an alias of the new one (same handler, same gate, counted as a retired name); a separate renamed_from_keeps switch keeps the old string keys and widget prefix valid; the old id's folder and state entry are kept as the rollback copy (no removed row, purge refused 409 cplug_renamed, owned in the health report) and no install, the owner publisher included, may take the old id; no shipped plugin sets it yet",
       "type": "internal"
     },
@@ -54288,7 +54295,7 @@
       ],
       "issue": 3246,
       "landed_at": "2026-11-22T12:37:10Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pre-flip hardening part 3, dark behind the mesh build switch: version 1 only lists tell the stats importer, no pull outlives its removed member, the relay stream's withheld filter covers every caller, a yes typed while the held list is unreadable is never stored, the credential sender's freeze read, shadow rows stop over-refusing a member folder, a reconnect ends a passing hold, and the secret-absence tests carry positive controls",
       "type": "internal"
     },
@@ -54299,7 +54306,7 @@
       ],
       "issue": 3221,
       "landed_at": "2026-11-22T11:58:06Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "re-measurement of the Pack mesh cost after the diff-only session-list import: not every budget row passes, so the mesh session powers stay closed; review nits of the diff sync and a differential test for the shared project resolver; dark, nothing changes with the mesh switch off",
       "type": "internal"
     },
@@ -54309,7 +54316,7 @@
         "task-manager"
       ],
       "landed_at": "2026-11-22T14:47:56Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "removed two Task Manager exports nothing reads (SECTION_COLOR and setSessionNudge); HuddleAgentRows and task-manager-tree.ts were already gone",
       "type": "internal"
     },
@@ -54320,7 +54327,7 @@
       ],
       "issue": 3217,
       "landed_at": "2026-11-22T08:41:41Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "removing a computer from the Pack kills the Argent delegate minted for it in the same sweep (a 204 from the provider only), an unreadable list or a takeover hold revokes nothing and the member cache is served only while the held master is unchanged; the removal sweep reads the held list instead of caching one, runs on its own task, clears on a join of another Pack and treats an unstarted relay as not clean; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54331,7 +54338,7 @@
       ],
       "issue": 3213,
       "landed_at": "2026-11-22T08:05:11Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "removing a computer from the Pack reaches every member: a newer signed list without it purges its stats, approval row, signed records and member-link row, retires the logins it copied here, ends the jobs it placed here, and an older list never brings it back; the sweep is saved across restarts and Pack leave drops member-link rows; dark, nothing changes with the mesh build switch off",
       "type": "internal"
     },
@@ -54342,7 +54349,7 @@
       ],
       "issue": 3266,
       "landed_at": "2026-11-22T17:42:43Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "scrollback comes back after a refresh on a slow server: a history capture that misses the 2 second hold is now loaded afterwards, bounded to three tries, instead of dropped",
       "type": "fixed"
     },
@@ -54354,7 +54361,7 @@
       "issue": 3259,
       "landed_at": "2026-11-22T15:08:41Z",
       "pr": 0,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "sidebar search finds closed sessions, keeps the row density and pins any hit",
       "type": "changed"
     },
@@ -54364,7 +54371,7 @@
       "issue": 3290,
       "landed_at": "2026-11-23T03:03:21Z",
       "pr": 3290,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "speed up Working Layout multi-terminal open and 0ms status bar hydration with lazy first-visit background terminal tabs, provisional TerminalFoot/FootWork rendering from sessions.data and ledger.data, coalesced POST /sessions/hydrate batching, zero-I/O resolve_session_ref, TtlFlight convoy fix, parallel list-and-asleep, and pipelined WS attach plus parallelHistory",
       "type": "internal"
     },
@@ -54374,7 +54381,7 @@
       "issue": 3289,
       "landed_at": "2026-11-23T02:50:03Z",
       "pr": 3289,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "speed up dashboard stats, charts and provider-ledger with SQLite PRAGMAs/indexes, hour-table pack_scope ownership, read-only single-flight lag, non-blocking stats/feed, L1 answer cache, Keychain fork elimination, and cross-window BroadcastChannel sharing",
       "type": "internal"
     },
@@ -54385,7 +54392,7 @@
       ],
       "issue": 3240,
       "landed_at": "2026-11-22T11:40:27Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the Pack account-copy card on a member shows who decides (this computer or the alpha) with a no as a veto and a yes that only forgets it, and a removed computer keeps the name the alpha signed for it; dark, nothing changes with the mesh switch off",
       "type": "internal"
     },
@@ -54396,7 +54403,7 @@
       ],
       "issue": 3229,
       "landed_at": "2026-11-22T10:46:01Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the Pack page can set each computer's link with the other computers switch from the alpha, dark behind the mesh switch: one owner-only route signs it into the computer list, members read it as read only, plus four small wording and list fixes on the link tab, the needs-a-look filter and the removed logins list",
       "type": "internal"
     },
@@ -54407,7 +54414,7 @@
       ],
       "issue": 3237,
       "landed_at": "2026-11-22T11:16:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the Pack page server answers, behind the mesh build switch: a member's mesh row joins its computer card in GET /hosts, the Argent delegate is labelled with the computer's signed name, and a full pack is told to a joiner as pack_full; dark, nothing changes with the switch off",
       "type": "internal"
     },
@@ -54418,7 +54425,7 @@
       ],
       "issue": 3227,
       "landed_at": "2026-11-22T10:15:46Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the Pack settings page can show the mesh, dark behind the mesh switch: real link state between members, the full pack refusal in words, the removal wording with how long copied logins live, the list of logins copied to removed computers, and no reserve edit where the target would refuse it",
       "type": "internal"
     },
@@ -54429,7 +54436,7 @@
       ],
       "issue": 3244,
       "landed_at": "2026-11-22T12:22:17Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the other Pack screens say what is measured with the mesh switch on: real link state in the drawer, last heard ages, plain copy refusal words, why this computer's own switch is off, a warning before a link switch edit while the switches are unknown, an estimate for codex login lifetimes, and a no recorded ahead of the alpha's yes on the account copy card; dark, nothing changes with the mesh switch off",
       "type": "internal"
     },
@@ -54440,7 +54447,7 @@
       ],
       "issue": 3277,
       "landed_at": "2026-11-22T20:05:07Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the pack settings screens read better: plain words for grants and counts, no clipped filter strip or approval line on a phone, a readable successor order, a quiet close, and a rotate walk with a heading. Behavior changes: a pending approval waits behind the allow-logins popup so one popup shows at a time; the work tab lists every computer the signed list names, an unreachable one marked with its state; the full-pack refusal also shows at the top of the settings panel when the panel covers the page",
       "type": "fixed"
     },
@@ -54451,7 +54458,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-23T02:42:48Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the prompt header and tick rail now find the prompts you sent in antigravity (agy) terminals, so you can jump between them instead of only scrolling back",
       "type": "fixed"
     },
@@ -54462,7 +54469,7 @@
       ],
       "issue": 3233,
       "landed_at": "2026-11-22T10:59:59Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the rotate everything button and walk screen on the Pack page: sign each account in again through the app's own sign-in, see what is known about each copied login, cancel argent delegates for removed computers, and a github note with its link; dark, nothing renders with the mesh build switch off",
       "type": "internal"
     },
@@ -54474,7 +54481,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-23T02:22:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the terminal foot bar under an antigravity (agy) session shows the 5h and 7d quota meters and the account tag, and its context percent matches agy's own figure",
       "type": "fixed"
     },
@@ -54485,7 +54492,7 @@
       ],
       "issue": 3268,
       "landed_at": "2026-11-22T17:52:17Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "waking a terminal tab now ends on the live session: a wake that answers not asleep is no longer shown as a failure, and the tab reads the session list directly instead of waiting on a push that can arrive a slow pass late",
       "type": "fixed"
     },
@@ -54496,7 +54503,7 @@
       ],
       "issue": 3271,
       "landed_at": "2026-11-22T18:16:10Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "waking from the drawer, the sessions page, the running list, the war room wall and the solo window and the crate import receipt no longer shows a failure when the session is already up: one shared rule opens the live session instead",
       "type": "fixed"
     },
@@ -54507,7 +54514,7 @@
       ],
       "issue": 3225,
       "landed_at": "2026-11-22T09:45:35Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "whole-Pack stats reach a member over its standing member links with the alpha down, behind the mesh build switch: signed pages from the members it is linked to, a rate limit per member caller, and a failed notification gate no longer deletes held settings; dark, nothing changes with the switch off",
       "type": "internal"
     },
@@ -54521,7 +54528,7 @@
       ],
       "issue": 3325,
       "landed_at": "2026-11-23T22:11:54Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Active CPU and RAM Pack load balancing, break-even offloading, P45/P46/P47 fixes, and live fleet utilization reporting",
       "type": "changed"
     },
@@ -54533,7 +54540,7 @@
       "issue": 3300,
       "landed_at": "2026-11-23T06:13:07Z",
       "pr": null,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Antigravity (agy) agent sessions now auto-sleep when enabled and report their sleep verdict on the listing: live_work skips Claude-only timer/subagent/background checks for custom/agy families, AutoSleeper exempts agy's own loopback TCP listener (matching Claude #3121 while still holding for child dev servers), agy_pid_under matches direct pane-root agy processes, idle seeding reads agy transcript/store mtimes across restarts, and dead-pane agy rows check agy's conversation store",
       "type": "fixed"
     },
@@ -54547,7 +54554,7 @@
       ],
       "issue": 3333,
       "landed_at": "2026-11-23T23:25:12Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Antigravity (agy) sessions now stay working while background tasks/shells run and show/stop live background shells in the terminal foot bar, Session Control Center, and MCP",
       "type": "fixed"
     },
@@ -54559,7 +54566,7 @@
       "issue": 3330,
       "landed_at": "2026-11-24T01:45:00Z",
       "pr": null,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Beast mode's folder trust row now also presses the yes of gemini (Trust folder), cursor (Trust this workspace) and antigravity (Yes, I trust this folder), which those clis remember, under the same guard as copilot: the session's own folder in a project Carnivore knows, once per launch, beast on only; never a parent folder, quit, remember or no row",
       "type": "changed"
     },
@@ -54570,7 +54577,7 @@
       ],
       "issue": 3310,
       "landed_at": "2026-11-23T16:17:39Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Carnivore tidies its own leftovers: it keeps the newest 2 pre-upgrade database backups and 2 rollback app bundles and caps the desktop app logs at 50 MB, moving older ones to the backup drive only after a verified copy, at boot and daily; with the drive missing nothing moves",
       "type": "added"
     },
@@ -54582,7 +54589,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T17:09:41Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "GitHub Copilot CLI sessions get a status light from real screens (working, resting, permission, folder trust) and their conversation id is read from copilot's own session folder every cycle, so a restart resumes the same conversation",
       "type": "added"
     },
@@ -54592,7 +54599,7 @@
         "plugins-page"
       ],
       "landed_at": "2026-11-24T00:29:31Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Implement Plugin Platform v3 Slice 1: v2 manifests, single registry, HostServices, timers, webhooks, feed fan-out, and UI tool.call",
       "type": "changed"
     },
@@ -54605,7 +54612,7 @@
       ],
       "issue": 3334,
       "landed_at": "2026-11-23T23:39:50Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack Jobs tab now merges local sessions into this computer's real Pack card (no duplicate offline 'this machine' card), makes entire computer cards clickable to filter, drops the redundant computer dropdown, adds card spacing, and separates green 'working' from gray 'idle' tags",
       "type": "fixed"
     },
@@ -54619,7 +54626,7 @@
       ],
       "issue": 3329,
       "landed_at": "2026-11-23T23:00:52Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Question notifications now show a yellow ? icon and one-line '<agent> has a question', and Beast Mode auto-answers resumed Swarm desk-trust prompts without phone alert spam",
       "type": "fixed"
     },
@@ -54629,7 +54636,7 @@
         "argent"
       ],
       "landed_at": "2026-11-24T04:36:37Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Scrub Argent gateway URLs, CA paths, tmux env vars, and generated CA bundles on plugin disable, switch-off, or logout",
       "type": "fixed"
     },
@@ -54642,7 +54649,7 @@
       ],
       "issue": 3328,
       "landed_at": "2026-11-23T22:53:56Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Upgrade Pack Jobs tab into a unified fleet-wide Jobs and Activity Hub with live computer distribution, starter attribution, and peer-to-peer fan-out",
       "type": "changed"
     },
@@ -54653,7 +54660,7 @@
       ],
       "issue": 3338,
       "landed_at": "2026-11-24T02:48:15Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a /rename typed inside an Antigravity (agy) session now renames its tab, drawer row and agent name, read from the annotation file agy writes and carried through the same title sync a Claude /rename uses; a newer rename in Carnivore still stands",
       "type": "fixed"
     },
@@ -54664,7 +54671,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T17:24:58Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a Copilot session (or any agent CLI read by screen rules) now leaves the yellow question light once its dialog is answered: a working or idle screen counts as proof that no dialog is open, so the light goes green while it works and idle when its turn ends instead of staying unknown",
       "type": "fixed"
     },
@@ -54674,7 +54681,7 @@
         "agents-sidebar"
       ],
       "landed_at": "2026-11-23T23:33:07Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a closed session is removed from the drawer's pins and saved order automatically, and a delegated job's finished worker on a paired computer no longer piles up as stopped rows under job-slot projects",
       "type": "fixed"
     },
@@ -54685,7 +54692,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T17:10:19Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a copilot cli session launched from carnivore with the argent tether on goes through the tenant's argent forward proxy: the per-launch key rides the pane's proxy address and the tenant's intercept certificate is trusted, while copilot stays on your own github copilot login; a tenant with the proxy off launches direct with the reason proxy off",
       "type": "added"
     },
@@ -54696,7 +54703,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T17:57:42Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a copilot cli session launched from carnivore with the argent tether on now goes through the argent gateway, so model swaps, budgets, limits, holds, vault keys and cost rows apply to it like claude and codex; it uses copilot's own provider mode instead of the github copilot plan while tethered, registers as a copilot agent, and goes direct with a reason when argent is off or has no gateway",
       "type": "changed"
     },
@@ -54707,7 +54714,7 @@
       ],
       "issue": 3318,
       "landed_at": "2026-11-23T19:39:28Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a crosstalk message held for an Antigravity or other non-claude, non-codex session is delivered as soon as its startup gate turns ready, instead of staying held for good",
       "type": "fixed"
     },
@@ -54720,7 +54727,7 @@
       "issue": 3309,
       "landed_at": "2026-11-23T16:04:20Z",
       "pr": 3309,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a new session's shell sees the computer's real hostname instead of the server's bind address",
       "type": "fixed"
     },
@@ -54731,7 +54738,7 @@
       ],
       "issue": 3347,
       "landed_at": "2026-11-24T04:28:56Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a session's fast lookup reads its stored row by its live instance and never by a name that may have been reused; the jobs activity link is classified as a member job power; error codes, typed errors and catalog lines that the rule checks asked for",
       "type": "fixed"
     },
@@ -54744,7 +54751,7 @@
       ],
       "issue": 3349,
       "landed_at": "2026-11-24T04:53:26Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a shared terminal link opens again because the relay now serves the app's split script files, the terminal app and the menu bar draw the grey background-work light, and the app's database connections keep full durability for peer grants and revocations",
       "type": "fixed"
     },
@@ -54754,7 +54761,7 @@
         "argent"
       ],
       "landed_at": "2026-11-23T18:04:09Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a story card entering done by any path, or in progress, now moves its tracker card to done or in progress through a queue that survives an argent outage; the tracker keeps a newer state and says so",
       "type": "added"
     },
@@ -54765,7 +54772,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-23T19:22:09Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tethered agy session now trusts the argent gateway's private certificate authority: with a CA path set, carnivore builds one bundle of the system roots plus that CA and points agy at it, so the gateway handshake passes and google endpoints still verify",
       "type": "fixed"
     },
@@ -54776,7 +54783,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T23:37:21Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tethered copilot session starts with a model (your COPILOT_MODEL, else claude-sonnet-5-5) instead of exiting because its gateway mode needs one",
       "type": "fixed"
     },
@@ -54787,7 +54794,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T23:26:07Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tethered launch reads argent's minted key from plaintext_key, so the session gets its gateway key instead of starting untethered",
       "type": "fixed"
     },
@@ -54798,7 +54805,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T23:17:47Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tethered launch reads the agent id from argent's nested register answer, so the key mints instead of the session starting untethered",
       "type": "fixed"
     },
@@ -54809,7 +54816,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-23T17:58:18Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an Antigravity CLI (agy) session goes through the Argent gateway on the Gemini wire while argent is on, so model swaps, budgets, limits and holds, vault keys and cost rows apply to it like a Claude Code or Codex session; the launch trades the Google login for the Argent key (the Google plan billing is not kept), and with argent off or down it launches direct on the Google login with the reason shown",
       "type": "added"
     },
@@ -54820,7 +54827,7 @@
       ],
       "issue": 3332,
       "landed_at": "2026-11-23T23:13:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an Antigravity session running /teamwork shows the same workflow icon a Claude Workflow run does, on the same field, while a teamwork agent is running",
       "type": "added"
     },
@@ -54831,7 +54838,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-23T23:36:14Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an agy session's drawer row shows a model icon colored by its Gemini 4 model (neon, carbon, argon, hydrogen), its label reads Gemini 4 Neon with the effort split out, and a new Claude version such as Fable 5.2 reads by its short name and wears its family color instead of the raw model id; an asleep or closed agy row draws its own agy mark instead of the generic box with a plus",
       "type": "changed"
     },
@@ -54842,7 +54849,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-23T02:33:05Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an antigravity (agy) session whose turn ended while a background task or subagent still runs stays working instead of announcing it is done and marking itself unread",
       "type": "fixed"
     },
@@ -54853,7 +54860,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T22:22:37Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an approved argent login finishes: argent's token answer carries no tenant, so carnivore reads the tenant and your name from argent's cli config with the new token instead of failing the login",
       "type": "fixed"
     },
@@ -54864,7 +54871,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T21:39:38Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "an argent login waits for the approval again: the poll sends the device code grant type argent requires, so it no longer ends as login not completed a few seconds in",
       "type": "fixed"
     },
@@ -54875,7 +54882,7 @@
       ],
       "issue": 3313,
       "landed_at": "2026-11-23T17:43:29Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "asking for more argent budget no longer marks your argent login expired and no longer says sent: argent only takes that ask from its own page for now, so the notice button, the budget panel, the held card and the mcp tool all say asking for more budget is not available yet",
       "type": "fixed"
     },
@@ -54886,7 +54893,7 @@
       ],
       "issue": 3323,
       "landed_at": "2026-11-23T21:57:08Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "asking for more argent budget now asks for an extra amount on top of what you have: the field starts at what lifts the hold, or empty, instead of the item's cap again, and the waiting line says more",
       "type": "fixed"
     },
@@ -54897,7 +54904,7 @@
       ],
       "issue": 3316,
       "landed_at": "2026-11-23T18:45:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "asking for more argent budget now carries an amount and a reason from one shared form in the settings panel and on a held card, shows asked and waiting while it is pending, and tells you when argent approves, denies or lets it expire; it reads not available yet until argent's CLI budget routes are live",
       "type": "added"
     },
@@ -54909,7 +54916,7 @@
       ],
       "issue": 3330,
       "landed_at": "2026-11-23T23:46:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "beast mode now answers a copilot session's folder trust screen with the session-only yes, only for the session's own folder in a project carnivore knows (beast on, its own grid row); the folder trust screens of copilot, antigravity, gemini and cursor also show as a normal card with their choices instead of nothing, and antigravity, gemini and cursor wait for you because they remember their yes",
       "type": "added"
     },
@@ -54920,7 +54927,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T19:31:01Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "carnivore reaches an argent gateway signed by a self-made certificate authority that has no key usage extension: the gateway no longer reads as not answering while curl reaches it",
       "type": "fixed"
     },
@@ -54931,7 +54938,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-24T03:22:09Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "copilot terminals get the prompt header and tick rail, agy and copilot show their full prompt texts there, and the copilot status bar shows its model, tokens and context",
       "type": "fixed"
     },
@@ -54942,7 +54949,7 @@
       ],
       "issue": 3178,
       "landed_at": "2026-11-24T04:03:30Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "copilot token usage is parsed once per change of its event log instead of on every session listing pass, which stops the repeated full re-read of long copilot sessions",
       "type": "fixed"
     },
@@ -54953,7 +54960,7 @@
       ],
       "issue": 3320,
       "landed_at": "2026-11-23T19:57:32Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "crosstalk can paste into an Antigravity session started from a launch profile: the paste gate now proves the agy process is the pane's foreground job, where it used to refuse every such pane as not an agent",
       "type": "fixed"
     },
@@ -54963,7 +54970,7 @@
       "issue": 3341,
       "landed_at": "2026-11-24T03:10:46Z",
       "pr": 3341,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "crush cold startup, blank screen, hydration lag, and working-layout attach via serve-time virtual CSS/JS bundling, claude_reader byte prefilter, boot quiet window, concurrent plugin and listing boot, non-blocking cached-theme paint, pipelined layout anchor scrollback, and async parallel Electron asset resync",
       "type": "internal"
     },
@@ -54974,7 +54981,7 @@
       ],
       "issue": 3301,
       "landed_at": "2026-11-23T06:34:34Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "on a member computer the pack page card for another member no longer reads just \"unreachable\" for a computer the alpha reports connected. the card's word is the same rule the sidebar and the work tab use (\"connected to alpha, unreachable\"), and its mark is the quiet hollow one while the alpha vouches for it and the direct link is only absent or down. a certificate mismatch or a refusal on the direct link still shows its own mark.",
       "type": "fixed"
     },
@@ -54985,7 +54992,7 @@
       ],
       "issue": 3297,
       "landed_at": "2026-11-23T06:18:27Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "on a member computer the pack page no longer calls another member \"no carnivore on it\" or \"over ssh\". the card shows \"carnivore <version>\" from the computer's signed status card when it is known, \"linked directly\" when this computer holds a direct member link, and one quiet line saying cpu, memory and disk show on the alpha. the rail counts it under in pack only (older only when measured old), and the work tab's state word and online count use the direct member link when the alpha is down.",
       "type": "fixed"
     },
@@ -54996,7 +55003,7 @@
       ],
       "issue": 3303,
       "landed_at": "2026-11-23T06:49:57Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "on a member computer the pack page no longer lists another member under needs a look as unreachable when the alpha reports it connected and only the direct link from here is unreachable. a refused, blocked or excluded link, a certificate mismatch, or a computer the alpha does not vouch for still shows there.",
       "type": "fixed"
     },
@@ -55008,7 +55015,7 @@
       "issue": 3295,
       "landed_at": "2026-11-23T05:18:15Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack mesh: a computer with may host agents off no longer places a job on a member, because the member's result upload would be refused (dark behind the mesh switch)",
       "type": "internal"
     },
@@ -55019,7 +55026,7 @@
       ],
       "issue": 3342,
       "landed_at": "2026-11-24T04:34:18Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pass -skipPackagePluginValidation to xcodebuild archive in scripts/ios/testflight.sh so SwiftTerm's SwiftPM build-info plugin validates in headless TestFlight builds",
       "type": "fixed"
     },
@@ -55030,7 +55037,7 @@
       ],
       "issue": 3342,
       "landed_at": "2026-11-24T03:49:14Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "redesigned the iOS app around a native SwiftUI + SwiftTerm core (4-tab Sessions, Inbox, Pack & Swarm, Settings shell, native Keychain pairing/TOTP auth, /ws/events + /ws/terminal sockets, UIKit keyboard accessory bar with on-device voice dictation, Face ID app lock with app-switcher privacy shield, Dynamic Island Live Activities, Lock/Home Screen widgets, and Action Button AppIntents) while closing all notification HMAC, redirect/media-ID, IPv6, NSE memory, and key-rotation security findings",
       "type": "changed"
     },
@@ -55042,7 +55049,7 @@
       "issue": 3327,
       "landed_at": "2026-11-23T22:19:17Z",
       "pr": 3327,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "swarm body types and the huddle and review board route modules no longer import each other in a circle: shared names moved to swarm/types.py and each plugin's routes_common.py, so every module imports on its own",
       "type": "internal"
     },
@@ -55053,7 +55060,7 @@
       ],
       "issue": 3339,
       "landed_at": "2026-11-24T03:16:35Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the Pack settings panel lists old stats this computer still holds for computers no longer in the pack, with a delete button per computer; nothing is deleted on its own, and the delete refuses any computer that is still in the pack or recent",
       "type": "added"
     },
@@ -55065,7 +55072,7 @@
       ],
       "issue": 3341,
       "landed_at": "2026-11-24T04:16:16Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the app no longer opens dimmed with a broken layout: the serve-time stylesheet bundle refuses a stylesheet whose braces do not pair up, and the two that did not (an unclosed layer in the drawer colours, a stray brace in the toast collapse) are closed",
       "type": "fixed"
     },
@@ -55076,7 +55083,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T21:41:44Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the argent log in button opens the login page straight in your regular browser and keeps showing the code to type there, with a cancel button, and the login now waits the full ten minutes argent allows before it says the code expired",
       "type": "fixed"
     },
@@ -55087,7 +55094,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T19:26:17Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the argent log in button works again: it sends the empty JSON body argent's device route requires, so the device login starts instead of showing \"argent refused to start a login\"",
       "type": "fixed"
     },
@@ -55099,7 +55106,7 @@
       "issue": 3305,
       "landed_at": "2026-11-23T21:33:07Z",
       "pr": 3305,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the bell says what a fix did (freeze cleared, pruning resumes), re-checks the alert at once, and the mass-gone card drops clear the freeze once no freeze stands",
       "type": "fixed"
     },
@@ -55116,7 +55123,7 @@
       ],
       "issue": 3307,
       "landed_at": "2026-11-23T16:02:20Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the pack mesh is on: computers that run this version link to each other directly, so shared data (stats, names, colors, pins, notification settings, each computer's status) keeps flowing with the alpha down, jobs and logins go straight from one member to another, and the alpha can switch any computer's linking off from the pack page. one yes at the alpha covers account copies between members, and a member sending its own logins to the alpha still uses that member's own answer. a pack can hold 64 computers. driving another member's session still goes through the alpha, and computers on an older version stay ordinary members of the alpha until they update. a leave or switch of pack no longer fails when no removal sweep is running.",
       "type": "added"
     },
@@ -55127,7 +55134,7 @@
       ],
       "issue": 3287,
       "landed_at": "2026-11-23T03:34:32Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the pack screens call the lead computer \"alpha\" everywhere (join screens, computer cards, reconnect and takeover, refusal sentences), and the update hint shows only for a computer measured as too old, not for one this computer has never heard from. a computer that ignores a newer computer list because it would turn a switched-off computer back on now says so, with the names and how to clear it. the successor order rows group the switch and both arrows at the row end, the arrows read at 3:1 on every theme, the checkbox column is labelled, the jobs tab labels its job rows, the phone filter strip lines up on one edge, a relayed state drops to unknown when the alpha is out of reach, and the link pane shows the transport word.",
       "type": "fixed"
     },
@@ -55139,7 +55146,7 @@
       "issue": 3322,
       "landed_at": "2026-11-23T20:30:59Z",
       "pr": 3322,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the seam between drawer sections is the drawer line's thickness, a lower section's title no longer sits under the seam, and the closed bar's seams drag to resize",
       "type": "fixed"
     },
@@ -55151,7 +55158,7 @@
       "issue": 3326,
       "landed_at": "2026-11-23T22:01:42Z",
       "pr": 3326,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "upgrade and rollback from source work end to end: the release tag is found as v1.2.3 or 1.2.3 before and after the server is stopped, rollback restores carnivore.db (the database the app opens), backup and rollback find the state folder named by CARNIVORE_STATE_DIR, the config upgrade defaults to the Carnivore folder, and the session project repair's dry run no longer writes to the live database",
       "type": "fixed"
     },
@@ -55162,7 +55169,7 @@
       ],
       "issue": 3311,
       "landed_at": "2026-11-23T22:44:13Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "while you are logged in to argent, a small argent mark sits in the top bar just left of your account icon; its tooltip says connected to argent as your name, and it looks normal while tethering is on and muted while it is off, and pressing it opens the argent settings pane",
       "type": "added"
     },
@@ -55173,7 +55180,7 @@
         "pack-roster"
       ],
       "landed_at": "2026-11-24T06:36:34Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Exclude active local Swarm agents from Pack peer listings so they do not leak into paired computers' sidebars (#3352)",
       "type": "fixed"
     },
@@ -55184,7 +55191,7 @@
         "projects-page"
       ],
       "landed_at": "2026-11-25T00:59:28Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Fix project kebab archive and delete in agents drawer: respect project tombstones in peer shadow sync so deleted peer projects stay deleted, fall back to projectNameFor on newly minted projects, refresh drawer and projects after delete/archive, and skip already-archived rows (#3358)",
       "type": "fixed"
     },
@@ -55195,7 +55202,7 @@
         "developer-sideload"
       ],
       "landed_at": "2026-11-24T12:47:09Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Implement Plugin Platform v3 Slice 2: polyglot runtime and sandbox, scoped CARNIVORE_PLUGIN_SOCK and CARNIVORE_BIN, @carnivore/plugin-sdk, Tier 0 declarative plugins, and carnivore plugin CLI with <300ms dev trust lease",
       "type": "changed"
     },
@@ -55207,7 +55214,7 @@
       ],
       "landed_at": "2026-11-25T01:27:15Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Implement Plugin Platform v3 Slice 3 M3.1: direct GitHub install, shared pluginsStore, Declarative UI v2, carnivore-frame.css iframes, and inspector telemetry",
       "type": "changed"
     },
@@ -55221,7 +55228,7 @@
       ],
       "landed_at": "2026-11-25T01:27:16Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Implement Plugin Platform v3 Slice 3 M3.2: 1-sheet Install & Enable with direct GitHub owner/repo, unified Plugins tab and separate browse tabs, live widget registration and #widgets ALL widgets, and live health/resource pill",
       "type": "changed"
     },
@@ -55234,7 +55241,7 @@
       ],
       "landed_at": "2026-11-25T01:27:16Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Implement Plugin Platform v3 Slice 3 M3.3: Declarative UI v2 21-primitive renderer, all-tier sandboxed iframes with 1-click arming, FRAME_OC_TOKENS, sidecar_view ASCII case-folding fix, and In-App Plugin Dev Inspector drawer",
       "type": "changed"
     },
@@ -55246,7 +55253,7 @@
       ],
       "issue": 3325,
       "landed_at": "2026-11-24T05:55:32Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Pack load and activity MCP tools follow the tool naming scheme",
       "type": "fixed"
     },
@@ -55258,7 +55265,7 @@
       "issue": 3356,
       "landed_at": "2026-11-24T20:12:18Z",
       "pr": 3356,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a closed session keeps its drawer pin again",
       "type": "fixed"
     },
@@ -55268,7 +55275,7 @@
         "argent"
       ],
       "landed_at": "2026-11-24T16:19:49Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tethered agy (antigravity cli) launch now exports the routed gemini base url argent returns in the mint answer (launch_profile.tools agy) as its gemini base url, falling back to the bare gateway url, and only when that url is https on the configured gateway host (issue 3178)",
       "type": "fixed"
     },
@@ -55278,7 +55285,7 @@
         "argent"
       ],
       "landed_at": "2026-11-24T20:15:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tethered claude code launch now exports the routed base url argent returns in the mint answer (launch_profile.tools claude-code) as its anthropic base url, falling back to the bare gateway url, and only when that url is https on the configured gateway host, so the gateway no longer answers 403 credbroker.no_upstream",
       "type": "fixed"
     },
@@ -55288,7 +55295,7 @@
         "argent"
       ],
       "landed_at": "2026-11-24T14:05:29Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tethered copilot cli launch now exports the routed base url argent returns in the mint answer (launch_profile.tools copilot-cli) as its provider base, falling back to the bare gateway url, and only when that url is https on the configured gateway host (issue 3311)",
       "type": "fixed"
     },
@@ -55298,7 +55305,7 @@
         "argent"
       ],
       "landed_at": "2026-11-24T15:37:00Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "argent calls now trust the public roots plus the configured argent ca instead of the private ca alone, so the gateway and server show up again after they moved to public certificates and tethered launches are no longer refused",
       "type": "fixed"
     },
@@ -55309,7 +55316,7 @@
       ],
       "issue": 3336,
       "landed_at": "2026-11-24T02:09:44Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "argent work items, cost, holds, delegates, login refresh and the budget ask work again: calls to the control plane verify its public certificate with the system roots, and the private certificate file in settings is used only for the gateway",
       "type": "fixed"
     },
@@ -55320,7 +55327,7 @@
         "phone-link"
       ],
       "landed_at": "2026-11-24T06:07:36Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "desktop mobile sync now shows live certificate/tunnel progress while opening a pairing window and keeps pairing errors visible instead of clearing them on status reload; the ios pair screen pins tapped steps 1-4 permanently, enlarges step copy, and moves scan qr / 8-char code actions to a bottom-pinned dock with an open gap",
       "type": "changed"
     },
@@ -55331,7 +55338,7 @@
       ],
       "issue": 3342,
       "landed_at": "2026-11-24T05:21:31Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "fixed native iOS OTP login (__Host-cc_pair pending cookie name, automatic v1.0 WKWebView __Host-cc_link cookie migration, /pair/status gating, 6-digit auto-submit) and redesigned the login and lock screens in Carnivore's Military Terminal look using the official Carnivore wordmark and mark logos",
       "type": "fixed"
     },
@@ -55342,7 +55349,7 @@
       ],
       "issue": 3342,
       "landed_at": "2026-11-24T05:46:55Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "hide raw 26-char relay hashes behind friendly computer names in the iOS app (auto-discovering the Mac's real hostname from /api/v1/pack/activity on sign-in plus inline rename in Settings), align PackActivityDTO with the live server schema, and embed a live animated 4-step Military Terminal desktop walkthrough on the pairing screen showing exactly where to find the QR and 8-character code (Settings -> Remote & Security -> mobile sync on -> pair a mobile device)",
       "type": "fixed"
     },
@@ -55352,7 +55359,7 @@
         "ios-app"
       ],
       "landed_at": "2026-11-24T06:26:32Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "latch the ios qr scanner after the first accepted code and guard claimScannedQR/probeActiveComputer so camera frames during sheet dismissal cannot double-POST /pair/claim and trigger a false link_used error",
       "type": "fixed"
     },
@@ -55363,7 +55370,7 @@
         "ios-app"
       ],
       "landed_at": "2026-11-24T06:23:38Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "pack member computers now report pack_member on /api/v1/phone-link, refuse direct mobile sync enable/pairing with 409 joined_local_only, tell the desktop user to pair on their main computer instead of showing a dead qr flow, and ios translates joined_local_only into plain english",
       "type": "changed"
     },
@@ -55373,7 +55380,7 @@
         "ios-app"
       ],
       "landed_at": "2026-11-24T06:46:07Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "restore the full-screen single wkwebview app after native military-terminal pairing/totp login and face id lock, with seamless __Host-cc_link cookie and localstorage token handoff, scrapping the native 4-tab/swiftterm/widget shell",
       "type": "changed"
     },
@@ -55385,7 +55392,7 @@
         "terminal-cells-and-tabs"
       ],
       "landed_at": "2026-11-24T19:53:08Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "sync agy /rename updates after initial conversation uuid bind by checking identity.conversation_uuid in attention side effects, and preserve agent_wrapper_icon on asleep custom-agent tabs and rows so asleep agy tabs keep the antigravity logo",
       "type": "fixed"
     },
@@ -55395,7 +55402,7 @@
         "argent"
       ],
       "landed_at": "2026-11-24T16:16:53Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the argent cost poller and fallback spend run again instead of failing on every pass with an import error",
       "type": "fixed"
     },
@@ -55403,7 +55410,7 @@
       "date": "2026-11-24",
       "features": [],
       "landed_at": "2026-11-24T07:54:29Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the catalog client's shutdown no longer fails with an event bound to a different event loop when an earlier lifespan in the same process already waited on it, and the boot and teardown tests no longer install the required skills into the real home",
       "type": "internal"
     },
@@ -55413,7 +55420,7 @@
         "ios-app"
       ],
       "landed_at": "2026-11-24T07:57:03Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the iPhone pairing guide, computer sheet and sign-in screens take their words and colors from the shared string catalog and generated theme tokens, and an import leaves the creator links of MCP-made sessions on the computer that made them",
       "type": "fixed"
     },
@@ -55423,7 +55430,7 @@
         "ios-app"
       ],
       "landed_at": "2026-11-24T09:27:12Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the iPhone pairing hints point to mobile sync on the computer instead of settings, and mobile sync on a pack member names the alpha computer",
       "type": "fixed"
     },
@@ -55434,7 +55441,7 @@
         "ios-app"
       ],
       "landed_at": "2026-11-24T06:20:05Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the plugin consent sheet finds the sentence for the session activity metadata permission again (its catalog key now matches the permission name), and the iPhone app and its widgets take every color and word from the generated theme tokens and the shared string catalog instead of hand-written literals",
       "type": "fixed"
     },
@@ -55444,7 +55451,7 @@
         "carnivore-housekeeping"
       ],
       "landed_at": "2026-11-24T16:35:54Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the scheduled cleanup pass runs again instead of crashing and restarting on an import error every cycle",
       "type": "fixed"
     },
@@ -55456,7 +55463,7 @@
       ],
       "issue": 3260,
       "landed_at": "2026-11-24T21:54:16Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the task manager plugin runs under the id taskmanager; its settings, files, routes and widgets carry over unchanged",
       "type": "internal"
     },
@@ -55465,7 +55472,7 @@
       "features": [],
       "issue": 3354,
       "landed_at": "2026-11-24T19:08:05Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the version bump can shard its full suite across several suite computers at one fixed sha and records one green only after proving every test ran exactly once",
       "type": "internal"
     },
@@ -55476,7 +55483,7 @@
         "developer-sideload"
       ],
       "landed_at": "2026-11-26T03:54:12Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Add instant catalog/item revocation enforcement, pre-swap permission-diff update guard, flagged install acknowledgment, and Slice 4 plugin hygiene",
       "type": "security"
     },
@@ -55487,7 +55494,7 @@
         "pack-auto-delegate"
       ],
       "landed_at": "2026-11-25T17:29:26Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Full AGY Pack auto-delegate parity: PreToolUse/PostToolUse plugin hooks for run_command and invoke_subagent, remote AGY agent/subagent jobs behind pack.jobs.agent.agy, and instant foot bar Pack icon push updates (#3364)",
       "type": "added"
     },
@@ -55512,7 +55519,7 @@
       ],
       "landed_at": "2026-11-25T18:44:09Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Implement Plugin Platform v3 Slice 4: host-brokered inter-plugin service.call and events bus, ui.slots and universal slots with popout windows, v3 carnivore.toml migration of all 12 built-ins plus mcphealth, and deletion of legacy cplug shims and dead surfaces",
       "type": "changed"
     },
@@ -55523,7 +55530,7 @@
         "projects-page"
       ],
       "landed_at": "2026-11-25T15:41:46Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Project kebab actions (delete, archive, rename, color, company) now resolve terminal-only projects whose heading is drawn from a live shell row (#3023, #3358)",
       "type": "fixed"
     },
@@ -55534,7 +55541,7 @@
         "pack-auto-delegate"
       ],
       "landed_at": "2026-11-25T16:45:34Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Restored the Pack delegated-work icon in the terminal foot bar on boot-readopted sessions by reading _instance_epochs and stamping tmux_created_epoch in resolve_session_ref (#3363)",
       "type": "fixed"
     },
@@ -55544,7 +55551,7 @@
         "provider-ledger"
       ],
       "landed_at": "2026-11-25T18:17:24Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Show one 7d summary row per provider in the Providers page All Accounts Total card instead of splitting multi-bucket providers like Antigravity across four rows (#3368)",
       "type": "changed"
     },
@@ -55554,7 +55561,7 @@
         "provider-ledger"
       ],
       "landed_at": "2026-11-25T18:11:06Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Show only the 7d window per provider in a 2-column grid in the agents drawer Providers widget condensed total view (#3366)",
       "type": "changed"
     },
@@ -55564,7 +55571,7 @@
         "provider-ledger"
       ],
       "landed_at": "2026-11-25T17:58:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Show the Antigravity 4-color vector icon before Antigravity provider accounts, strip @domain from captured AGY default names, attribute open AGY sessions under their Antigravity account instead of provider unknown, and remove per-account color boxes from Providers (#3365)",
       "type": "changed"
     },
@@ -55581,7 +55588,7 @@
       ],
       "landed_at": "2026-11-26T03:54:12Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Switch Warez to GitHub owner/repo@tag git-pointer intake with unified cplug_validate, 5 automated checks (schema, static/polyglot, live sandbox smoke, AI 2-sentence review, signed immutable SHA), Clean/Flagged/Blocked auto-publish, 1-click revoke, and pre-swap permission-diff update guard",
       "type": "changed"
     },
@@ -55589,7 +55596,7 @@
       "date": "2026-11-25",
       "features": [],
       "landed_at": "2026-11-25T18:26:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "The version bump's sharded full suite runs over the Pack by default: one job per computer weighted by cores and load, this computer's share local, a failed shard rerun on a peer (#3354)",
       "type": "internal"
     },
@@ -55600,7 +55607,7 @@
       ],
       "issue": 3354,
       "landed_at": "2026-11-25T18:48:26Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a delegated command job can run one fixed commit's tree instead of the working tree, and a job needing a computer by label is no longer refused by that computer's own re-check",
       "type": "fixed"
     },
@@ -55610,7 +55617,7 @@
         "project-create-and-browse"
       ],
       "landed_at": "2026-11-25T14:42:23Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a new project no longer gets the number of a project that was deleted, so it never inherits the old project's task list, card limits or tags: project numbers only go up, starting above the highest number anything still remembers",
       "type": "fixed"
     },
@@ -55620,7 +55627,7 @@
         "argent"
       ],
       "landed_at": "2026-11-25T16:27:51Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "a tethered codex launch now points at the routed openai base argent returns in the mint answer (launch_profile.tools codex), delivered through the pane env, with no chatgpt login required; a new codex auth mode setting (token by default, or passthrough) lets codex pass your chatgpt login through once argent names a chatgpt route, and falls back to the token until then",
       "type": "fixed"
     },
@@ -55631,7 +55638,7 @@
       ],
       "issue": 1470,
       "landed_at": "2026-11-25T19:30:31Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "agents can now read project history (on by default) and, switched off by default in settings > advanced > mcp tools, check project folders, storage and company account pointers, plus set a drawer group's icon or rule; merging two projects and replacing a company's account pointers are available but always wait for the owner, even in beast mode; 15 routes leave the list of routes still without a tool",
       "type": "added"
     },
@@ -55642,7 +55649,7 @@
       ],
       "issue": 1470,
       "landed_at": "2026-11-25T17:54:30Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "agents can now read the Stats page's data through MCP: the metric catalog, settings and live snapshot, one query or a batch of up to 32, plus (switched off by default, turn on in settings > advanced > mcp tools) coverage, maintenance progress, contributors, dimension values, costliest conversations, before and after impact, the event log, chart markers, saved charts and tripwires; 17 routes leave the list of routes still without a tool",
       "type": "added"
     },
@@ -55655,7 +55662,7 @@
       "landed_at": "2026-11-25T20:01:29Z",
       "media_unchanged": true,
       "pr": 3373,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "allow LAYOUTS to host nested groups, keep empty hand-made groups visible when hide empty sections is on, add move-to submenu on group headings, and add container location picker to new group prompt",
       "type": "changed"
     },
@@ -55665,7 +55672,7 @@
         "session-rename"
       ],
       "landed_at": "2026-11-25T15:43:21Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "apply an antigravity (agy) user /rename immediately on first sight (and heal previously baselined rows) using the timestamped /rename slash_command clock in agy history.jsonl while keeping auto-generated agy titles baselined",
       "type": "fixed"
     },
@@ -55675,7 +55682,7 @@
         "beast-mode"
       ],
       "landed_at": "2026-11-25T15:27:22Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "beast mode now presses the external-imports screen of a resumed session (even one so tall its heading scrolled off the top), claude's home-folder trust screen (session only) and the trust screen of a delegate job folder, and the questions card says so instead of always waits for you",
       "type": "fixed"
     },
@@ -55685,7 +55692,7 @@
         "approval-inbox"
       ],
       "landed_at": "2026-11-25T17:16:55Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "close the approvals question modal immediately when the last waiting item is answered instead of waiting 1.5 seconds on the 'nothing is waiting on you.' message",
       "type": "changed"
     },
@@ -55697,7 +55704,7 @@
       ],
       "issue": 3374,
       "landed_at": "2026-11-25T20:51:46Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "creating a new project no longer drops the project row when the agent exits right after launch (502), and launch failure classification now resolves launch profile IDs to their harness and checks Codex install paths so missing CLIs report cleanly instead of generic agent_exited",
       "type": "fixed"
     },
@@ -55708,7 +55715,7 @@
         "pack-machine-view"
       ],
       "landed_at": "2026-11-25T15:38:46Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "every Pack session shows on every computer, a live delegated job worker included; a job whose worker ends on a question now parks as a question you can answer with job_reply instead of staying running; a peer agent_spawn names why it was refused, uses the carried project's folder on that computer, and takes the host key as the peer",
       "type": "fixed"
     },
@@ -55721,9 +55728,21 @@
       "landed_at": "2026-11-25T19:15:25Z",
       "media_unchanged": true,
       "pr": 3369,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "nest groups inside pinned, companies, projects and other groups with container-scoped dynamic rules, and replace the groups two-people icon with an agent-group cluster glyph",
       "type": "added"
+    },
+    {
+      "date": "2026-11-25",
+      "details": "The shared Task Manager no longer carries one owner's queued handoff rule. It offers two seams (a pre-write guard and a guide section, src/plugins/sdk/task_manager_seams.py) and the new handoff feature, off by default, plugs into them. The owner's name is the app-wide owner_display_name preference plus the new owner_aliases, read through one accessor (owner_names); the stored owner role is unchanged. A wait callback may end as skipped.",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3360,
+      "landed_at": "2026-11-25T15:08:44Z",
+      "release": "Unreleased",
+      "summary": "queued handoffs become their own optional feature, off by default; the Task Manager is generic, takes the owner's name from its settings, and a wait can end as skipped",
+      "type": "changed"
     },
     {
       "date": "2026-11-25",
@@ -55733,7 +55752,7 @@
       ],
       "issue": 3375,
       "landed_at": "2026-11-25T20:51:46Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "replaced the old new-agent dialog with the minimal guided new-agent wizard (Existing project, New project with single-click folder picker, and auto-cleaned Disposable agent scratch sessions, plus Continue in <Project> from a terminal tab +), using real colored launch profile icons, dropping Plain Shell, and jumping straight into the live agent terminal on launch",
       "type": "changed"
     },
@@ -55743,7 +55762,7 @@
         "terminal-links"
       ],
       "landed_at": "2026-11-25T18:42:13Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "stitch long http(s) URLs that TUI markdown renderers like agy hard-wrap across indented lines so clicking any line of a wrapped URL opens the full address",
       "type": "fixed"
     },
@@ -55754,7 +55773,7 @@
       ],
       "issue": 3149,
       "landed_at": "2026-11-25T14:52:03Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the public browse page bundle builds again and is rebuilt without the app-only installed, look and publish pages; the TM Mark II chip fixture and the sidebar plan test now say what the code does (#3148, #3306)",
       "type": "fixed"
     },
@@ -55773,7 +55792,7 @@
       ],
       "landed_at": "2026-11-26T14:36:34Z",
       "media_unchanged": true,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Add Milestone M7 Plugin Platform v3 E2E test suite with Slice 6 Studio SSE/TS fixes and CLI bare-raise fix",
       "type": "changed"
     },
@@ -55792,7 +55811,7 @@
       "landed_at": "2026-11-26T09:07:56Z",
       "media_unchanged": true,
       "pr": 3378,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Add Plugin Studio (+ Build a Plugin) upgrading devwidgetlab with prompt-scaffolded workspaces, Claude/Codex/agy + carnivore plugin dev, multi-theme preview, RPC/capability inspector, Warez readiness checklist, and 1-click Sandbox, Install, and Publish",
       "type": "changed"
     },
@@ -55807,7 +55826,7 @@
       "landed_at": "2026-11-26T23:35:58Z",
       "media_unchanged": true,
       "pr": 3385,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Add Schema v113 and Rollup v2 signed multi-hop replication (5m rolling usage, activity, quota, conversations, events, coverage, MCP, account_id, subagent_type) and wire Pack-wide stats queries, deterministic ownership tie-breaking, explicit host ID resolution, and quota Pack scope across all charts and widgets",
       "type": "changed"
     },
@@ -55824,7 +55843,7 @@
       "landed_at": "2026-11-27T00:06:51Z",
       "media_unchanged": true,
       "pr": 3385,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Add ephemeral Ed25519-signed telemetry meshdata kind for Pack-wide live parity on /stats/live, /stats/feed, /pack/machines, /provider-ledger, and /machine-stats (with Pack-wide Machine Stats widget) and add the 3-node star+mesh Full Pack Parity E2E suite",
       "type": "changed"
     },
@@ -55837,7 +55856,7 @@
       "landed_at": "2026-11-27T03:16:42Z",
       "media_unchanged": true,
       "pr": 3391,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Agent Drawer polish (#3391): colored left guide lines in Layouts & nested groups, default-nested count-only sleeping fold with inverted moon toggle, swapped asleep fold vs all-asleep project header grays, 1-level left shift under all top-level section headings, Pack remote server icons + Lovable online mint-green, and uniform [caret][type icon][status][name] order for collapsed nested parents",
       "type": "changed"
     },
@@ -55848,7 +55867,7 @@
         "dashboards"
       ],
       "landed_at": "2026-11-27T02:43:33Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Antigravity (Gemini) and Codex subagents now roll up through multi-level parent chains into their named root agent in Tokens per agent and inherit their root session's project",
       "type": "fixed"
     },
@@ -55861,7 +55880,7 @@
       "landed_at": "2026-11-27T03:27:10Z",
       "media_unchanged": true,
       "pr": 3393,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Bind same-UID Door login/cli_token refresh families to the computer's signed-in device Warez session (MODE_BOUND in catalog_clients) so local CLI commands like carnivore plugin publish succeed instead of returning 403",
       "type": "fixed"
     },
@@ -55878,7 +55897,7 @@
       "landed_at": "2026-11-26T21:51:30Z",
       "media_unchanged": true,
       "pr": 3385,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Decouple non-executable Pack UI sync (may_receive_pack_ui=true) from executable harness sync, add company tombstones and sessionless Pack project stubs, fix stale mesh panel digest, asleep peer project_uid, shadow last_work_at sort order, nested peer:// project lineage, and live company hue repaint",
       "type": "changed"
     },
@@ -55891,7 +55910,7 @@
       "landed_at": "2026-11-27T02:15:47Z",
       "media_unchanged": true,
       "pr": 3388,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Default new installs to open with the left icon rail pinned visible (RAIL_DEFAULTS.mode = 'pinned', matching #2511 for the side and bottom widget bars) and place Widgets directly after Projects/Sessions in RAIL_DESTINATIONS",
       "type": "changed"
     },
@@ -55904,7 +55923,7 @@
       "landed_at": "2026-11-27T04:33:44Z",
       "media_unchanged": true,
       "pr": 3394,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Draw visible bright-gray (--oc-text-muted at 55%) left vertical guide lines on uncolored Companies, all populated open Projects, and uncolored Hand-made Groups, and unify guide-line mix strength at 55% across Companies, Projects, Groups, and Layouts.",
       "type": "changed"
     },
@@ -55922,7 +55941,7 @@
       "landed_at": "2026-11-27T01:58:19Z",
       "media_unchanged": true,
       "pr": 3387,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Restyle the Agent Drawer to match the Lovable design language on --oc-* tokens: borderless rows with left accent selection bar, unified avatar slot (ModelMark face + real AI provider corner badge), 2-state fold-sleeping toggle on the stats bar moon (Pack-synced), sticky section headers with live/total summaries and Pack CPU/RAM/Disk headers/averages, guide-line company/project nesting without nested boxes, 'Search agents' search pill preserving the 4-mode dropdown, and borderless full-width Providers footer with stacked 7d All Accounts Total bars",
       "type": "changed"
     },
@@ -55940,7 +55959,7 @@
       "landed_at": "2026-11-26T23:04:43Z",
       "media_unchanged": true,
       "pr": 3385,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Sync multi-dashboard home_layout grids (up to 128 KiB per board), saved stats charts, tripwires, annotations, stats settings, secret-stripped widget item_settings, analytics/timeline filters, timezone, widget_state, and explicit install_id host filters across the Pack",
       "type": "changed"
     },
@@ -55958,7 +55977,7 @@
       "landed_at": "2026-11-26T22:29:08Z",
       "media_unchanged": true,
       "pr": 3385,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Sync saved Layouts, full Session Group fidelity (colors, icons, dynamic rules, filed layouts, portable parent_key nesting), sidebar presentation preferences, desktop folds, row_looks, open layout tabs, stats bar settings, deterministic PACK order, and read-only Swarm/2-hop peer sessions across the Pack",
       "type": "changed"
     },
@@ -55969,7 +55988,7 @@
         "stats-collection"
       ],
       "landed_at": "2026-11-27T02:53:35Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Tokens per agent now assigns every visible agent a distinct color across the full 8-hue theme series wheel (--oc-series-1..8) with stride-3 collision probing so chart lines and Running Now bars no longer cluster into blues and greens",
       "type": "changed"
     },
@@ -55980,7 +55999,7 @@
       ],
       "issue": 3392,
       "landed_at": "2026-11-27T03:46:19Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Warez Wild West: allow scripts in skills, plugins, themes, mods and cplugs across local preflight, hosted catalog API intake, hosted index builder, review gates, and install gates while keeping secret scanning, path/symlink/dotfile safety, caps, and manifest checks; surfaces non-blocking 'contains scripts' warnings in publish preview and demands explicit install consent across all kinds.",
       "type": "changed"
     },
@@ -55993,7 +56012,7 @@
       "landed_at": "2026-11-26T19:14:49Z",
       "media_unchanged": true,
       "pr": 3383,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "allow nesting groups inside individual saved Layouts (layout:<uuid>) with layout-scoped dynamic rules, new-group menu entry, location picker and move-to support, and dynamic group support in Layout add > groups",
       "type": "added"
     },
@@ -56004,7 +56023,7 @@
         "dashboards"
       ],
       "landed_at": "2026-11-27T02:30:34Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "dashboard statistics now ingest Antigravity (Gemini) transcripts into token, model, agent, project, and tool-call metrics under provider antigravity, walk managed Codex profile roots on scans, and attribute Codex and Antigravity usage to configured accounts",
       "type": "fixed"
     },
@@ -56017,7 +56036,7 @@
       "landed_at": "2026-11-26T20:05:16Z",
       "media_unchanged": true,
       "pr": 3384,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "remove rows belonging to a nested group from its enclosing parent container's direct row list while keeping top-level GROUPS independent",
       "type": "changed"
     },
@@ -56027,7 +56046,7 @@
         "agents-sidebar"
       ],
       "landed_at": "2026-11-27T03:17:14Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "reordered the sidebar top-left + menu to agent, project, terminal, proxy browser, a divider, then group and company",
       "type": "changed"
     },
@@ -56038,7 +56057,7 @@
         "projects-page"
       ],
       "landed_at": "2026-11-27T02:57:53Z",
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "replaced the muted earth-and-jewel quick-swatch picker palette with twelve distinct vibrant full-spectrum hues (crimson, tangerine, amber, lime, emerald, teal, cyan, cobalt, indigo, violet, magenta, rose) across groups, layouts, companies, and projects",
       "type": "changed"
     },
@@ -56050,9 +56069,20 @@
       "issue": 3379,
       "landed_at": "2026-11-27T05:24:27Z",
       "pr": 3379,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "the approve box for turning on a plugin keeps its buttons on screen and scrolls its middle",
       "type": "fixed"
+    },
+    {
+      "date": "2026-11-26",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3380,
+      "pr": 3380,
+      "release": "Unreleased",
+      "summary": "the built-in handoffs feature is removed: handoffs are now a personal plugin on the owner's own computer, and the Task Manager names no handoff anywhere",
+      "type": "removed"
     },
     {
       "date": "2026-11-27",
@@ -56064,7 +56094,7 @@
       "landed_at": "2026-11-27T16:53:29Z",
       "media_unchanged": true,
       "pr": 3404,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Add plugin screenshot support (up to 4 content-addressed lossy VP8 WebP images per item via card.screenshots[]): zero-egress AWS cleanroom headless Chromium auto-capture for HTML views, declarative ui_doc, and sidecar ui.render; local carnivore plugin screenshot CLI; author bundled carnivore.toml screenshots and POST /v1/submissions/media role=screenshot uploads; and a shared top-down ScreenshotGallery with click-to-zoom lightbox in both Warez CatalogDetail and installed Plugins Overview.",
       "type": "added"
     },
@@ -56077,7 +56107,7 @@
       "landed_at": "2026-11-27T11:28:14Z",
       "media_unchanged": true,
       "pr": 3395,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Downgrade Warez AI review kinds obfuscation and opaque_payload from blocking to advisory warnings so minified JS bundles and size-truncated web assets warn instead of auto-blocking, preserve legacy read compatibility for existing S3 reviews, and align the plugin review prompt with #3392 Wild West.",
       "type": "changed"
     },
@@ -56090,7 +56120,7 @@
       "landed_at": "2026-11-27T18:28:46Z",
       "media_unchanged": true,
       "pr": 3406,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Fix ViewFrame click-shield pointerdown/mousedown focus fight (e.preventDefault()) and remove intrusive hover title tooltip so interactive panel plugins like Pill Panic are playable on first click; drop THIRD-PARTY and UNVERIFIED badges from plugin widget headers per owner ruling; wire manifest icon into panelMeta, add pill and gamepad-2 vector glyphs, and add custom bundled PNG/WebP icon_file support via GET /api/v1/cplugs/{cplug_id}/icon.",
       "type": "fixed"
     },
@@ -56104,7 +56134,7 @@
       "landed_at": "2026-11-27T21:06:45Z",
       "media_unchanged": true,
       "pr": 3407,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Fix Warez cplug card Update button routing (run update check before transitioning to verifying, and keep state intact on cancel), enforce global-only scope for cplug installs in CatalogScreen and PluginInstallSheet even when a session project is active, and hide project-scope carets and duplicate install buttons on cplug cards and detail actions.",
       "type": "fixed"
     },
@@ -56118,7 +56148,7 @@
       "landed_at": "2026-11-27T17:34:06Z",
       "media_unchanged": true,
       "pr": 3405,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Include concrete unmet min_app_version and requires_core reasons in 409 requirements_unmet details and install-preview CplugFacts, route requirements_unmet refusals through dependencyRefusal() in installErrorMessage(), and surface unmet requirements up front in PluginInstallSheet while disabling install & enable.",
       "type": "changed"
     },
@@ -56132,7 +56162,7 @@
       "landed_at": "2026-11-27T17:16:35Z",
       "media_unchanged": true,
       "pr": 3404,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Mount the plugin screenshot lightbox via openModal() into document.body so it centers cleanly above Warez drawers and sidebars without left-edge clipping, and constrain screenshot thumbnail buttons with min-width: 0 and stacked label/badge layout so captions and Live Preview tags never clip.",
       "type": "fixed"
     },
@@ -56146,7 +56176,7 @@
       "landed_at": "2026-11-27T21:45:48Z",
       "media_unchanged": true,
       "pr": 3408,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Redesign the Warez plugin update confirmation modal to lead with plain-English What's New bullets (from release_notes/CHANGELOG/README diff or friendly file summary), a clear version upgrade pill (from -> to), and a screenshots strip, tucking raw file diffs behind a collapsed Fold; suppress empty Permission and Runtime Changes boxes when nothing changed; suppress redundant zero-capability or unchanged-permission CplugFacts alert boxes and extra checkboxes on updates; and upgrade CplugFacts contrast with top-down design tokens when permissions/tools are present.",
       "type": "changed"
     },
@@ -56159,7 +56189,7 @@
       "landed_at": "2026-11-27T15:34:49Z",
       "media_unchanged": true,
       "pr": 3400,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Upgrade Warez and in-app card art generators for literal subject accuracy (PROMPT_VERSION 5, openai/gpt-4.1-mini, 16-word literal concept prompt banning generic building-block/orb filler, and matches_concept vision accuracy gate while keeping local card_art_style STYLE_VERSION at 3).",
       "type": "changed"
     },
@@ -56173,7 +56203,7 @@
       "landed_at": "2026-11-27T16:20:08Z",
       "media_unchanged": true,
       "pr": 3402,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Widen PluginInstallSheet and sibling flagged install/confirm dialogs to min(560px, 92vw) so footer buttons never truncate, streamline FlaggedWarningBox with plain-English deduplicated reason chips and a collapsible review details Fold, add quick-scan permission/network pills, hide empty Tools & network hosts accordions, and stop mid-word 120-char slicing of warning_reasons.",
       "type": "changed"
     },
@@ -56186,9 +56216,32 @@
       "landed_at": "2026-11-27T15:13:14Z",
       "media_unchanged": true,
       "pr": 3399,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "Wire kind-specific automatic hero card art generation (cyber loot drop for plugins/cplugs, hacker guild hall for skills, CRT relic for mods) into the autonomous AWS publish runner and first-party job, and fix v2 cplug carnivore.toml/carnivore.json manifest detection and brief extraction in batch_stage and batch_media.",
       "type": "fixed"
+    },
+    {
+      "date": "2026-11-27",
+      "features": [
+        "drawer-questions-tab",
+        "sidebar-rail",
+        "plugins-page"
+      ],
+      "issue": 3401,
+      "landed_at": "2026-11-29T00:53:20Z",
+      "release": "Unreleased",
+      "summary": "a plugin that needs your approval (its code changed, or it asks for a permission you have not granted) now lights the yellow question key and appears in the questions slide-out and the bell, and one click goes straight to that plugin's review box; anything else can register as a waiting source, and an optional line under the sidebar search (off by default, in settings) says how many things wait on you",
+      "type": "added"
+    },
+    {
+      "date": "2026-11-27",
+      "features": [
+        "reviewboard"
+      ],
+      "landed_at": "2026-11-29T15:02:58Z",
+      "release": "Unreleased",
+      "summary": "a review boards key in the sidebar rail lists every board by project (projects with work waiting first, closed boards folded), and a send key at the right end of the board header sends the draft the tray sends",
+      "type": "added"
     },
     {
       "date": "2026-11-27",
@@ -56198,9 +56251,648 @@
       "issue": 3403,
       "landed_at": "2026-11-27T16:32:18Z",
       "pr": 3403,
-      "release": "Unreleased",
+      "release": "v1.16.10",
       "summary": "wire + -> project (empty, clone from git, open existing folder), clone/open-folder flows, and all project-scoped new-agent actions into the M1 minimal guided wizard",
       "type": "changed"
+    },
+    {
+      "date": "2026-11-28",
+      "details": "Esc typed inside a plugin frame closes the slide-out like Esc elsewhere; the wheel over a plugin panel that is not yet armed scrolls the view instead of dying on the click shield; the plugin page's main view paints the one shared page width and carries the same resize handle.",
+      "features": [
+        "plugins-page",
+        "sidebar-rail"
+      ],
+      "issue": 3396,
+      "landed_at": "2026-11-29T00:54:34Z",
+      "pr": 3396,
+      "release": "Unreleased",
+      "summary": "a plugin page's menu closes on Esc, its views scroll with the wheel, its main view follows the page width",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-28",
+      "features": [
+        "saved-layouts",
+        "pack-global-sync"
+      ],
+      "issue": 3413,
+      "landed_at": "2026-11-29T02:07:08Z",
+      "pr": 3413,
+      "release": "Unreleased",
+      "summary": "chunk saved Layout shapes exceeding the 4 KiB meshdata record cap across signed shape_chunks and s.<n> records, and hold back unpublishable local scalars in mesh_panel.observe so newly added terminal tabs in large Layouts are never reverted on the next gossip pass",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-28",
+      "features": [
+        "ios-app",
+        "desktop-dock-app",
+        "macos-menu-bar-app"
+      ],
+      "issue": 3412,
+      "landed_at": "2026-11-29T01:36:08Z",
+      "pr": 3412,
+      "release": "Unreleased",
+      "summary": "crop outer black border from iOS and macOS app icons so macOS uses a transparent HIG squircle and iOS renders full-bleed inside the native squircle mask",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-28",
+      "features": [
+        "stats-collection",
+        "pack-global-sync"
+      ],
+      "issue": 3410,
+      "landed_at": "2026-11-29T00:05:09Z",
+      "pr": 3410,
+      "release": "Unreleased",
+      "summary": "fix Pack stats mismatch across computers: prevent v2 conv_meta budget starvation, keep empty-model counter groups, slice hourly peer boundary buckets, and refresh peer activity/quota",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-28",
+      "features": [
+        "launch-picker"
+      ],
+      "issue": 3409,
+      "landed_at": "2026-11-29T00:53:40Z",
+      "pr": 3409,
+      "release": "Unreleased",
+      "summary": "new codex sessions no longer die half a second after launch with no module named src",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-28",
+      "features": [
+        "saved-layouts",
+        "agents-sidebar",
+        "layout-command-bar",
+        "pack-global-sync"
+      ],
+      "issue": 3411,
+      "landed_at": "2026-11-29T00:39:59Z",
+      "pr": 3411,
+      "release": "Unreleased",
+      "summary": "re-key unresolved terminal:peer component slots so synced Layouts keep their full grid, expand collapsed Layouts on sidebar click, collapse all-asleep projects under their heading without a redundant sleep fold row, and keep empty Layout command bar single-line",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-29",
+      "features": [
+        "beast-mode"
+      ],
+      "issue": 3414,
+      "landed_at": "2026-11-29T21:29:55Z",
+      "pr": 3414,
+      "release": "Unreleased",
+      "summary": "A new Codex agent no longer waits on Codex's update-available menu: beast mode presses Skip, beast on or off",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "details": "A page mounted inside another page (the settings launch profiles, keys and features sections, the pack skills tab, the warez installed kinds) is hosted by the outer page: its tab row, tool row and notes ride the outer page's own rows, and its content sits in the outer page's one body, so there is no second frame, scroller or padding. Escape in a handed-up row still reaches the inner page. In warez the skills tabs (installed, stats, pack) ride the warez tab row, the skills and plugins toolbars keep their own look there, and an opened skill keeps its red remove skull. On a warez installed tab whose page has its own search (themes, plugins, skills) only that search shows; the warez header search steps aside. Warez installed widgets is one body too: its widget groups and its state lens (in a place, switched off, has options) are two more filters in its toolbar (the standalone widgets page keeps its rail), its reading pane, search and filters keep their full look there, an opened widget shows in the warez detail pane, and the widgets search now shows there while the warez header search steps aside. A gate refuses a new page inside a page with no host between. A handed-up tool row keeps its page's shape (a manager page's one centered line), and on a phone a handed-up toolbar now slides away with the outer page's rows on scroll, as on any standalone page. On a phone a warez node's back key is in the title strip, above the handed-up rows, and \"/\" focuses the one search box that shows. A handed-up row's end buttons wrap instead of running past the edge (the plugins page's \"install from github\" on a phone), and a header search short of room narrows instead of running under the buttons beside it (warez mods at 900px).",
+      "features": [
+        "settings-panel",
+        "pack-page",
+        "warez",
+        "launch-profiles-page",
+        "widgets-page"
+      ],
+      "issue": 2775,
+      "landed_at": "2026-11-30T22:20:13Z",
+      "release": "Unreleased",
+      "summary": "a page inside another page draws one body: its rows ride the outer page's rows, and a warez installed tab shows one search box",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "launch-picker"
+      ],
+      "issue": 3428,
+      "landed_at": "2026-11-30T20:55:05Z",
+      "release": "Unreleased",
+      "summary": "a pane no longer inherits an LC_ALL naming a locale this computer never generated when another locale variable is fine, which made tmux refuse new clients on Linux",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "custom-view-frame"
+      ],
+      "issue": 3419,
+      "landed_at": "2026-11-30T21:01:32Z",
+      "pr": 3419,
+      "release": "Unreleased",
+      "summary": "a plugin page takes your first click even after you picked something in another frame",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "plugins-page"
+      ],
+      "issue": 3435,
+      "landed_at": "2026-11-30T22:21:52Z",
+      "release": "Unreleased",
+      "summary": "a plugin update that changed only the code still stops the plugin, but asks with one short card (both versions, same permissions, new code, what it holds and what it dropped, confirm or not now) instead of the full permission sheet; anything that grew or changed still gets the full sheet",
+      "type": "added"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "carnivore-mcp-server"
+      ],
+      "issue": 0,
+      "landed_at": "2026-11-30T23:49:35Z",
+      "pr": 0,
+      "release": "Unreleased",
+      "summary": "add OpenAI MCP Events webhook subscriptions (agent.message, agent.finished, approval.required) with strict client-addressed scoping",
+      "type": "added"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "launch-profiles-page"
+      ],
+      "issue": 3422,
+      "landed_at": "2026-11-30T18:00:11Z",
+      "release": "Unreleased",
+      "summary": "agents launch under this computer's own shell and source that shell's rc instead of a hard-coded zsh, so launch profiles work on a Mac that runs bash and on Linux; the profile preview shows the real shell, and a login shell like fish launches under sh",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "plugins-page"
+      ],
+      "issue": 3435,
+      "landed_at": "2026-11-30T22:45:16Z",
+      "release": "Unreleased",
+      "summary": "an api key can no longer send a plugin's consent: PUT /cplugs/{id} with a consent body from a cak_ key is refused with 403, as turning the plugin runtime on already was",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "approval-inbox"
+      ],
+      "issue": 3428,
+      "landed_at": "2026-11-30T20:48:19Z",
+      "release": "Unreleased",
+      "summary": "answering a multi-question ask works on a claude that draws its review screen without the ready to submit line: the submit row is found under the review title, so the answers reach the model",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "api-keys",
+        "carnivore-mcp-server",
+        "pack-placement",
+        "pack-migrate",
+        "automations",
+        "argent",
+        "plugins-page"
+      ],
+      "issue": 3415,
+      "landed_at": "2026-11-30T05:08:48Z",
+      "pr": 3415,
+      "release": "Unreleased",
+      "summary": "close security fence and editor/webhook/migrate boundary gaps, fix Pack placement and MCP Query/bridge crashes, harden Argent/Swarm/Automations/Pack accounting and enforcement, restore Antigravity visibility in Ops Center and Sessions UI, and tighten release/CI gates",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "agents-sidebar"
+      ],
+      "issue": 3416,
+      "landed_at": "2026-11-30T16:36:34Z",
+      "pr": 3416,
+      "release": "Unreleased",
+      "summary": "finished sessions stop landing in rogue agents: a dead pane keeps its project, and a provider login pane never lists as an agent",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "drawer-questions-tab",
+        "approval-inbox"
+      ],
+      "issue": 3430,
+      "landed_at": "2026-12-01T13:37:04Z",
+      "release": "Unreleased",
+      "summary": "in the questions slide-out a waiting item's head now opens its page and closes the slide-out, like the bell, and a folded card shows its open button in the head row so it opens without unfolding",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "claude-code-mods"
+      ],
+      "issue": 3423,
+      "landed_at": "2026-11-30T17:51:05Z",
+      "release": "Unreleased",
+      "summary": "installing a mod from warez on a computer that has no mods folder yet now works: the install makes ~/.claude/mods itself, and a computer with no ~/.claude says claude code is not set up instead of showing a refusal with no explanation",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "details": "One confirm names the awake count; a yes sleeps each awake member through the existing sleep route, asleep ones are skipped, and the click never folds the group.",
+      "features": [
+        "session-groups"
+      ],
+      "issue": 3421,
+      "landed_at": "2026-11-30T17:56:42Z",
+      "pr": 3421,
+      "release": "Unreleased",
+      "summary": "middle click on a sidebar group heading asks to sleep every awake session in that group",
+      "type": "added"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "session-status-lights",
+        "crosstalk"
+      ],
+      "issue": 3424,
+      "landed_at": "2026-11-30T17:58:21Z",
+      "release": "Unreleased",
+      "summary": "on Linux a claude session whose recorded start time could not be matched to its process (a one second ps difference, a localised ps, an unreadable stamp) was called a stale record, so the light read unknown and crosstalk was held forever; ps now runs in the C locale like claude's own, a second of difference is accepted on Linux, and an unreadable stamp counts as not measured while a different start time is still stale",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "pack-code-transport"
+      ],
+      "issue": 3426,
+      "landed_at": "2026-11-30T21:09:03Z",
+      "release": "Unreleased",
+      "summary": "on Linux a project pack and a code transport bundle are written and read with GNU tar and zstd, the deploy directory swap uses renameat2 like the Mac's renamex_np, a recreated skill folder no longer reuses the old skill's versions, and a missing Bonjour library no longer breaks Pack discovery",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "auto-sleep-and-keep-awake"
+      ],
+      "issue": 3436,
+      "landed_at": "2026-11-30T22:43:29Z",
+      "release": "Unreleased",
+      "summary": "on Linux a refused keep-awake lock (the engine started from an ssh or other non-local session, where logind denies a sleep block) is now detected instead of believed: the engine falls back to blocking idle only and GET /auto-sleep reports mac_awake_state held, partial or unavailable with the plain reason",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "auto-sleep-and-keep-awake"
+      ],
+      "issue": 3427,
+      "landed_at": "2026-11-30T19:51:15Z",
+      "release": "Unreleased",
+      "summary": "on Linux a session kept awake holds a systemd-inhibit lock like the Mac's caffeinate, and private files are written into a group-writable folder when the group is the user's own private group (Ubuntu default)",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "session-create"
+      ],
+      "issue": 3437,
+      "landed_at": "2026-12-01T02:11:39Z",
+      "pr": 3437,
+      "release": "Unreleased",
+      "summary": "sleeping or destroying a server's last session on Linux no longer fails when tmux 3.4 answers server exited unexpectedly for a session that is in fact gone",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "agents-sidebar",
+        "session-create"
+      ],
+      "issue": 3429,
+      "landed_at": "2026-11-30T20:25:32Z",
+      "pr": 3429,
+      "release": "Unreleased",
+      "summary": "stop bare home console terminals from binding to the SysOp/orphaned project or minting garbage console-* projects, and exclude expanded-home console shells from project buckets in the agent drawer",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [],
+      "issue": 3418,
+      "landed_at": "2026-11-30T16:58:37Z",
+      "pr": 3418,
+      "release": "Unreleased",
+      "summary": "tests remove every temp folder they make when the run ends (no more tmp folders piling up in the user temp dir)",
+      "type": "internal"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "desktop-dock-app"
+      ],
+      "issue": 3420,
+      "landed_at": "2026-11-30T17:35:08Z",
+      "pr": 3420,
+      "release": "Unreleased",
+      "summary": "the Dock icon shows only while a Carnivore window is open, and Cmd-Q or the Dock's Quit just close the windows; only the menu bar icon's Quit exits",
+      "type": "changed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "mcp-panel"
+      ],
+      "issue": 3425,
+      "landed_at": "2026-11-30T21:05:54Z",
+      "release": "Unreleased",
+      "summary": "the MCP tools tab keeps only dead tools in deprecated: the other 102 return to their real sections, still off by default, and the tab shows how many tools are on and about how many tokens they cost an agent, with an on count per section",
+      "type": "changed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "task-manager",
+        "flow"
+      ],
+      "issue": 3260,
+      "landed_at": "2026-11-30T22:13:11Z",
+      "release": "Unreleased",
+      "summary": "the Task Manager's errors, agent tool descriptions, server instructions, bundled skill, nudge texts and docs, and the flow chat's labels, say Task Manager where they still said huddle (a nudge now starts \"task manager nudge:\"), and guard tests keep the old word out of the catalog, manifest, Python, doc and skill text a person or agent reads and out of the rendered server instructions and tool descriptions, and the instructions' search hint names a word the tools carry; quoted rulings, ids, routes and stored names are unchanged",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3260,
+      "landed_at": "2026-11-30T22:54:28Z",
+      "release": "Unreleased",
+      "summary": "the Task Manager's string catalog keys are renamed from cplug.huddle.* to cplug.taskmanager.*, matching the plugin id; every value is unchanged, so nothing on screen changes",
+      "type": "internal"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "launch-picker"
+      ],
+      "issue": 3428,
+      "landed_at": "2026-11-30T20:48:19Z",
+      "release": "Unreleased",
+      "summary": "the app runs on Linux with tmux 3.4: session listings and control-mode reads use a tab separator because tmux 3.4 escapes every other control character, a zombie process holds no output pipe, a pane whose environment names a UTF-8 locale this computer never generated gets an installed one, and a recreated subagent file with a reused inode is read again",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "plugins-page"
+      ],
+      "issue": 3434,
+      "landed_at": "2026-11-30T21:58:54Z",
+      "pr": 3434,
+      "release": "Unreleased",
+      "summary": "the plugin pane's permissions tab no longer overlaps: each permission and ui slot is one grid row with the tick in the title's line and the risk and grant tags under the title in a narrow pane, and the pane head keeps a short status line with a labeled review button over one quiet explanation line",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-11-30",
+      "features": [
+        "agents-sidebar"
+      ],
+      "issue": 3432,
+      "landed_at": "2026-12-01T15:45:08Z",
+      "release": "Unreleased",
+      "summary": "the sidebar waiting strip is now solid small bars under the search, one per waiting action, colored by kind (question yellow, approval cyan, failure red) with a small icon and title, three at most and then a quiet +N more bar; each bar opens its own item",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-01",
+      "details": "Skip epoch-zero 3p placeholder buckets, label active 3p buckets distinctly, break 0% tie in favor of dated windows, preserve gemini-5h/gemini-weekly in mesh telemetry, poll local agy-state every 15s, attribute fresh agy panes by live PID, cache unchanged agy-state files, and periodically prune dead-PID files.",
+      "features": [
+        "provider-ledger",
+        "pack-global-sync"
+      ],
+      "issue": 3178,
+      "landed_at": "2026-12-01T14:55:49Z",
+      "release": "Unreleased",
+      "summary": "Antigravity provider cards, widget, mesh telemetry, and agy-state I/O",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "provider-ledger"
+      ],
+      "issue": 3178,
+      "landed_at": "2026-12-01T15:19:23Z",
+      "release": "Unreleased",
+      "summary": "Isolate agy statusline install in pytest via CLOUDE_AGY_HOME and test_write_guard so tests never clobber ~/.gemini/antigravity-cli/settings.json",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "provider-ledger"
+      ],
+      "issue": 3178,
+      "landed_at": "2026-12-01T15:16:17Z",
+      "release": "Unreleased",
+      "summary": "Preserve live Antigravity usage when agy sends a stale past reset_time, classify agy kinds in widget, and prune orphaned .tmp files",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "details": "Exclude agent boot time from peer transfer overhead, cap single-job overhead spikes at 60s, cap pegged break-even floor at 30s, reduce balance_score overhead penalty cap, and stop caller-supplied needs or single-command locality/pin/short HERE decisions from triggering the 10-minute session precheck bypass.",
+      "features": [
+        "pack-auto-delegate",
+        "pack-placement"
+      ],
+      "issue": 3449,
+      "landed_at": "2026-12-01T14:55:49Z",
+      "release": "Unreleased",
+      "summary": "Prevent Pack transfer overhead poisoning and precheck bypass from pegging local host",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "pack-auto-delegate"
+      ],
+      "issue": 3453,
+      "landed_at": "2026-12-02T00:49:07Z",
+      "release": "Unreleased",
+      "summary": "a delegate answer of here now always lets the next identical command or subagent through the load guard, so the guard and delegate can no longer loop, and a delegated worker in its job folder has its bypass and trust screens answered with Beast off",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "details": "POST /cplug-owner/forget removes the install record of a plugin that nothing can run any more (both folders measured gone, not loaded); data is kept unless the folder is empty.",
+      "features": [
+        "plugins-page"
+      ],
+      "issue": 3451,
+      "landed_at": "2026-12-01T17:00:01Z",
+      "release": "Unreleased",
+      "summary": "a leftover plugin whose code and source folder are gone can be forgotten from its pane",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "deep-links"
+      ],
+      "landed_at": "2026-12-02T02:10:56Z",
+      "release": "Unreleased",
+      "summary": "a menu page deep link (#changelog, #logs, #warroom and the rest) is no longer dropped when the app's own start-up screen reset runs while the page is still loading; the default-state release gate now judges every screen against one home baseline and waits for a screen's own data",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "details": "The plugins list marked every install the registry did not load as removed. Only a removed install says so now; a live one that failed to load shows held with its reason. An old-format install says so and offers its update when the catalog has a newer version. The MCP catalog kind filter treats plugin and cplug as one kind.",
+      "features": [
+        "plugins-page"
+      ],
+      "issue": 3451,
+      "landed_at": "2026-12-01T15:54:44Z",
+      "release": "Unreleased",
+      "summary": "a plugin that fails to load now reads held, not removed; a plugin stuck in the old format offers update to fix",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "custom-view-frame"
+      ],
+      "issue": 3450,
+      "landed_at": "2026-12-01T14:53:03Z",
+      "release": "Unreleased",
+      "summary": "a plugin view can put a short status and up to two icon toggles in its own frame bar, after the host's third-party mark, and the sidebar slide-out no longer shows the plugin's name twice",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "plugins-page",
+        "drawer-questions-tab"
+      ],
+      "issue": 3452,
+      "landed_at": "2026-12-01T16:06:19Z",
+      "release": "Unreleased",
+      "summary": "a plugin waiting on you goes from the question key to running in one dialog, right where you are: approving an agent's sideload follows the approve answer, so a refused or failed load says it did not load and why, and a loaded plugin opens on the exact plugin it loaded with its id, version, source and the unreviewed-code warning before you grant; the question key, the bell, the dashboard questions widget and a waiting plugin's review button all open the step it actually owes (the grant sheet, approve, the short update card, or the revocation banner) instead of dropping you on the plugins page; an off sideload with new code is offered \"approve and turn on\" or \"approve, keep it off\"; a refused load reads in the plugins page's own words; a sheet that went stale is read again in place; after the last press the plugin's real state shows over its overview; the question key always opens the usual questions list, with a waiting plugin's review button in it until it is dealt with, instead of skipping the list when only one thing waits (the sidebar waiting row, a card's review button, the bell and the dashboard questions widget still open that item directly)",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [],
+      "issue": 3443,
+      "landed_at": "2026-12-01T08:11:51Z",
+      "release": "Unreleased",
+      "summary": "a version bump now also runs the whole suite on Linux (a remote Linux computer over ssh) as a required step with its own green ledger; an unreachable Linux host stops the bump",
+      "type": "internal"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "app-updates",
+        "desktop-dock-app"
+      ],
+      "issue": 3447,
+      "landed_at": "2026-12-01T08:34:34Z",
+      "release": "Unreleased",
+      "summary": "carnivore now builds as a .deb for Ubuntu 24.04 on x86_64 (the engine, python and tmux ride inside it); closing the last window or pressing ctrl+q quits the window app on Linux while the engine keeps running, and update now opens the download page for a new version whose release file is signed by the carnivore release key instead of installing it",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "desktop-engine-service"
+      ],
+      "issue": 3445,
+      "landed_at": "2026-12-01T07:12:12Z",
+      "release": "Unreleased",
+      "summary": "on Linux the app keeps its state, logs and caches in the standard XDG folders and keeps its own folders private to the user; macOS paths are unchanged",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "desktop-engine-service"
+      ],
+      "issue": 3446,
+      "landed_at": "2026-12-01T08:14:19Z",
+      "release": "Unreleased",
+      "summary": "on Linux the engine now runs as a generated systemd user service that restarts it after a crash and keeps every agent's tmux session alive across an engine stop or restart; its output lands in the usual server.log, the macOS-only login agent, power-calm and launchd code no longer run off macOS, and a headless server can install the unit with one script",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "crosstalk"
+      ],
+      "issue": 3424,
+      "landed_at": "2026-12-01T05:54:16Z",
+      "release": "Unreleased",
+      "summary": "on linux a live claude session is now proven by its start tick count, so crosstalk messages reach it and the token refresh poke waits for it",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [],
+      "issue": 3442,
+      "landed_at": "2026-12-01T05:45:45Z",
+      "release": "Unreleased",
+      "summary": "on linux, stored secrets (ai keys, notification and messaging secrets, plugin secrets) go to the desktop's secret service through secret-tool, the value on stdin only; no keyring or a locked one reads as unavailable and a write refuses with a plain message; macos behavior is unchanged",
+      "type": "internal"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "app-updates"
+      ],
+      "issue": 3444,
+      "landed_at": "2026-12-01T06:36:02Z",
+      "release": "Unreleased",
+      "summary": "the Linux port has an engine payload: build-payload.sh builds an x86_64 Linux tree (python 3.12.15, static tmux 3.7c), the Linux app packaging stages it with its third-party notices, and the engine PATH includes the user's local bin on Linux",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-01",
+      "features": [
+        "plugins-page"
+      ],
+      "issue": 3448,
+      "landed_at": "2026-12-01T14:30:24Z",
+      "pr": 3448,
+      "release": "Unreleased",
+      "summary": "updating or removing a plugin installed before the folder move now works",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-02",
+      "features": [
+        "session-timeline"
+      ],
+      "issue": 3456,
+      "landed_at": "2026-12-02T17:08:58Z",
+      "pr": 3456,
+      "release": "Unreleased",
+      "summary": "stop the server log flooding with warnings for new claude code transcript record types",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-02",
+      "features": [
+        "plugins-page"
+      ],
+      "issue": 3454,
+      "landed_at": "2026-12-02T15:32:00Z",
+      "release": "Unreleased",
+      "summary": "the plugin permission list, in the approve popup and in the plugin page's permissions tab, has one check all box that ticks every permission at once and clears them all when pressed again; nothing is granted until you press grant",
+      "type": "added"
     }
   ]
 }

@@ -21,7 +21,7 @@
         reason = points.reason;
         conversations = earlier;
       })
-      .catch(() => { failed = t('cplug.huddle.chat.rewind.read_failed'); })
+      .catch(() => { failed = t('cplug.taskmanager.chat.rewind.read_failed'); })
       .finally(() => { loading = false; });
   });
 
@@ -34,12 +34,12 @@
       onDone(t(done));
       onClose();
     } catch (error) {
-      failed = error instanceof ApiError && error.message ? error.message : t('cplug.huddle.chat.action_failed');
+      failed = error instanceof ApiError && error.message ? error.message : t('cplug.taskmanager.chat.action_failed');
     }
     busy = '';
   }
 </script>
 
 <RewindView {agentState} {commits} {reason} {conversations} {loading} {failed} {busy} {onClose}
-            onRewind={(sha) => act(sha, () => rewindAgent(agentId, sha), 'cplug.huddle.chat.rewind.rewound')}
-            onResume={(uuid) => act(uuid, () => resumeConversation(agentId, uuid), 'cplug.huddle.chat.rewind.resumed')} />
+            onRewind={(sha) => act(sha, () => rewindAgent(agentId, sha), 'cplug.taskmanager.chat.rewind.rewound')}
+            onResume={(uuid) => act(uuid, () => resumeConversation(agentId, uuid), 'cplug.taskmanager.chat.rewind.resumed')} />

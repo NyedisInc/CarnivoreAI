@@ -9,6 +9,7 @@ from typing import Any, Callable, Optional
 import structlog
 
 from src.core.mcp import channel as channel_events
+from src.core.mcp import events as mcp_events
 from src.core.argent import subagent_join
 from src.core.mcp import agent_tool_switches, aliases, federated, fingerprint_memo, instructions, tools
 from src.core.mcp.caller import AgentCaller
@@ -96,13 +97,15 @@ class BatchView:
 
 
 def tool_fingerprint(caller: AgentCaller, channel: bool = False) -> str:
+    events_on = mcp_events.is_events_enabled()
+
     def compute() -> str:
-        blob = json.dumps([tools.tool_definitions(caller), instructions.guide(caller, channel=channel)],
+        blob = json.dumps([tools.tool_definitions(caller), instructions.guide(caller, channel=channel), events_on],
                           sort_keys=True, separators=(",", ":"), default=str)
         return hashlib.sha256(blob.encode()).hexdigest()[:FINGERPRINT_CHARS]
 
     return fingerprint_memo.remembered(
-        (caller, channel, agent_tool_switches.current(), agent_tool_switches.config_stamp()), compute)
+        (caller, channel, events_on, agent_tool_switches.current(), agent_tool_switches.config_stamp()), compute)
 
 
 def session_is_current(session_id: Optional[str], caller: AgentCaller, channel: bool = False) -> bool:
@@ -112,8 +115,10 @@ def session_is_current(session_id: Optional[str], caller: AgentCaller, channel: 
     return bool(dot) and secrets.compare_digest(head.encode(), tool_fingerprint(caller, channel).encode())
 
 
-def server_capabilities(channel: bool) -> dict:
+def server_capabilities(channel: bool, *, events: Optional[bool] = None) -> dict:
     caps: dict = {"tools": {"listChanged": True}}
+    if mcp_events.is_events_enabled() if events is None else events:
+        caps["events"] = {}
     if channel:
         caps["experimental"] = {channel_events.CAPABILITY: {}}
     return caps
@@ -143,6 +148,8 @@ async def handle_message(msg: Any, manager: Any, caller: AgentCaller, *, channel
         return _result(msg_id, {})
     if method == "tools/list":
         return _result(msg_id, {"tools": tools.tool_definitions(caller)})
+    if method in mcp_events.EVENT_METHODS:
+        return await mcp_events.handle_event_rpc(msg_id, method, params, caller)
     if method == "tools/call":
         name = params.get("name")
         if not tools.has_tool(name):

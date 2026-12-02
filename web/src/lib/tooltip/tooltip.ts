@@ -3,6 +3,7 @@ import { revealCutOffText } from './cut-off-reveal';
 
 export const SHOW_DELAY_MS = 750;
 export const PARK_ATTR = 'data-tooltip-title';
+const RICH_ATTR = 'data-tooltip-rich';
 const EXPANDED_OK_ATTR = 'data-tooltip-expanded';
 const OFF_ATTR = 'data-tooltip-off';
 const SIDE_ATTR = 'data-tooltip-side';
@@ -48,6 +49,16 @@ function paintText(el: HTMLElement, text: string): void {
             el.append(mark, line.slice(1));
         } else el.append(line);
     });
+}
+
+function paintFor(el: HTMLElement, target: Element, text: string): void {
+    const id = target.getAttribute(RICH_ATTR);
+    const src = id ? document.getElementById(id) : null;
+    if (!src) {
+        paintText(el, text);
+        return;
+    }
+    el.replaceChildren(...[...src.childNodes].map((n) => n.cloneNode(true)));
 }
 
 function isCarrier(el: Element): boolean {
@@ -149,8 +160,8 @@ function onAttributeChange(records: MutationRecord[]): void {
         hide();
         return;
     }
-    if (bubble && bubble.textContent !== text) {
-        paintText(bubble, text);
+    if (bubble && (shown.hasAttribute(RICH_ATTR) || bubble.textContent !== text)) {
+        paintFor(bubble, shown, text);
         place(shown);
     }
 }
@@ -230,7 +241,7 @@ function show(target: Element, source: Source): void {
     const text = textOf(target);
     if (!text || !target.isConnected) return;
     const el = ensureBubble();
-    paintText(el, text);
+    paintFor(el, target, text);
     el.hidden = false;
     raiseBubble(el);
     place(target);

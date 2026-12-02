@@ -191,11 +191,12 @@
                             style:--ps-stage-w={`${viewportWidth}px`}
                             style:--ps-stage-h={`${viewportHeight}px`}
                         >
+                            
                             <ViewFrame
                                 plugin={pluginStub}
                                 view={preview.surface ?? 'studio'}
                                 surface="panel"
-                                bar={false}
+                                bar={true}
                                 fill={true}
                                 themeValues={resolved.themeValues}
                                 viewSrc={preview.view_url}

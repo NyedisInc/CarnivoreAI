@@ -34,16 +34,18 @@ test('ensureServerFiles copies the bundle once when packaged and refuses a folde
   assert.throws(() => dp.ensureServerFiles({ baseDir: path.join(tmp(), 'empty'), resourcesPath: res, isPackaged: false }), /Server source files not found/);
 });
 
-test('ensureVenv uses an existing venv python, and builds one through exec otherwise', async () => {
+test('ensureVenv uses an existing venv python, and builds one through execFile argv otherwise', async () => {
   const base = tmp();
   fs.mkdirSync(path.join(base, 'venv', 'bin'), { recursive: true });
   fs.writeFileSync(path.join(base, 'venv', 'bin', 'python3'), '');
-  assert.equal(await dp.ensureVenv({ baseDir: base, pythonPath: 'p', exec: () => assert.fail('no exec') }), path.join(base, 'venv', 'bin', 'python3'));
+  assert.equal(await dp.ensureVenv({ baseDir: base, pythonPath: 'p', execFile: () => assert.fail('no execFile') }), path.join(base, 'venv', 'bin', 'python3'));
   const fresh = tmp(); fs.writeFileSync(path.join(fresh, 'requirements.txt'), '');
-  const cmds = [];
-  const got = await dp.ensureVenv({ baseDir: fresh, pythonPath: '/py', exec: (c, cb) => { cmds.push(c); cb(null); } });
-  assert.equal(got, path.join(fresh, 'venv', 'bin', 'python3'));
-  assert.match(cmds[0], /^"\/py" -m venv /);
-  assert.match(cmds[1], /pip install -r/);
-  await assert.rejects(dp.ensureVenv({ baseDir: tmp(), pythonPath: '/py', exec: (c, cb) => cb(new Error('boom')) }), /boom/);
+  const calls = [];
+  const got = await dp.ensureVenv({ baseDir: fresh, pythonPath: '/py', execFile: (file, args, cb) => { calls.push({ file, args }); cb(null); } });
+  const venvPath = path.join(fresh, 'venv');
+  const venvPy = path.join(venvPath, 'bin', 'python3');
+  assert.equal(got, venvPy);
+  assert.deepEqual(calls[0], { file: '/py', args: ['-m', 'venv', venvPath] });
+  assert.deepEqual(calls[1], { file: venvPy, args: ['-m', 'pip', 'install', '-r', path.join(fresh, 'requirements.txt')] });
+  await assert.rejects(dp.ensureVenv({ baseDir: tmp(), pythonPath: '/py', execFile: (_file, _args, cb) => cb(new Error('boom')) }), /boom/);
 });

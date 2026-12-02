@@ -78,10 +78,10 @@ describe('the read only Warez screen', () => {
         await mount(true, '.screen__menu');
         expect(document.querySelector('[data-page-back]')).toBeNull();
         (document.querySelector('.screen__menu [data-key]') as HTMLElement).click();
-        await vi.waitFor(() => expect(document.querySelector('[data-back]')).not.toBeNull());
+        await vi.waitFor(() => expect(document.querySelector('[data-page-back]')).not.toBeNull());
+        document.querySelector<HTMLElement>('[data-page-back]')!.click();
+        await vi.waitFor(() => expect(document.querySelector('.screen__menu')).not.toBeNull());
         expect(document.querySelector('[data-page-back]')).toBeNull();
-        (document.querySelector('[data-back]') as HTMLElement).click();
-        await vi.waitFor(() => expect(document.querySelector('[data-back]')).toBeNull());
         unmountPanel(CONTAINER);
         document.body.innerHTML = '<div id="browse-root"></div>';
         await mount(false, '.screen__menu');

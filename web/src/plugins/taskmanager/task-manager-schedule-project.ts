@@ -30,7 +30,7 @@ export function defaultProject(requested: string, lists: readonly Pick<TaskManag
 }
 
 export function listLabel(key: string, name: string | null): string {
-  if (key === ALL_LIST) return t('cplug.huddle.list.shared');
+  if (key === ALL_LIST) return t('cplug.taskmanager.list.shared');
   if (name) return name;
   const fallback = listFallback(key);
   return t(fallback.key, { id: fallback.id });

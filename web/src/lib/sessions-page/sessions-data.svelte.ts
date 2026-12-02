@@ -19,7 +19,6 @@ const SESSIONS_PER_GROUP = 500;
 export function agentQuery(offset = 0, showHidden = false): string {
     const q = new URLSearchParams({
         state: 'running,asleep',
-        agent: 'claude,codex',
         include_empty: 'true',
         project_state: 'all',
         include_automated: showHidden ? 'true' : 'false',
@@ -34,7 +33,6 @@ export function agentQuery(offset = 0, showHidden = false): string {
 export function closedQuery(offset = 0, showHidden = false, archived = false): string {
     const q = new URLSearchParams({
         state: showHidden || archived ? 'closed,removed,unknown' : 'closed,unknown',
-        agent: 'claude,codex',
         include_empty: 'false',
         project_state: 'all',
         offloaded: 'true',

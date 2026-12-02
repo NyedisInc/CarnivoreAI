@@ -430,14 +430,14 @@ export function explain(error: unknown): string {
     const lock = lockFromPayload(error.payload);
     if (lock) return lockReason(lock, t);
     if (code) {
-      const key = `cplug.huddle.refused.${code}`;
+      const key = `cplug.taskmanager.refused.${code}`;
       const reason = (error.payload as { detail?: { detail?: unknown } } | null)?.detail?.detail;
       const text = t(key, { reason: typeof reason === 'string' && reason ? reason : error.message });
       return text === key ? error.message : text;
     }
     return error.message;
   }
-  return t('cplug.huddle.refused.failed');
+  return t('cplug.taskmanager.refused.failed');
 }
 
 export function pushIsLive(): boolean {

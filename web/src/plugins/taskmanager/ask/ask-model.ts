@@ -185,13 +185,13 @@ export type Translate = (key: string, params?: Record<string, string | number>) 
 
 export function answerWords(answer: AskAnswer | undefined, tr: Translate): string {
   if (!answer) return '';
-  if (answer.skipped) return answer.dismissed ? tr('cplug.huddle.ask.dismissed') : '';
+  if (answer.skipped) return answer.dismissed ? tr('cplug.taskmanager.ask.dismissed') : '';
   if (answer.order) return (answer.labels ?? answer.order).join(' > ');
   const parts: string[] = [];
   if (answer.labels) parts.push(...answer.labels);
   else if (answer.label) parts.push(answer.label);
   if (answer.text) parts.push(answer.text);
-  if (answer.other) parts.push(`${tr('cplug.huddle.ask.other')}: ${answer.other}`);
+  if (answer.other) parts.push(`${tr('cplug.taskmanager.ask.other')}: ${answer.other}`);
   return parts.join(', ');
 }
 

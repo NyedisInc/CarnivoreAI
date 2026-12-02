@@ -194,3 +194,23 @@ def test_features_and_capture_share_the_one_changed_paths_lister() -> None:
     assert not hasattr(features, "_diff_paths")
     assert tier._changed_paths is lib.changed_paths
     assert "_diff_paths" not in Path(capture.__file__).read_text(encoding="utf-8")
+
+
+def test_run_pytest_rerun_checks_zero_test_files_before_passing(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(tier, "REPO", tmp_path)
+
+    class FakeProc:
+        def __init__(self, cmd, **kw):
+            junit = next(Path(a.split("=", 1)[1]) for a in cmd if a.startswith("--junitxml="))
+            junit.write_text(
+                '<testsuites><testsuite tests="1"><testcase classname="tests.test_b" name="test_flake"/></testsuite></testsuites>'
+            )
+            self.stdout = iter(["FAILED tests/test_b.py::test_flake\n"])
+
+        def wait(self):
+            return 1
+
+    monkeypatch.setattr(tier.subprocess, "Popen", FakeProc)
+    monkeypatch.setattr(tier, "rerun_failed_once", lambda *a, **kw: tier.PASS)
+    rc = tier.run_pytest("smoke", ["tests/test_empty.py", "tests/test_b.py"], workers=0, rerun_once=True)
+    assert rc == tier.REFUSED

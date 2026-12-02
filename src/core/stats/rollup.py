@@ -68,6 +68,36 @@ def decode_cursor(cursor: Optional[str]) -> Tuple[int, int, str]:
     return (rev, hour, conversation_id)
 
 
+_UNKNOWN_DIM = "unknown"
+
+
+def _coalesce_usage(rows: List[Tuple[Any, ...]]) -> List[List[Any]]:
+    merged: Dict[Tuple[str, str], List[Any]] = {}
+    for r in rows:
+        key = (r[0] or _UNKNOWN_DIM, r[1] or _UNKNOWN_DIM)
+        cur = merged.get(key)
+        if cur is None:
+            merged[key] = [key[0], key[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]]
+        else:
+            for idx in (2, 3, 4, 5, 7, 8):
+                cur[idx] += r[idx]
+            if r[6] is not None:
+                cur[6] = (cur[6] or 0) + r[6]
+    return [merged[k] for k in sorted(merged)]
+
+
+def _coalesce_counters(rows: List[Tuple[Any, ...]]) -> List[List[Any]]:
+    merged: Dict[Tuple[str, str, str, str], List[Any]] = {}
+    for r in rows:
+        key = (r[0] or _UNKNOWN_DIM, r[1] or _UNKNOWN_DIM, r[2], r[3])
+        cur = merged.get(key)
+        if cur is None:
+            merged[key] = [key[0], key[1], key[2], key[3], r[4]]
+        else:
+            cur[4] += r[4]
+    return [merged[k] for k in sorted(merged)]
+
+
 def _group(conn: sqlite3.Connection, conversation_id: str, hour: int, rev: int,
            excluded: FrozenSet[str], allow: Optional[FrozenSet[str]] = None,
            names: Optional[Dict[str, str]] = None,
@@ -81,7 +111,7 @@ def _group(conn: sqlite3.Connection, conversation_id: str, hour: int, rev: int,
     first = (usage[0][9], usage[0][10]) if usage else ((counters[0][5], counters[0][6]) if counters else (None, None))
     group = {
         "conversation_id": conversation_id, "provider": first[0], "agent_kind": first[1], "hour": hour, "rev": rev,
-        "usage": [list(r[:9]) for r in usage], "counters": [list(r[:5]) for r in counters],
+        "usage": _coalesce_usage(usage), "counters": _coalesce_counters(counters),
     }
     name = (names or {}).get(agent_names.root_of(conversation_id, parents))
     if name:
@@ -191,6 +221,14 @@ def serve(store: Any, *, since_revision: int, until_revision: Optional[int], cur
         if not revision.exists(conn):
             with transaction(conn):
                 revision.ensure(conn)
+        else:
+            done = conn.execute(
+                f"SELECT value FROM {revision.TABLE_META} WHERE key = ?",
+                (revision._EMPTY_DIM_RESTAMP_KEY,),
+            ).fetchone()
+            if not (done and done[0]):
+                with transaction(conn):
+                    revision.restamp_empty_dim_groups(conn)
         revoked = revision.settle(conn, allow)
         page = export_rollup(conn, since_revision, until_revision=until_revision, cursor=cursor,
                              allow_projects=allow, revoked_projects=revoked, max_bytes=max_bytes,
@@ -208,7 +246,14 @@ def advertised_revisions(store: Any) -> Dict[str, int]:
             return {}
         with store.connect(readonly=True) as conn:
             current = revision.current(conn)
-    except (sqlite3.Error, OSError) as exc:
+            if not current:
+                return {}
+            stats_rev_row = conn.execute("SELECT value FROM stats_meta WHERE key = 'revision'").fetchone()
+            stats_rev = int(stats_rev_row[0]) if stats_rev_row is not None else 0
+    except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
         logger.info("stats_rollup_revision_unreadable", error_type=type(exc).__name__)
         return {}
-    return {"stats": current} if current else {}
+    out = {"stats": current}
+    if stats_rev > 0:
+        out["v2"] = current + stats_rev
+    return out

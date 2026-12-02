@@ -42,10 +42,10 @@
   const ribbons = $derived(color ? ribbonsFor(st, bodyN, subs).map((r, i) => ({ ...r, color: color.ribbons[i] ?? color.contrast })) : ribbonsFor(st, bodyN, subs));
   const words = $derived(
     tell && sendState(tell) !== real
-      ? t('cplug.huddle.swarm.character.tell', { state: t(stateLabelKey(real)), tell: t(stateLabelKey(sendState(tell))) })
+      ? t('cplug.taskmanager.swarm.character.tell', { state: t(stateLabelKey(real)), tell: t(stateLabelKey(sendState(tell))) })
       : t(stateLabelKey(real)),
   );
-  const aria = $derived(label ? t('cplug.huddle.swarm.character.named', { name: label, state: words }) : words);
+  const aria = $derived(label ? t('cplug.taskmanager.swarm.character.named', { name: label, state: words }) : words);
   const layers = $derived(`${st}|${isStill}|${pack.id}|${home}`);
 
   const memo: { held: ShapeKey | null } = { held: null };

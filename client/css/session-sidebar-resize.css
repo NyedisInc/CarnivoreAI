@@ -24,6 +24,7 @@
 }
 
 .session-sidebar-resize-handle:hover::after,
+.session-sidebar-resize-handle[data-line-lit]::after,
 .session-sidebar-resize-handle:focus-visible::after {
     background: var(--oc-orange);
 }

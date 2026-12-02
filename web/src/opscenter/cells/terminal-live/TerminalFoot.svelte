@@ -153,9 +153,10 @@
   let measureEl = $state<HTMLDivElement | null>(null);
   let measured = $state<FootMeasure | null>(null);
   const account = $derived(
-    sessionId.startsWith('remote:') || payload?.family === 'agy'
+    sessionId.startsWith('remote:')
       ? remoteFootAccount(payload?.account)
-      : footAccount(footRow?.agent_family, footRow?.account_id, ledger.data?.accounts, accountSwitch.data?.active),
+      : footAccount(footRow?.agent_family || payload?.family, footRow?.account_id, ledger.data?.accounts, accountSwitch.data?.active) ??
+          (payload?.family === 'agy' ? remoteFootAccount(payload?.account) : null),
   );
   const hostKey = $derived((footRow?.host_key as string | undefined) || '');
   const hostName = $derived(hostKey && hostKey !== 'local' ? ((footRow?.host_label as string | undefined) || hostKey) : '');

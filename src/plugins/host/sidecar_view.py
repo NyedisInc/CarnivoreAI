@@ -39,7 +39,11 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 _TOKENS_CSS_PATH = _REPO_ROOT / "web" / "src" / "opscenter" / "tokens.css"
 _DIST_CSS_PATH = _REPO_ROOT / "client" / "dist" / "app.css"
 _FRAME_LINK_TAG = '<link rel="stylesheet" href="carnivore-frame.css">'
+FRAME_JS_NAME = "carnivore-frame.js"
+_FRAME_JS_PATH = Path(__file__).with_name("carnivore_frame.js")
+_FRAME_SCRIPT_TAG = '<script src="carnivore-frame.js"></script>'
 _FRAME_LINK_RE = re.compile(r"""<link\b[^>]*\bhref\s*=\s*["'][^"']*carnivore-frame\.css(?:\?[^"']*)?["']""", re.IGNORECASE)
+_FRAME_SCRIPT_RE = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["'][^"']*carnivore-frame\.js(?:\?[^"']*)?["']""", re.IGNORECASE)
 _HEAD_OPEN_RE = re.compile(r"(<head(?:\s[^>]*)?>)", re.IGNORECASE)
 _HTML_OPEN_RE = re.compile(r"(<html(?:\s[^>]*)?>)", re.IGNORECASE)
 _ROOT_SELECTOR_RE = re.compile(r"^:root(?:\s*,\s*\[data-session-theme\])?$", re.S)
@@ -280,13 +284,14 @@ def _inject_frame_css(body: bytes) -> bytes:
     text = body.decode("utf-8", errors="replace")
     spans = _ignored_html_spans(text)
     stripped = _strip_ignored_spans(text, spans)
-    if _FRAME_LINK_RE.search(stripped):
+    tags = ("" if _FRAME_LINK_RE.search(stripped) else _FRAME_LINK_TAG) + ("" if _FRAME_SCRIPT_RE.search(text) else _FRAME_SCRIPT_TAG)
+    if not tags:
         return body
-    injected = _insert_after_first_tag(text, _HEAD_OPEN_RE, _FRAME_LINK_TAG, spans)
+    injected = _insert_after_first_tag(text, _HEAD_OPEN_RE, tags, spans)
     if injected is None:
-        injected = _insert_after_first_tag(text, _HTML_OPEN_RE, f"<head>{_FRAME_LINK_TAG}</head>", spans)
+        injected = _insert_after_first_tag(text, _HTML_OPEN_RE, f"<head>{tags}</head>", spans)
     if injected is None:
-        injected = f"{_FRAME_LINK_TAG}\n{text}"
+        injected = f"{tags}\n{text}"
     return injected.encode("utf-8")
 
 
@@ -404,6 +409,8 @@ async def view_file(cplug_id: str, name: str, ticket: str, rest: str, request: R
     if rest == FRAME_CSS_NAME:
         css_bytes = await run_in_threadpool(_read_frame_css)
         return Response(content=css_bytes, media_type="text/css", headers=headers)
+    if rest == FRAME_JS_NAME:
+        return Response(content=await run_in_threadpool(_FRAME_JS_PATH.read_bytes), media_type="text/javascript", headers=headers)
     ext = (rest or "index.html").rsplit(".", 1)[-1]
     if ext not in VIEW_TYPES or (ext == "svg" and request.headers.get("sec-fetch-dest", "") in _DOCUMENT_DESTS):
         raise _error(404, "cplug_unknown", "no such view file")

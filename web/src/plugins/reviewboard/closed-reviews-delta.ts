@@ -27,3 +27,7 @@ export function closedReviewsMoved(delta: TaskManagerDeltaWire, key: string, sho
   }
   return moved;
 }
+
+export function boardTasksMoved(delta: TaskManagerDeltaWire, shown: ReadonlySet<number>): boolean {
+  return (delta.lists ?? []).some((entry) => entry.deleted.some((id) => shown.has(id)) || entry.items.some((item) => shown.has(item.id)));
+}

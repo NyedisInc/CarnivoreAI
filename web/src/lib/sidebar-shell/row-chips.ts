@@ -363,7 +363,7 @@ export function archivedPart(r: SidebarRow): { archived?: GlyphChip } {
 
 export function roleMarks(r: SidebarRow): { attrs: Attrs; html: string } {
     const lead = r.task_lead === true;
-    const label = t('cplug.huddle.role.lead_mark');
+    const label = t('cplug.taskmanager.role.lead_mark');
     return {
         attrs: { 'data-role-lead': lead ? '1' : undefined },
         html: lead

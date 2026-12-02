@@ -40,7 +40,7 @@ function wireAppLinks({ app, globalShortcut, appWindow, trayMenu, onActivate, se
 
   return {
     start() {
-      if (process.platform === 'darwin') registerProtocol(app);
+      if (process.platform === 'darwin' || process.platform === 'linux') registerProtocol(app);
       void hotkey.refresh();
     },
     secondInstance(argv) {

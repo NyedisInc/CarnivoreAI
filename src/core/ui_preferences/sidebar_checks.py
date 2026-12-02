@@ -34,6 +34,7 @@ from src.core.ui_preferences.constants import (
     SIDEBAR_LAYOUTS,
     SIDEBAR_TAB_COLOR_NAMES,
     SIDEBAR_TAB_ID_RE,
+    SIDEBAR_WAITING_GROUP_IDS,
     STATS_BAR_RATES,
     STATS_BAR_WINDOWS,
     WIDGET_DRAWER_VIEWS,
@@ -117,6 +118,15 @@ def check_sidebar_tab_colors(value: Optional[Dict[str, str]]) -> Optional[Dict[s
                 "sidebar_tab_colors takes a theme colour name: "
                 + ", ".join(SIDEBAR_TAB_COLOR_NAMES)
             )
+    return dict(value)
+
+
+def check_sidebar_waiting_groups(value: Optional[Dict[str, bool]]) -> Optional[Dict[str, bool]]:
+    if value is None:
+        return None
+    unknown = sorted(set(value) - set(SIDEBAR_WAITING_GROUP_IDS))
+    if unknown:
+        raise SidebarChecksError("a waiting-group map knows only: " + ", ".join(SIDEBAR_WAITING_GROUP_IDS))
     return dict(value)
 
 

@@ -297,7 +297,7 @@ describe('TM Mark II round 10: no boxed note sits between the tabs and the panel
   test('a status with no words of its own draws no status row, and a wait draws no chip below the strip', () => {
     const open5 = { ...OPEN('7'), status: 'working' } as unknown as HuddleItem;
     expect(actionDataOf(open5).statusKey).toBeNull();
-    expect(actionDataOf({ ...open5, status: 'waiting' } as unknown as HuddleItem).statusKey).toBe('cplug.huddle.status.waiting');
+    expect(actionDataOf({ ...open5, status: 'waiting' } as unknown as HuddleItem).statusKey).toBe('cplug.taskmanager.status.waiting');
   });
 });
 

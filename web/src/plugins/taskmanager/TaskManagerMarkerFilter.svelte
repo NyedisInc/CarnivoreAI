@@ -13,10 +13,10 @@
 </script>
 
 {#if inUse.length > 0}
-  <span class="hdm-set" role="group" aria-label={t('cplug.huddle.marker.label')} data-task-manager-marker-filter>
+  <span class="hdm-set" role="group" aria-label={t('cplug.taskmanager.marker.label')} data-task-manager-marker-filter>
     {#each inUse as { id, count } (id)}
       {@const on = viewFilter.markers.includes(id)}
-      {@const title = t(on ? 'cplug.huddle.marker.on_title' : 'cplug.huddle.marker.off_title', { name: t(markerKey(id)), count })}
+      {@const title = t(on ? 'cplug.taskmanager.marker.on_title' : 'cplug.taskmanager.marker.off_title', { name: t(markerKey(id)), count })}
       <button type="button" class="hdm-key" aria-pressed={on} aria-label={title} {title} data-task-manager-marker-key={id}
               onclick={() => toggleViewMarker(id, !on)}><TaskManagerMarker {id} size={10} /></button>
     {/each}

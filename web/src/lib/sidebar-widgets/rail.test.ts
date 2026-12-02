@@ -411,6 +411,25 @@ test('with a slide-out and a menu page both open, Escape from the page closes th
   stop();
 });
 
+test('a PINNED rail: Escape from a page slide-out (a tab with a main view) takes the page down; a plain slide-out stays (#3396, Joe 2026-10-20 item 1081)', async () => {
+  await railOn(); // pinned
+  tabFlags.flow = true;
+  await settle();
+  const stop = initMenuPageEscape(document, { pageOpen: () => false, close: vi.fn() });
+  await press(tabFlyoutId(FLOW_TAB));
+  expect(document.getElementById('plugin-main-view')!.childElementCount, 'the main view is up').toBeGreaterThan(0);
+  const key = escapeFrom(flyout().querySelector<HTMLElement>('[data-flyout-close]')!);
+  await settle();
+  expect(activeFlyout(), 'a screen the sidebar opened into the main area closes even when its sidebar is pinned').toBeNull();
+  expect(key.defaultPrevented, 'and the key is claimed').toBe(true);
+  expect(document.getElementById('plugin-main-view')!.childElementCount, 'the main view went with it').toBe(0);
+  await press(SWARM_FLYOUT);
+  escapeFrom(flyout().querySelector<HTMLElement>('[data-flyout-close]')!);
+  await settle();
+  expect(activeFlyout(), 'a pinned slide-out with no main view still stays').toBe(SWARM_FLYOUT);
+  stop();
+});
+
 
 const railKeys = (): HTMLButtonElement[] => [...rail().querySelectorAll<HTMLButtonElement>('.sbr-rail__btn')];
 async function keyOn(el: Element, key: string): Promise<KeyboardEvent> {

@@ -5,6 +5,8 @@ import { holdAggregate, huddle, startTaskManager } from '../../plugins/taskmanag
 import { alertCenter, startAlertCenter } from '../app-alerts/alerts.svelte';
 import { t } from '../i18n/index.svelte';
 import { acquireScheduledRuns, releaseScheduledRuns } from '../../opscenter/api/scheduled-runs.svelte';
+import { bellGroups, startBellGroups } from '../sidebar-waiting/waiting-groups.svelte';
+import { rowsInGroups } from '../sidebar-waiting/waiting-groups';
 import { badgeOf } from './bell-badge';
 import { alertRows, approvalRows, failedAutomationRows, taskManagerRows, type AttentionRow } from './rows';
 
@@ -17,6 +19,7 @@ export function startAttentionSources(): () => void {
   startApprovals();
   startTaskManager();
   startAlertCenter();
+  startBellGroups();
   const releaseTaskManager = holdAggregate();
   runs = acquireScheduledRuns();
   holders += 1;
@@ -36,7 +39,7 @@ export function attentionRows(): AttentionRow[] {
 }
 
 export function bellRows(): AttentionRow[] {
-  return rowsFor(approvals.items.filter((item) => !isQuestionItem(item)));
+  return rowsInGroups(rowsFor(approvals.items.filter((item) => !isQuestionItem(item))), bellGroups.groups);
 }
 
 export function bellBadge(): ReturnType<typeof badgeOf> {

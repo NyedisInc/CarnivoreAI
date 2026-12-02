@@ -41,7 +41,8 @@ async def _as_board(ctx: CplugContext, caller: AgentCaller, args: dict, page: st
     if port is None:
         return None
     title, description, data = await run(lambda: artifacts.clean(args.get("title"), args.get("description"), page))
-    posted = await port.publish(caller, item_id, title=title, description=description, html=page, cross_project=bool(args.get(own_list.FIELD, False)))
+    cross = bool(args.get(own_list.FIELD, False)) or own_list.cross_requested()
+    posted = await port.publish(caller, item_id, title=title, description=description, html=page, cross_project=cross)
     if posted is None:
         return None
     item = await run(lambda: service.store(ctx).item(item_id))

@@ -9,15 +9,15 @@
   const open = getContext<TaggedOpener | undefined>(TAGGED_OPEN);
   const live = $derived(!!item.tagged_by);
 
-  const label = $derived(item.tagged_by || t('cplug.huddle.tagged.not_running'));
+  const label = $derived(item.tagged_by || t('cplug.taskmanager.tagged.not_running'));
 </script>
 
 {#if item.tagged_session_key && open && live}
   <button type="button" class="tkm-tagged tkm-tagged--open" data-btn="row" data-task-manager-tagged={item.id} data-task-manager-tagged-open={item.id}
-          title={t('cplug.huddle.tagged.open')} aria-label={t('cplug.huddle.tagged.open_label', { name: label })}
+          title={t('cplug.taskmanager.tagged.open')} aria-label={t('cplug.taskmanager.tagged.open_label', { name: label })}
           onclick={() => open(item.tagged_session_key as string)}>@{label}</button>
 {:else if item.tagged_session_key}
-  <p class="tkm-tagged" data-task-manager-tagged={item.id} title={t('cplug.huddle.tagged.tip')}>@{label}</p>
+  <p class="tkm-tagged" data-task-manager-tagged={item.id} title={t('cplug.taskmanager.tagged.tip')}>@{label}</p>
 {/if}
 
 <style>

@@ -11,7 +11,7 @@
 {#if number && item.github_issue}
   <p class="tkm-issue" data-task-manager-github-issue={item.id}>
     <a class="tkm-issue-link" href={item.github_issue} target="_blank" rel="noopener noreferrer"
-       aria-label={t('cplug.huddle.github_issue.open', { number })}>#{number}</a>
+       aria-label={t('cplug.taskmanager.github_issue.open', { number })}>#{number}</a>
   </p>
 {/if}
 

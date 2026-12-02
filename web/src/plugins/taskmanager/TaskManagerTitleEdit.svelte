@@ -36,12 +36,12 @@
 
 {#if editing}
 <div class="hdr-title" data-task-manager-title={item.id}>
-  <span class="tkm-title-label">{t('cplug.huddle.title.label')}</span>
+  <span class="tkm-title-label">{t('cplug.taskmanager.title.label')}</span>
   <input class="oc-field tkm-title-input" use:baseField type="text" maxlength={MAX_TITLE} bind:value={draft} onkeydown={onKeydown}
-         placeholder={t('cplug.huddle.title.placeholder')} aria-label={t('cplug.huddle.title.placeholder')} data-task-manager-title-input={item.id} />
+         placeholder={t('cplug.taskmanager.title.placeholder')} aria-label={t('cplug.taskmanager.title.placeholder')} data-task-manager-title-input={item.id} />
   <div class="tkm-title-actions">
-    <button type="button" class="oc-btn oc-btn--sm" onclick={() => (editing = false)}>{t('cplug.huddle.row.note_cancel')}</button>
-    <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" data-task-manager-title-save={item.id} onclick={() => void commit()}>{t('cplug.huddle.row.note_save')}</button>
+    <button type="button" class="oc-btn oc-btn--sm" onclick={() => (editing = false)}>{t('cplug.taskmanager.row.note_cancel')}</button>
+    <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" data-task-manager-title-save={item.id} onclick={() => void commit()}>{t('cplug.taskmanager.row.note_save')}</button>
   </div>
 </div>
 {/if}

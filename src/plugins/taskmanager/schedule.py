@@ -127,7 +127,7 @@ _scheduler: Optional[Scheduler] = None
 
 async def run_now(item_id: int) -> dict:
     if _scheduler is None:
-        raise TaskManagerInvalid("the scheduler is not running; the huddle plugin is off")
+        raise TaskManagerInvalid("the scheduler is not running; the Task Manager plugin is off")
     return await _scheduler.run_now(item_id)
 
 

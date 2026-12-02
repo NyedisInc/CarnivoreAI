@@ -570,6 +570,75 @@ class TestTheSysopFallback:
         assert binding.rule == "fallback_sysop"
         assert binding.attribution == SESSION_ATTRIBUTION_DERIVED_DEEPEST
 
+    def test_ephemeral_home_console_never_falls_back_to_sysop_or_mints_project(
+        self, state_dir: Path, nonscratch_tmp_path: Path
+    ):
+        from src.core.session_create_persist import persist_creation
+        from src.core.tmux_listing import TmuxListing
+
+        home = nonscratch_tmp_path / "home"
+        proj_dir = home / "code"
+        bare_dir = nonscratch_tmp_path / "bare-home"
+        proj_dir.mkdir(parents=True)
+        bare_dir.mkdir(parents=True)
+
+        with closing(_conn(state_dir)) as conn:
+            with conn:
+                proj_id = _add_project(conn, str(proj_dir), "code")
+                sysop = _add_project(conn, str(nonscratch_tmp_path / "Alpha"), "Operator")
+                self._add_sysop(conn, sysop)
+
+                listing = TmuxListing.answered([
+                    {"name": "carnivore_console-abc12345", "created_at_epoch": 1700000001, "working_dir": str(home)},
+                    {"name": "carnivore_console-mx16bare", "created_at_epoch": 1700000002, "working_dir": str(bare_dir)},
+                    {"name": "carnivore_console-mx16proj", "created_at_epoch": 1700000003, "working_dir": str(proj_dir)},
+                ])
+                r_home = persist_creation(
+                    conn,
+                    socket="cloude",
+                    name="carnivore_console-abc12345",
+                    listing=listing,
+                    working_dir=str(home),
+                    agent_type="shell-default",
+                    agent_family="shell",
+                    agent_launched=True,
+                    project_name="console-abc12345",
+                )
+                r_bare = persist_creation(
+                    conn,
+                    socket="cloude",
+                    name="carnivore_console-mx16bare",
+                    listing=listing,
+                    working_dir=str(bare_dir),
+                    agent_type="shell-default",
+                    agent_family="shell",
+                    agent_launched=True,
+                    project_name="console-mx16bare",
+                )
+                r_proj = persist_creation(
+                    conn,
+                    socket="cloude",
+                    name="carnivore_console-mx16proj",
+                    listing=listing,
+                    working_dir=str(proj_dir),
+                    agent_type="shell-default",
+                    agent_family="shell",
+                    agent_launched=True,
+                    project_name="console-mx16proj",
+                )
+                assert r_home.recorded and r_bare.recorded and r_proj.recorded
+                rows = {
+                    r["tmux_name"]: r["project_id"]
+                    for r in conn.execute("SELECT tmux_name, project_id FROM sessions").fetchall()
+                }
+                minted = conn.execute(
+                    "SELECT display_name FROM projects WHERE display_name LIKE 'console-%'"
+                ).fetchall()
+        assert rows["carnivore_console-abc12345"] is None
+        assert rows["carnivore_console-mx16bare"] is None
+        assert rows["carnivore_console-mx16proj"] == proj_id
+        assert minted == []
+
 
 def test_realpath_is_what_canonical_means(tmp_path: Path):
     from src.core.transcript_import_paths import canonical

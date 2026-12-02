@@ -107,7 +107,7 @@
   }
 </script>
 
-<div class="pko" bind:this={box} role="application" aria-label={t('cplug.huddle.swarm.org.chart')} data-swarm-org data-swarm-zoom={view.k.toFixed(2)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+<div class="pko" bind:this={box} role="application" aria-label={t('cplug.taskmanager.swarm.org.chart')} data-swarm-org data-swarm-zoom={view.k.toFixed(2)} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
   <div class="pko-stage" style:width="{layout.width}px" style:height="{layout.height}px"
        style:transform="translate({view.x}px, {view.y}px) scale({view.k})">
     <svg class="pko-links" width={layout.width} height={layout.height} aria-hidden="true">
@@ -122,7 +122,7 @@
       {@const size = sizeOf(it.rank, 'detailed')}
       <button type="button" class="pko-node" class:pko-node--leaf={at.stacked} data-swarm-node={it.key} data-swarm-rank={it.ordinary ? 'session' : it.rank} data-swarm-state={state}
               aria-busy={it.vacant && busy === it.key ? 'true' : undefined} style:left="{at.x}px" style:top="{at.y}px" style:width="{at.w}px"
-              title={it.vacant ? t('cplug.huddle.swarm.seat.title', { name: it.label }) : undefined}
+              title={it.vacant ? t('cplug.taskmanager.swarm.seat.title', { name: it.label }) : undefined}
               aria-current={filtered === it.key ? 'true' : undefined} onclick={(e) => pressNode(it, e)} onkeydown={(e) => key(it, e)}
               oncontextmenu={(e) => contextMenu(it, e)} use:nodeHold={(el) => openMenu(it, el)}
               onmousedown={(e) => { if (onFilter && e.shiftKey) e.preventDefault(); }}>
@@ -140,10 +140,10 @@
     {/each}
   </div>
   {#if foot}<div class="pko-foot" data-swarm-org-foot>{@render foot()}</div>{/if}
-  <div class="pko-ctl" role="group" aria-label={t('cplug.huddle.swarm.org.zoom')}>
-    <button type="button" class="pko-key" data-swarm-zoom-in aria-label={t('cplug.huddle.swarm.org.zoom_in')} onclick={() => press(ZOOM_STEP)}>+</button>
-    <button type="button" class="pko-key" data-swarm-zoom-out aria-label={t('cplug.huddle.swarm.org.zoom_out')} onclick={() => press(1 / ZOOM_STEP)}>-</button>
-    <button type="button" class="pko-key" data-swarm-zoom-fit onclick={fit}>{t('cplug.huddle.swarm.org.fit')}</button>
+  <div class="pko-ctl" role="group" aria-label={t('cplug.taskmanager.swarm.org.zoom')}>
+    <button type="button" class="pko-key" data-swarm-zoom-in aria-label={t('cplug.taskmanager.swarm.org.zoom_in')} onclick={() => press(ZOOM_STEP)}>+</button>
+    <button type="button" class="pko-key" data-swarm-zoom-out aria-label={t('cplug.taskmanager.swarm.org.zoom_out')} onclick={() => press(1 / ZOOM_STEP)}>-</button>
+    <button type="button" class="pko-key" data-swarm-zoom-fit onclick={fit}>{t('cplug.taskmanager.swarm.org.fit')}</button>
   </div>
 </div>
 

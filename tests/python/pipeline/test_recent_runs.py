@@ -20,6 +20,7 @@ from src.core.pipeline.deliver import SKIP_TIMEOUT
 from src.core.pipeline.engine import Engine
 from src.core.pipeline.recent import Area, RecentRuns
 from src.core.resource_push import topics
+from src.plugins.sdk import pipeline_rows
 from tests.pipeline.test_engine import Counting, Fake, drain, transcript
 from tests.s7_helpers import migrated_connection
 
@@ -267,6 +268,7 @@ def running(tmp_path, monkeypatch):
     engine.recent.record(plugin_id="stats", conversation_id="c1", family="claude", trigger="live", duration_s=0.012,
                          outcome=recent.OUTCOME_OK, events=4)
     monkeypatch.setattr(runtime, "_engine", engine)
+    monkeypatch.setattr(pipeline_rows, "_providers", {})
     return engine
 
 

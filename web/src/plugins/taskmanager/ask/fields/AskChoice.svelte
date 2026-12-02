@@ -38,20 +38,20 @@
     {#if pills}
       
       <Button role="radio" aria-checked={picked(option.id)} tabindex={option.id === stop ? 0 : -1} disabled={busy} data-ask-option={option.id}
-              onclick={() => pick(option.id)}><TaskManagerMarkdown text={option.label} inline />{#if option.recommended}<span class="hdq-rec">{t('cplug.huddle.ask.rec')}</span>{/if}</Button>
+              onclick={() => pick(option.id)}><TaskManagerMarkdown text={option.label} inline />{#if option.recommended}<span class="hdq-rec">{t('cplug.taskmanager.ask.rec')}</span>{/if}</Button>
     {:else}
       <button type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={picked(option.id)} tabindex={option.id === stop ? 0 : -1}
               class="hdq-opt" class:hdq-opt--radio={!multi} data-ask-option={option.id} onclick={() => pick(option.id)}>
         <span class="hdq-mark" aria-hidden="true"></span>
-        <span>{at + 1}. <TaskManagerMarkdown text={option.label} inline />{#if option.recommended}<span class="hdq-rec">{t('cplug.huddle.ask.rec')}</span>{/if}</span>
+        <span>{at + 1}. <TaskManagerMarkdown text={option.label} inline />{#if option.recommended}<span class="hdq-rec">{t('cplug.taskmanager.ask.rec')}</span>{/if}</span>
         {#if option.recommended && option.reason}<span class="hdq-why"><TaskManagerMarkdown text={option.reason} inline /></span>{/if}
       </button>
     {/if}
   {/each}
-  {#if busy && pills}<span class="hdq-sending" role="status" data-ask-sending={question.id}>{t('cplug.huddle.ask.sending')}</span>{/if}
+  {#if busy && pills}<span class="hdq-sending" role="status" data-ask-sending={question.id}>{t('cplug.taskmanager.ask.sending')}</span>{/if}
   {#if question.other}
-    <input class="hdq-input" use:baseField type="text" value={value?.other ?? ''} placeholder={t('cplug.huddle.ask.other_placeholder')}
-           aria-label={t('cplug.huddle.ask.other')} maxlength="500" data-ask-other={question.id}
+    <input class="hdq-input" use:baseField type="text" value={value?.other ?? ''} placeholder={t('cplug.taskmanager.ask.other_placeholder')}
+           aria-label={t('cplug.taskmanager.ask.other')} maxlength="500" data-ask-other={question.id}
            oninput={(event) => typeOther(event.currentTarget.value)} />
   {/if}
 </div>

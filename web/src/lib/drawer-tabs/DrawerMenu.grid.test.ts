@@ -14,7 +14,7 @@ import { cplugEnablement } from '../../plugins/host/enablement.svelte';
 cplugEnablement.enabled = { taskmanager: true };
 // the Task Manager
 for (const def of [menuTab, agentsTab, questionsTab]) if (!tabRegistry.get(def.id)) registerTab(def);
-if (!tabRegistry.get('huddle')) registerTab({ id: 'huddle', labelKey: 'cplug.huddle.tab', icon: 'swarm', order: 35, persist: false, widgetArea: 'glance', body: { component: FlyoutBodyFixture } });
+if (!tabRegistry.get('huddle')) registerTab({ id: 'huddle', labelKey: 'cplug.taskmanager.tab', icon: 'swarm', order: 35, persist: false, widgetArea: 'glance', body: { component: FlyoutBodyFixture } });
 registerCoreSidebarWidgets();
 registerSwarmFlyout();
 setLocale('en');

@@ -43,6 +43,8 @@
   const inBar = $derived(registerFoot === undefined);
   /* the bottom bar */
   const choices = $derived(inBar && item.source === 'dialog' && !multi && options.length > 0);
+  const hasTarget = $derived(item.source !== 'agent_action' || !!item.session_id);
+  const headNavigates = $derived(foldable && item.source === 'waiting');
   /* the bottom bar */
   const hasCode = $derived(itemCode(item) !== null);
 
@@ -122,11 +124,19 @@
       {:else if hasCode}
         {@render review()}
       {/if}
-      {#if item.source !== 'agent_action' || item.session_id}
+      {#if item.source === 'waiting'}
+        
+        <Button size="sm" data-approval-open-place onclick={() => onJump(item)}>{t('approvals.waiting.open')}</Button>
+      {:else if hasTarget}
         <IconButton style="margin-left: auto" data-ap-jump label={t('approvals.open_session')} icon="external" iconSize={14} onclick={() => onJump(item)} />
       {/if}
     </div>
   </div>
+{/snippet}
+
+
+{#snippet headOpen()}
+  <IconButton data-ap-jump label={t('approvals.open_session')} icon="external" iconSize={14} onclick={() => onJump(item)} />
 {/snippet}
 
 {#snippet review()}<ApprovalReview {item} title={say(contract.headline)} />{/snippet}
@@ -137,6 +147,7 @@
   data-approval-kind={contract.kind} data-startup-kind={item.source === 'startup_prompt' ? item.kind : undefined}
   data-busy={busy ? 'true' : undefined}>
   <QuestionCardFrame id={item.id} {contract} {foldable} {age} bind:open onToggle={(next) => rememberFolded(foldKey(item), !next)}
+    onHeadOpen={headNavigates ? () => onJump(item) : undefined} headEnd={hasTarget && item.source !== 'waiting' ? headOpen : undefined}
     foot={footHere}>
     {#if item.source === 'dialog'}
       {#if tabs.length}

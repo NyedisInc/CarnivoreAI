@@ -144,6 +144,7 @@ export function settledStatus(status: string): boolean {
   return status === 'succeeded' || status === 'failed' || status === 'alerted';
 }
 
+/* waiting on the owner */
 export function isLive(status: string): boolean {
   return status === 'running' || status === 'claimed' || status === 'waiting_on_you';
 }

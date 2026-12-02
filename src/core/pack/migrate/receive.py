@@ -302,9 +302,11 @@ def verify(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, An
 def flip(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, Any]:
     with closing(env.open_db()) as conn:
         row = _op_row(conn, body["op_id"])
+        if row["source_install_id"] != sender:
+            raise MigrateRefused("wrong_sender", "only the migrate's source computer may flip it", 403)
         if row["state"] == "flipped":
             return {"flipped": True, "root": row["detail"]["root"], "reinstall_failed": []}
-        if row["state"] != "verifying":
+        if row["state"] != "verifying" or row["step"] != "flip":
             raise MigrateRefused("not_verified", "the op was not verified on this computer", 409)
         project = conn.execute("SELECT id FROM projects WHERE uid = ?", (row["subject_uid"],)).fetchone()
         home.set_state(conn, project["id"], home.HOME)

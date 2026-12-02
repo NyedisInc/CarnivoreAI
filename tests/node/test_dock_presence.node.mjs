@@ -122,7 +122,7 @@ test('source: app.dock lives only in the guarded dock-presence module', () => {
   assert.equal(uses.length, 1);
   assert.match(uses[0], /platform === 'darwin'/);
   assert.ok(!/(^|\W)'(New|Recent)[^']*'/.test(src.replace(/\/\/.*$/gm, '')), 'labels come from the catalog');
-  for (const f of fs.readdirSync(macDir).filter((n) => n.endsWith('.js') && n !== 'dock-presence.js')) {
+  for (const f of fs.readdirSync(macDir).filter((n) => n.endsWith('.js') && n !== 'dock-presence.js' && n !== 'dock-visibility.js')) {
     assert.ok(!/app\.dock\./.test(fs.readFileSync(path.join(macDir, f), 'utf8')), `${f} calls app.dock`);
   }
   assert.ok(/waitingRows/.test(fs.readFileSync(path.join(macDir, 'tray-menu/model/header.js'), 'utf8')));

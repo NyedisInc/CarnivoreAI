@@ -140,8 +140,9 @@
     }
 
     .rail-grip:hover .rail-edge__line,
+    .rail-grip:global([data-line-lit]) .rail-edge__line,
     .rail-grip:focus-visible .rail-edge__line {
-      background: var(--oc-text-dim);
+      background: var(--oc-orange);
     }
 
     .rail-edge__pin {

@@ -26,9 +26,12 @@ function run(cmd, args) {
 }
 
 function writeNotices(appPath, trees) {
-  const resources = path.join(appPath, 'Contents', 'Resources');
+  return writeNoticesTo(path.join(appPath, 'Contents', 'Resources'), trees,
+    path.join(path.dirname(require.resolve('electron/package.json', { paths: [MAC_DIR] })), 'dist'));
+}
+
+function writeNoticesTo(resources, trees, electronDist) {
   const out = path.join(resources, 'THIRD-PARTY-NOTICES.txt');
-  const electronDist = path.join(path.dirname(require.resolve('electron/package.json', { paths: [MAC_DIR] })), 'dist');
   run('python3', [NOTICES_SCRIPT, '--out', out, ...trees.flatMap((t) => ['--tree', t]), '--electron-dist', electronDist,
     '--chromium-out', resources, '--node-modules', path.join(MAC_DIR, 'node_modules'), '--app-package', path.join(MAC_DIR, 'package.json'),
     '--web-dir', path.join(MAC_DIR, '..', 'web'), '--client-dir', path.join(MAC_DIR, '..', 'client')]);
@@ -78,4 +81,4 @@ function signPayload(appPath, identitySigned = false, arches = TREE_ARCHES) {
   return true;
 }
 
-module.exports = { stagePayload, signPayload, archesForContext, buildOutDir, writeNotices };
+module.exports = { stagePayload, signPayload, archesForContext, buildOutDir, writeNotices, writeNoticesTo, run, BUILD_SCRIPT };

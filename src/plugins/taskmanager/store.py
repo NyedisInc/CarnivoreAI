@@ -22,7 +22,7 @@ from src.plugins.taskmanager.store_files import StoreFiles
 from src.plugins.taskmanager.store_reads import StoreReads, thread_asks
 from src.plugins.taskmanager.store_triggers import StoreTriggers
 from src.plugins.sdk.change_cache import CACHE
-from src.plugins.sdk import CplugStorage, work
+from src.plugins.sdk import CplugStorage, task_manager_seams as seams, work
 from src.plugins.sdk.storage import CplugSchemaError
 
 logger = structlog.get_logger()
@@ -71,7 +71,7 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
     def _row(self, conn: sqlite3.Connection, item_id: int) -> sqlite3.Row:
         row = conn.execute(f"SELECT {ITEM_COLS} FROM work_items WHERE id = ? AND deleted = 0", (item_id,)).fetchone()
         if row is None:
-            raise TaskManagerNotFound(f"no huddle item {item_id}")
+            raise TaskManagerNotFound(f"no Task Manager item {item_id}")
         return row
 
     def _numbers(self, conn: sqlite3.Connection, list_keys: Sequence[str]) -> Dict[int, int]:
@@ -210,7 +210,7 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
                 review_lock.check_tick(conn, parent, parent_change.state, actor, decided=parent_decided, now=now, before_id=fork_id)
             original_ask.copy_link(conn, fork_id, parent["inbox_id"])
             owner_guards.check_fork_parent(conn, parent, parent_change.state if parent_change else None, actor, decided=parent_decided, seq=seq, now=now)
-            owner_guards.check_review(conn, self._row(conn, fork_id), fork_change.state if fork_change else None, actor)
+            owner_guards.check_write(conn, self._row(conn, fork_id), fork_change.state if fork_change else None, actor, op=seams.FORK)
             if fork_change is not None:
                 flow.on_state_write(conn, self._row(conn, fork_id), fork_change.state, actor, now, None, working=fork_change.working)
                 forks.write_state(conn, fork_id, fork_change, seq=seq, now=now, claimant=claimed_by)
@@ -290,7 +290,7 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
             new_state, decided = moves.repeat_tick(row, actor, new_state, decided, act)
             new_state, decided = moves.checkpoint(conn, row, new_state, actor, act, decided, self._clock())
             moves.record_stop(conn, row, new_state, decided, self._clock())
-            owner_guards.check_review(conn, row, new_state, actor, act=act, decided=decided, review_fields=reviewing)
+            owner_guards.check_write(conn, row, new_state, actor, act=act, decided=decided, review_fields=reviewing)
             decided = reply_return.answered_review(conn, row, actor, new_state, act, decided) or decided
             if new_state != row["state"] and decided is not None:
                 claude_done = new_state == rules.REVIEW
@@ -403,7 +403,7 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
         with closing(self._read_connection()) as conn:
             row = conn.execute("SELECT list_key, revision FROM work_items WHERE id = ? AND deleted = 1", (item_id,)).fetchone()
         if row is None:
-            raise TaskManagerNotFound(f"no deleted huddle item {item_id}")
+            raise TaskManagerNotFound(f"no deleted Task Manager item {item_id}")
         return {"id": item_id, "list": row["list_key"], "deleted": True, "revision": row["revision"]}
 
     def delete(self, item_id: int, *, actor: str, expected_revision: Optional[int] = None, reason: str = "") -> dict:

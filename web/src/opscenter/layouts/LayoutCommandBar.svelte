@@ -99,6 +99,10 @@
 
     function fit(): void {
         if (!inputEl) return;
+        if (!bar.text) {
+            inputEl.style.height = '';
+            return;
+        }
         inputEl.style.height = 'auto';
         inputEl.style.height = `${inputEl.scrollHeight}px`;
     }
@@ -310,6 +314,12 @@
           color: var(--oc-text-muted);
       }
 
+      .lcb__input:placeholder-shown {
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+      }
+
       .lcb__count {
           flex: none;
           padding: var(--oc-space-1-5) var(--oc-space-1-5) 0;
@@ -344,7 +354,7 @@
       @media (min-width: 601px) {
           .lcb {
               display: grid;
-              grid-template-columns: 1fr auto minmax(0, max(200px, min(410px, calc(100% - 600px))));
+              grid-template-columns: minmax(0, 1fr) auto minmax(0, max(200px, min(410px, calc(100% - 280px))));
           }
 
           .lcb__tabs {
@@ -365,7 +375,7 @@
           }
 
           .lcb--add {
-              grid-template-columns: 1fr auto minmax(0, max(200px, min(410px, calc(100% - 700px)))) auto;
+              grid-template-columns: minmax(0, 1fr) auto minmax(0, max(200px, min(410px, calc(100% - 380px)))) auto;
           }
 
           :global([data-bar-tool='add-widgets']) {

@@ -39,7 +39,7 @@ function bootWidgetPopout(widget: string): boolean {
 }
 
 function bootAgentPopout(agent: number): boolean {
-    document.title = t('cplug.huddle.swarm.drawer.label');
+    document.title = t('cplug.taskmanager.swarm.drawer.label');
     if (mountPanel(POPOUT_CONTAINER, AgentPopout as never, { agent }) === null) return false;
     rememberGeometry(window, POPOUT_SAVE_DELAY_MS, agentGeometryKey(agent));
     return true;

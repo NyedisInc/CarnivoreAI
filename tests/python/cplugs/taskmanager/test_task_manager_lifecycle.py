@@ -251,7 +251,7 @@ def test_an_unread_look_or_info_never_changes_the_status():
         assert gone not in lifecycle.STATUSES and gone not in lifecycle.SECTIONS
 
 
-def test_waiting_install_round_trips_over_mcp_then_review_and_an_owner_reply_reopens_it(manager):
+def test_waiting_install_round_trips_over_mcp_then_review_and_an_owner_reply_reopens_it(manager, owner_joe):
     ok, item = call(manager, "task_manager_add", {"list": "all", "text": "built, not installed"})
     ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "waiting", "waiting_on": "the staging restart", "wait_kind": "install"})
     assert ok and item["state"] == "waiting" and item["status"] == "waiting"

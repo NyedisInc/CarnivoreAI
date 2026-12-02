@@ -27,12 +27,19 @@ def _install_dir() -> Path:
     return Path(env) if env else Path(__file__).resolve().parents[1]
 
 
+def _data_root() -> Path:
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support"
+    raw = os.environ.get("XDG_DATA_HOME", "")
+    return Path(raw) if raw and os.path.isabs(raw) else Path.home() / ".local" / "share"
+
+
 def _existing_default_state_dir() -> Optional[Path]:
     try:
         from src.core import product_identity  # noqa: PLC0415
     except ImportError:
         return None
-    app_support = Path.home() / "Library" / "Application Support"
+    app_support = _data_root()
     found = product_identity.resolve_named(
         app_support,
         product_identity.STATE_DIR_NAME,

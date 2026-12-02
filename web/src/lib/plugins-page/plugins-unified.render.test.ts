@@ -21,7 +21,7 @@ const t: Translate = (key, params) => en.t(key, params);
 
 const BUILTIN_ROW: CplugRow = {
     id: 'huddle',
-    name_key: 'cplug.huddle.name',
+    name_key: 'cplug.taskmanager.name',
     version: '1.0.0',
     tier: 'builtin',
     enabled: true,

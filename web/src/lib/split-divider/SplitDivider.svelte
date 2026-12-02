@@ -123,6 +123,7 @@
     }
 
     .split-divider:hover::after,
+    .split-divider:global([data-line-lit])::after,
     .split-divider:focus-visible::after,
     .split-divider--dragging::after {
       background: var(--oc-orange);

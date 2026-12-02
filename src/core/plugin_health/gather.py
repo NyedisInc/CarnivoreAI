@@ -20,6 +20,7 @@ from src.core.skills.ledger import InstallLedger
 from src.core.skills.ledger_types import InstalledItem
 from src.plugins.host import gate, identity, install_folder, registry_store, risk, runtime, sideload, sidecar_registry
 from src.plugins.sdk.api_contract import read_api_version
+from src.plugins.sdk.manifest_v2 import has_v2_manifest
 from src.plugins.host import state as owner_state
 
 logger = structlog.get_logger()
@@ -71,7 +72,7 @@ def sidecar_facts(host: Any, live: Optional[Any], item: InstalledItem, records: 
     base = dict(folder=presence, in_registry=d is not None, record_ok=name in records and records[name].catalog_id == item.item_id,
                 local=local, sideload_on=sideload.is_on(state_dir, sideload.wall) if local else True)
     if d is None:
-        return SidecarFacts(**base)
+        return SidecarFacts(**base, **_old_format_facts(live, item, state_dir, name, local))
     st = owner_state.get(state_dir, d.manifest)
     admit, process, runtime_up, safe_flag = None, "unknown", live is not None, False
     if live is not None:
@@ -83,6 +84,22 @@ def sidecar_facts(host: Any, live: Optional[Any], item: InstalledItem, records: 
                         owed=risk.consent_owed(d.manifest.tier, d.manifest.code_digest, st.digest),
                         grants_missing=any(p not in st.grants for p in d.manifest.permissions), admit=admit, runtime_up=runtime_up,
                         safe_env_or_owner=safe_flag, process=process, blocked_by=tuple(gate.blocked_by(d.id, state_dir)))
+
+
+def _old_format_facts(live: Optional[Any], item: InstalledItem, state_dir: Path, name: str, local: bool) -> Dict[str, bool]:
+    root = plugin_layout.code_root(state_dir, name)
+    old = not local and not has_v2_manifest(root) and (root / "cplug.json").is_file()
+    return {"old_format": old, "update_known": old and _index_has_newer(live, item)}
+
+
+def _index_has_newer(live: Optional[Any], item: InstalledItem) -> bool:
+    cache = live._catalog_cache() if live is not None and callable(getattr(live, "_catalog_cache", None)) else None
+    snapshot = cache.snapshot() if cache is not None and hasattr(cache, "snapshot") else None
+    verified = getattr(snapshot, "verified", None)
+    for entry in getattr(verified, "items", ()) or ():
+        if entry.id == item.item_id and entry.versions:
+            return entry.versions[-1].digest != item.digest
+    return False
 
 
 def _worst_presence(state_dir: Path, item_id: str, local: bool) -> str:

@@ -8,7 +8,7 @@ import pytest
 
 from src.config.mcp import McpConfig
 from src.plugins.taskmanager.public import CPLUG
-from src.core.mcp import agent_tool_switches, deprecated_tools, instructions, protocol, tool_families, tools
+from src.core.mcp import agent_tool_switches, deprecated_tools, instructions, restored_tools, protocol, tool_families, tools
 from src.core.mcp.caller import AgentCaller
 from tests.python.mcp.test_mcp_endpoint import _call, _hdr, _rpc, env  # noqa: F401
 
@@ -51,7 +51,7 @@ def test_defaults_hide_huddle_and_keep_swarm(switches) -> None:
 def test_huddle_on_lists_every_huddle_tool(switches) -> None:
     switches.agent_huddle_tools = True
     huddle_tools = set(CPLUG.manifest.surfaces.mcp_tools)
-    huddle_tools -= deprecated_tools.DEPRECATED
+    huddle_tools -= deprecated_tools.DEPRECATED | restored_tools.RESTORED_OFF
     assert huddle_tools and huddle_tools <= _names()
 
 
@@ -73,7 +73,7 @@ def test_a_called_huddle_tool_is_refused_with_the_owner_reason(env, switches) ->
     client, mgr, _cfg = env
     result = _call(client, mgr, "task_manager_tasks_list", {})
     assert result["isError"] is True
-    assert "owner turned huddle tools off" in result["content"][0]["text"]
+    assert "owner turned task manager tools off" in result["content"][0]["text"]
 
 
 def test_a_called_swarm_tool_is_refused_when_swarm_is_off(env, switches) -> None:  # noqa: F811

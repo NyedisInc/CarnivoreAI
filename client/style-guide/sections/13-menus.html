@@ -333,6 +333,11 @@
     <dt>list tip</dt>
     <dd>A tip whose lines start with <code>&bull; </code> gets each mark in <code>.cc-tooltip-bullet</code>, the theme accent
         (<code>--oc-orange</code>); the text is unchanged (the foot bar's pack icon, #3060).</dd>
+    <dt>rich list tip</dt>
+    <dd>A tip that needs an icon per line names a hidden element in <code>data-tooltip-rich</code>; the box shows a copy of
+        its children in place of the words, while <code>data-tooltip</code> keeps the plain-words twin (one line each). The
+        folded "N asleep" line under a group heading lists its sleeping sessions this way, each row's own provider icon
+        beside its name (<code>.sb-sleep-fold__tip-row</code>, #3433). It shows on keyboard focus like any tooltip.</dd>
     <dt>cut-off text</dt>
     <dd>Text clipped with an ellipsis (a Task Manager row's title) may show its complete text in this same box: the
         <code>truncatedTip</code> action (<code>web/src/lib/tooltip/truncated-tip.ts</code>) sets <code>data-tooltip</code>

@@ -13,7 +13,6 @@
   "GET /pack/ops",
   "GET /pack/ops/{op_id}",
   "GET /pack/queue",
-  "GET /pack/relay-approval",
   "GET /precedence",
   "GET /projects/{project_name}/github-account",
   "GET /projects/{project_name}/publish-repo",

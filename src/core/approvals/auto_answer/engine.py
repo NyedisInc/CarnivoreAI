@@ -97,7 +97,7 @@ class AutoAnswerEngine:
         if session_id.startswith(("adopted:", "remote:")):
             return None
         policy = self._policy()
-        rule = next((r for r in rules.rules_for(dialog) if rule_on(policy, r.info.id)), None)
+        rule = next((r for r in rules.rules_for(dialog) if r.slot_always or rule_on(policy, r.info.id)), None)
         if rule is None:
             return None
         key = (session_id, rule.info.id + rule.slot)
@@ -116,7 +116,7 @@ class AutoAnswerEngine:
             return None
         scope = trust_scope(policy)
         self._inflight.add(key)
-        ctx = rules.Ctx(session_id, dialog, instance[3], scope, self._info, self._seams, socket=instance[0])
+        ctx = rules.Ctx(session_id, dialog, instance[3], scope, self._info, self._seams, socket=instance[0], grid_on=rule_on(policy, rule.info.id))
         task = asyncio.get_running_loop().create_task(self._run(key, entry, rule, ctx))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)

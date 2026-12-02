@@ -96,6 +96,117 @@ def layout_member_bc(doc: Mapping[str, Any]) -> BcMap:
     return out
 
 
+def _encode_layout_shape_scalars(uid: str, shape: Any, scalars: Scalars) -> None:
+    if shape is None:
+        scalars[f"ly:{uid}:shape"] = None
+        return
+    try:
+        text = json.dumps(shape, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+    except (ValueError, TypeError, RecursionError):
+        scalars[f"ly:{uid}:shape"] = shape
+        return
+    if len(text) <= panel_kind.MAX_DICT_BYTES:
+        scalars[f"ly:{uid}:shape"] = shape
+        return
+    tag = hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+    chunks: List[str] = []
+    pos = 0
+    total_len = len(text)
+    step = panel_kind.SHAPE_CHUNK_CHARS
+    while pos < total_len:
+        end = min(total_len, pos + step)
+        piece = text[pos:end]
+        while len(piece) > 1 and len(
+            json.dumps(
+                {"data": piece, "h": tag, "i": len(chunks), "n": panel_kind.MAX_SHAPE_CHUNKS},
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=True,
+            )
+        ) > panel_kind.MAX_DICT_BYTES:
+            end = pos + max(1, (end - pos) // 2)
+            piece = text[pos:end]
+        chunks.append(piece)
+        pos = end
+    if len(chunks) > panel_kind.MAX_SHAPE_CHUNKS:
+        scalars[f"ly:{uid}:shape"] = shape
+        return
+    n = len(chunks)
+    for idx, piece in enumerate(chunks):
+        scalars[f"ly:{uid}:s.{idx}"] = {"i": idx, "n": n, "h": tag, "data": piece}
+    scalars[f"ly:{uid}:shape_chunks"] = {"n": n, "h": tag}
+
+
+def _reassemble_layout_shape(uid: str, meta: Any, get_chunk: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(meta, Mapping):
+        return None
+    n = meta.get("n")
+    tag = meta.get("h")
+    if isinstance(n, bool) or not isinstance(n, int) or not (1 <= n <= panel_kind.MAX_SHAPE_CHUNKS) or not isinstance(tag, str):
+        return None
+    parts: List[str] = []
+    for idx in range(n):
+        chunk = get_chunk(f"ly:{uid}:s.{idx}")
+        if (
+            not isinstance(chunk, Mapping)
+            or chunk.get("i") != idx
+            or chunk.get("n") != n
+            or chunk.get("h") != tag
+            or not isinstance(chunk.get("data"), str)
+        ):
+            return None
+        parts.append(chunk["data"])
+    raw = "".join(parts)
+    if hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16] != tag:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _resolve_layout_shape(
+    uid: str,
+    scalars: Scalars,
+    store_s: Mapping[str, Tuple[Any, hlc.Stamp]],
+    held_set: Set[str],
+) -> Tuple[bool, Any]:
+    shape_key = f"ly:{uid}:shape"
+    meta_key = f"ly:{uid}:shape_chunks"
+    chunk_prefix = f"ly:{uid}:s."
+
+    has_local = False
+    local_shape: Any = None
+    if shape_key in scalars:
+        has_local, local_shape = True, scalars[shape_key]
+    elif meta_key in scalars:
+        reassembled_local = _reassemble_layout_shape(uid, scalars[meta_key], scalars.get)
+        if reassembled_local is not None:
+            has_local, local_shape = True, reassembled_local
+
+    shape_held = shape_key in held_set or meta_key in held_set or any(k.startswith(chunk_prefix) for k in held_set)
+    if shape_held:
+        return (True, local_shape) if has_local else (False, None)
+
+    inline_row = store_s.get(shape_key)
+    chunked_row = store_s.get(meta_key)
+    chunked_active = chunked_row is not None and chunked_row[0] is not None
+    if inline_row is None and not chunked_active:
+        return (True, local_shape) if has_local else (False, None)
+    if chunked_active and (inline_row is None or chunked_row[1] > inline_row[1]):
+        reassembled = _reassemble_layout_shape(
+            uid,
+            chunked_row[0],
+            lambda k: store_s[k][0] if k in store_s else None,
+        )
+        if reassembled is not None:
+            return True, reassembled
+        return (True, local_shape) if has_local else (False, None)
+    assert inline_row is not None
+    return True, inline_row[0]
+
+
 def flatten_doc(doc: Mapping[str, Any]) -> Tuple[Scalars, Lists]:
     scalars: Scalars = {}
     lists: Lists = {}
@@ -137,7 +248,10 @@ def flatten_doc(doc: Mapping[str, Any]) -> Tuple[Scalars, Lists]:
             continue
         live_ly += 1
         for field in _LAYOUT_FIELDS:
-            scalars[f"ly:{ly['uid']}:{field}"] = ly.get(field)
+            if field == "shape":
+                _encode_layout_shape_scalars(ly["uid"], ly.get("shape"), scalars)
+            else:
+                scalars[f"ly:{ly['uid']}:{field}"] = ly.get(field)
         scalars[f"ly:{ly['uid']}:gone"] = False
         lists[f"lm.{ly['uid']}"] = _items(ly.get("members"))
     arr = doc["arrangement"]
@@ -156,6 +270,10 @@ LEGACY_LISTS = {"pin": "a:pinned", "ord": "a:order", "go": "a:group_order", "lo"
 
 def legacy_field(key: str) -> str:
     if not key.startswith("l:"):
+        if key.startswith("ly:"):
+            parts = key.split(":", 2)
+            if len(parts) == 3 and (parts[2] == "shape_chunks" or parts[2].startswith("s.")):
+                return f"ly:{parts[1]}:shape"
         return key
     list_id = key.split(":", 2)[1]
     if list_id in LEGACY_LISTS:
@@ -249,7 +367,8 @@ def build_doc(
 ) -> Dict[str, Any]:
     store_s, store_l = split_rows(rows)
     store_bc = split_row_bc(rows)
-    merged: Scalars = {**scalars, **{k: v for k, (v, _s) in store_s.items() if k not in held_back}}
+    held_set = set(held_back)
+    merged: Scalars = {**scalars, **{k: v for k, (v, _s) in store_s.items() if k not in held_set}}
 
     def uids(prefix: str) -> List[str]:
         return list(dict.fromkeys(k.split(":")[1] for k in scalars if k.startswith(prefix)))
@@ -326,9 +445,11 @@ def build_doc(
             "gone": False,
             "members": member_rows,
         }
-        for field in ("shape", "style"):
-            if f"ly:{uid}:{field}" in merged:
-                ly_entry[field] = merged[f"ly:{uid}:{field}"]
+        has_shape, resolved_shape = _resolve_layout_shape(uid, scalars, store_s, held_set)
+        if has_shape:
+            ly_entry["shape"] = resolved_shape
+        if f"ly:{uid}:style" in merged:
+            ly_entry["style"] = merged[f"ly:{uid}:style"]
         live_layouts.append(ly_entry)
     layouts = live_layouts + gone_layouts
 

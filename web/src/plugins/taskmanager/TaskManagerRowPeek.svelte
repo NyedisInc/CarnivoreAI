@@ -24,7 +24,7 @@
   const claudeMark = $derived(providerMark('claude', 12));
   const steps = $derived(stepsOfItem(item.list, item.id));
   const live = $derived(progressOf(item.id).length > 0 || steps !== null);
-  const byLabel = $derived(last ? t(last.author === 'claude' ? 'cplug.huddle.thread.claude' : isFormAnswer(last) ? 'cplug.huddle.thread.form_answer' : 'cplug.huddle.thread.joe') : '');
+  const byLabel = $derived(last ? t(last.author === 'claude' ? 'cplug.taskmanager.thread.claude' : isFormAnswer(last) ? 'cplug.taskmanager.thread.form_answer' : 'cplug.taskmanager.thread.joe') : '');
 </script>
 
 {#if live || parts.description || last || parts.posts === 'block' || parts.questions || (parts.extras && (item.forked_from != null || item.from_project != null))}

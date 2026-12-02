@@ -35,6 +35,12 @@ function test(name, fn) {
     }
 }
 
+const HAS_PLUTIL = spawnSync('plutil', ['-help'], { stdio: 'ignore' }).error === undefined;
+function testPlutil(name, fn) {
+    if (HAS_PLUTIL) return test(name, fn);
+    console.log(`skip ${name} (plutil is macOS-only)`);
+}
+
 test('the team id is Nyedis', () => assert.equal(SIGNING_TEAM_ID, 'ARD6KN4BX4'));
 
 test('Nyedis identity present: Developer ID by SHA-1, with notarization', () => {
@@ -415,7 +421,7 @@ test('notarize-dmg: every notarytool --wait carries a timeout', () => {
     assert.match(fs.readFileSync(xlog, 'utf8'), /notarytool submit .* --wait --timeout 30m /);
 });
 
-test('entitlements: exactly allow-jit and automation.apple-events', () => {
+testPlutil('entitlements: exactly allow-jit and automation.apple-events', () => {
     const json = execFileSync('plutil', ['-convert', 'json', '-o', '-', path.join(repo, 'macOS', 'scripts', 'entitlements.mac.plist')], { encoding: 'utf8' });
     assert.deepEqual(JSON.parse(json), { 'com.apple.security.cs.allow-jit': true, 'com.apple.security.automation.apple-events': true });
 });
@@ -432,7 +438,7 @@ test('notarize-dmg: a build with mac.identity null never submits, even with APPL
     assert.equal(fs.existsSync(xlog), false, 'xcrun must not run');
 });
 
-test('entitlementsInherit: nested helpers get allow-jit alone', () => {
+testPlutil('entitlementsInherit: nested helpers get allow-jit alone', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(repo, 'macOS', 'package.json'), 'utf8'));
     assert.equal(pkg.build.mac.entitlementsInherit, 'scripts/entitlements.mac.inherit.plist');
     const json = execFileSync('plutil', ['-convert', 'json', '-o', '-', path.join(repo, 'macOS', pkg.build.mac.entitlementsInherit)], { encoding: 'utf8' });
@@ -537,9 +543,14 @@ function payloadSigningViolations(text) {
     return found;
 }
 
+function plistKeys(file) {
+    if (HAS_PLUTIL) return Object.keys(JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', file], { encoding: 'utf8' })));
+    const text = fs.readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    return [...text.matchAll(/<key>([^<]*)<\/key>/g)].map((m) => m[1]);
+}
+
 test('payload entitlements plist parses to an empty dict', () => {
-    const json = execFileSync('plutil', ['-convert', 'json', '-o', '-', payloadPlist], { encoding: 'utf8' });
-    assert.deepEqual(JSON.parse(json), {});
+    assert.deepEqual(plistKeys(payloadPlist), []);
 });
 
 test('no signing input has a deep signing flag or relaxes library validation (red on a seeded violation)', () => {
@@ -548,7 +559,7 @@ test('no signing input has a deep signing flag or relaxes library validation (re
     for (const f of signingInputs) {
         assert.ok(fs.existsSync(f), `population check: ${f} exists`);
         const text = f.endsWith('.plist')
-            ? Object.keys(JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', f], { encoding: 'utf8' }))).join('\n')
+            ? plistKeys(f).join('\n')
             : fs.readFileSync(f, 'utf8');
         assert.deepEqual(payloadSigningViolations(text), [], f);
     }

@@ -64,6 +64,8 @@ class Engine(engine_run.RunMixin, engine_agent.AgentMixin):
         self._mono: Callable[[], float] = mono or (time.monotonic if clock is time.time else clock)
         self._locks: Dict[str, list] = {}
         self._cap_lock = threading.Lock()
+        self._git_info_lock = threading.Lock()
+        self._git_info_cache: Dict[str, Tuple[Optional[str], Optional[str], float]] = {}
         self._members = members or member_view.MemberView()
         self._agent_init(facts_for, notifier)
 
@@ -148,11 +150,7 @@ class Engine(engine_run.RunMixin, engine_agent.AgentMixin):
             cur = parent
 
     def _cached_git_info(self, folder: str) -> Tuple[Optional[str], Optional[str]]:
-        cache = getattr(self, "_git_info_cache", None)
-        if cache is None:
-            cache = {}
-            self._git_info_cache = cache
-            self._git_info_lock = threading.Lock()
+        cache = self._git_info_cache
         real = os.path.realpath(folder)
         now = time.monotonic()
         with self._git_info_lock:
@@ -294,13 +292,19 @@ class Engine(engine_run.RunMixin, engine_agent.AgentMixin):
         setup_needs = await asyncio.to_thread(self._setup_needs, uid, req.folder, root, pol)
         asks = await asyncio.to_thread(needs_policy.merge, self.store, uid, req, setup_needs)
         ask: Dict[str, Any] = {k: v for k, v in (("needs", asks.strict), ("filters", asks.filters), ("prefer", asks.prefer)) if v}
+        _, effective_needs = locality.split_self_local_needs(asks.strict)
+        own_meets = not effective_needs or not place._unmet(view.self_input.snapshot, effective_needs)
         answer = place.place(work, uid, pol, view, est_runtime_s=est_rt, **ask)
         answer = await needs_model.refine(answer, work, uid, pol, view, ask, req.kind, req.command or "")
         if answer.decision == "remote" and not target.is_ssh(answer.peer_install_id or "") \
                 and not scopes_for(self._restrictions(), tracks_master=False) & {"replica", "migrate"}:
-            answer = PlaceAnswer("here", None, None, "this computer's own settings accept no uploads, so a result could not come back")
+            msg = "this computer's own settings accept no uploads, so a result could not come back"
+            answer = (PlaceAnswer("refused", None, None, msg, code="requirement_busy") if not own_meets
+                      else PlaceAnswer("here", None, None, msg))
         elif no_upload and answer.decision == "here" and "no other computer" in answer.reason:
-            answer = PlaceAnswer("here", None, None, "this computer's own settings accept no uploads from a member, so a result could not come back")
+            msg = "this computer's own settings accept no uploads from a member, so a result could not come back"
+            answer = (PlaceAnswer("refused", None, None, msg, code="requirement_busy") if not own_meets
+                      else PlaceAnswer("here", None, None, msg))
         refused: List[str] = []
         for _ in range(2):
             if answer.decision != "remote":
@@ -313,14 +317,19 @@ class Engine(engine_run.RunMixin, engine_agent.AgentMixin):
             except JobError as exc:
                 refused.append(f"{answer.peer_label} {exc.detail}")
                 pol = dataclasses.replace(pol, never_use=[*pol.never_use, answer.peer_install_id or ""])
-                answer = place.place(work, uid, pol, view, **ask)
+                answer = place.place(work, uid, pol, view, est_runtime_s=est_rt, **ask)
         else:
             if answer.decision == "remote":
-                answer = PlaceAnswer("here", None, None, "no other computer could take it")
+                if not own_meets:
+                    answer = PlaceAnswer("refused", None, None, "no other computer could take it", code="requirement_busy")
+                else:
+                    answer = PlaceAnswer("here", None, None, "no other computer could take it")
         reason = answer.reason + (f" ({'; '.join(refused)})" if refused and answer.decision != "remote" else "")
         if answer.decision == "refused":
             return self._refused(job_id, key, req, uid, name, answer, reason)
         if answer.decision != "remote":
+            if not own_meets:
+                return self._refused(job_id, key, req, uid, name, PlaceAnswer("refused", None, None, reason, code="requirement_busy"), reason)
             return self._here(job_id, key, req, uid, name, reason)
         try:
             snap = await asyncio.to_thread(snapshot.take, req.folder, uid, job_id, jobs_root=self.jobs_root, carry=pol.carry,
@@ -328,6 +337,8 @@ class Engine(engine_run.RunMixin, engine_agent.AgentMixin):
         except JobError as exc:
             if exc.code not in ("snapshot_too_large", "harness_linked"):
                 raise
+            if not own_meets:
+                return self._refused(job_id, key, req, uid, name, PlaceAnswer("refused", None, None, exc.detail, code="requirement_busy"), exc.detail)
             return self._here(job_id, key, req, uid, name, exc.detail)
         now = self._clock()
         peer_id = answer.peer_install_id or ""
@@ -343,7 +354,10 @@ class Engine(engine_run.RunMixin, engine_agent.AgentMixin):
         with self._cap_lock:
             held = sum(1 for r in self.store.list_jobs(limit=500, live_only=True) if r.peer_install_id == peer_id)
             if held >= member_view.MAX_JOBS_PER_MEMBER:
-                return self._here(job_id, key, req, uid, name, f"{answer.peer_label} already holds {member_view.MAX_JOBS_PER_MEMBER} jobs from this computer")
+                msg = f"{answer.peer_label} already holds {member_view.MAX_JOBS_PER_MEMBER} jobs from this computer"
+                if not own_meets:
+                    return self._refused(job_id, key, req, uid, name, PlaceAnswer("refused", None, None, msg, code="requirement_busy"), msg)
+                return self._here(job_id, key, req, uid, name, msg)
             return self.store.create_job(rec)
 
     async def _refresh(self, rec: JobRecord) -> JobRecord:

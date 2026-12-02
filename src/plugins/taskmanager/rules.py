@@ -7,7 +7,8 @@ from src.plugins.sdk import work
 from src.plugins.sdk.owner_text import owner_text, raw_cap, stored_text as _stored_text
 from src.plugins.sdk.visible_text import TextRefused
 
-JOE = "joe"
+OWNER_ROLE = "joe"
+JOE = OWNER_ROLE
 CLAUDE = "claude"
 ACTORS = (JOE, CLAUDE)
 

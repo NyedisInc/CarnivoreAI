@@ -31,7 +31,7 @@ export function createWaitingStore(agentId: number): { state: WaitingState; star
     } catch (error) {
       if (!stopped) {
         state.failed = true;
-        console.warn('cplug.huddle.chat: the waiting tray could not be read', error);
+        console.warn('cplug.taskmanager.chat: the waiting tray could not be read', error);
       }
     } finally {
       reading = false;

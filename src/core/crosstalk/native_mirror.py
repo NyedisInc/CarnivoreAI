@@ -231,6 +231,9 @@ def _events(path: Path) -> tuple[list[tuple[str, str, str, str]], Optional[_Snap
 
 
 def _commit_cursor(key: str, snapshot: _Snapshot, undelivered: set[str]) -> None:
+    prev = _committed.get(key)
+    if prev is not None and snapshot.offset < prev[0]:
+        return
     refs = {native: ref for native, ref in _refs.get(key, {}).items() if native in undelivered}
     _refs[key] = refs
     state = (snapshot.offset, frozenset(refs))
@@ -238,7 +241,7 @@ def _commit_cursor(key: str, snapshot: _Snapshot, undelivered: set[str]) -> None
         _uncommitted.add(key)
     else:
         _uncommitted.discard(key)
-    if _committed.get(key) == state:
+    if prev == state:
         return
     _committed[key] = state
     cursor = MirrorCursor(snapshot.pending, tuple(sorted(refs.values())))
@@ -261,7 +264,8 @@ async def mirror(app: Any, info: Any) -> None:
     if backlog:
         await _deliver(app, info, backlog)
     if snapshot is not None:
-        _commit_cursor(str(presence.path), snapshot, set(backlog))
+        async with _lock:
+            _commit_cursor(str(presence.path), snapshot, set(backlog))
 
 
 async def _deliver(app: Any, info: Any, backlog: dict[str, tuple[str, str, str, str]]) -> None:

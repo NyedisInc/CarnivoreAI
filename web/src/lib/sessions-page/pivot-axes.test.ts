@@ -81,3 +81,29 @@ describe('pivot bucket ids are injective (u148-01)', () => {
         expect(new Set(ids).size).toBe(4);
     });
 });
+
+describe('pivot provider axis includes all present non-shell agent families', () => {
+    test('includes claude, codex, agy, hermes, openclaw, local, custom in canonical order and excludes shells', () => {
+        const rows = rowsFromGroups(
+            [
+                group({
+                    name: 'mix',
+                    key: 'm',
+                    project: project('Acme'),
+                    sessions: [
+                        session({ session_uuid: 's-hermes', title: 'h', state: 'running', agent_family: 'hermes' }),
+                        session({ session_uuid: 's-agy', title: 'a', state: 'running', agent_family: 'agy' }),
+                        session({ session_uuid: 's-claude', title: 'c', state: 'running', agent_family: 'claude' }),
+                        session({ session_uuid: 's-custom', title: 'u', state: 'running', agent_family: 'custom' }),
+                        session({ session_uuid: 's-shell', title: 'sh', state: 'running', agent_family: 'shell', kind: 'shell' }),
+                    ],
+                }),
+            ],
+            [],
+            'no project',
+        );
+        expect(rows.map((r) => r.provider)).toEqual(['hermes', 'agy', 'claude', 'custom']);
+        const model = buildPivot(rows, 'provider', 'state', ctx);
+        expect(model.rows.map((b) => b.provider)).toEqual(['claude', 'agy', 'hermes', 'custom']);
+    });
+});

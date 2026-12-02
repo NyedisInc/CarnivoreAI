@@ -303,12 +303,14 @@ def test_privacy_rows_end_in_exactly_one_of_our_ids_and_count_per_id(sbx: Sandbo
 
 def test_stop_tmux_uses_the_bundled_tmux_checks_the_result_and_refuses_foreign_sockets(sbx: Sandbox) -> None:
     sbx.app(sbx.apps / "Carnivore.app", "1.16.4")
+    sbx.stub("tmux", "exit 1")
     out = sbx.run("contract_stop_tmux run cloude")
     assert "tmux -L cloude kill-server" in sbx.calls() and "has no server left" in out.stdout
     before = len(sbx.calls())
     refused = sbx.run("contract_stop_tmux run default")
     assert len(sbx.calls()) == before and "not one of ours" in refused.stdout
     sbx.stub("tmux", "exit 0", sbx.apps / "Carnivore.app/Contents/Resources/payload/payload-arm64/bin")
+    sbx.stub("tmux", "exit 0")
     still = sbx.run("contract_stop_tmux run carnivore")
     assert "still has sessions" in still.stdout and "may still be running" in still.stdout
 

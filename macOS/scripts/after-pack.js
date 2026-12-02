@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const adhocSignHook = require('./adhoc-sign');
 const { stagePayload, signPayload, archesForContext } = require('./payload-after-pack');
+const { stageLinuxPayload } = require('./payload-linux');
 
 module.exports = async function afterPack(context) {
   let staged = null;
@@ -19,6 +20,9 @@ module.exports = async function afterPack(context) {
       console.log(`[payload] placed ${tree}`);
     }
     staged = appPath;
+  }
+  if (context.electronPlatformName === 'linux' && process.env.CARNIVORE_SKIP_PAYLOAD !== '1') {
+    for (const tree of stageLinuxPayload(context.appOutDir, context.arch)) console.log(`[payload] placed ${tree}`);
   }
   await adhocSignHook(context);
   if (staged) signPayload(staged, Boolean(context.packager.platformSpecificBuildOptions.identity), stagedArches);

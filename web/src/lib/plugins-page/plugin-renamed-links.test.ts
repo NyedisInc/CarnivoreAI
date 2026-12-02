@@ -20,9 +20,9 @@ test('an old id resolves to the new one and any other id to itself', () => {
 });
 
 test('#plugins/<old>/settings opens the renamed plugin', () => {
-  expect(pluginLinkOf(`#plugins/${OLD}/settings`)).toEqual({ cplugId: NEW, settings: true });
-  expect(pluginLinkOf(`#plugins/${OLD}`)).toEqual({ cplugId: NEW, settings: false });
-  expect(pluginLinkOf('#plugins/flow/settings')).toEqual({ cplugId: 'flow', settings: true });
+  expect(pluginLinkOf(`#plugins/${OLD}/settings`)).toEqual({ cplugId: NEW, settings: true, review: false });
+  expect(pluginLinkOf(`#plugins/${OLD}`)).toEqual({ cplugId: NEW, settings: false, review: false });
+  expect(pluginLinkOf('#plugins/flow/settings')).toEqual({ cplugId: 'flow', settings: true, review: false });
 });
 
 test('#settings/plugin/<old> and #settings/features/<old> name the renamed plugin', () => {

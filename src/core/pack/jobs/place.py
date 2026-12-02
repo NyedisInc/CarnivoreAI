@@ -24,6 +24,7 @@ BREAKEVEN_UNDER_RESERVE_MIN_S = 15.0
 BREAKEVEN_UNDER_RESERVE_MULT = 0.75
 BREAKEVEN_PEGGED_MIN_S = 10.0
 BREAKEVEN_PEGGED_MULT = 0.35
+BREAKEVEN_PEGGED_CAP_S = 30.0
 
 
 @dataclass
@@ -170,7 +171,7 @@ def _breakeven_ok(runtime_s: float, overhead_s: float, *, self_can_fit: bool) ->
         return False
     if self_can_fit:
         return runtime_s >= max(BREAKEVEN_UNDER_RESERVE_MIN_S, BREAKEVEN_UNDER_RESERVE_MULT * overhead_s)
-    return runtime_s >= max(BREAKEVEN_PEGGED_MIN_S, BREAKEVEN_PEGGED_MULT * overhead_s)
+    return runtime_s >= min(BREAKEVEN_PEGGED_CAP_S, max(BREAKEVEN_PEGGED_MIN_S, BREAKEVEN_PEGGED_MULT * overhead_s))
 
 
 def place(work: Workload, project_uid: str, policy: Policy, view: PlaceView, *, needs: Sequence[Need] = (), prefer: Sequence[Need] = (),

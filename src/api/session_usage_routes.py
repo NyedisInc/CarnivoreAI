@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, Literal, Optional
+from typing import Annotated, Dict, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.concurrency import run_in_threadpool
@@ -33,7 +33,7 @@ class SessionUsageAnswer(BaseModel):
 @router.get("/sessions/usage", response_model=SessionUsageAnswer)
 async def sessions_usage(
     days: int = Query(rollup.DEFAULT_DAYS, ge=rollup.MIN_DAYS, le=rollup.MAX_DAYS),
-    scope: Literal["local", "pack"] = Query("pack"),
+    scope: Annotated[Literal["local", "pack"], Query()] = "pack",
 ) -> SessionUsageAnswer:
     """Worked seconds, active days and last worked time per session over the last ``days`` days (1 to 90, default 30).
 

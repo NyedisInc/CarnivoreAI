@@ -11,7 +11,7 @@ const t: Translate = (key, params) => en.t(key, params);
 
 const ASKS = ['sessions.read', 'sessions.message', 'notify', 'agent_writes'];
 const OFF: CplugRow = {
-    id: 'huddle', name_key: 'cplug.huddle.name', description_key: 'cplug.huddle.description', version: '1.0.0',
+    id: 'taskmanager', name_key: 'cplug.taskmanager.name', description_key: 'cplug.taskmanager.description', version: '1.0.0',
     tier: 'builtin', enabled: false, state: 'disabled', permissions: { app: ASKS }, grants: { app: [] }, revision: 3,
 };
 
@@ -35,7 +35,7 @@ function server(row: CplugRow) {
 describe('toCplugItem', () => {
     test('names the plugin and every permission it asks in words, never a raw key', () => {
         const item = toCplugItem(OFF, t);
-        expect(item.id).toBe('cplug:huddle');
+        expect(item.id).toBe('cplug:taskmanager');
         expect(item.name).toBe('task manager');
         expect(item.marks).toEqual([]);
         expect(item.enabled).toBe(false);
@@ -54,8 +54,8 @@ describe('setCplugEnabled', () => {
     test('on: PUT at the revision just read, granting exactly what it asks, then the enablement re-reads', async () => {
         const { calls, fetcher } = server(OFF);
         const changed = vi.fn(async () => {});
-        const item = await setCplugEnabled('cplug:huddle', true, t, fetcher, changed);
-        expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /cplugs/huddle', 'PUT /cplugs/huddle']);
+        const item = await setCplugEnabled('cplug:taskmanager', true, t, fetcher, changed);
+        expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /cplugs/taskmanager', 'PUT /cplugs/taskmanager']);
         expect(calls[1]!.body).toEqual({ revision: 3, enabled: true, grants: { app: ASKS } });
         expect(item.enabled).toBe(true);
         expect(changed).toHaveBeenCalledTimes(1);
@@ -63,7 +63,7 @@ describe('setCplugEnabled', () => {
 
     test('off: no grants sent, so what was granted is kept', async () => {
         const { calls, fetcher } = server({ ...OFF, enabled: true, state: 'active', grants: { app: ASKS } });
-        await setCplugEnabled('cplug:huddle', false, t, fetcher, async () => {});
+        await setCplugEnabled('cplug:taskmanager', false, t, fetcher, async () => {});
         expect(calls[1]!.body).toEqual({ revision: 3, enabled: false });
     });
 });
@@ -72,9 +72,9 @@ describe('createCplugsAdapter', () => {
     test('lists the plugins and sends the switch to the plugin route', async () => {
         const { calls, fetcher } = server(OFF);
         const page = createCplugsAdapter(t, fetcher, async () => {});
-        expect((await page.list()).map((i) => i.id)).toEqual(['cplug:huddle']);
-        await page.setEnabled!('cplug:huddle', true);
-        expect(calls.filter((c) => c.method === 'PUT').map((c) => c.path)).toEqual(['/cplugs/huddle']);
+        expect((await page.list()).map((i) => i.id)).toEqual(['cplug:taskmanager']);
+        await page.setEnabled!('cplug:taskmanager', true);
+        expect(calls.filter((c) => c.method === 'PUT').map((c) => c.path)).toEqual(['/cplugs/taskmanager']);
     });
 });
 
@@ -94,7 +94,7 @@ describe('a plugin that is not first-party', () => {
 
     test('the switch cannot tick for the owner: a high ask refuses it before any write', async () => {
         const { calls, fetcher } = withSheet(THIRD);
-        await expect(setCplugEnabled('cplug:huddle', true, t, fetcher, async () => {})).rejects.toThrow(/tick/);
+        await expect(setCplugEnabled('cplug:taskmanager', true, t, fetcher, async () => {})).rejects.toThrow(/tick/);
         expect(calls.some((c) => c.method === 'PUT')).toBe(false);
     });
 
@@ -102,14 +102,14 @@ describe('a plugin that is not first-party', () => {
         const base = server({ ...THIRD, enabled: true, state: 'needs_approval', permissions: { app: [] }, risks: {} });
         const fetcher = vi.fn(async (path: string, init: RequestInit = {}) =>
             path.endsWith('/sheet') ? { digest: 'd2', body_sha: 'b', grants_sha: 'g', permissions: [] } : (base.fetcher as never as (p: string, i?: RequestInit) => Promise<unknown>)(path, init));
-        await grantCplug('huddle', [], t, fetcher as never, async () => {});
+        await grantCplug('taskmanager', [], t, fetcher as never, async () => {});
         const put = base.calls.find((c) => c.method === 'PUT')!;
         expect(put.body).toEqual({ revision: 3, grants: { app: [] }, consent: { digest: 'd2', body_sha: 'b', grants_sha: 'g', ticks: [] } });
     });
 
     test('granting an off plugin also asks for it to be turned on, with the same consent body (#2572)', async () => {
         const { calls, fetcher } = withSheet(THIRD);
-        await grantCplug('huddle', ['sessions.message', 'agent_writes'], t, fetcher, async () => {}, { enable: true });
+        await grantCplug('taskmanager', ['sessions.message', 'agent_writes'], t, fetcher, async () => {}, { enable: true });
         const put = calls.find((c) => c.method === 'PUT')!;
         expect(put.body).toEqual({
             revision: 3, enabled: true, grants: { app: ASKS },
@@ -119,7 +119,7 @@ describe('a plugin that is not first-party', () => {
 
     test('a grant echoes the sheet the owner was shown, not a fresh read, and reads none', async () => {
         const { calls, fetcher } = withSheet(THIRD);
-        await grantCplug('huddle', ['sessions.message', 'agent_writes'], t, fetcher, async () => {}, { seen: { ...SHEET, digest: 'seen', permissions: [] } });
+        await grantCplug('taskmanager', ['sessions.message', 'agent_writes'], t, fetcher, async () => {}, { seen: { ...SHEET, digest: 'seen', permissions: [] } });
         expect(calls.some((c) => c.path.endsWith('/sheet'))).toBe(false);
         expect((calls.find((c) => c.method === 'PUT')!.body as { consent: { digest: string } }).consent.digest).toBe('seen');
     });
@@ -130,12 +130,12 @@ describe('a plugin that is not first-party', () => {
             if (init.method === 'PUT') throw new ApiError('conflict', 409, null, { detail: { code: 'requirements_unmet', unmet: { core: ['crosstalk'] } } });
             return (fetcher as never as (p: string, i?: RequestInit) => Promise<unknown>)(path, init);
         });
-        await expect(grantCplug('huddle', [], t, refusing as never, async () => {})).rejects.toThrow(/needs/);
+        await expect(grantCplug('taskmanager', [], t, refusing as never, async () => {})).rejects.toThrow(/needs/);
     });
 
     test('grant echoes the sheet hashes with the owner ticks and grants only what the plugin asks', async () => {
         const { calls, fetcher } = withSheet(THIRD);
-        await grantCplug('huddle', ['sessions.message', 'agent_writes'], t, fetcher, async () => {});
+        await grantCplug('taskmanager', ['sessions.message', 'agent_writes'], t, fetcher, async () => {});
         const put = calls.find((c) => c.method === 'PUT')!;
         expect(put.body).toEqual({
             revision: 3, grants: { app: ASKS },
@@ -146,7 +146,7 @@ describe('a plugin that is not first-party', () => {
 
 describe('a plugin held by a requirement (#1611)', () => {
     test('an inert row names, in words, every plugin it waits for', () => {
-        const row: CplugRow = { ...OFF, id: 'summarize', enabled: true, state: 'inert', blocked_by: ['huddle', 'save'] };
+        const row: CplugRow = { ...OFF, id: 'summarize', enabled: true, state: 'inert', blocked_by: ['taskmanager', 'save'] };
         const item = toCplugItem(row, t);
         expect(t(`plugins.page.state.${item.state}`)).toBe('on, but doing nothing until a plugin it needs is on');
         expect(item.blockedBy).toEqual(['task manager', 'conversation backups']);

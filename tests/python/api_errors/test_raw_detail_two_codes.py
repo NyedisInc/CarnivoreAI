@@ -12,7 +12,7 @@ def test_config_file_create_confirmation_keeps_the_acknowledge_key_and_hides_the
         raise config_files_create.ConfirmationRequiredError(f"{LEAK} needs a yes", "executable")
 
     monkeypatch.setattr(config_files_create, "create_file", gated)
-    response, events = driver.call("POST", "/config-files/create", None, json={"root": "user", "path": "a.sh", "content": "x"})
+    response, events = driver.call("POST", "/config-files/create", None, json={"root": "user", "path": "commands/a.sh", "content": "x"})
     detail = assert_fixed(response, 400, "confirmation_required", events)
     assert detail["acknowledge"] == "executable"
     assert "message" not in detail

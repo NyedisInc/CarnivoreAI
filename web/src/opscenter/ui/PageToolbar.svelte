@@ -27,6 +27,9 @@
         search?: Snippet;
         extras?: Snippet;
         endLead?: Snippet;
+        wrap?: boolean;
+        merged?: boolean;
+        framedFacets?: boolean;
         showView?: boolean;
         facets?: readonly ToolbarFacet[];
         onFacet?: (id: string, value: string) => void;
@@ -45,6 +48,9 @@
         search,
         extras,
         endLead,
+        wrap = false,
+        merged = false,
+        framedFacets = false,
         showView = true,
         facets = [],
         onFacet,
@@ -61,7 +67,7 @@
 {/snippet}
 {#snippet facetsPart()}
     {#each facets as facet (facet.id)}
-        <FacetSelect id={facet.id} label={facet.label} value={facet.value} options={facet.options} onChange={(next) => onFacet?.(facet.id, next)} />
+        <FacetSelect id={facet.id} label={facet.label} value={facet.value} options={facet.options} framed={framedFacets} onChange={(next) => onFacet?.(facet.id, next)} />
     {/each}
 {/snippet}
 {#snippet endPart()}
@@ -70,4 +76,4 @@
     {#if showView}<ViewToggle view={view === 'cards' ? 'grid' : 'list'} onView={(next) => onView(next === 'grid' ? 'cards' : 'ledger')} {t} />{/if}
 {/snippet}
 
-<Toolbar role="search" search={search || showSearch ? searchPart : undefined} filters={facetsPart} {extras} end={endPart} />
+<Toolbar role="search" {wrap} {merged} search={search || showSearch ? searchPart : undefined} filters={facetsPart} {extras} end={endPart} />

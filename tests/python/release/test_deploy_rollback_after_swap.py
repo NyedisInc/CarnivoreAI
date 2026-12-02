@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import plistlib
 import subprocess
 from pathlib import Path
 
@@ -23,8 +24,8 @@ def _write_app(contents: Path, version: str) -> None:
 
 
 def _installed_version(app: Path) -> str:
-    out = subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Print CFBundleShortVersionString", str(app / "Contents/Info.plist")], capture_output=True, text=True)
-    return out.stdout.strip()
+    with open(app / "Contents/Info.plist", "rb") as plist:
+        return str(plistlib.load(plist)["CFBundleShortVersionString"])
 
 
 def _run(tmp: Path, tail: str, mv_fails: bool = False, staged_version: str = NEW_VERSION) -> tuple[subprocess.CompletedProcess, list[str], Path]:
@@ -52,7 +53,7 @@ def _run(tmp: Path, tail: str, mv_fails: bool = False, staged_version: str = NEW
         f'SWAP_HELPER="{harness.SCRIPT.parent / "deploy" / "swap_dirs.py"}"\nROLLBACK_ARMED=0\nKEEP_STAGE=0\nOLD_CONTENTS=""\nMNT=""\nOLD_APP_STOPPED=0\nPOLL_TRIES=3\nPOLL_S=0\n'
         'kill() { echo "TEST GUARD: refused kill $*" >&2; return 1; }\n'
         "stop_detached_engine() { :; }\nstop_stray_engines() { :; }\nwait_for_port_free() { :; }\n"
-        f'{funcs}\n{traps}\nAPP_CONTENTS_INODE=$(stat -f %i "$APP/Contents")\n{tail}\n'
+        f'{funcs}\n{traps}\nAPP_CONTENTS_INODE=$(stat -c %i "$APP/Contents" 2>/dev/null || stat -f %i "$APP/Contents")\n{tail}\n'
     )
     runner = tmp / "run.sh"
     runner.write_text(script)

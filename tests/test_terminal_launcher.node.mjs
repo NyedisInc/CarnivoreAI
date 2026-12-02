@@ -64,6 +64,9 @@ function makeDeps(options) {
         if (opts.handlerError) return callback(opts.handlerError, '');
         return callback(null, opts.handler === null ? '' : opts.handler + '\n');
       }
+      if (opts.openError && args[1] !== 'com.apple.Terminal') {
+        return callback(opts.openError, '');
+      }
       return callback(null, '');
     },
   };
@@ -104,20 +107,33 @@ test('single quoting closes and reopens around an embedded single quote', () => 
 console.log('terminal-launcher: default-handler route');
 
 {
-  const { deps, calls } = makeDeps({ handler: '/Applications/iTerm.app' });
+  const { deps, calls } = makeDeps({ handler: 'com.googlecode.iterm2' });
   const result = await openAndWait(LOG, SCRIPT, deps);
-  test('a resolved handler opens the .command via shell.openPath', () => {
-  assert.deepEqual(calls.openPath, [SCRIPT], 'shell.openPath not called with the script');
-  assert.equal(result.opened, true);
-  assert.equal(result.usedFallback, false, 'must not fall back when a handler exists');
-  assert.equal(result.handlerPath, '/Applications/iTerm.app');
-  const openRuns = calls.execFile.filter((c) => c.bin === '/usr/bin/open');
-  assert.equal(openRuns.length, 0, 'Terminal.app must not be opened when a handler resolved');
+  test('an allowlisted terminal handler opens the .command via open -b <bundleId>', () => {
+    assert.deepEqual(calls.openPath, [], 'must pin the allowlisted app via open -b rather than openPath');
+    assert.equal(result.opened, true);
+    assert.equal(result.usedFallback, false, 'must not fall back when an allowlisted terminal handler exists');
+    assert.equal(result.handlerPath, 'com.googlecode.iterm2');
+    const openRuns = calls.execFile.filter((c) => c.bin === '/usr/bin/open');
+    assert.deepEqual(openRuns, [{ bin: '/usr/bin/open', args: ['-b', 'com.googlecode.iterm2', SCRIPT] }]);
+  });
+}
+
+{
+  const { deps, calls } = makeDeps({ handler: 'com.barebones.bbedit' });
+  const result = await openAndWait(LOG, SCRIPT, deps);
+  test('a non-terminal .command handler (e.g. an editor) falls back to Terminal.app', () => {
+    assert.equal(result.opened, true);
+    assert.equal(result.usedFallback, true, 'non-terminal handlers must fall back to Terminal.app');
+    assert.equal(result.handlerPath, null);
+    assert.deepEqual(calls.openPath, []);
+    const openRuns = calls.execFile.filter((c) => c.bin === '/usr/bin/open');
+    assert.deepEqual(openRuns, [{ bin: '/usr/bin/open', args: ['-b', 'com.apple.Terminal', SCRIPT] }]);
   });
 }
 
 test('the .command file is written executable (mode 0755)', () => {
-  const { deps, calls } = makeDeps({ handler: '/Applications/Warp.app' });
+  const { deps, calls } = makeDeps({ handler: 'dev.warp.Warp-Stable' });
   launcher.openServerLogInDefaultTerminal(LOG, SCRIPT, () => {}, deps);
 
   assert.equal(calls.writes.length, 1);
@@ -127,7 +143,7 @@ test('the .command file is written executable (mode 0755)', () => {
 });
 
 test('repeated opens reuse ONE stable path and do not accumulate files', () => {
-  const { deps, calls } = makeDeps({ handler: '/Applications/Ghostty.app' });
+  const { deps, calls } = makeDeps({ handler: 'com.mitchellh.ghostty' });
   launcher.openServerLogInDefaultTerminal(LOG, SCRIPT, () => {}, deps);
   launcher.openServerLogInDefaultTerminal(LOG, SCRIPT, () => {}, deps);
 
@@ -164,13 +180,16 @@ console.log('terminal-launcher: three outcomes');
 
 {
   const { deps, calls } = makeDeps({
-    handler: '/Applications/iTerm.app',
-    openPathResult: 'LSOpenURLsWithRole() failed',
+    handler: 'com.googlecode.iterm2',
+    openError: new Error('LSOpenURLsWithRole() failed'),
   });
   const result = await openAndWait(LOG, SCRIPT, deps);
-  test('a failed shell.openPath falls back rather than reporting success', () => {
+  test('a failed open -b for the default terminal falls back to Terminal.app rather than reporting success', () => {
     assert.equal(result.usedFallback, true);
-    assert.ok(calls.execFile.some((c) => c.bin === '/usr/bin/open'), 'no fallback attempted');
+    assert.ok(
+      calls.execFile.some((c) => c.bin === '/usr/bin/open' && c.args[1] === 'com.apple.Terminal'),
+      'no Terminal.app fallback attempted'
+    );
   });
 }
 
@@ -212,12 +231,12 @@ if (os.platform() !== 'darwin') {
   await new Promise((resolve) => {
     launcher.detectDefaultCommandHandler(
       probe,
-      (handlerPath) => {
-        test('LaunchServices resolves a real handler for a real .command file', () => {
+      (handlerBundleId) => {
+        test('LaunchServices resolves a real handler bundle id for a real .command file', () => {
           assert.ok(
-            handlerPath && handlerPath.endsWith('.app'),
-            'no application bundle resolved for a .command file; got: ' +
-              String(handlerPath)
+            handlerBundleId && handlerBundleId.includes('.'),
+            'no application bundle id resolved for a .command file; got: ' +
+              String(handlerBundleId)
           );
         });
         resolve();

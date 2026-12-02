@@ -2,7 +2,7 @@ import type { CplugWidget } from '../../sdk';
 
 export const chatWidgetMeta: CplugWidget['meta'] = {
   id: 'huddle.chat:agent:0',
-  titleKey: 'cplug.huddle.chat.title',
+  titleKey: 'cplug.taskmanager.chat.title',
   icon: 'chat',
   iconTone: 'oc-cyan',
   showCount: false,

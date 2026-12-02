@@ -47,7 +47,8 @@ def world(request: pytest.FixtureRequest, tmp_path: Path):
 
 
 def _pane_folder(socket: str, name: str) -> str:
-    return os.path.realpath(_tmux(socket, "display-message", "-p", "-t", f"={name}:", "#{pane_current_path}").stdout.strip())
+    shown = _tmux(socket, "display-message", "-p", "-t", f"={name}:", "#{pane_current_path}").stdout.strip()
+    return os.path.realpath(shown.replace("\\$", "$"))
 
 
 @pytest.mark.parametrize("verb", ["new-session", "respawn-pane"])

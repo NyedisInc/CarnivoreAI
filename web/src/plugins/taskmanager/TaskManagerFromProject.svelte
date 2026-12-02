@@ -14,7 +14,7 @@
 </script>
 
 {#if source}
-  <p class="tkm-from" data-task-manager-from-project={item.id}>{t('cplug.huddle.from_project.from', { project: name })}</p>
+  <p class="tkm-from" data-task-manager-from-project={item.id}>{t('cplug.taskmanager.from_project.from', { project: name })}</p>
 {/if}
 
 <style>

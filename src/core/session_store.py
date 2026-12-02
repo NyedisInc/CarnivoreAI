@@ -20,7 +20,7 @@ from src.core.db_models import (
     SESSION_ORIGIN_OBSERVED,
     SESSION_OWNED_ORIGINS,
 )
-from src.core.session_kind import KIND_AUTOMATED as SESSION_KIND_AUTOMATED
+from src.core.session_kind import UNLISTED_KINDS as SESSION_UNLISTED_KINDS
 
 logger = structlog.get_logger()
 
@@ -110,8 +110,8 @@ def list_sessions(
     if not include_lineage:
         clauses.append(NOT_LINEAGE_SQL)
     if not include_automated and column_exists(conn, "sessions", "kind"):
-        clauses.append("COALESCE(s.kind, '') <> ?")
-        values.append(SESSION_KIND_AUTOMATED)
+        clauses.append(f"COALESCE(s.kind, '') NOT IN ({','.join('?' for _ in SESSION_UNLISTED_KINDS)})")
+        values.extend(SESSION_UNLISTED_KINDS)
     if not include_companions:
         companion = exclude_clause(conn, "s")
         if companion:

@@ -58,7 +58,7 @@
   }
 
   const badges = $derived(projectBadges(folded, marks, chips).map((badge) => (badgeAction(badge.kind) === 'filter'
-    ? { ...badge, title: t(viewFilter.status === badge.kind ? 'cplug.huddle.tail.filter_on_title' : 'cplug.huddle.tail.filter_title', { title: badge.title }) } : badge)));
+    ? { ...badge, title: t(viewFilter.status === badge.kind ? 'cplug.taskmanager.tail.filter_on_title' : 'cplug.taskmanager.tail.filter_title', { title: badge.title }) } : badge)));
 
   const color = $derived(projectColorVar(projectColorOf(listProjectId(list))));
 </script>
@@ -69,18 +69,18 @@
     <span class="hd-pchev" aria-hidden="true" data-task-manager-project-fold-none={list}></span>
   {:else}
     <button type="button" class="hd-pchev" aria-expanded={!folded} data-task-manager-project-fold={list}
-            aria-label={t(folded ? 'cplug.huddle.project.unfold' : 'cplug.huddle.project.fold', { name: heading })} {@attach cascadeCue()} onmousedown={keepShiftOffSelection} onclick={(event) => onToggle(event)}>
+            aria-label={t(folded ? 'cplug.taskmanager.project.unfold' : 'cplug.taskmanager.project.fold', { name: heading })} {@attach cascadeCue()} onmousedown={keepShiftOffSelection} onclick={(event) => onToggle(event)}>
       <FoldChevron />
     </button>
   {/if}
   
   {#if onNudge}
     <button type="button" class="oc-ibtn oc-ibtn--bare hd-pnudge" aria-pressed={nudge} data-task-manager-project-nudge={list} data-on={nudge ? 'on' : 'off'}
-            title={t(nudge ? 'cplug.huddle.nudge.on' : 'cplug.huddle.nudge.off')} aria-label={t(nudge ? 'cplug.huddle.nudge.on' : 'cplug.huddle.nudge.off')}
+            title={t(nudge ? 'cplug.taskmanager.nudge.on' : 'cplug.taskmanager.nudge.off')} aria-label={t(nudge ? 'cplug.taskmanager.nudge.on' : 'cplug.taskmanager.nudge.off')}
             onclick={() => onNudge(!nudge)}><Icon name="bell" size={12} strokeWidth={1.75} /></button>
   {/if}
   <div class="hd-pfold" role="button" tabindex="0" aria-expanded={accordion ? undefined : !folded} data-task-manager-project-title={list}
-       aria-label={t(folded ? 'cplug.huddle.project.unfold' : 'cplug.huddle.project.fold', { name: heading })}
+       aria-label={t(folded ? 'cplug.taskmanager.project.unfold' : 'cplug.taskmanager.project.fold', { name: heading })}
        {@attach cascadeCue()} onmousedown={keepShiftOffSelection} onclick={(event) => foldHere(event)} onkeydown={titleKey}>
     <span class="hd-pcount" data-task-manager-project-count={list}>{count}</span>
     <span class="hd-pname" data-task-manager-heading={list}>{heading}</span>

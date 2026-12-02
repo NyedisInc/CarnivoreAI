@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from typing import Any, Dict, List, Optional
 
 import structlog
@@ -51,4 +52,4 @@ async def tell_company(app_state: Any, agent_id: int, project_name: str) -> bool
     text = (f"The owner deleted the project {project_name}. It is gone for good, along with its project agent and the agents "
             "under it. Drop it from your plans and memory; do not try to reach it again.")
     return await routing.tell(app_state, agent_id, text, source="wake_prompt", authority="data",
-                              ref=f"project_deleted:{project_name}", reason="crosstalk")
+                              ref=f"project_deleted:{project_name}:{time.time_ns()}", reason="crosstalk")

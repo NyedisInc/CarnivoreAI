@@ -246,5 +246,5 @@ def test_settle_asks_the_gateway_and_a_wrong_answer_never_claims_not_tethered(pe
         pending.go(argent, late)
         assert row_state.lookup("ten_1", "carnivore_api")["state"] == "pending", argent.gateway
         assert not any(p.endswith("/usage") for p in argent.paths), "an unverified row posts nothing of its own"
-    pending.go(Paths(gateway={"metered_count": 2, "first_metered_at": MINT - 50}), MINT + 100)
+    pending.go(Paths(gateway={"metered_count": 2, "first_metered_at": MINT - fs.MINT_CLOCK_SKEW_S - 10}), MINT + 100)
     assert row_state.lookup("ten_1", "carnivore_api")["state"] == "pending"

@@ -20,7 +20,7 @@ SCHEMA: Dict[str, Any] = {
 RESOLVE_PROPERTIES: Dict[str, Any] = {
     "item": {"type": "integer"},
     "result": {"type": "string", "enum": list(wait_resolve.RESULTS)},
-    "reason": {"type": "string", "maxLength": wait_resolve.MAX_REASON, "description": "OPTIONAL. What cleared, or why it failed."},
+    "reason": {"type": "string", "maxLength": wait_resolve.MAX_REASON, "description": "OPTIONAL. What cleared, why it failed, or why it was skipped (closed without running)."},
 }
 
 
@@ -36,7 +36,7 @@ def wait_answer(item: Mapping[str, Any]) -> Dict[str, Any]:
     if not token:
         return {}
     return {ANSWER_KEY: {"token": token, "resolve": ROUTE.format(item=item["id"]), "expect_by": live.get("expect_by"), "deadline": live.get("deadline"),
-                          "how": "POST the route with JSON {token, result: cleared|failed, reason?}, or call task_manager_wait_update. The token works once and dies with this wait."}}
+                          "how": "POST the route with JSON {token, result: cleared|failed|skipped, reason?}, or call task_manager_wait_update. The token works once and dies with this wait."}}
 
 
 async def huddle_wait_update(ctx: CplugContext, caller: AgentCaller, args: dict) -> Dict[str, Any]:

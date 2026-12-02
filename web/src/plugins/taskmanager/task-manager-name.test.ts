@@ -13,11 +13,11 @@ describe('huddle shown as swarm', () => {
   });
 
   test('the plugin name reads task manager, nav and title read swarm; no visible huddle left in the plugin strings', () => {
-    expect(CATALOG_EN['cplug.huddle.name']).toBe('task manager');
-    for (const key of ['cplug.huddle.nav', 'cplug.huddle.title']) {
+    expect(CATALOG_EN['cplug.taskmanager.name']).toBe('task manager');
+    for (const key of ['cplug.taskmanager.nav', 'cplug.taskmanager.title']) {
       expect(CATALOG_EN[key]).toBe('swarm');
     }
-    const leaks = Object.entries(CATALOG_EN).filter(([k, v]) => k.startsWith('cplug.huddle.') && /huddle/i.test(String(v)));
+    const leaks = Object.entries(CATALOG_EN).filter(([k, v]) => k.startsWith('cplug.taskmanager.') && /huddle/i.test(String(v)));
     expect(leaks).toEqual([]);
   });
 });

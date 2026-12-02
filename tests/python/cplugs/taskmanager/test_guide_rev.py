@@ -27,8 +27,8 @@ def test_every_huddle_answer_carries_guide_rev(manager):
 
 def test_the_instructions_name_the_guide_tool_and_the_rev_rule_within_budget():
     text = instructions.guide(None, channel=True)
-    assert "huddle: call task_manager_guide before your first huddle write except task_manager_progress_set and task_manager_reply; re-read it when guide_rev rises" in text
-    assert "skill" not in text.split("huddle:")[1].split("\n")[0]
+    assert "Task Manager: call task_manager_guide before your first write except task_manager_progress_set and task_manager_reply; re-read it when guide_rev rises" in text
+    assert "skill" not in text.split("Task Manager:")[1].split("\n")[0]
     assert len(text) <= instructions.MAX_CHARS
 
 

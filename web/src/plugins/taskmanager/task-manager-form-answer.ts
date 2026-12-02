@@ -19,7 +19,7 @@ export function formAnswerRows(message: Pick<TaskManagerMessage, 'answers'>, tr:
   return ids.map((id) => {
     const a: AskAnswer = answers[id] ?? {};
     const skipped = a.skipped === true;
-    const words = skipped ? '' : (answerWords(a, tr) || (typeof a.value === 'boolean' ? tr(a.value ? 'cplug.huddle.ask.yes' : 'cplug.huddle.ask.no') : ''));
+    const words = skipped ? '' : (answerWords(a, tr) || (typeof a.value === 'boolean' ? tr(a.value ? 'cplug.taskmanager.ask.yes' : 'cplug.taskmanager.ask.no') : ''));
     const state: FormAnswerState = a.dismissed ? 'dismissed' : skipped || !words ? 'skipped' : 'answered';
     return { id, prompt: id === EXTRA_KEY ? '' : (a.prompt ?? named.get(id) ?? id), words, state, note: (a.note ?? '').trim() };
   });

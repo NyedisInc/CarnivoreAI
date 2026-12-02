@@ -9,9 +9,9 @@ CATALOG = ROOT / "client" / "js" / "i18n" / "catalog.en.js"
 GUIDE = ROOT / "src" / "core" / "skills" / "bundled" / "huddle" / "SKILL.md"
 INSTRUCTIONS = ROOT / "src" / "core" / "mcp" / "instructions.py"
 WORD = re.compile(r"\b(tell|tells|told|telling)\b", re.I)
-OTHERS = ("cplug.huddle.swarm.", "cplug.huddle.chat.")
-ALLOWED = ("tell the huddle, not the terminal", "could not tell your project")
-ENTRY = re.compile(r"^\s*'(cplug\.huddle\.[^']+)':\s*(.*?),?\s*$")
+OTHERS = ("cplug.taskmanager.swarm.", "cplug.taskmanager.chat.")
+ALLOWED = ("tell the Task Manager, not the terminal", "could not tell your project")
+ENTRY = re.compile(r"^\s*'(cplug\.taskmanager\.[^']+)':\s*(.*?),?\s*$")
 
 
 def _task_manager_values() -> dict:
@@ -25,7 +25,7 @@ def _task_manager_values() -> dict:
 
 def test_the_catalog_check_looks_at_the_task_managers_values():
     values = _task_manager_values()
-    assert len(values) > 400 and "cplug.huddle.send.send" in values
+    assert len(values) > 400 and "cplug.taskmanager.send.send" in values
 
 
 def test_no_task_manager_catalog_value_says_tell_or_told():

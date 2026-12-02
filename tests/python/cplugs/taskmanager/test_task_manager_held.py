@@ -255,3 +255,58 @@ def test_a_hold_past_its_original_deadline_expires_at_boot_and_sends_nothing(cli
 
     assert asyncio.run(restart()) == 0
     assert entry(client)["state"] == "expired" and stored(ctx) == [] and pane.pasted == [] and waiting(client) == 1
+
+
+def test_reheld_delivery_keeps_new_entry_and_does_not_log_sent(monkeypatch):
+    from structlog.testing import capture_logs
+
+    monkeypatch.setattr(held, "POLL_S", 0.005)
+    ctx = SimpleNamespace(settings={}, notify=lambda *_a, **_k: None, toast=lambda *_a: None)
+    busy = HTTPException(status_code=409, detail={"code": "pane_dialog_open", "detail": "busy"})
+    first_done = asyncio.Event()
+    new_entry_holder: list = []
+
+    async def second_deliver():
+        raise busy
+
+    async def first_deliver():
+        held.hold(ctx, "12", "ses_2", None, busy, second_deliver)
+        new_entry_holder.append(held._holds["12"])
+        first_done.set()
+        return held.HELD
+
+    async def scenario():
+        held.hold(ctx, "12", "", None, busy, first_deliver)
+        old_task = held._holds["12"].task
+        await asyncio.wait_for(first_done.wait(), timeout=2.0)
+        await asyncio.wait_for(old_task, timeout=2.0)
+        assert held._holds.get("12") is new_entry_holder[0]
+        assert held.is_held("12") is True
+        held.reset()
+
+    with capture_logs() as logs:
+        asyncio.run(scenario())
+    assert [e for e in logs if e.get("event") == "task_manager_held_send_sent"] == []
+
+
+def test_watch_catches_fire_failed_and_clears_wedged_hold(monkeypatch):
+    from src.plugins.taskmanager import fire
+
+    monkeypatch.setattr(held, "POLL_S", 0.005)
+    notified: list[str] = []
+    ctx = SimpleNamespace(settings={}, notify=lambda topic: notified.append(topic), toast=lambda *_a: None)
+    busy = HTTPException(status_code=409, detail={"code": "restore_offer_open", "detail": "offer open"})
+
+    async def failing_retry():
+        raise fire.FireFailed("could not start a session: no profile")
+
+    async def scenario():
+        held.hold(ctx, "12", "", None, busy, failing_retry)
+        task = held._holds["12"].task
+        await asyncio.wait_for(task, timeout=2.0)
+        assert held.is_held("12") is False
+        assert held.snapshot() == []
+
+    asyncio.run(scenario())
+    assert notified.count("held") >= 2
+    held.reset()

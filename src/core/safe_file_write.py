@@ -13,6 +13,19 @@ PRIVATE_DIR_MODE = 0o700
 
 _FOREIGN_WRITE_BITS = stat.S_IWGRP | stat.S_IWOTH
 
+
+def _group_is_owners_private_group(gid: int) -> bool:
+    try:
+        import grp
+        import pwd
+
+        if gid != os.getegid():
+            return False
+        members = set(grp.getgrgid(gid).gr_mem)
+        return members <= {pwd.getpwuid(os.geteuid()).pw_name}
+    except (ImportError, KeyError):
+        return False
+
 _O_DIRECTORY, _O_NOFOLLOW, _O_CLOEXEC = (getattr(os, n, 0) for n in ("O_DIRECTORY", "O_NOFOLLOW", "O_CLOEXEC"))
 
 _DIR_OPEN_FLAGS = os.O_RDONLY | _O_DIRECTORY | _O_NOFOLLOW | _O_CLOEXEC
@@ -64,7 +77,10 @@ def _open_private_dir(directory: Path) -> int:
             raise _refuse(directory, "directory_not_a_directory")
         if info.st_uid != os.geteuid():
             raise _refuse(directory, "directory_foreign_owner")
-        if info.st_mode & _FOREIGN_WRITE_BITS:
+        foreign = _FOREIGN_WRITE_BITS
+        if _group_is_owners_private_group(info.st_gid):
+            foreign = stat.S_IWOTH
+        if info.st_mode & foreign:
             raise _refuse(directory, "directory_foreign_writable")
     except BaseException:
         os.close(dir_fd)

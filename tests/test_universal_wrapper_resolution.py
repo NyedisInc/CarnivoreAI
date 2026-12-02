@@ -8,6 +8,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.zsh_launch_shell import zsh_launch_shell  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("zsh_launch_shell")
+
 _WD = tempfile.mkdtemp(prefix="cc_uw_wd_")
 _LOGS = tempfile.mkdtemp(prefix="cc_uw_logs_")
 os.environ.setdefault("DEFAULT_WORKING_DIR", _WD)
@@ -79,12 +83,12 @@ def test_bare_family_types_launch_their_standard_wrapper(tmp_path, agent_type, e
 
 def test_an_existing_shell_session_still_launches_a_shell(tmp_path):
     from src.core.agent_families import get_family
-    from src.core.shell_init import RC_SOURCE
+    from src.core.launch_profiles.launch_shell import rc_source
 
     s = _settings(tmp_path, wrappers=[_wrapper("cld", default=True)])
     out = s.get_agent_command("shell")
     assert launches(out, "shell-default.zsh") and get_family("shell").default_script in out
-    assert RC_SOURCE not in out
+    assert rc_source() not in out
 
 
 def test_claude_launch_uses_the_default_claude_wrapper(tmp_path):
@@ -108,7 +112,7 @@ def test_no_wrappers_launches_the_standard_claude_wrapper(tmp_path):
     s = _settings(tmp_path, wrappers=[], claude_command="claude --foo")
     out = s.get_agent_command("claude")
     assert out.startswith("zsh -c ")
-    assert "source ~/.zshrc" in out
+    assert ". ~/.zshrc" in out
     assert launches(out, "claude.zsh")
     assert "claude --foo" not in out
 

@@ -44,9 +44,9 @@ def login_shell() -> str:
     if shell:
         return shell
     try:
-        return pwd.getpwuid(os.getuid()).pw_shell or "/bin/zsh"
+        return pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
     except KeyError:
-        return "/bin/zsh"
+        return "/bin/sh"
 
 
 def plan(slot_path: str, dep_dirs: Sequence[DepDir], memo: Mapping[str, str], override: Optional[Sequence[str]], *,

@@ -181,7 +181,7 @@ export function defaultQuotaWindow(dimensions: Record<string, { filter_value: st
   return (windows.find((item) => item.filter_value === 'five_hour') ?? windows.find((item) => item.filter_value))?.filter_value ?? undefined;
 }
 
-export const TREEMAP_PROVIDERS = ['claude', 'codex'] as const;
+export const TREEMAP_PROVIDERS = ['claude', 'codex', 'antigravity'] as const;
 export const TREEMAP_MODELS = 4;
 export const TREEMAP_PROJECTS = 6;
 export const HEAT_MAX_MS = 24 * 86400_000;
@@ -221,7 +221,7 @@ export function treemapProjectsPlan(config: ChartConfig, ctx: PlanContext, targe
   if (!series) return [];
   const range = effectiveRange(config, { ...ctx, marker: null });
   return targets.map((target) => ({
-    ...seriesBody(config, { ...series, metric: treemapMetric(config), operation: 'ranking', group_by: 'project', filters: { ...series.filters, provider: target.provider as 'claude' | 'codex', model: target.model } }, range, ctx, 'ranking'),
+    ...seriesBody(config, { ...series, metric: treemapMetric(config), operation: 'ranking', group_by: 'project', filters: { ...series.filters, provider: target.provider as 'claude' | 'codex' | 'antigravity', model: target.model } }, range, ctx, 'ranking'),
     top_n: TREEMAP_PROJECTS,
   }));
 }

@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import structlog
 
+from tests.helpers.platform_home import data_root_under, log_root_under, no_xdg  # noqa: F401
 from src.config import startup_error_log, state_paths
 from src.config.settings import Settings
 from src.core import config_writer
@@ -17,7 +18,7 @@ from src.core import config_writer
 def test_failed_legacy_migration_is_attempted_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
-    support = tmp_path / "Library" / "Application Support"
+    support = data_root_under(tmp_path)
     legacy = support / state_paths.product_identity.LEGACY_STATE_DIR_NAMES[0]
     legacy.mkdir(parents=True)
     state_paths._legacy_migration_outcomes.clear()

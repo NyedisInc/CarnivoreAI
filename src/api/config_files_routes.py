@@ -337,6 +337,8 @@ async def create_config_file(body: ConfigFileCreateRequest):
         acknowledge_sensitive=body.acknowledge_sensitive,
     )
     try:
+        candidate = config_files.resolve_safe_path(body.root, body.path, body.project_path)
+        config_files.refuse_if_server_secret_write(candidate, root_id=body.root, rel_path=body.path)
         result = config_files_create.create_file(
             root_id=body.root,
             rel_path=body.path,
@@ -345,6 +347,8 @@ async def create_config_file(body: ConfigFileCreateRequest):
             acknowledge_executable=body.acknowledge_executable,
             acknowledge_sensitive=body.acknowledge_sensitive,
         )
+    except app_config_guard.AppConfigProtectedError as exc:
+        raise api_error(409, app_config_guard.APP_CONFIG_PROTECTED, exc, root=body.root, path=body.path) from exc
     except config_files_create.ConfirmationRequiredError as exc:
         raise api_error(
             400, "confirmation_required", exc, extra={"acknowledge": exc.acknowledge},

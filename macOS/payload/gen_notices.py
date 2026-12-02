@@ -9,7 +9,7 @@ Read at build time from what the bundle really holds, never from a hand-kept lis
   - the app's production npm packages, from macOS/node_modules;
   - the browser side: the npm packages vite bundles into client/dist (its own module lists), the libraries vendored under
     client/vendor (notices/vendored.json) and the fonts under client/fonts (their license files).
-Every locked wheel and every Mach-O file in the payload trees must resolve to a notice with a license name and
+Every locked wheel and every Mach-O or ELF file in the payload trees must resolve to a notice with a license name and
 text, or the run fails (NoticeError) and the build stops. Standard library only.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ LOCK = HERE / "runtime.lock"
 VENDORED = HERE / "notices" / "vendored.json"
 BUILD_SCRIPT = HERE / "build-payload.sh"
 TREE_ARCHES = ("arm64", "x86_64")
-MACH_O_MAGIC = {bytes.fromhex(h) for h in ("cefaedfe", "cffaedfe", "feedface", "feedfacf", "cafebabe", "bebafeca", "cafebabf", "bfbafeca")}
+NATIVE_MAGIC = {bytes.fromhex(h) for h in ("cefaedfe", "cffaedfe", "feedface", "feedfacf", "cafebabe", "bebafeca", "cafebabf", "bfbafeca", "7f454c46")}
 LICENSE_FILE_RE = re.compile(r"^(licen[cs]e|copying|notice|unlicense)", re.I)
 
 
@@ -58,14 +58,15 @@ def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace").strip()
 
 
-PAYLOAD_ENV = {"sys_platform": "darwin", "platform_python_implementation": "CPython", "implementation_name": "cpython",
-               "python_full_version": "3.12.15", "python_version": "3.12", "platform_system": "Darwin"}
+PAYLOAD_ENV = {"platform_python_implementation": "CPython", "implementation_name": "cpython",
+               "python_full_version": "3.12.15", "python_version": "3.12"}
+OS_ENV = {"darwin": {"sys_platform": "darwin", "platform_system": "Darwin"}, "linux": {"sys_platform": "linux", "platform_system": "Linux"}}
 
 
-def marker_applies(marker: str, machine: str | None = None) -> bool:
+def marker_applies(marker: str, machine: str | None = None, os_name: str | None = "darwin") -> bool:
     if " or " in marker:
         return True
-    env = dict(PAYLOAD_ENV, **({"platform_machine": machine} if machine else {}))
+    env = dict(PAYLOAD_ENV, **OS_ENV.get(os_name or "", {}), **({"platform_machine": machine} if machine else {}))
     for clause in marker.split(" and "):
         m = re.fullmatch(r"\s*(\w+)\s*(==|!=|<=|>=|<|>)\s*'([^']*)'\s*", clause)
         if not m or m.group(1) not in env:
@@ -81,22 +82,29 @@ def marker_applies(marker: str, machine: str | None = None) -> bool:
     return True
 
 
-def parse_lock(text: str, machine: str | None = None) -> list[tuple[str, str]]:
+def parse_lock(text: str, machine: str | None = None, os_name: str | None = "darwin") -> list[tuple[str, str]]:
     rows = []
     for line in text.splitlines():
         m = re.match(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)==([^\s;\\]+)\s*(?:;\s*(.*?))?\s*\\?$", line)
-        if m and (not m.group(3) or marker_applies(m.group(3), machine)):
+        if m and (not m.group(3) or marker_applies(m.group(3), machine, os_name)):
             rows.append((m.group(1), m.group(2)))
     return rows
 
 
-def macho_files(tree: Path) -> list[str]:
+def tree_os(tree: Path) -> str:
+    try:
+        return json.loads((tree / "PAYLOAD.json").read_text()).get("os", "darwin")
+    except (OSError, ValueError):
+        return "darwin"
+
+
+def native_files(tree: Path) -> list[str]:
     found = []
     for f in tree.rglob("*"):
         if f.is_symlink() or not f.is_file():
             continue
         with f.open("rb") as fh:
-            if fh.read(4) in MACH_O_MAGIC:
+            if fh.read(4) in NATIVE_MAGIC:
                 found.append(f.relative_to(tree).as_posix())
     return sorted(found)
 
@@ -189,9 +197,11 @@ def expand(value: str, pins: dict[str, dict]) -> str:
     return re.sub(r"\{(\w+)\.(\w+)\}", lambda m: str(pins[m.group(1)][m.group(2)]), value)
 
 
-def recipe_entries(recipe: dict, pins: dict[str, dict], tree: Path | None) -> dict[str, Entry]:
+def recipe_entries(recipe: dict, pins: dict[str, dict], tree: Path | None, os_names: set[str] | None = None) -> dict[str, Entry]:
     out = {}
     for c in recipe["components"]:
+        if c.get("os") and c["os"] not in (os_names or {"darwin"}):
+            continue
         if "text_file" in c:
             f = TEXTS / c["text_file"]
             text = read_text(f) if f.is_file() else ""
@@ -370,16 +380,15 @@ def build_notices(*, trees: list[Path], recipe: dict, lock_text: str, pins: dict
                   node_modules: Path | None = None, app_package: Path | None = None,
                   web_packages: list[dict] | None = None, client_dir: Path | None = None) -> list[Entry]:
     gaps: list[str] = []
-    comps = recipe_entries(recipe, pins, trees[0] if trees else None)
+    comps = recipe_entries(recipe, pins, trees[0] if trees else None, {tree_os(t) for t in trees})
     entries: list[Entry] = []
-    wheels = parse_lock(lock_text)
-    locked = {norm(n) for n, _ in wheels}
+    locked = {norm(n) for t in trees for n, _ in parse_lock(lock_text, None, tree_os(t))}
     used_components: set[str] = set()
     seen_wheel: set[tuple[str, str]] = set()
     for tree in trees:
         infos = dist_infos(tree)
         machine = next((m for m in ("arm64", "x86_64") if m in tree.name), None)
-        for name, ver in parse_lock(lock_text, machine):
+        for name, ver in parse_lock(lock_text, machine, tree_os(tree)):
             key = norm(name)
             if (key, ver) in seen_wheel:
                 continue
@@ -392,7 +401,7 @@ def build_notices(*, trees: list[Path], recipe: dict, lock_text: str, pins: dict
             except NoticeError as e:
                 gaps.append(str(e))
         owners = record_owners(tree)
-        for rel in macho_files(tree):
+        for rel in native_files(tree):
             owner = binary_owner(rel, owners, recipe["binary_rules"])
             if owner is None:
                 gaps.append(f"{tree.name}/{rel}: no notice covers this binary")
@@ -429,13 +438,15 @@ def build_notices(*, trees: list[Path], recipe: dict, lock_text: str, pins: dict
     return entries
 
 
-def render(entries: list[Entry], recipe: dict) -> str:
+def render(entries: list[Entry], recipe: dict, os_names: set[str] | None = None) -> str:
     out = ["THIRD-PARTY NOTICES FOR CARNIVORE", "",
            "Carnivore includes the third-party software listed below. Each entry gives the name, version, license and the",
            "license text. This file is generated at build time from the build's own inputs; it is not edited by hand.", "",
            "INDEX", ""]
     out += [f"  {e.name} {e.version} - {e.license}" for e in entries]
     out += ["", "NOT SHIPPED / SYSTEM", "", "  " + recipe.get("system_libraries_not_shipped", "")]
+    if "linux" in (os_names or ()):
+        out.append("  " + recipe["system_libraries_not_shipped_linux"])
     out += [f"  {k}: {v}" for k, v in recipe.get("sbom_exclude", {}).items()]
     for e in entries:
         out += ["", "=" * 78, f"== {e.name} {e.version} | {e.license} | {e.kind}" + (f" | {e.used_in}" if e.used_in else ""), "=" * 78, "", e.text]
@@ -463,7 +474,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"gen_notices: {e}", file=sys.stderr)
         return 1
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    a.out.write_text(render(entries, recipe), encoding="utf-8")
+    a.out.write_text(render(entries, recipe, {tree_os(t) for t in a.tree}), encoding="utf-8")
     if a.electron_dist and a.chromium_out:
         shutil.copyfile(a.electron_dist / "LICENSES.chromium.html", a.chromium_out / "LICENSES.chromium.html")
     print(f"gen_notices: {len(entries)} notices -> {a.out}")

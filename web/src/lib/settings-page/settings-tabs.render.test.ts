@@ -111,16 +111,17 @@ test('appearance has six tabs and no header shortcuts; a one-group section has n
     expect(root.querySelector('.st-group')).not.toBeNull();
 });
 
-test('launch profiles embeds its screen inset: no second title bar, and a search for shortcuts finds the keys section', async () => {
+test('launch profiles is hosted by the settings page: one body, no second title bar, its actions in the host tool row, and a search for shortcuts finds the keys section', async () => {
     const root = mountPage();
     await settle();
     root.querySelector<HTMLButtonElement>('.st-nav button[data-section="launch_profiles"]')!.click();
     await settle();
     const inner = root.querySelector('.st-screen[data-screen="launch-profiles"]')!;
-    expect(inner.querySelector('.oc-page--inset')).not.toBeNull();
-    expect(inner.querySelector('.oc-titlebar')).toBeNull();
+    expect(inner.querySelector('.oc-page__hosted')).not.toBeNull();
+    expect(inner.querySelector('.oc-page, .oc-titlebar, [data-frame-region]')).toBeNull();
     expect(root.querySelectorAll('.oc-titlebar').length).toBe(1);
-    expect(inner.querySelector('[data-lp-new]')).not.toBeNull();
+    expect(root.querySelectorAll('[data-frame-region="body"]').length).toBe(1);
+    expect(root.querySelector('[data-frame-region="tools"][data-hosted] [data-lp-new]')).not.toBeNull();
 
     const search = root.querySelector<HTMLInputElement>('.st-nav input[type="search"]')!;
     search.value = 'hotkeys';
@@ -129,15 +130,26 @@ test('launch profiles embeds its screen inset: no second title bar, and a search
     expect(root.querySelector('[data-hit-section="keys"]')).not.toBeNull();
 });
 
-test('keyboard shortcuts embeds its screen inset: one title bar, the shortcuts listed', async () => {
+async function hostedSection(section: string, screen: string): Promise<Element> {
     const root = mountPage();
     await settle();
-    root.querySelector<HTMLButtonElement>('.st-nav button[data-section="keys"]')!.click();
+    root.querySelector<HTMLButtonElement>(`.st-nav button[data-section="${section}"]`)!.click();
     await settle();
-    const inner = root.querySelector('.st-screen[data-screen="keys"]')!;
-    expect(inner.querySelector('.oc-titlebar')).toBeNull();
+    const inner = root.querySelector(`.st-screen[data-screen="${screen}"]`)!;
+    expect(inner.querySelector('.oc-page__hosted')).not.toBeNull();
+    expect(inner.querySelector('.oc-page, .oc-titlebar, [data-frame-region]')).toBeNull();
     expect(root.querySelectorAll('.oc-titlebar').length).toBe(1);
+    expect(root.querySelectorAll('[data-frame-region="body"]').length).toBe(1);
+    return inner;
+}
+
+test('keyboard shortcuts is hosted by the settings page: one body, the shortcuts listed', async () => {
+    const inner = await hostedSection('keys', 'keys');
     expect(inner.textContent?.length ?? 0).toBeGreaterThan(40);
+});
+
+test('features is hosted by the settings page: one body, no second frame', async () => {
+    await hostedSection('features', 'features');
 });
 
 test('rows render in one column inside one frame; the footer save is dimmed until a draft, then saves; a nested row is inert while its parent is off', async () => {

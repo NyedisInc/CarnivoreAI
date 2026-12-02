@@ -9,7 +9,7 @@
   let { item, message }: { item: HuddleItem; message: TaskManagerMessage } = $props();
   const offer = $derived(message.schedule);
   const accepted = $derived(offer?.state === 'accepted');
-  const when = $derived(offer ? dueLabel(Date.parse(offer.when) / 1000, new Date(), { today: t('cplug.huddle.schedule.today'), tomorrow: t('cplug.huddle.schedule.tomorrow') }) : '');
+  const when = $derived(offer ? dueLabel(Date.parse(offer.when) / 1000, new Date(), { today: t('cplug.taskmanager.schedule.today'), tomorrow: t('cplug.taskmanager.schedule.tomorrow') }) : '');
   let pressing = $state(false);
 
   async function accept(): Promise<void> {
@@ -25,11 +25,11 @@
 
 {#if offer}
   <button type="button" class="hdo" data-task-manager-schedule-offer={message.id} data-state={offer.state} disabled={accepted || pressing}
-          title={t(accepted ? 'cplug.huddle.offer.accepted_title' : 'cplug.huddle.offer.title', { title: offer.title, time: when })}
-          aria-label={t(accepted ? 'cplug.huddle.offer.accepted_title' : 'cplug.huddle.offer.title', { title: offer.title, time: when })}
+          title={t(accepted ? 'cplug.taskmanager.offer.accepted_title' : 'cplug.taskmanager.offer.title', { title: offer.title, time: when })}
+          aria-label={t(accepted ? 'cplug.taskmanager.offer.accepted_title' : 'cplug.taskmanager.offer.title', { title: offer.title, time: when })}
           onclick={() => void accept()}>
     <Icon name="clock" size={12} strokeWidth={1.75} />
-    <span class="hdo-when">{accepted ? t('cplug.huddle.offer.accepted', { time: when }) : when}</span>
+    <span class="hdo-when">{accepted ? t('cplug.taskmanager.offer.accepted', { time: when }) : when}</span>
   </button>
 {/if}
 

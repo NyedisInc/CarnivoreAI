@@ -32,7 +32,7 @@ FILE_UNREADABLE = "the stored file could not be checked, so it is kept"
 FILE_SHARED = "another message on the task still carries this file"
 TASK_DELETED = "the task was deleted"
 TASK_MISSING = "the task does not exist"
-STORE_UNWRITABLE = "the huddle could not be written"
+STORE_UNWRITABLE = "the Task Manager could not be written"
 UNLINK_FAILED = "the file could not be removed from disk"
 _Write = Callable[[CplugContext, Optional[AgentCaller], dict], Awaitable[Dict[str, Any]]]
 
@@ -103,7 +103,7 @@ class BoardPort:
             return {"filed": False, "reason": str(exc)[:300] or exc.code}
         except sqlite3.Error as exc:
             logger.warning("reviewboard_task_failed", list=list_key, error=type(exc).__name__)
-            return {"filed": False, "reason": "the huddle could not be written"}
+            return {"filed": False, "reason": "the Task Manager could not be written"}
         info = await self.item_info(int(item["id"]))
         return {"filed": True, "task": info} if info is not None else {"filed": False, "reason": f"item {item['id']} vanished once filed"}
 
@@ -244,7 +244,7 @@ class BoardPort:
             return {"posted": False, "reason": str(exc)[:300] or exc.code}
         except (sqlite3.Error, OSError) as exc:
             logger.warning("reviewboard_reply_failed", item=item_id, error=type(exc).__name__)
-            return {"posted": False, "reason": "the huddle could not be written"}
+            return {"posted": False, "reason": "the Task Manager could not be written"}
         tell = await send_queue.queue_owner_write(self._ctx, posted["item"])
         return {"posted": True, "message_id": posted["message"]["id"], "state": posted["item"].get("state"), "tell": tell}
 
@@ -270,7 +270,7 @@ class BoardPort:
             return {"moved": False, "reason": str(exc)}
         except sqlite3.Error as exc:
             logger.warning("reviewboard_review_failed", item=item_id, error=type(exc).__name__)
-            return {"moved": False, "reason": "the huddle could not write the state"}
+            return {"moved": False, "reason": "the Task Manager could not write the state"}
         return {"moved": True, "reason": None}
 
 

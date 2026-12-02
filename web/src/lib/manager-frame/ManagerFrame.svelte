@@ -65,6 +65,7 @@
         mediaBody?: Snippet<[ManagerItem]>;
         onStar?: (id: string) => void;
         kit?: boolean;
+        oneBar?: boolean;
         countBeside?: boolean;
         exclusiveFilters?: boolean;
         sort?: { readonly label: string; readonly value: string; readonly options: readonly FacetOption[] };
@@ -128,6 +129,7 @@
         mediaBody,
         onStar,
         kit = false,
+        oneBar = false,
         countBeside = false,
         exclusiveFilters = false,
         sort,
@@ -278,7 +280,7 @@
 {/snippet}
 
 {#snippet chips()}
-    <div class="oc-page__chips" role="group" aria-label={t(MANAGER_KEYS.filtersLabel)}>
+    <div class="oc-page__chips oc-toolbar__chips" role="group" aria-label={t(MANAGER_KEYS.filtersLabel)}>
         {#each filters as filter (filter.id)}
             <button
                 type="button"
@@ -306,6 +308,7 @@
                 facets={stateFacet}
                 onFacet={(_id, value) => pickState(value)}
                 endLead={countInBar ? pageSub : undefined}
+                wrap merged={oneBar}
                 extras={toolbar || (!exclusiveFilters && filters.length > 0) ? kitExtras : undefined}
                 {sort}
                 {onSort}
@@ -347,7 +350,7 @@
     scroll="self"
     toolRow="line"
     toolAlign="center"
-    omniGap
+    omniGap={!inset}
     {embedded}
     {title}
     label={countInBar ? undefined : label}

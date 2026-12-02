@@ -90,3 +90,18 @@ def test_the_owner_skips_a_question_card_every_asker_is_told_and_the_card_closes
     assert world.closed == [(len(world.port.cards), "closed")]
     with pytest.raises(facade.SwarmError):
         run(swarm._apply_decision(f"question:{qid}", question_close.SKIP_DECISION, "", ""))
+
+
+def test_swarm_pass_on_already_escalated_open_question_refuses_cleanly(world, monkeypatch):
+    from src.core.swarm import answers
+
+    qid = run(routing.ask(VIEW, None, ASK))["question_id"]
+    assert state(world, qid)[0] == "open"
+
+    async def lead(view, caller):
+        return world.lead
+
+    monkeypatch.setattr(routing, "caller_agent", lead)
+    with pytest.raises(routing.QuestionRefused, match="escalated"):
+        run(answers.pass_up(VIEW, None, {"question_id": qid, "reason": "not sure"}))
+    assert state(world, qid)[0] == "open"

@@ -36,6 +36,7 @@ describe('IconButton', () => {
         expect(button({ variant: 'quiet' }).hasAttribute('data-tone')).toBe(false);
         expect(button({ variant: 'close' }).dataset).toMatchObject({ btn: 'quiet', tone: 'close' });
         expect(button({ variant: 'float' }).dataset).toMatchObject({ btn: 'quiet', tone: 'float' });
+        expect(button({ variant: 'pin' }).dataset).toMatchObject({ btn: 'quiet', tone: 'pin' });
     });
 
     test('pressed makes it a toggle; absent leaves it a plain action', () => {
@@ -97,6 +98,18 @@ describe('icon-button.css', () => {
         const close = find("data-tone='close'")[0]!;
         expect(close.decls['--_btn-ink-hover']).toBe('var(--oc-coral)');
         expect(close.decls['--_btn-ink']).toBeUndefined();
+    });
+
+    test('the pin tone is the sidebar pin\'s look: muted at rest, the accent on hover, focus and pressed, never hidden', () => {
+        const rest = rules.find((r) => r.selector === ":where([data-btn][data-size='icon'][data-tone='pin'])")!;
+        expect(rest.decls['--_btn-ink']).toBe('var(--oc-text-muted)');
+        expect(rest.decls['--_btn-ink-hover']).toBe('var(--oc-orange)');
+        expect(rest.decls['--_btn-fill-hover']).toBe('var(--oc-ground-hover)');
+        expect(rest.decls.opacity).toBeUndefined();
+        const lit = rules.find((r) => r.selector.includes("[data-tone='pin']") && r.selector.includes(':focus-visible') && r.selector.includes("[aria-pressed='true']"))!;
+        expect(lit.decls['--_btn-ink']).toBe('var(--oc-orange)');
+        expect(rules.indexOf(lit)).toBeGreaterThan(rules.findIndex((r) => r.selector.includes('[data-widget-head]') && r.decls['--_btn-ink'] === 'var(--oc-text-primary)'));
+        expect(rules.some((r) => r.selector.includes("[data-tone='pin']") && r.decls.opacity === '0')).toBe(false);
     });
 
     test('the sheet carries no literal color and no hidden literal in a private property', () => {

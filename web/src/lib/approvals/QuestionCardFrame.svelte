@@ -5,13 +5,13 @@
   import { detailLabel } from './approval-display';
   import { factText, say, type CardContract } from './card-contract';
 
-  let { id, contract, open = $bindable(true), foldable = false, age = '', onToggle, children, foot }: {
+  let { id, contract, open = $bindable(true), foldable = false, age = '', onToggle, onHeadOpen, children, foot, headEnd }: {
     id: string; contract: CardContract; open?: boolean; foldable?: boolean; age?: string;
-    onToggle?: (open: boolean) => void; children?: Snippet; foot?: Snippet;
+    onToggle?: (open: boolean) => void; onHeadOpen?: () => void; children?: Snippet; foot?: Snippet; headEnd?: Snippet;
   } = $props();
 
   const lines = $derived(contract.raw?.kind === 'code' ? reviewLines(contract.raw.code) : []);
-  const shown = $derived(open || !foldable);
+  const shown = $derived(open || !foldable || onHeadOpen !== undefined);
 
   function toggle(): void {
     open = !open;
@@ -21,19 +21,22 @@
 
 {#snippet head()}
   <span class="qc-head">
-    <span class="qc-badge" data-qc-badge>{t(`approvals.card.badge.${contract.kind}`)}</span>
+    <span class="qc-badge" data-qc-badge>{contract.badge ? say(contract.badge) : t(`approvals.card.badge.${contract.kind}`)}</span>
     {#if contract.who}<span class="qc-who" data-qc-who>{contract.who}</span>{/if}
     <span class="qc-where">{contract.where}</span>
     {#if contract.host}<span class="qc-host" data-approval-host>{contract.host}</span>{/if}
     {#if age}<span class="qc-age" data-qc-age>{age}</span>{/if}
-    {#if foldable}<span class="qc-chev" aria-hidden="true">{open ? '-' : '+'}</span>{/if}
+    {#if foldable && !onHeadOpen}<span class="qc-chev" aria-hidden="true">{open ? '-' : '+'}</span>{/if}
   </span>
   <span class="qc-hl" data-qc-headline>{say(contract.headline)}</span>
 {/snippet}
 
 <div class="qc-card" data-qc-card={id} data-tone={contract.tone} data-qc-folded={shown ? undefined : ''}>
   {#if foldable}
-    <button type="button" class="qc-toggle" data-base-exempt="the whole card head is one fold trigger holding a badge, who, where, age and headline; the base Card needs a plain title and has no untitled or two-line head yet (base-gaps)" data-qc-toggle aria-expanded={open} onclick={toggle}>{@render head()}</button>
+    <div class="qc-headrow">
+      <button type="button" class="qc-toggle" data-base-exempt="the whole card head is one fold trigger holding a badge, who, where, age and headline; the base Card needs a plain title and has no untitled or two-line head yet (base-gaps)" data-qc-toggle data-qc-open-page={onHeadOpen ? '' : undefined} aria-expanded={onHeadOpen ? undefined : open} onclick={onHeadOpen ?? toggle}>{@render head()}</button>
+      {#if !open && headEnd}<span class="qc-head-open" data-qc-head-open>{@render headEnd()}</span>{/if}
+    </div>
   {:else}
     <div class="qc-toggle qc-toggle--still">{@render head()}</div>
   {/if}
@@ -113,6 +116,9 @@
       cursor: pointer;
     }
     .qc-toggle--still { cursor: default; }
+    .qc-headrow { display: flex; align-items: flex-start; gap: var(--oc-space-1-5); min-width: 0; }
+    .qc-headrow > .qc-toggle { flex: 1 1 auto; width: auto; }
+    .qc-head-open { flex: none; display: inline-flex; }
     .qc-head { display: flex; align-items: center; gap: var(--oc-space-1-5); min-width: 0; font-size: var(--oc-fs-label); }
 
     .qc-badge {

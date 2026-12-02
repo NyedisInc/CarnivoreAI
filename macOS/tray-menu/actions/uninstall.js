@@ -9,7 +9,9 @@ const { resolvePayload } = require('../../engine/payload-select');
 
 const UNREGISTER_TIMEOUT_MS = 30000;
 
-const NUKE_LOG_FILE = path.join(os.tmpdir(), 'cloudecode-nuke.log');
+const NUKE_LOG_FILE = path.join(process.platform === 'linux' && process.env.XDG_RUNTIME_DIR ? process.env.XDG_RUNTIME_DIR : os.tmpdir(), 'cloudecode-nuke.log');
+
+const NUKE_LOG_FLAGS = (({ O_WRONLY, O_APPEND, O_CREAT, O_NOFOLLOW }) => O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW)(require('fs').constants);
 
 const UNINSTALL_LOG_FILE = path.join(os.tmpdir(), 'carnivore-uninstall.log');
 
@@ -94,7 +96,7 @@ async function nuke(ctx) {
   const nukeScript = path.join(projectRoot, 'nuke.sh');
   const nukeFlags = ctx.app.isPackaged ? ['--skip-confirm', '--system'] : ['--skip-confirm'];
   const execFile = ctx.execFile || childProcess.execFile;
-  const logStream = ctx.fs.createWriteStream(NUKE_LOG_FILE, { flags: 'a' });
+  const logStream = ctx.fs.createWriteStream(NUKE_LOG_FILE, { flags: NUKE_LOG_FLAGS, mode: 0o600 });
   logStream.write(`\n\n=== Nuke started at ${new Date().toISOString()} ===\n`);
   logStream.write(`Script path: ${nukeScript}\nWorking directory: ${projectRoot}\nCommand: /bin/bash "${nukeScript}" ${nukeFlags.join(' ')}\n\n`);
 
@@ -124,7 +126,7 @@ async function nuke(ctx) {
         type: 'info', title: 'System Reset Complete', message: 'Carnivore has been completely removed.',
         detail: `All configuration has been deleted.\n\nLogs saved to: ${NUKE_LOG_FILE}\n\nRun ./setup.sh to configure again.\n\nThe app will now quit.`,
         buttons: ['OK'],
-      }).then(() => ctx.app.quit());
+      }).then(() => ctx.requestQuit());
     }
   });
 }

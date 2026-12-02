@@ -339,6 +339,8 @@ async def reply(view: Any, caller: AgentCaller, *, message_id: str, text: str, t
         except store.BusRefused as exc:
             raise ToolError(str(exc)) from exc
         await asyncio.to_thread(store.deliver_external, message['id'])
+        from src.core.mcp import events as mcp_events  # noqa: PLC0415
+        mcp_events.get_dispatcher().emit_crosstalk_message(message)
         return {'id': message['id'], 'thread': message['thread'], 'status': 'delivered',
                 'to': receiver['id']}
     return await send(view, caller, to=parent['sender_key'], text=text,

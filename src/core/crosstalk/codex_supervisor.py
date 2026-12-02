@@ -15,7 +15,10 @@ from pathlib import Path
 
 import websockets
 
-from src.core.argent import codex_words
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from src.core.argent import codex_words  # noqa: E402
 
 
 async def _bootstrap_thread(path: Path, model: str | None, name: str,
@@ -168,5 +171,4 @@ def run(spec: dict) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
     sys.exit(run(json.loads(sys.argv[1])))

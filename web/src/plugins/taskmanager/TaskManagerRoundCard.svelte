@@ -21,12 +21,12 @@
 
 <div class="hdrc" data-task-manager-round={round.round}>
   <div class="hdrc-text">
-    <span class="hdrc-title">{head ?? t('cplug.huddle.round.card', { id: round.round, revision: round.revision })}</span>
+    <span class="hdrc-title">{head ?? t('cplug.taskmanager.round.card', { id: round.round, revision: round.revision })}</span>
     {#each rest as line, i (i)}<span class="hdrc-line">{line}</span>{/each}
   </div>
   {#if opener}
-  <button type="button" class="hdrc-open" {...buttonAttrs('secondary', 'bare')} aria-label={t('cplug.huddle.round.open', { revision: round.revision })}
-          title={t('cplug.huddle.round.open', { revision: round.revision })} data-task-manager-round-open={round.round} onclick={() => void open()}>
+  <button type="button" class="hdrc-open" {...buttonAttrs('secondary', 'bare')} aria-label={t('cplug.taskmanager.round.open', { revision: round.revision })}
+          title={t('cplug.taskmanager.round.open', { revision: round.revision })} data-task-manager-round-open={round.round} onclick={() => void open()}>
     <Icon name="external" size={16} />
   </button>
   {/if}

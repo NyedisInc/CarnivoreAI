@@ -11,7 +11,7 @@
     entry: SwarmTrafficEntry; bare?: boolean; head?: Snippet; to?: BurstParty | null; looks?: NodeLooks | null;
   } = $props();
 
-  const toName = $derived(to?.path[to.path.length - 1]?.name || t('cplug.huddle.chat.traffic.unknown_peer'));
+  const toName = $derived(to?.path[to.path.length - 1]?.name || t('cplug.taskmanager.chat.traffic.unknown_peer'));
 
   const summary = $derived((entry.summary ?? '').trim());
   let open = $state(false);
@@ -38,8 +38,8 @@
   {/if}
   {#if !bare}
     <div class="hdx-head">
-      <span class="hdx-dir">{t(entry.direction === 'out' ? 'cplug.huddle.chat.traffic.out' : 'cplug.huddle.chat.traffic.in')}</span>
-      <span class="hdx-peer">{entry.peer || t('cplug.huddle.chat.traffic.unknown_peer')}</span>
+      <span class="hdx-dir">{t(entry.direction === 'out' ? 'cplug.taskmanager.chat.traffic.out' : 'cplug.taskmanager.chat.traffic.in')}</span>
+      <span class="hdx-peer">{entry.peer || t('cplug.taskmanager.chat.traffic.unknown_peer')}</span>
       {#if status}{@render receiptTag()}{/if}
     </div>
   {/if}
@@ -48,7 +48,7 @@
   {:else if entry.text}<div class="hdx-text"><ChatMarkdown source={entry.text} /></div>{/if}
   {#if bare && summary}
     <button type="button" class="hdx-toggle" aria-expanded={open} data-traffic-toggle onclick={() => (open = !open)}>
-      {t(open ? 'cplug.huddle.chat.traffic.show_less' : 'cplug.huddle.chat.traffic.show_full')}
+      {t(open ? 'cplug.taskmanager.chat.traffic.show_less' : 'cplug.taskmanager.chat.traffic.show_full')}
     </button>
   {/if}
   {#if bare && status}<div class="hdx-head">{@render receiptTag()}</div>{/if}

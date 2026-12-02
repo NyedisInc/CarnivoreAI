@@ -196,6 +196,16 @@
       "source": "https://invisible-island.net/ncurses/",
       "used_in": "linked statically into bin/tmux",
       "text_file": "ncurses-X11.txt"
+    },
+    {
+      "id": "musl",
+      "name": "musl libc",
+      "version": "as statically linked into tmux by tmux-builds {tmux.version}",
+      "license": "MIT",
+      "source": "https://musl.libc.org/",
+      "used_in": "linked statically into bin/tmux (Linux payload only)",
+      "text_file": "musl-MIT.txt",
+      "os": "linux"
     }
   ],
   "sbom_exclude": {
@@ -211,5 +221,6 @@
       "license": "Apache-2.0",
       "text_file": "openssl-Apache-2.0.txt"
     }
-  }
+  },
+  "system_libraries_not_shipped_linux": "On Linux the interpreter loads the system glibc (libc, libm, libpthread, libdl, libutil, librt) from the operating system; it is not bundled."
 }

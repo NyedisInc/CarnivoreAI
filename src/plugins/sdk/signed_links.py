@@ -39,9 +39,9 @@ def mint(label: str, fields: Sequence[str], ttl_s: int, now: Optional[float] = N
 
 def verify(label: str, ticket: str, count: int, now: Optional[float] = None) -> Optional[Tuple[str, ...]]:
     parts = (ticket or "").split(".")
-    if len(parts) != count + 2 or not parts[-2].isdigit() or not all(parts[:count]):
+    if len(parts) != count + 2 or not parts[-2].isascii() or not parts[-2].isdigit() or not all(parts[:count]):
         return None
     fields, expiry, sig = tuple(parts[:count]), int(parts[-2]), parts[-1]
-    if not hmac.compare_digest(sig.encode("ascii", "ignore"), _sign(label, fields, expiry).encode("ascii")):
+    if not sig.isascii() or not hmac.compare_digest(sig.encode("ascii"), _sign(label, fields, expiry).encode("ascii")):
         return None
     return fields if (time.time() if now is None else now) < expiry else None

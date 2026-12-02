@@ -73,7 +73,7 @@ def _contributions(call: ra.Call) -> Any:
     return call.route(
         call.request, metric=metric, from_=_when(call.args, "from"), to=_when(call.args, "to"),
         timezone_name=_text(call.args, "timezone") or "UTC", resolution=_text(call.args, "resolution") or "auto",
-        **_filters(call.args), limit=_int(call.args, "limit", DEFAULT_CONTRIBUTION_ROWS, 1, MAX_PAGE_ROWS),
+        **_filters(call.args), scope="pack", limit=_int(call.args, "limit", DEFAULT_CONTRIBUTION_ROWS, 1, MAX_PAGE_ROWS),
         cursor=_int(call.args, "cursor", 0, 0, MAX_CURSOR))
 
 
@@ -84,7 +84,7 @@ def _dimensions(call: ra.Call) -> Any:
     return call.route(
         call.request, dimension=dimension, from_=_when(call.args, "from", required=False),
         to=_when(call.args, "to", required=False), **_filters(call.args, extra=("account_id", "window")),
-        limit=_int(call.args, "limit", DEFAULT_CONTRIBUTION_ROWS, 1, MAX_PAGE_ROWS),
+        scope="pack", limit=_int(call.args, "limit", DEFAULT_CONTRIBUTION_ROWS, 1, MAX_PAGE_ROWS),
         cursor=_int(call.args, "cursor", 0, 0, MAX_CURSOR))
 
 
@@ -98,13 +98,13 @@ def _annotations(call: ra.Call) -> Any:
 def _event_log(call: ra.Call) -> Any:
     return call.route(
         call.request, from_=_when(call.args, "from"), to=_when(call.args, "to"), kind=_text(call.args, "kind"),
-        limit=_int(call.args, "limit", DEFAULT_EVENT_ROWS, 1, MAX_PAGE_ROWS), cursor=_int(call.args, "cursor", 0, 0, MAX_CURSOR))
+        scope="pack", limit=_int(call.args, "limit", DEFAULT_EVENT_ROWS, 1, MAX_PAGE_ROWS), cursor=_int(call.args, "cursor", 0, 0, MAX_CURSOR))
 
 
 def _conversations(call: ra.Call) -> Any:
     return call.route(
         call.request, from_=_when(call.args, "from"), to=_when(call.args, "to"), provider=_text(call.args, "provider"),
-        project=_text(call.args, "project"), model=_text(call.args, "model"),
+        project=_text(call.args, "project"), model=_text(call.args, "model"), scope="pack",
         limit=_int(call.args, "limit", MAX_CONVERSATIONS, 1, MAX_CONVERSATIONS))
 
 
@@ -113,7 +113,7 @@ def _impact(call: ra.Call) -> Any:
     if metric not in ImpactMetric.__args__:
         raise ToolError(f"metric must be one of {', '.join(ImpactMetric.__args__)}")
     return call.route(call.request, annotation_id=_uuid(call.args, "annotation_id"), metric=metric,
-                      days=_int(call.args, "days", 7, 1, 30))
+                      days=_int(call.args, "days", 7, 1, 30), scope="pack")
 
 
 _QUERY_PROPERTIES = {
@@ -166,7 +166,7 @@ SPECS = (
         description="Stats database size, the clear job's state and the backfill progress.",
     ),
     _read(
-        name="stats_live_get", route="src.api.stats_routes:get_live", invoke=lambda call: call.route(call.request),
+        name="stats_live_get", route="src.api.stats_routes:get_live", invoke=lambda call: call.route(call.request, scope="pack"),
         description="The live stats snapshot: scheduler metrics plus the cached live view while stats are on.",
     ),
     _read(

@@ -10,15 +10,15 @@
 </script>
 
 {#if lines.length}
-  <ul class="hdp" data-task-manager-progress={id} aria-label={t('cplug.huddle.progress.label')}>
+  <ul class="hdp" data-task-manager-progress={id} aria-label={t('cplug.taskmanager.progress.label')}>
     {#each lines as line (line.worker)}
       {@const stale = isStale(line, since)}
       <li class="hdp-line" class:hdp-line--stale={stale} class:hdp-line--full={full} data-task-manager-progress-worker={line.worker}
           data-phase={line.phase} data-stale={stale ? 'true' : 'false'}>
-        <span class="hdp-chip" style:--_phase={PHASE_COLOR[line.phase]}>{t(`cplug.huddle.progress.phase.${line.phase}`)}</span>
+        <span class="hdp-chip" style:--_phase={PHASE_COLOR[line.phase]}>{t(`cplug.taskmanager.progress.phase.${line.phase}`)}</span>
         {#if lines.length > 1 || line.worker !== 'main'}<span class="hdp-worker">{line.worker}</span>{/if}
         {#if line.note}<span class="hdp-note" title={line.note}>{full ? line.note : clip(line.note)}</span>{/if}
-        <span class="hdp-age">{stale ? t('cplug.huddle.progress.stale', { time: elapsed(ageNow(line, since)) }) : elapsed(ageNow(line, since))}</span>
+        <span class="hdp-age">{stale ? t('cplug.taskmanager.progress.stale', { time: elapsed(ageNow(line, since)) }) : elapsed(ageNow(line, since))}</span>
       </li>
     {/each}
   </ul>

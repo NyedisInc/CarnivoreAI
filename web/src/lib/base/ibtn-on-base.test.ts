@@ -12,7 +12,7 @@ const TWINS: Array<[string, string]> = [
     ["[data-tone='close']", '.oc-ibtn--close'],
     ["[data-tone='float']", '.oc-ibtn--float'],
 ];
-const NO_TWIN = ["[data-tone='danger']", "[data-tone='strong']"];
+const NO_TWIN = ["[data-tone='danger']", "[data-tone='strong']", "[data-tone='pin']"];
 const FAMILY_RULE = /^(?::where\()?\.oc-ibtn(?:--[\w-]+)?(?![\w-])[^\s>+~]*$/;
 
 function missingTwins(css: string): string[] {

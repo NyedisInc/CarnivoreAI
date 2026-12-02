@@ -18,6 +18,7 @@ from src.core.session_token_usage.model_table import (
     display_name_for_model,
     short_model_name,
     estimate_cost_usd,
+    facts_for_model,
     window_for_model,
 )
 from src.core.session_transcript_presence import (
@@ -89,6 +90,28 @@ def _absent(detail: str, family: Optional[str]) -> SessionTokenUsage:
     )
 
 
+def _estimate_by_model_cost_usd(
+    by_model: dict[str, tuple[int, int, int, int]],
+) -> Optional[float]:
+    total_dollars = 0.0
+    priced_any = False
+    for model_id, (inp, cw, cr, out) in by_model.items():
+        if inp == 0 and cw == 0 and cr == 0 and out == 0:
+            continue
+        facts = facts_for_model(model_id or None)
+        if facts is None or facts.prices is None:
+            return None
+        p = facts.prices
+        total_dollars += (
+            inp * p.input
+            + cw * p.cache_write
+            + cr * p.cache_read
+            + out * p.output
+        ) / 1_000_000.0
+        priced_any = True
+    return round(total_dollars, 4) if priced_any else 0.0
+
+
 def _ok(
     *,
     family: str,
@@ -101,8 +124,21 @@ def _ok(
     cache_creation: int,
     used: Optional[int],
     window: Optional[int],
+    by_model: Optional[dict[str, tuple[int, int, int, int]]] = None,
 ) -> SessionTokenUsage:
     priced = None if model_display else model
+    if model_display:
+        cost = None
+    elif by_model:
+        cost = _estimate_by_model_cost_usd(by_model)
+    else:
+        cost = estimate_cost_usd(
+            priced,
+            input_tokens=input_tokens,
+            cache_creation_input_tokens=cache_creation,
+            cache_read_input_tokens=cache_read,
+            output_tokens=output_tokens,
+        )
     return SessionTokenUsage(
         state="ok",
         family=family,
@@ -115,13 +151,7 @@ def _ok(
         cache_read_input_tokens=cache_read,
         cache_creation_input_tokens=cache_creation,
         total_tokens=input_tokens + output_tokens + cache_read + cache_creation,
-        cost_estimate_usd=estimate_cost_usd(
-            priced,
-            input_tokens=input_tokens,
-            cache_creation_input_tokens=cache_creation,
-            cache_read_input_tokens=cache_read,
-            output_tokens=output_tokens,
-        ),
+        cost_estimate_usd=cost,
         context_used_tokens=used,
         context_window_tokens=window,
         context_remaining_pct=_remaining_pct(used, window),
@@ -202,6 +232,7 @@ def _read_claude(
         cache_creation=totals.cache_creation_input_tokens,
         used=used,
         window=window_for_model(None if totals.last_model_display else totals.last_model),
+        by_model=totals.by_model,
     )
 
 
@@ -267,6 +298,7 @@ def _read_codex(
         cache_creation=usage.cache_creation_input_tokens,
         used=usage.context_used_tokens,
         window=usage.context_window_tokens or window_for_model(usage.model),
+        by_model=usage.by_model,
     )
 
 

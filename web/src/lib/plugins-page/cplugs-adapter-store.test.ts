@@ -62,8 +62,8 @@ function deferred<T>() {
 function sampleRow(): CplugRow {
     return {
         id: 'huddle',
-        name_key: 'cplug.huddle.name',
-        description_key: 'cplug.huddle.description',
+        name_key: 'cplug.taskmanager.name',
+        description_key: 'cplug.taskmanager.description',
         version: '1.0.0',
         tier: 'builtin',
         enabled: true,

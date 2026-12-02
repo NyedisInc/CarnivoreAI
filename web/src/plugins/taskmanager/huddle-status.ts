@@ -39,5 +39,5 @@ export function statusOf(item: HuddleItem): TaskManagerStatus {
 }
 
 export function statusKey(status: TaskManagerStatus): string {
-  return `cplug.huddle.status.${status}`;
+  return `cplug.taskmanager.status.${status}`;
 }

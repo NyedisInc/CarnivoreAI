@@ -28,7 +28,7 @@ class OwnerMessageResult:
 async def post_owner_message(app_state: object, agent_id: int, text: str) -> OwnerMessageResult:
     port = thread_port.get()
     if port is None:
-        raise SwarmOff("the huddle plugin is off")
+        raise SwarmOff("the Task Manager plugin is off")
     agent = await body.run_db(lambda c: store.get_agent(c, agent_id))
     if agent is None or agent["torn_down_at"] is not None:
         raise body.BodyError("no such agent")

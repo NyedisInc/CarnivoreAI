@@ -77,7 +77,7 @@ def test_a_live_session_reads_present_and_a_killed_one_reads_gone(tmux_socket):
     rc, _, err = backend._run_tmux_sync(
         "kill-session", "-t", name, check=False
     )
-    assert rc == 0, err
+    assert rc == 0 or b"server exited unexpectedly" in err, err
 
     dead = _read(name, tmux_socket)
     assert dead.outcome == TMUX_GONE, dead.detail

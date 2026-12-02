@@ -18,9 +18,9 @@ export function statusLinesOf(lines: readonly ProgressLine[], sinceMs: number, w
     const stale = isStale(line, sinceMs);
     const age = elapsed(ageNow(line, sinceMs));
     const who = lines.length > 1 || line.worker !== 'main' ? ` ${line.worker}` : '';
-    const head = `${words.t(`cplug.huddle.progress.phase.${line.phase}`)}${who}`;
+    const head = `${words.t(`cplug.taskmanager.progress.phase.${line.phase}`)}${who}`;
     const note = line.note ? `: ${clip(line.note, 200)}` : '';
-    return { worker: line.worker, text: `${head}${note}, ${stale ? words.t('cplug.huddle.progress.stale', { time: age }) : age}`, stale };
+    return { worker: line.worker, text: `${head}${note}, ${stale ? words.t('cplug.taskmanager.progress.stale', { time: age }) : age}`, stale };
   });
 }
 

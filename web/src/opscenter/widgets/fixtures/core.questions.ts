@@ -2,6 +2,7 @@ import { epochAgo, MIN } from './clock';
 import { approvalsFixtures } from './approval-items';
 import type { WidgetFixtures } from './types';
 
+/* waiting on the owner */
 function waiting(id: number, text: string, ageMin: number): unknown {
   return {
     id, list: '1', text, note: '', position: id, created_by: 'claude', state: 'open', kind: 'question', number: id, revision: 1,

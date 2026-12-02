@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { logRoot } = require('./platform-dirs');
 const { ensureDirMode, PRIVATE_DIR_MODE } = require('./engine/fs-perms');
 const { resolvePayload } = require('./engine/payload-select');
 const { classifyPython, tooNewMessage, buildPipInstallArgs, venvNeedsRebuild, MIN_MINOR } = require('./python-lock');
@@ -750,7 +751,7 @@ async function bootstrapIfNeeded({
     if (!fs.existsSync(envPath)) {
       emit('generating-secrets');
       const defaultWorkingDir = path.join(os.homedir(), 'carnivore-projects');
-      const logDirectory = path.join(os.homedir(), 'Library', 'Logs', 'cloude-code');
+      const logDirectory = path.join(logRoot(), 'cloude-code');
 
       for (const d of [defaultWorkingDir, logDirectory]) {
         try {

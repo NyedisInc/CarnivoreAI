@@ -622,3 +622,19 @@ test('qr-window: loopback unreachable falls back to the configured address once 
   assert.equal((await qr.fetchLoadedOtpauthUri(client(0, deadUrls), LOOP)).state, 'offline');
   assert.ok(deadUrls.some((u) => u.startsWith(LAN)) && deadUrls.some((u) => u.startsWith(LOOP)));
 });
+
+test('settle: a systemd-unit engine is restarted through deps.restartEngine, never serverManager.restart', async () => {
+  const mod = fresh();
+  let unitRestarts = 0;
+  let managerRestarts = 0;
+  let health = 0;
+  const deps = {
+    serverManager: { getBindReport: () => COMPLETE, restart: async () => { managerRestarts++; return { refused: true }; }, serviceOwnsEngine: () => true, ownedProcess: false },
+    restartEngine: async () => { unitRestarts++; return { restarted: true }; },
+    offerTakeOwnership: async () => { throw new Error('modal'); }, reportStartFailure: async () => {}, waitForServerHealth: async () => { health++; return true; },
+  };
+  assert.equal(await mod.settleBeforeFirstWindow(deps), true);
+  assert.equal(unitRestarts, 1);
+  assert.equal(managerRestarts, 0);
+  assert.ok(health >= 1);
+});

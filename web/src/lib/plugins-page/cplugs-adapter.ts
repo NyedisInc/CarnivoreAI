@@ -173,6 +173,7 @@ export interface CplugRow {
     readonly views?: readonly CplugViewRow[] | null;
     readonly page?: { readonly menu: string; readonly main: string; readonly popout?: boolean | PopoutConfigDecl } | null;
     readonly page_problem?: string | null;
+    readonly forgettable?: boolean;
     readonly topics?: readonly string[] | null;
     readonly preview?: string | null;
     readonly screenshots?: readonly {
@@ -186,6 +187,7 @@ export interface CplugRow {
     }[];
     readonly unverified?: boolean;
     readonly changed_files?: readonly string[];
+    readonly consent_owed?: boolean;
     readonly revoked?: boolean;
     readonly revocation_state?: string | null;
     readonly revocation_reason?: string | null;
@@ -256,6 +258,11 @@ export interface CplugSheet {
     readonly trust_badge?: string | null;
     readonly unverified?: boolean;
     readonly changed_files?: readonly string[];
+    readonly update_kind?: 'code_only' | 'full';
+    readonly direction?: 'update' | 'downgrade' | 'change';
+    readonly from_version?: string;
+    readonly to_version?: string;
+    readonly dropped?: { readonly permissions?: readonly string[]; readonly ui_slots?: readonly string[]; readonly hosts?: readonly string[]; readonly secrets?: readonly string[] };
 }
 
 export interface ActivityRow {
@@ -300,6 +307,7 @@ export interface CplugItem extends ManagerItem {
     readonly thirdParty: boolean;
     readonly unverified: boolean;
     readonly changedFiles: readonly string[];
+    readonly consentOwed?: boolean;
     readonly publisher: string | null;
     readonly installKey?: string | null;
     readonly unrenderedSurfaces?: readonly string[];
@@ -307,6 +315,7 @@ export interface CplugItem extends ManagerItem {
     readonly views?: readonly CplugViewRow[];
     readonly page?: { readonly menu: string; readonly main: string } | null;
     readonly pageProblem?: string | null;
+    readonly forgettable?: boolean;
     readonly tools: readonly string[];
     readonly pluginKind?: string;
     readonly trustTier?: string;
@@ -456,6 +465,7 @@ export function toCplugItem(row: CplugRow, t: Translate, nameKeys?: ReadonlyMap<
         thirdParty,
         unverified: row.unverified === true,
         changedFiles: row.unverified === true ? (row.changed_files ?? []) : [],
+        consentOwed: row.consent_owed === true,
         publisher: literalCopy ? (row.publisher ?? null) : null,
         installKey: thirdParty ? (row.install_key ?? null) : null,
         unrenderedSurfaces: thirdParty ? (row.unrendered_surfaces ?? []) : undefined,
@@ -463,6 +473,7 @@ export function toCplugItem(row: CplugRow, t: Translate, nameKeys?: ReadonlyMap<
         views: thirdParty || (row.views?.length ?? 0) > 0 ? (row.views ?? []) : undefined,
         page: thirdParty ? (row.page ?? null) : undefined,
         pageProblem: thirdParty && row.page_problem ? row.page_problem : null,
+        forgettable: row.forgettable === true,
         tools: thirdParty ? (row.tools ?? []) : [],
         ...(row.kind !== undefined ? { pluginKind: row.kind } : isAgentPlugin ? { pluginKind: 'agent-plugin' } : {}),
         ...(row.trust_tier !== undefined ? { trustTier: row.trust_tier } : {}),

@@ -31,3 +31,10 @@ test('a paired computer session shows the account its own computer named, never 
   expect(remoteFootAccount({ name: 'Work account', short_name: 'work' })).toEqual({ name: 'work', mismatch: false });
   expect(remoteFootAccount(null)).toBeNull();
 });
+
+test('antigravity (agy) sessions resolve against the antigravity active account and warn on mismatch', () => {
+  const agyActive = [...active, { provider: 'antigravity', account_id: 'a' }];
+  expect(footAccount('agy', 'a', rows, agyActive)).toEqual({ name: 'work', mismatch: false });
+  expect(footAccount('agy', 'b', rows, agyActive)).toEqual({ name: 'Personal', mismatch: true });
+  expect(footAccount('antigravity', 'b', rows, agyActive)).toEqual({ name: 'Personal', mismatch: true });
+});

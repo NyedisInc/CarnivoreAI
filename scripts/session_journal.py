@@ -92,10 +92,17 @@ def _reexec_under_venv_if_needed() -> None:
     )
 
 
+def _data_root() -> Path:
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support"
+    raw = os.environ.get("XDG_DATA_HOME", "")
+    return Path(raw) if raw and os.path.isabs(raw) else Path.home() / ".local" / "share"
+
+
 def _default_state_dir() -> Optional[Path]:
     from src.core import product_identity
 
-    app_support = Path.home() / "Library" / "Application Support"
+    app_support = _data_root()
     names = [product_identity.STATE_DIR_NAME, *product_identity.LEGACY_STATE_DIR_NAMES]
     for name in names:
         candidate = app_support / name

@@ -55,6 +55,7 @@ class Scheduler:
         self._clock = clock
         self._boot_id = boot_id
         self._wake = asyncio.Event()
+        self._dispatch_lock = asyncio.Lock()
         self._tasks: Set["asyncio.Task[None]"] = set()
         self._cancelling: Set[str] = set()
         store.on_change = self._nudge_threadsafe
@@ -98,37 +99,38 @@ class Scheduler:
         return len(claimed)
 
     async def _dispatch(self, run: Dict[str, Any], by: Optional[Dict[str, Any]] = None) -> str:
-        store = self.store
-        automation = await asyncio.to_thread(store.get, run["automation_id"])
-        live = await asyncio.to_thread(store.live_runs)
-        hint = await self._login_hint(automation["target"])
-        verdict, notes = await asyncio.to_thread(gates.evaluate, automation, run, live, hint)
-        if by:
-            notes = {**notes, NOTE_BY: by}
-        if verdict is not None and verdict.status == m.SKIPPED:
-            scheduler_log.write("skipped", automation_id=automation["automation_id"], run_id=run["run_id"], reason=verdict.reason)
-            skipped = await asyncio.to_thread(store.finish_skip, run["run_id"], verdict.reason)
+        async with self._dispatch_lock:
+            store = self.store
+            automation = await asyncio.to_thread(store.get, run["automation_id"])
+            live = await asyncio.to_thread(store.live_runs)
+            hint = await self._login_hint(automation["target"])
+            verdict, notes = await asyncio.to_thread(gates.evaluate, automation, run, live, hint)
             if by:
-                await asyncio.to_thread(store.update_run, skipped, notes=notes)
-            return skipped
-        if verdict is not None:
-            await asyncio.to_thread(store.update_run, run["run_id"], status=verdict.status, reason=verdict.reason,
-                                    ended_at=self._clock(), notes=notes or None)
-            await asyncio.to_thread(self._after_end, automation["automation_id"], run["run_id"], verdict.status, verdict.reason)
+                notes = {**notes, NOTE_BY: by}
+            if verdict is not None and verdict.status == m.SKIPPED:
+                scheduler_log.write("skipped", automation_id=automation["automation_id"], run_id=run["run_id"], reason=verdict.reason)
+                skipped = await asyncio.to_thread(store.finish_skip, run["run_id"], verdict.reason)
+                if by:
+                    await asyncio.to_thread(store.update_run, skipped, notes=notes)
+                return skipped
+            if verdict is not None:
+                await asyncio.to_thread(store.update_run, run["run_id"], status=verdict.status, reason=verdict.reason,
+                                        ended_at=self._clock(), notes=notes or None)
+                await asyncio.to_thread(self._after_end, automation["automation_id"], run["run_id"], verdict.status, verdict.reason)
+                return run["run_id"]
+            runner = targets.RUNNERS.get(automation["target"]["kind"])
+            if runner is None:
+                await asyncio.to_thread(store.update_run, run["run_id"], status=m.FAILED, reason=m.R_TARGET_MISSING, ended_at=self._clock(),
+                                        notes=notes or None)
+                await asyncio.to_thread(self._after_end, automation["automation_id"], run["run_id"], m.FAILED, m.R_TARGET_MISSING)
+                return run["run_id"]
+            run = await asyncio.to_thread(store.update_run, run["run_id"], status=m.RUNNING, started_at=self._clock(), notes=notes or None)
+            scheduler_log.write("started", automation_id=automation["automation_id"], run_id=run["run_id"], trigger=run.get("trigger"),
+                                attempt=run.get("attempt"), kind=automation["target"]["kind"])
+            task = asyncio.get_running_loop().create_task(self._execute(runner, automation, run), name=f"automation-run-{run['run_id']}")
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
             return run["run_id"]
-        runner = targets.RUNNERS.get(automation["target"]["kind"])
-        if runner is None:
-            await asyncio.to_thread(store.update_run, run["run_id"], status=m.FAILED, reason=m.R_TARGET_MISSING, ended_at=self._clock(),
-                                    notes=notes or None)
-            await asyncio.to_thread(self._after_end, automation["automation_id"], run["run_id"], m.FAILED, m.R_TARGET_MISSING)
-            return run["run_id"]
-        run = await asyncio.to_thread(store.update_run, run["run_id"], status=m.RUNNING, started_at=self._clock(), notes=notes or None)
-        scheduler_log.write("started", automation_id=automation["automation_id"], run_id=run["run_id"], trigger=run.get("trigger"),
-                            attempt=run.get("attempt"), kind=automation["target"]["kind"])
-        task = asyncio.get_running_loop().create_task(self._execute(runner, automation, run), name=f"automation-run-{run['run_id']}")
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-        return run["run_id"]
 
     async def _login_hint(self, target: Dict[str, Any]) -> Optional[str]:
         hinter = targets.LOGIN_HINTS.get(target.get("kind") or "")
@@ -142,7 +144,18 @@ class Scheduler:
 
     async def run_now(self, automation_id: str, by: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         run = await asyncio.to_thread(self.store.insert_run, automation_id, self._boot_id, "run_now")
-        run_id = await self._dispatch(run, by=by)
+        try:
+            run_id = await self._dispatch(run, by=by)
+        except Exception as exc:
+            logger.error("automation_dispatch_failed", run_id=run["run_id"], automation_id=automation_id,
+                         error_type=type(exc).__name__)
+            try:
+                await asyncio.to_thread(self.store.update_run, run["run_id"], status=m.FAILED, reason="dispatch_error",
+                                        ended_at=self._clock(), error=f"{type(exc).__name__}: {exc}")
+                await asyncio.to_thread(self._after_end, automation_id, run["run_id"], m.FAILED, "dispatch_error")
+            except Exception as cleanup_exc:  # noqa: BLE001
+                logger.error("automation_dispatch_cleanup_failed", run_id=run["run_id"], error_type=type(cleanup_exc).__name__)
+            raise
         return await asyncio.to_thread(self.store.run, run_id)
 
     async def cancel_run(self, run_id: str) -> Dict[str, Any]:

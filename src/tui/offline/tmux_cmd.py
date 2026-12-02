@@ -18,9 +18,9 @@ NO_CONFIG = ("-f", "/dev/null")
 
 _VALUE_OPTIONS = frozenset({"-S", "-L", "-f"})
 
-SEP = "\x1f"
+SEP = "\t"
 
-NOT_RUNNING_MARKERS = ("no server running", "error connecting to", "connection refused")
+NOT_RUNNING_MARKERS = ("no server running", "error connecting to", "connection refused", "server exited unexpectedly")
 
 QUERY_TIMEOUT_SECONDS = 5.0
 

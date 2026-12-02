@@ -77,8 +77,8 @@ async def prepare(ctx: CplugContext, caller: AgentCaller, args: dict) -> Tuple[d
     target = _target_of(action, clean, item)
     title = _title_of(item)
     shown = {"item": item_id, "title": title, "action": action, "from_state": current, "to_state": target, "reason": reason}
-    sentence = (f"delete huddle item {item_id} {title!r} for good (thread, history and files). reason: {reason}" if action == DELETE
-                else f"{action} huddle item {item_id} {title!r}: {current} to {target}. reason: {reason}")
+    sentence = (f"delete Task Manager item {item_id} {title!r} for good (thread, history and files). reason: {reason}" if action == DELETE
+                else f"{action} Task Manager item {item_id} {title!r}: {current} to {target}. reason: {reason}")
     return shown, sentence
 
 

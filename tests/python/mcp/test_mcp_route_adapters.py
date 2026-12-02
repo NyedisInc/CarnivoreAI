@@ -244,3 +244,29 @@ def test_wake_of_a_tmux_missing_row_with_a_conversation_reaches_recreate(world, 
 
     assert [s["id"] for s in listing({"include_closed": True}) if s.get("closed")] == [CLOSED_UUID]
     assert listing({}) == []
+
+
+def test_error_json_response_from_route_becomes_tool_error(world, monkeypatch):
+    from fastapi.responses import JSONResponse
+    from starlette.responses import Response
+
+    arm_beast(monkeypatch, lambda: True)
+
+    async def conflict(_body):
+        return JSONResponse(status_code=409, content={
+            "detail": "A project already exists at /tmp/demo",
+            "existing_project": {"id": 3, "name": "demo"},
+        })
+
+    monkeypatch.setattr("src.api.projects_routes.create_project", conflict)
+    answer = _call("project_create", {"name": "demo", "path": "/tmp/demo"})
+    assert answer.get("isError") is True, answer
+    text = answer["content"][0]["text"]
+    assert "409" in text and "already exists" in text
+
+    async def plain_error(_body):
+        return Response(status_code=500, content="boom")
+
+    monkeypatch.setattr("src.api.projects_routes.create_project", plain_error)
+    answer2 = _call("project_create", {"name": "demo", "path": "/tmp/demo"})
+    assert answer2.get("isError") is True and "500" in answer2["content"][0]["text"] and "boom" in answer2["content"][0]["text"]

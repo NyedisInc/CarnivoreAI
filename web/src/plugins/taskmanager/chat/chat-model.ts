@@ -19,6 +19,7 @@ export function needsOwner(entry: SwarmEntry): boolean {
   return entry.waits_on_owner === true && !decisionOf(entry.item);
 }
 
+/* waiting on the owner */
 export function visibleEntries(entries: readonly SwarmEntry[], waitingOnly: boolean): SwarmEntry[] {
   const drawn = entries.filter(draws);
   return waitingOnly ? drawn.filter(needsOwner) : drawn;
@@ -45,13 +46,13 @@ export interface DecisionKeys {
   noText: string;
 }
 
-const GENERIC: DecisionKeys = { yes: 'cplug.huddle.chat.decide.approve', no: 'cplug.huddle.chat.decide.decline', noText: 'cplug.huddle.chat.decide.decline' };
+const GENERIC: DecisionKeys = { yes: 'cplug.taskmanager.chat.decide.approve', no: 'cplug.taskmanager.chat.decide.decline', noText: 'cplug.taskmanager.chat.decide.decline' };
 const BY_PREFIX: Array<[string, DecisionKeys]> = [
-  ['trust:', { yes: 'cplug.huddle.chat.decide.trust', no: 'cplug.huddle.chat.decide.not_now', noText: 'cplug.huddle.chat.decide.not_now' }],
-  ['held:', { yes: 'cplug.huddle.chat.decide.deliver', no: 'cplug.huddle.chat.decide.deny', noText: 'cplug.huddle.chat.decide.deny' }],
-  ['choice:', { yes: 'cplug.huddle.chat.decide.yes', no: 'cplug.huddle.chat.decide.no', noText: 'cplug.huddle.chat.decide.no' }],
-  ['import:', { yes: 'cplug.huddle.chat.decide.allow', no: 'cplug.huddle.chat.decide.deny', noText: 'cplug.huddle.chat.decide.deny' }],
-  ['promotion:', { yes: 'cplug.huddle.chat.promotion.keep', no: 'cplug.huddle.chat.promotion.flip_back', noText: 'cplug.huddle.chat.promotion.flip_text' }],
+  ['trust:', { yes: 'cplug.taskmanager.chat.decide.trust', no: 'cplug.taskmanager.chat.decide.not_now', noText: 'cplug.taskmanager.chat.decide.not_now' }],
+  ['held:', { yes: 'cplug.taskmanager.chat.decide.deliver', no: 'cplug.taskmanager.chat.decide.deny', noText: 'cplug.taskmanager.chat.decide.deny' }],
+  ['choice:', { yes: 'cplug.taskmanager.chat.decide.yes', no: 'cplug.taskmanager.chat.decide.no', noText: 'cplug.taskmanager.chat.decide.no' }],
+  ['import:', { yes: 'cplug.taskmanager.chat.decide.allow', no: 'cplug.taskmanager.chat.decide.deny', noText: 'cplug.taskmanager.chat.decide.deny' }],
+  ['promotion:', { yes: 'cplug.taskmanager.chat.promotion.keep', no: 'cplug.taskmanager.chat.promotion.flip_back', noText: 'cplug.taskmanager.chat.promotion.flip_text' }],
   ['visibility:', GENERIC],
   ['gitinit:', GENERIC],
   ['conflict:', GENERIC],
@@ -117,11 +118,11 @@ export function menuHasRewind(state: SwarmAgentState | null): boolean {
 }
 
 export function rewindBlock(state: SwarmAgentState | null): string | null {
-  return state === 'asleep' ? null : 'cplug.huddle.chat.rewind.block_awake';
+  return state === 'asleep' ? null : 'cplug.taskmanager.chat.rewind.block_awake';
 }
 
 export function checkpointBlock(kind: string): string | null {
-  return kind === 'flip_back' ? 'cplug.huddle.chat.rewind.block_flip_back' : null;
+  return kind === 'flip_back' ? 'cplug.taskmanager.chat.rewind.block_flip_back' : null;
 }
 
 type Say = (key: string, params?: Record<string, string | number>) => string;
@@ -134,11 +135,11 @@ function plain(name: string): string {
 }
 
 export function trafficStatusLabel(status: string, say: Say): string {
-  return TRAFFIC_STATUSES.includes(status) ? say(`cplug.huddle.chat.traffic.status.${status}`) : plain(status);
+  return TRAFFIC_STATUSES.includes(status) ? say(`cplug.taskmanager.chat.traffic.status.${status}`) : plain(status);
 }
 
 export function eventLabel(event: string, say: Say): string {
-  return EVENT_KINDS.includes(event) ? say(`cplug.huddle.chat.event.${event}`) : plain(event);
+  return EVENT_KINDS.includes(event) ? say(`cplug.taskmanager.chat.event.${event}`) : plain(event);
 }
 
 export interface EntryHead {

@@ -35,16 +35,25 @@ def mcp_enabled() -> None:
 
 
 def _rate_key(request: Request) -> str:
-    value = request.headers.get("authorization", "")
-    if value[:7].lower() == "bearer " and token_store.is_token(value[7:].strip()):
-        return "tok:" + hashlib.sha256(value[7:].strip().encode()).hexdigest()[:16]
-    return request.headers.get(SESSION_HEADER) or get_remote_address(request)
+    verified_id = getattr(getattr(request, "state", None), "mcp_caller_id", None)
+    if isinstance(verified_id, str) and verified_id:
+        return "agent:" + hashlib.sha256(verified_id.encode("utf-8")).hexdigest()[:16]
+    return get_remote_address(request)
+
+
+async def _authenticated_agent(
+    request: Request, caller: AgentCaller = Depends(require_agent)
+) -> AgentCaller:
+    caller_id = getattr(caller, "current_session_id", None)
+    if isinstance(caller_id, str) and caller_id:
+        request.state.mcp_caller_id = caller_id
+    return caller
 
 
 @router.post("/mcp", dependencies=[Depends(mcp_enabled)])
 @limiter.limit("600/minute", key_func=_rate_key)
 async def mcp_post(
-    request: Request, caller: AgentCaller = Depends(require_agent)
+    request: Request, caller: AgentCaller = Depends(_authenticated_agent)
 ) -> Response:
     """Handle one JSON-RPC message or batch from an authenticated agent.
 

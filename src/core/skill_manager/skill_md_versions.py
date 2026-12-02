@@ -1,8 +1,11 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 import sqlite3
+import struct
+import sys
 from contextlib import closing
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -30,12 +33,30 @@ CREATE INDEX IF NOT EXISTS versions_by_skill ON versions (skill_key, id);
 """
 
 
+def _linux_birth_ns(path: str) -> int:
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        buf = ctypes.create_string_buffer(256)
+        at_fdcwd, statx_btime = -100, 0x800
+        if libc.statx(at_fdcwd, os.fsencode(path), 0, statx_btime, buf) != 0:
+            return 0
+        mask = struct.unpack_from("=I", buf, 0)[0]
+        if not mask & statx_btime:
+            return 0
+        sec, nsec = struct.unpack_from("=qI", buf, 80)
+        return sec * 1_000_000_000 + nsec
+    except (OSError, AttributeError):
+        return 0
+
+
 def skill_identity(key: str) -> str:
     try:
         info = os.stat(os.path.dirname(key))
     except OSError:
         return ""
     born = getattr(info, "st_birthtime_ns", None) or int(getattr(info, "st_birthtime", 0) * 1e9)
+    if not born and sys.platform.startswith("linux"):
+        born = _linux_birth_ns(os.path.dirname(key))
     return f"{info.st_dev}:{info.st_ino}:{born}"
 
 

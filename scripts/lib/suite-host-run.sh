@@ -3,7 +3,11 @@
 set -u
 SHA="${1:?sha}"; shift
 BASE="$HOME/carnivore-suite"
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+if [ "$(uname -s)" = Linux ]; then
+    export PATH="$HOME/.local/bin:$HOME/.local/node/bin:$PATH" LC_ALL=C.UTF-8 LANG=C.UTF-8 CI=1
+else
+    export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+fi
 SHARD="${CLOUDE_SUITE_SHARD:-}"
 WT="$BASE/wt"; RUNS="$BASE/runs${SHARD:+-s${SHARD%/*}of${SHARD#*/}}"; TOOLS="$BASE/tools"
 if ! command -v minisign >/dev/null && command -v brew >/dev/null; then brew install minisign >/dev/null 2>&1; fi
@@ -19,6 +23,7 @@ git -C "$WT" fetch -q origin '+refs/heads/master:refs/remotes/origin/master' || 
 git -C "$WT" fetch -q origin '+refs/tags/*:refs/tags/*' || exit 2
 git -C "$WT" remote get-url trunk >/dev/null 2>&1 || git -C "$WT" remote add trunk https://github.com/trunk/CarnivoreAIDev.git
 for d in "$HOME/dev-worktrees/catalog-ro" "$HOME/.cache/carnivore-payload/out"; do
+    [ "$(uname -s)" = Linux ] && continue
     [ -d "$d" ] || { echo "suite-host-run: $d is missing on $(hostname -s) (full-suite-master.sh ships it from the owner computer)" >&2; exit 2; }
 done
 cp "$WT/config.example.json" "$WT/config.json"
@@ -26,11 +31,19 @@ ulimit -n 65536 2>/dev/null || ulimit -n "$(ulimit -Hn)" 2>/dev/null
 
 stamp() { cat "$@" | shasum -a 256 | awk '{print $1}'; }
 RC_REQ="$WT/hosted/relay-control/requirements.txt"
-want="$(stamp "$WT/requirements.txt" "$WT/requirements-dev.txt" "$RC_REQ")"
+WATCH=""; [ "$(uname -s)" = Linux ] && WATCH="$(grep -m1 '^watchfiles==' "$WT/requirements.lock" | awk '{print $1}')"
+want="$(stamp "$WT/requirements.txt" "$WT/requirements-dev.txt" "$RC_REQ"; printf '%s' "$WATCH")"
 if [ ! -x "$WT/venv/bin/python3" ] || [ "$(cat "$WT/venv/.reqs-stamp" 2>/dev/null)" != "$want" ]; then
-    [ -x "$WT/venv/bin/python3" ] || python3.12 -m venv "$WT/venv" || exit 2
+    if ! "$WT/venv/bin/python3" -m pip --version >/dev/null 2>&1; then
+        if [ "$(uname -s)" = Linux ]; then
+            command -v uv >/dev/null || { echo "suite-host-run: uv is missing on $(hostname -s) (no python3-venv either)" >&2; exit 2; }
+            uv venv -q --seed --clear -p python3.12 "$WT/venv" || exit 2
+        else
+            python3.12 -m venv "$WT/venv" || exit 2
+        fi
+    fi
     RC_PURE="$(mktemp)"; grep -vE '^(cryptography|cffi)==' "$RC_REQ" > "$RC_PURE"
-    "$WT/venv/bin/python3" -m pip install -q -r "$WT/requirements.txt" -r "$WT/requirements-dev.txt" -r "$RC_PURE" || { rm -f "$RC_PURE"; exit 2; }
+    "$WT/venv/bin/python3" -m pip install -q -r "$WT/requirements.txt" -r "$WT/requirements-dev.txt" -r "$RC_PURE" ${WATCH:+"$WATCH"} || { rm -f "$RC_PURE"; exit 2; }
     rm -f "$RC_PURE"
     echo "$want" > "$WT/venv/.reqs-stamp"
 fi
@@ -40,7 +53,8 @@ for d in web macOS; do
     want="$(stamp "$lock")"
     if [ "$(cat "$WT/$d/node_modules/.suite-lock-stamp" 2>/dev/null)" != "$want" ] || [ ! -d "$WT/$d/node_modules" ]; then
         if [ -f "$WT/$d/package-lock.json" ]; then cmd=ci; else cmd=install; fi
-        npm "$cmd" --prefix "$WT/$d" --no-audit --no-fund >/dev/null || exit 2
+        ign=(); [ "$(uname -s)" = Linux ] && [ "$d" = macOS ] && ign=(--ignore-scripts)
+        npm "$cmd" --prefix "$WT/$d" --no-audit --no-fund ${ign[@]+"${ign[@]}"} >/dev/null || exit 2
         echo "$want" > "$WT/$d/node_modules/.suite-lock-stamp"
     fi
 done
@@ -53,7 +67,7 @@ TAILPID=$!
 (
     for v in $(compgen -e | grep -E '^(CARNIVORE|CLOUDE|CLOUDECODE)_' | grep -v '^CLOUDE_\(HEAVY_RUN_\|SUITE_\)'); do unset "$v"; done
     unset TMUX TMUX_PANE HOST PORT
-    export CARNIVORE_SKEW_TMUX="$BASE/skew/tmux"
+    [ -f "$BASE/skew/tmux" ] && export CARNIVORE_SKEW_TMUX="$BASE/skew/tmux"
     if [ -n "$SHARD" ]; then export CLOUDE_TEST_SHARD="$SHARD" CLOUDE_SHARD_DURATIONS="$BASE/shard-durations.json"; fi
     [ -n "${CLOUDE_SUITE_CAPACITY:-}" ] && export CLOUDE_SHARD_CAPACITY="$CLOUDE_SUITE_CAPACITY"
     export PYTHONPATH="$TOOLS${PYTHONPATH:+:$PYTHONPATH}" CLOUDE_SUITE_STATE_DIR="$RUNS/state" CLOUDE_SUITE_FAILURES_FILE="$RUNS/suite.log.failures"

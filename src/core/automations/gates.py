@@ -29,13 +29,26 @@ class Verdict(NamedTuple):
     reason: str
 
 
+def _plan_spenders(target: Dict[str, Any]) -> List[Dict[str, Any]]:
+    if target.get("kind") == "sequence":
+        out: List[Dict[str, Any]] = []
+        for step in target.get("steps") or ():
+            if isinstance(step, dict):
+                out.extend(_plan_spenders(step))
+        return out
+    return [target] if spends(target) and not target.get("api_key_connection_id") else []
+
+
 def login_of(target: Dict[str, Any], account_hint: Optional[str] = None) -> Tuple[Optional[str], Optional[str]]:
     from src.core.byoai.contracts import ByoaiError  # noqa: PLC0415
     from src.core.byoai.native import cli_run  # noqa: PLC0415
     from src.core.swarm.cards import capacity  # noqa: PLC0415
 
     if target.get("kind") == "sequence":
-        target = (target.get("steps") or [{}])[-1]
+        steps = [s for s in (target.get("steps") or ()) if isinstance(s, dict)]
+        spending = [s for s in steps if spends(s)]
+        target = next((s for s in reversed(spending) if s.get("login_account_id")),
+                      spending[-1] if spending else (steps[-1] if steps else {}))
     chosen = target.get("login_account_id") or ""
     if chosen:
         return chosen, cli_run.profile_dir("claude", chosen)
@@ -54,7 +67,15 @@ def evaluate(automation: Dict[str, Any], run: Dict[str, Any], live: List[Dict[st
         return Verdict(m.SKIPPED, m.R_DISABLED), notes
     if run.get("trigger") != "run_now" and pause.is_paused():
         return Verdict(m.SKIPPED, m.R_PAUSED), notes
-    others = [r for r in live if r["run_id"] != run["run_id"] and r["status"] in (m.RUNNING, m.WAITING)]
+    run_seq = run.get("seq")
+    others = [
+        r for r in live
+        if r["run_id"] != run["run_id"]
+        and (
+            r["status"] in (m.RUNNING, m.WAITING)
+            or (r["status"] == m.CLAIMED and (run_seq is None or r.get("seq") is None or r["seq"] < run_seq))
+        )
+    ]
     if any(r["automation_id"] == automation["automation_id"] for r in others):
         return Verdict(m.SKIPPED, m.R_PREV_RUNNING), notes
     if len(others) >= m.MAX_LIVE_RUNS:
@@ -78,12 +99,21 @@ def evaluate(automation: Dict[str, Any], run: Dict[str, Any], live: List[Dict[st
         return Verdict(m.SKIPPED, m.R_LOGIN), notes
     if claude_cli._login_unusable(profile, account_id or ""):
         return Verdict(m.SKIPPED, m.R_LOGIN), notes
-    spender = (target.get("steps") or [target])[-1] if target.get("kind") == "sequence" else target
-    if not spender.get("api_key_connection_id"):
-        usage = capacity.usage_state(account_id)
-        notes["usage"] = usage.pct if usage.pct is not None else "unknown"
-        if usage.floor:
-            return Verdict(m.SKIPPED, m.R_USAGE), notes
+    plan_steps = _plan_spenders(target)
+    if plan_steps:
+        checked_accounts: List[Optional[str]] = []
+        for step in plan_steps:
+            try:
+                step_account, _ = login_of(step, account_hint)
+            except ByoaiError:
+                return Verdict(m.SKIPPED, m.R_LOGIN), notes
+            if step_account not in checked_accounts:
+                checked_accounts.append(step_account)
+        for step_account in checked_accounts:
+            usage = capacity.usage_state(step_account)
+            notes["usage"] = usage.pct if usage.pct is not None else "unknown"
+            if usage.floor:
+                return Verdict(m.SKIPPED, m.R_USAGE), notes
     busy = refresh_guard.busy_reason(profile)
     if busy == refresh_guard.BUSY_REFRESH_LOCK:
         return Verdict(m.SKIPPED, m.R_REFRESH), notes

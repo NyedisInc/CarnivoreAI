@@ -116,3 +116,23 @@ def test_probe_failures_are_survivable(monkeypatch):
     monkeypatch.setattr(pane_locale, "_os_preference_locale", pane_locale._os_preference_locale)
     monkeypatch.setattr(pane_locale, "_available_locales", pane_locale._available_locales)
     assert resolve_pane_locale({}) == "C.UTF-8"
+
+
+def test_a_utf8_name_that_is_not_installed_is_replaced_and_its_override_dropped():
+    env = {"LC_ALL": "fr_FR.UTF-8", "PATH": "/usr/bin"}
+    assert resolve_pane_locale(env) == "C.UTF-8"
+    out = apply_pane_locale(env)
+    assert out["LANG"] == "C.UTF-8"
+    assert "LC_ALL" not in out
+
+
+def test_an_installed_utf8_override_is_left_alone():
+    env = {"LC_ALL": "de_DE.UTF-8"}
+    assert apply_pane_locale(env) == {"LC_ALL": "de_DE.UTF-8"}
+
+
+def test_a_dead_lc_all_is_dropped_even_when_lang_or_lc_ctype_is_good():
+    for env in ({"LC_ALL": "fr_FR.UTF-8", "LANG": "C.UTF-8"}, {"LC_ALL": "fr_FR.UTF-8", "LC_CTYPE": "C.UTF-8"}):
+        out = apply_pane_locale(dict(env))
+        assert "LC_ALL" not in out
+        assert {k: v for k, v in env.items() if k != "LC_ALL"}.items() <= out.items()

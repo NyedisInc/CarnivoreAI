@@ -10,6 +10,7 @@
     let { tabId, popout = false }: { tabId?: string; popout?: boolean } = $props();
 
     const entry = $derived(tabId ? pluginTabOf(tabId) : undefined);
+    const nameInHost = $derived(entry !== undefined && (entry.kind === 'page' || entry.title === entry.plugin.name));
     let pageStep = $state<'main' | 'menu'>('main');
     const pageOptions = $derived([
         { value: 'main', label: t('cplug_ui.page.step_view'), attrs: { 'data-page-step-key': 'view' } },
@@ -22,7 +23,7 @@
         {#key entry.key}
             {#if entry.kind === 'sidebar_tab'}
                 {#if entry.view}
-                    <ViewFrame plugin={entry.plugin} view={entry.view} surface="panel" bar={!popout} fill viewRole="menu" {t} />
+                    <ViewFrame plugin={entry.plugin} view={entry.view} surface="panel" bar={!popout} {nameInHost} fill viewRole="menu" {t} />
                 {:else}
                     <CplugSurface plugin={entry.plugin} surface={(entry.surface ?? 'tab') as Surface} bar={!popout} fill {t} />
                 {/if}
@@ -30,13 +31,13 @@
                 {#if entry.menu && entry.menu !== entry.main}
                     <Segmented label={t('cplug_ui.page.steps')} bind:value={pageStep} options={pageOptions} data-page-switch />
                     <div class="cu-page__step" data-page-step="view" hidden={pageStep !== 'main'}>
-                        <ViewFrame plugin={entry.plugin} view={entry.main} surface="panel" bar={!popout} fill viewRole="page" visible={pageStep === 'main'} {t} />
+                        <ViewFrame plugin={entry.plugin} view={entry.main} surface="panel" bar={!popout} {nameInHost} fill viewRole="page" visible={pageStep === 'main'} {t} />
                     </div>
                     <div class="cu-page__step" data-page-step="menu" hidden={pageStep !== 'menu'}>
-                        <ViewFrame plugin={entry.plugin} view={entry.menu} surface="panel" bar={!popout} fill viewRole="menu" visible={pageStep === 'menu'} {t} />
+                        <ViewFrame plugin={entry.plugin} view={entry.menu} surface="panel" bar={!popout} {nameInHost} fill viewRole="menu" visible={pageStep === 'menu'} {t} />
                     </div>
                 {:else}
-                    <ViewFrame plugin={entry.plugin} view={entry.main} surface="panel" bar={!popout} fill viewRole="page" {t} />
+                    <ViewFrame plugin={entry.plugin} view={entry.main} surface="panel" bar={!popout} {nameInHost} fill viewRole="page" {t} />
                 {/if}
             {/if}
         {/key}

@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from tests.helpers.default_signals import reset_job_signals
+
 REPO = Path(__file__).resolve().parents[1]
 
 FAKE_PYTHON = """#!/bin/bash
@@ -30,6 +32,8 @@ def _fake_repo(root: Path) -> Path:
     (root / "tests").mkdir()
     for name in ("test_perf_harness_smoke.py", "test_browser_real_chromium.py"):
         (root / "tests" / name).write_text("")
+    (root / "tests" / "python" / "plugins_v3").mkdir(parents=True)
+    (root / "tests" / "python" / "plugins_v3" / "test_dev_trust_lease_v3.py").write_text("")
     py = root / "venv" / "bin" / "python3"
     py.parent.mkdir(parents=True)
     py.write_text(FAKE_PYTHON)
@@ -67,6 +71,7 @@ class Harness:
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,
+            preexec_fn=reset_job_signals,
         )
         self.procs.append(proc)
         return proc

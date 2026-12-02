@@ -40,7 +40,7 @@ def _text(args: Dict[str, Any]) -> str:
 async def post_as_agent(agent: Dict[str, Any], text: str) -> str:
     port = thread_port.get()
     if port is None:
-        raise SayRefused("the huddle plugin is off, so there is no thread to answer in")
+        raise SayRefused("the Task Manager plugin is off, so there is no thread to answer in")
 
     def durable_key(conn: sqlite3.Connection) -> str:
         found = conn.execute("SELECT session_uuid FROM sessions WHERE id = ?", (agent["session_row_id"],)).fetchone()
@@ -85,7 +85,7 @@ async def say(view: Any, caller: AgentCaller, args: Dict[str, Any]) -> Dict[str,
         raise SayRefused(str(exc)) from None
     text = _text(args)
     if thread_port.get() is None:
-        raise SayRefused("the huddle plugin is off, so there is no thread to answer in")
+        raise SayRefused("the Task Manager plugin is off, so there is no thread to answer in")
     if await reply_mirror.hold_say(agent, text):
         return {"message_ref": None, "held": True, "detail": HELD_DETAIL}
     ref = await post_as_agent(agent, text)

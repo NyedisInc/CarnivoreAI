@@ -33,7 +33,7 @@ echo "$@" >> "$FAKE_LOG/xcodebuild.argv"
 prev=""
 for a in "$@"; do
   if [ "$prev" = "-authenticationKeyPath" ]; then
-    echo "keymode=$(stat -f %Lp "$a" 2>/dev/null || stat -c %a "$a") dirmode=$(stat -f %Lp "$(dirname "$a")" 2>/dev/null || stat -c %a "$(dirname "$a")")" >> "$FAKE_LOG/modes"
+    echo "keymode=$(stat -c %a "$a" 2>/dev/null || stat -f %Lp "$a") dirmode=$(stat -c %a "$(dirname "$a")" 2>/dev/null || stat -f %Lp "$(dirname "$a")")" >> "$FAKE_LOG/modes"
     grep -q "$FAKE_MARKER" "$a" && echo keyhasmarker >> "$FAKE_LOG/modes"
   fi
   if [ "$prev" = "-exportOptionsPlist" ]; then cp "$a" "$FAKE_LOG/ExportOptions.plist"; fi

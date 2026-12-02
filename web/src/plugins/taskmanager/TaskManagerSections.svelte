@@ -157,7 +157,7 @@
         {#if renaming === group.id}
           <!-- svelte-ignore a11y_autofocus -->
           <input class="oc-field hds-rename" use:baseField type="text" maxlength="80" bind:value={nameDraft} autofocus
-                 aria-label={t('cplug.huddle.group.rename_label', { name: group.name })} data-task-manager-group-rename-input={group.id}
+                 aria-label={t('cplug.taskmanager.group.rename_label', { name: group.name })} data-task-manager-group-rename-input={group.id}
                  onkeydown={(event) => onNameKey(event, group)} onblur={() => void commitRename(group)} />
         {:else}
           <button type="button" class="hds-fold" aria-expanded={!group.folded} data-task-manager-fold={group.id}
@@ -170,28 +170,28 @@
           </button>
           <span class="hds-keys">
             <button type="button" class="oc-ibtn oc-ibtn--bare hds-key" data-task-manager-group-rename={group.id}
-                    aria-label={t('cplug.huddle.group.rename', { name: group.name })}
+                    aria-label={t('cplug.taskmanager.group.rename', { name: group.name })}
                     onclick={() => startRename(group)}><Icon name="pencil" size={11} /></button>
             <button type="button" class="oc-ibtn oc-ibtn--bare hds-key" data-task-manager-group-up={group.id} disabled={place <= 0}
-                    aria-label={t('cplug.huddle.group.up', { name: group.name })}
+                    aria-label={t('cplug.taskmanager.group.up', { name: group.name })}
                     onclick={() => void moveGroup(group, place - 1)}><Icon name="chevron-up" size={11} /></button>
             <button type="button" class="oc-ibtn oc-ibtn--bare hds-key" data-task-manager-group-down={group.id} disabled={place >= named.length - 1}
-                    aria-label={t('cplug.huddle.group.down', { name: group.name })}
+                    aria-label={t('cplug.taskmanager.group.down', { name: group.name })}
                     onclick={() => void moveGroup(group, place + 1)}><Icon name="chevron-down" size={11} /></button>
             <button type="button" class="oc-ibtn oc-ibtn--bare hds-key hds-remove" data-task-manager-group-remove={group.id}
-                    aria-label={t('cplug.huddle.group.remove', { name: group.name })} title={t('cplug.huddle.group.remove_title')}
+                    aria-label={t('cplug.taskmanager.group.remove', { name: group.name })} title={t('cplug.taskmanager.group.remove_title')}
                     onclick={() => void removeGroup(group)}><Icon name="close" size={11} /></button>
           </span>
           <TaskManagerTail scope={String(group.id)} badges={group.folded ? marksToBadges(areaMarks(section)) : []} kinds={groupKinds} />
         {/if}
       </div>
     {/if}
-    <ol class="hd-list" class:hds-list--zone={drag !== null && !group && !section.items.length} aria-label={group ? group.name : t('cplug.huddle.list.items')}
+    <ol class="hd-list" class:hds-list--zone={drag !== null && !group && !section.items.length} aria-label={group ? group.name : t('cplug.taskmanager.list.items')}
         data-task-manager-section={domKey(section.key)}>
       {#if !group?.folded}
         {#each section.subs as sub (sub.key)}
           {@const fold = subFoldKey(section.key, sub.key)}
-          {@const name = group ? t('cplug.huddle.section.in_area', { area: group.name, name: t(sectionKey(sub.key)) }) : t(sectionKey(sub.key))}
+          {@const name = group ? t('cplug.taskmanager.section.in_area', { area: group.name, name: t(sectionKey(sub.key)) }) : t(sectionKey(sub.key))}
           <TaskManagerSubHead {fold} status={sub.key} {name} folded={sub.folded} count={sub.items.length}
                          marks={sub.folded ? waitingMarks(sub.items, ['question']) : []} kinds={subKinds}
                          onToggle={() => setSectionFolded(fold, !sub.folded)} />
@@ -207,7 +207,7 @@
         {/each}
         {#if line !== null && line >= section.items.length && (section.items.length > 0 || !group)}<li class="hd-drop" aria-hidden="true"></li>{/if}
         {#if group && !section.shown}
-          <li class="hds-empty" class:hds-empty--target={line !== null} data-task-manager-group-empty={group.id}>{t('cplug.huddle.group.empty')}</li>
+          <li class="hds-empty" class:hds-empty--target={line !== null} data-task-manager-group-empty={group.id}>{t('cplug.taskmanager.group.empty')}</li>
         {/if}
       {/if}
     </ol>

@@ -11,6 +11,7 @@
   import { Button, IconButton } from '../base';
   import { attentionKinds } from '../attention-kinds/kinds';
   import { openAttention } from '../attention-kinds/open';
+  import { bellGroups } from '../sidebar-waiting/waiting-groups.svelte';
   import { bellRows, startAttentionSources } from '../attention-kinds/read.svelte';
   import type { AttentionRow } from '../attention-kinds/rows';
 
@@ -22,7 +23,7 @@
 
   const waiting = $derived(bellRows().filter((row) => row.source !== 'alert'));
   const kindList = $derived(attentionKinds(alertCenter.sources));
-  const sections = $derived(panelSections(alertCenter.alerts));
+  const sections = $derived(panelSections(bellGroups.groups.alerts ? alertCenter.alerts : []));
   let openFailed = $state('');
   let showResolved = $state(false);
   let busy = $state(false);

@@ -420,6 +420,36 @@ def test_provider_ledger_folds_mesh_telemetry_and_deduplicates(monkeypatch: pyte
     assert five_h.used_pct == pytest.approx(40.0)
 
 
+def test_mesh_telemetry_round_trips_antigravity_gemini_windows() -> None:
+    from datetime import datetime, timezone
+
+    agy_acct = AccountUsage(
+        id="agy-user-example-com",
+        name="agyuser",
+        provider="antigravity",
+        identity="user@example.com",
+        plan="google_ai_ultra",
+        credential_state="ok",
+        windows=[
+            UsageWindow(kind="gemini-5h", label="5h", used_pct=2.0, window_seconds=18000, resets_at=datetime(2026, 12, 1, 14, 0, tzinfo=timezone.utc)),
+            UsageWindow(kind="gemini-weekly", label="7d", used_pct=1.0, window_seconds=604800, resets_at=datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc)),
+        ],
+    )
+    sanitized = mesh_telemetry._sanitize_ledger_entry(agy_acct)
+    assert sanitized is not None
+    assert sanitized["provider"] == "antigravity"
+    assert sanitized["five_hour_pct"] == 2.0 and sanitized["seven_day_pct"] == 1.0
+    assert sanitized["five_hour_resets_at"] is not None and sanitized["seven_day_resets_at"] is not None
+
+    rows, _keys = mesh_telemetry.ledger_rows_from_telemetry({"iid-b": {"ts": NOW_S, "label": "beta", "ledger": [sanitized]}}, set(), [])
+    assert len(rows) == 1
+    assert rows[0].provider == "antigravity"
+    assert [(w.kind, w.label, w.used_pct) for w in rows[0].windows] == [
+        ("gemini-5h", "5h", 2.0),
+        ("gemini-weekly", "7d", 1.0),
+    ]
+
+
 def test_machine_stats_endpoint_pack_ordering_and_aggregate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CLOUDE_STATE_DIR", str(tmp_path))
     peer_tel = {

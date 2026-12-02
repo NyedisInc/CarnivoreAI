@@ -3,8 +3,6 @@
 .skp ul, .skp ol { margin: 0; padding: 0; list-style: none; }
 .skp p, .skp dl, .skp dd, .skp h2 { margin: 0; }
 .skp-page { --oc-ground-band: var(--skp-top); --oc-ground-content: var(--oc-ground-panel); }
-.skp-page [data-act='remove-open'] { color: var(--oc-coral); }
-.skp-page [data-act='remove-open'][aria-expanded='true'] { border-color: var(--oc-coral); background: color-mix(in oklab, var(--oc-coral) 14%, transparent); }
 .skp-col { display: flex; flex-direction: column; min-width: 0; }
 .skp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-items: start; min-width: 0; }
 .skp-stage, .skp-insp { min-width: 0; }

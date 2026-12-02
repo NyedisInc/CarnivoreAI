@@ -342,7 +342,10 @@ class TmuxBackend(SessionBackend):
             tmux_env.pop(key, None)
             await self._run_tmux("set-environment", "-g", "-u", key, check=False)
 
+        locale_before = {key for key in tmux_env if key.startswith("LC_")}
         apply_pane_locale(tmux_env)
+        for key in sorted(locale_before - set(tmux_env)):
+            await self._run_tmux("set-environment", "-g", "-u", key, check=False)
         pane_lang = tmux_env.get("LANG")
         if pane_lang:
             args.extend(["-e", f"LANG={pane_lang}"])

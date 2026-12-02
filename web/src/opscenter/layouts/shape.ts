@@ -83,7 +83,9 @@ function renameSlot(layout: Layout, from: string, to: string): Layout {
 
 function freeKey(layout: Layout, candidates: string[]): string {
   const taken = new Set([...layout.rows.flatMap((row) => row.slots.map((slot) => slot.id as string)), ...layout.hidden]);
-  const found = candidates.find((id) => isTabSlot(id) && id !== PRIMARY_SLOT && !taken.has(id));
+  const found = candidates.find(
+    (id) => isTabSlot(id) && id !== PRIMARY_SLOT && !id.startsWith('terminal:peer:') && !taken.has(id),
+  );
   if (found) return found;
   let n = 1;
   while (taken.has(`terminal:c${n}`)) n += 1;
@@ -112,6 +114,13 @@ export function fromServerShape(shape: LayoutShape, anchorRowId: number): Layout
     delete groups[holder];
   }
   groups[PRIMARY_SLOT] = { tabs: groups[PRIMARY_SLOT]!.tabs.map((tab) => (tab === anchor ? PRIMARY_SLOT : tab)) };
+  for (const component of Object.keys(groups)) {
+    if (!component.startsWith('terminal:peer:')) continue;
+    const moved = freeKey(layout, groups[component]!.tabs);
+    layout = renameSlot(layout, component, moved);
+    groups = { ...groups, [moved]: groups[component]! };
+    delete groups[component];
+  }
   return { layout, groups };
 }
 

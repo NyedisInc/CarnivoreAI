@@ -181,7 +181,7 @@ def balance_score(machine: MachineInput, head: Headroom, work: Workload, *, proj
     if machine.is_self or not overhead_s or overhead_s <= 0:
         ov_penalty = 0.0
     else:
-        ov_penalty = min(0.40, 0.25 * (float(overhead_s) / max(float(est_runtime_s or 45.0), 1.0)))
+        ov_penalty = min(0.25, 0.20 * (float(overhead_s) / max(float(est_runtime_s or 45.0), 1.0)))
     total = round(0.50 * h_bot + 0.35 * h_avg + 0.15 * delta_balance + warm_bonus - ov_penalty, 4)
     return total, {
         "u_cpu": round(u_cpu, 3), "u_ram": round(u_ram, 3), "headroom": round(h_bot, 3),

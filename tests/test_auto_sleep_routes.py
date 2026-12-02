@@ -121,6 +121,9 @@ class _FakeGuard:
         self.active = active
         self.counts: list[int] = []
 
+    def status(self) -> tuple[str, str | None]:
+        return ("held", None) if self.active else ("off", None)
+
     def reconcile(self, count: int) -> None:
         self.counts.append(count)
         self.active = count > 0

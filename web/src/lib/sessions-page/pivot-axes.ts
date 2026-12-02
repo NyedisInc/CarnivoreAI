@@ -1,7 +1,7 @@
 import type { Translate } from '../sessions/types';
 import { activityMs, CONV_TIERS, needKind, recentBuckets, USED_TIERS } from './lenses';
 import { writeChoice } from '../../opscenter/ui/stored-choice';
-import { matchesFind, type PageRow, type Signals } from './filters';
+import { AGENT_FAMILIES, matchesFind, type PageRow, type Signals } from './filters';
 
 export const AXIS_ORDER = ['project', 'company', 'provider', 'computer', 'state', 'recency', 'used', 'hour', 'weekday', 'convs'] as const;
 export type AxisKey = (typeof AXIS_ORDER)[number];
@@ -142,7 +142,12 @@ function axisBuckets(key: AxisKey, rows: readonly PageRow[], ctx: PivotContext):
             .sort(byNewest);
     }
     if (key === 'provider') {
-        return ['claude', 'codex'].filter((p) => rows.some((r) => r.provider === p)).map((p) => ({ id: `ag-${p}`, label: p, sub: '', short: p, provider: p }));
+        const present = new Set(rows.map((r) => r.provider).filter(Boolean));
+        const ordered = [
+            ...AGENT_FAMILIES.filter((p) => present.has(p)),
+            ...[...present].filter((p) => !AGENT_FAMILIES.includes(p)).sort((a, b) => a.localeCompare(b)),
+        ];
+        return ordered.map((p) => ({ id: `ag-${p}`, label: p, sub: '', short: p, provider: p }));
     }
     if (key === 'computer') {
         const names = [...new Set(rows.map((r) => r.computer ?? ctx.thisComputer))];

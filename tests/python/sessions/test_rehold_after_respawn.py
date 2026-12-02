@@ -87,3 +87,31 @@ async def test_respawn_of_an_unheld_session_returns_the_live_id_and_lists_it(sto
     assert result["session_id"] == sid
     assert sid in mgr._registry.sessions
     assert mgr._registry.backends[sid].tmux_session == name
+
+
+def test_is_held_ignores_remote_backends_and_rehold_runs_probe_in_thread(monkeypatch):
+    import threading
+    from types import SimpleNamespace
+    from src.core import session_boot_readopt
+    from src.core.hosts.remote_backend import make_remote_backend
+    from src.core.sessions.rehold_after_respawn import is_held
+
+    remote_backend = make_remote_backend(
+        SimpleNamespace(socket="far", host_key="studio"), "ses_remote", Path("/far"), session_name="carnivore_shared"
+    )
+    local_backend = TmuxBackend.for_external(session_name="carnivore_other", working_dir=Path("/tmp"))
+    mgr = SimpleNamespace(_registry=SimpleNamespace(backends={"ses_remote": remote_backend, "ses_local": local_backend}))
+    assert remote_backend.tmux_session == "carnivore_shared" and local_backend.tmux_session == "carnivore_other"
+    assert is_held(mgr, "carnivore_shared") is False
+    assert is_held(mgr, "carnivore_other") is True
+
+    main_tid = threading.get_ident()
+    probe_tids: list[int] = []
+
+    def fake_probe(_mgr):
+        probe_tids.append(threading.get_ident())
+        return "cloude", SimpleNamespace(ok=False, reason="test", sessions=[])
+
+    monkeypatch.setattr(session_boot_readopt, "probe_instances", fake_probe)
+    assert asyncio.run(rehold_respawned_session(mgr, "carnivore_shared")) is None
+    assert len(probe_tids) == 1 and probe_tids[0] != main_tid

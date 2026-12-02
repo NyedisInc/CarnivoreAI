@@ -17,7 +17,7 @@ from src.config import settings
 from src.config.mcp import MCP_KEY
 from src.core import config_writer
 from src.core.db import DatastoreError
-from src.core.mcp import agent_tool_switches, aliases, tool_families, tool_groups, tool_switches, tools
+from src.core.mcp import agent_tool_switches, aliases, tool_counts, tool_families, tool_groups, tool_switches, tools
 from src.core.mcp_usage import rollup, view
 from src.api.error_response import api_error
 
@@ -64,6 +64,7 @@ def tools_answer(usage: Optional[dict] = None) -> dict:
             "sub": seats[name].sub, "family": fam.label if fam is not None else "",
             "alias_of": retired.get(name, ""),
             "name": name, "description": _first_sentence(registered[name]["description"]),
+            "tokens": tool_counts.tool_tokens(registered[name]),
             "write": tools.is_write(name), "enabled": tool_switches.is_on(name, chosen),
             "default_enabled": name not in tool_switches.DEFAULT_OFF,
             "family_hidden": bool(fam is not None and not family.shows(fam.key)),
@@ -75,7 +76,8 @@ def tools_answer(usage: Optional[dict] = None) -> dict:
             row["calls"] = seen.get(row["name"], {}).get("calls") if usage else None
             row["daily"] = seen.get(row["name"], {}).get("daily") if usage else None
     ordered = sorted(by_group, key=tool_groups.heading_order)
-    return {"groups": [{"group": g, "tools": by_group[g]} for g in ordered],
+    return {"groups": [{"group": g, **tool_counts.group_counts(by_group[g]), "tools": by_group[g]} for g in ordered],
+            "totals": tool_counts.totals(row for rows in by_group.values() for row in rows),
             "usage": None if usage is None else {"since": usage["since"], "days": usage["days"]}}
 
 

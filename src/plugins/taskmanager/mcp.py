@@ -9,7 +9,7 @@ from src.plugins.taskmanager import actor_log, answers as answers_wire, artifact
 from src.plugins.taskmanager import child_hold, mcp_file_remove, mcp_wait, owner_guards, question_toasts, reply_return, review_lock, schedule_offer, state_request, waits
 from src.plugins.taskmanager.roles import dnd_gate, mcp_lead, mcp_tags, mcp_roles, service as roles_service
 from src.plugins.taskmanager.rules import CLAUDE, JOE, QUESTION, TaskManagerError, TaskManagerNotFound
-from src.plugins.taskmanager.guide_rev import TASK_MANAGER_GUIDE_CHANGELOG, TASK_MANAGER_GUIDE_REV, guide_answer
+from src.plugins.taskmanager.guide_rev import TASK_MANAGER_GUIDE_CHANGELOG, TASK_MANAGER_GUIDE_REV, guide_answer, guide_section_revs
 from src.plugins.sdk import register_guide, stale_extensions, CplugContext, CplugStorage, AgentCaller, ToolError, ToolSpec, tool_result as _sdk_tool_result
 
 
@@ -21,7 +21,7 @@ def tool_result(payload: Any) -> dict:
         return _sdk_tool_result(payload)
     stale = stale_extensions("huddle", TASK_MANAGER_GUIDE_REV)
     extra = {"stale_extensions": stale} if stale else {}
-    return _sdk_tool_result({**payload, "guide_rev": TASK_MANAGER_GUIDE_REV, **extra})
+    return _sdk_tool_result({**payload, "guide_rev": TASK_MANAGER_GUIDE_REV, **extra, **guide_section_revs()})
 
 
 _LIST_SCHEMA = {"type": "string", "description": "all, a project id from projects_list, agent:<id> (a Swarm agent's own thread), or mine (your session's list)."}
@@ -68,7 +68,7 @@ FORMAT_HINT = ("Markdown renders: **bold**, *italic*, `code`, ``` fences (drawn 
 FORMAT_USE = ("FORMAT DATA: use a pipe table (| a | b |, |---|---|) to compare things or list rows; a ```kv fence of key: value lines "
               "for a few labeled facts (branch, status, count). Prose and short lists otherwise.")
 TYPED_HINT = ("Typed question {id, type, prompt, required?, help?}: type yes_no (labels [yes, no]? recommend {value: true or false, reason}?), "
-              "single or multi (options [{id, label, recommended?, reason?}], other?: true adds a free-text box, multi: min?, max?; a single may carry command {text, lang?} or a string: a copyable command area above the options, which then draw as pills, e.g. a handoff command with pills ran it, failed, skip), "
+              "single or multi (options [{id, label, recommended?, reason?}], other?: true adds a free-text box, multi: min?, max?; a single may carry command {text, lang?} or a string: a copyable command area above the options, which then draw as pills, e.g. a command the owner runs with pills ran it, failed, skip), "
               "rank (options, recommend {order: [every option id], reason}?), short_text or long_text (placeholder?, max_length?, recommend {text, reason}?). "
               "Name ids (i54, fold): the answer comes back keyed by them. Mark a recommendation with a reason whenever you have one. "
               "A form is fully answered by the owner's submit; if he types in the item's chat instead, that reply answers the newest open form provisionally (the item goes to working) and arrives with answers_to and freeform true, no answers: read his words and ask anew if needed. "
@@ -174,7 +174,7 @@ async def _swarm_reader(ctx: CplugContext, caller: AgentCaller) -> bool:
 
 
 _QUOTE_SCHEMA = {"type": "integer", "description": "ONLY with kind answer: the id of the owner's message on this item that you are answering; the server snapshots its text and shows it quoted above your answer."}
-_QUOTE_TEXT_SCHEMA = {"type": "string", "maxLength": 1000, "description": "ONLY with kind answer, instead of quote: the owner's question in his words, when he asked it outside the huddle."}
+_QUOTE_TEXT_SCHEMA = {"type": "string", "maxLength": 1000, "description": "ONLY with kind answer, instead of quote: the owner's question in his words, when he asked it outside the Task Manager."}
 
 
 def _item_id(args: dict) -> int:
@@ -646,7 +646,7 @@ async def _reply(ctx: CplugContext, caller: AgentCaller, args: dict) -> dict:
     if (quote is not None or quote_text) and kind != kinds.ANSWER:
         raise ToolError("quote and quote_text go only on an answer: use kind answer")
     if kind == kinds.ANSWER and (quote is None) == (not quote_text):
-        raise ToolError("an answer quotes the question it answers: pass quote (the id of the owner's message on this item) or quote_text (his words, when he asked outside the huddle)")
+        raise ToolError("an answer quotes the question it answers: pass quote (the id of the owner's message on this item) or quote_text (his words, when he asked outside the Task Manager)")
     flagging = _check_marker(args)
     refusal = steer.check_reply(kind, args)
     if refusal:
@@ -777,19 +777,19 @@ async def huddle_item_state_request(ctx: CplugContext, caller: AgentCaller, args
 
 TOOLS: dict = {
     "task_manager_guide": ToolSpec(
-        "The huddle rules. Only needed before a write other than task_manager_progress_set and task_manager_reply. No arguments: the core rules plus an index of the rest. topic returns one section, detail true the whole guide, since_rev (the guide_rev you last read) only what changed. Every huddle answer carries guide_rev.",
+        "The Task Manager rules. Only needed before a write other than task_manager_progress_set and task_manager_reply. No arguments: the core rules plus an index of the rest. topic returns one section, detail true the whole guide, since_rev (the guide_rev you last read) only what changed. Every Task Manager answer carries guide_rev.",
         {"since_rev": {"type": "integer", "minimum": 0, "description": "The guide_rev you last read: answers up_to_date, or what changed for agents since."},
          "topic": {"type": ["integer", "string"], "description": "One section by number or name (the index lists them)."},
          "detail": {"type": "boolean", "description": "true answers the whole guide. Default false."}},
         [], huddle_guide, "read",
     ),
     "task_manager_tasks_list": ToolSpec(
-        "Read a huddle list (the to-do list shared with the owner) as lean summary rows: id, number, title, status, section, group, needs_action, unread; no threads, approved items hidden. Opt in with fields, include_approved, item (one item in full, last 10 messages; detail true for all), limit and cursor, aggregate. Never work a todo item unless the owner asks. Files: path is ABSOLUTE, Read it.",
+        "Read a Task Manager list (the to-do list shared with the owner) as lean summary rows: id, number, title, status, section, group, needs_action, unread; no threads, approved items hidden. Opt in with fields, include_approved, item (one item in full, last 10 messages; detail true for all), limit and cursor, aggregate. Never work a todo item unless the owner asks. Files: path is ABSOLUTE, Read it.",
         {"list": _LIST_SCHEMA, "aggregate": {"type": "boolean", "description": "Every list, grouped; list is then ignored."}, **_LIST_READ_SCHEMA},
         [], huddle_list, "read",
     ),
     "task_manager_schedules_list": ToolSpec(
-        "Scheduled huddle items across every list, soonest next fire first: {list, list_name, item, title, next_fire (ISO with offset; null once a one-shot has fired), repeat, paused, state, pings {project_id, project, session}}. Filter with list (all or omitted: every list) or paused. Read only; change a schedule with task_manager_update.",
+        "Scheduled Task Manager items across every list, soonest next fire first: {list, list_name, item, title, next_fire (ISO with offset; null once a one-shot has fired), repeat, paused, state, pings {project_id, project, session}}. Filter with list (all or omitted: every list) or paused. Read only; change a schedule with task_manager_update.",
         {"list": _LIST_SCHEMA, "paused": {"type": "boolean", "description": "true only paused repeats, false only unpaused. Omit for both."}},
         [], huddle_schedules_list, "read",
     ),
@@ -799,7 +799,7 @@ TOOLS: dict = {
          "include_mine": {"type": "boolean", "description": "true keeps your own posts in messages. Default false."}}, ["since"], huddle_changes, "read",
     ),
     "task_manager_add": ToolSpec(
-        "Add an item to a huddle list, marked as yours. Plain text, no 'done:' prefix (set kind). It lands open: file it by area with group, give it a short title, optionally schedule it with fire_at. Put formatted detail in a task_manager_reply. Answers lean unless lean is false.",
+        "Add an item to a Task Manager list, marked as yours. Plain text, no 'done:' prefix (set kind). It lands open: file it by area with group, give it a short title, optionally schedule it with fire_at. Put formatted detail in a task_manager_reply. Answers lean unless lean is false.",
         {"list": _LIST_SCHEMA, "text": {"type": "string", "maxLength": rules.MAX_TEXT, "description": "Plain text (no markdown); formatted detail goes in a task_manager_reply."}, "kind": _KIND_SCHEMA,
          "group": _GROUP_SCHEMA, **_TITLE_SCHEMA, **_PERCEIVED_ASK_SCHEMA, **_MARKER_SCHEMA, **_GITHUB_ISSUE_SCHEMA, **_REVIEW_SCHEMAS, **_FIRE_AT_SCHEMA, **_REPEAT_SCHEMA, **_BORN_SCHEMA, **_LEAN_SCHEMA, **own_list.SCHEMA},
         ["list", "text"], huddle_add, "agent",
@@ -834,12 +834,12 @@ TOOLS: dict = {
         ["item"], huddle_fork, "agent",
     ),
     "task_manager_group_create": ToolSpec(
-        "Add a named group (a foldable area section, such as auth or sidebar) to a huddle list, then file items into it with task_manager_add or task_manager_move. An existing name (any case) answers that group with created false, so repeating is safe.",
+        "Add a named group (a foldable area section, such as auth or sidebar) to a Task Manager list, then file items into it with task_manager_add or task_manager_move. An existing name (any case) answers that group with created false, so repeating is safe.",
         {"list": _LIST_SCHEMA, "name": {"type": "string", "maxLength": groups.MAX_NAME}, **own_list.SCHEMA}, ["list", "name"],
         huddle_group_create, "agent",
     ),
     "task_manager_group_update": ToolSpec(
-        "Rename a huddle group (name), move it among the list's groups (position, 0 is first), or remove it (remove true): its items become ungrouped, never deleted.",
+        "Rename a Task Manager group (name), move it among the list's groups (position, 0 is first), or remove it (remove true): its items become ungrouped, never deleted.",
         {"group": {"type": "integer", "description": "A group id from task_manager_tasks_list."},
          "name": {"type": "string", "maxLength": groups.MAX_NAME}, "position": {"type": "integer", "minimum": 0},
          "remove": {"type": "boolean"}, **own_list.SCHEMA}, ["group"], huddle_group_update, "agent",
@@ -850,7 +850,7 @@ TOOLS: dict = {
          **_ASK_SCHEMA, **_LEAN_SCHEMA, **own_list.SCHEMA}, ["item"], huddle_ask, "agent",
     ),
     "task_manager_answered_set": ToolSpec(
-        "Mark an item's open question (your task_manager_ask) answered WITHOUT a reply, only when the owner really answered it outside the huddle. The item leaves status question. Safe to repeat. Answers lean unless lean is false.",
+        "Mark an item's open question (your task_manager_ask) answered WITHOUT a reply, only when the owner really answered it outside the Task Manager. The item leaves status question. Safe to repeat. Answers lean unless lean is false.",
         {"item": _ITEM_SCHEMA, **_LEAN_SCHEMA, **own_list.SCHEMA}, ["item"], huddle_mark_answered, "agent",
     ),
     "task_manager_progress_set": ToolSpec(
@@ -861,7 +861,7 @@ TOOLS: dict = {
         ["item", "phase"], huddle_progress, "agent",
     ),
     "task_manager_wait_update": ToolSpec(
-        "End a waiting task's wait, or its wait on its forks: result cleared (what it waited on is over) or failed (with a reason). The task goes back to open. The same as the wait's callback route, which a script calls with the one-time token from the task_manager_update answer.",
+        "End a waiting task's wait, or its wait on its forks: result cleared (what it waited on is over), failed (with a reason) or skipped (closed without running). The task goes back to open. The same as the wait's callback route, which a script calls with the one-time token from the task_manager_update answer.",
         {**mcp_wait.RESOLVE_PROPERTIES, **own_list.SCHEMA}, ["item", "result"], huddle_wait_update, "agent",
     ),
     "task_manager_role_set": ToolSpec(
@@ -884,8 +884,8 @@ TOOLS: dict = {
         {"list": _LIST_SCHEMA}, [], huddle_inbox_list, "read",
     ),
     "task_manager_entry_import": ToolSpec(
-        "File an add-box entry (the 'huddle inbox:' line names its id) as one or more items: split several requests, title each, group it, and obey a leading backlog or his plain ask to park it (state todo; else born open), now (working, you start it) or ask (question). Each item {title, text, group?, state?, ask?, perceived_ask?}; the raw text stays on every item. Read the guide's filing section first.",
-        {"inbox_id": {"type": "integer", "minimum": 1, "description": "The entry id from the 'huddle inbox:' line or task_manager_entries_list."},
+        "File an add-box entry (the 'Task Manager inbox:' line names its id) as one or more items: split several requests, title each, group it, obey a leading backlog or his plain ask to park it (state todo; else born open), now (working, you start it) or ask (question). Each item {title, text, group?, state?, ask?, perceived_ask?}; the raw text stays on every item. Read the guide's filing section first.",
+        {"inbox_id": {"type": "integer", "minimum": 1, "description": "The entry id from the 'Task Manager inbox:' line or task_manager_entries_list."},
          "items": {"type": "array", "minItems": 1, "maxItems": inbox.MAX_FILED_ITEMS, "items": {
              "type": "object", "required": ["title", "text"],
              "properties": {"title": {"type": "string", "maxLength": titles.MAX_TITLE, "description": "A short title for the item."},
@@ -899,7 +899,7 @@ TOOLS: dict = {
         ["inbox_id", "items"], huddle_inbox_file, "agent",
     ),
     "task_manager_batch_run": ToolSpec(
-        "Apply many huddle edits to ONE list in one call (prefer it for two or more); a lean answer per op. Each op is {op, item_id, ...} with the same fields as its own tool, checked as that tool checks them; op: add, update, reply, ask, move, mark_answered, delete, fork, progress. In order, not atomic; stop_on_error halts at a failure. list_id: all, a project id, or mine. Data: pipe table or ```kv.",
+        "Apply many Task Manager edits to ONE list in one call (prefer it for two or more); a lean answer per op. Each op is {op, item_id, ...} with the same fields as its own tool, checked as that tool checks them; op: add, update, reply, ask, move, mark_answered, delete, fork, progress. In order, not atomic; stop_on_error halts at a failure. list_id: all, a project id, or mine. Data: pipe table or ```kv.",
         {"list_id": _LIST_SCHEMA,
          "ops": {"type": "array", "minItems": 1, "maxItems": batch.MAX_OPS, "items": {
              "type": "object", "required": ["op"],

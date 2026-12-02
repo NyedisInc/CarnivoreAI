@@ -555,6 +555,7 @@ describe('Plugin Studio UI & Entry Points', () => {
         expect(carnivoreStage?.querySelector('[data-session-theme="carnivore"]')).toBeTruthy();
         expect(carnivoreStage?.querySelector('[data-cu-root]')).toBeTruthy();
         expect(matrixStage?.querySelector('iframe')?.getAttribute('src')).toBe('https://preview.example.com/matrix-view');
+        expect(matrixStage?.querySelector('.cu-frame__bar [data-cplug-mark]')).toBeTruthy();
     });
 
     test('Command palette and devwidgetlab expose Studio entry actions cleanly', async () => {

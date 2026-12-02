@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.platform_home import data_root_under, no_xdg  # noqa: F401
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "scripts" / "session_journal.py"
 
@@ -45,7 +47,7 @@ def test_venv_python_none_when_absent(sj, tmp_path, monkeypatch):
 
 
 def test_default_state_dir_prefers_current_name(sj, tmp_path, monkeypatch):
-    app_support = tmp_path / "Library" / "Application Support"
+    app_support = data_root_under(tmp_path)
     (app_support / "Carnivore").mkdir(parents=True)
     (app_support / "CloudeCode").mkdir(parents=True)
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
@@ -53,7 +55,7 @@ def test_default_state_dir_prefers_current_name(sj, tmp_path, monkeypatch):
 
 
 def test_default_state_dir_falls_back_to_legacy_name(sj, tmp_path, monkeypatch):
-    app_support = tmp_path / "Library" / "Application Support"
+    app_support = data_root_under(tmp_path)
     (app_support / "CloudeCode").mkdir(parents=True)
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
     assert sj._default_state_dir() == app_support / "CloudeCode"
@@ -67,7 +69,7 @@ def test_default_state_dir_none_when_nothing_exists(sj, tmp_path, monkeypatch):
 def test_resolve_state_dir_env_respects_explicit_value(sj, tmp_path, monkeypatch):
     explicit = tmp_path / "explicit-state"
     explicit.mkdir()
-    guessable = tmp_path / "Library" / "Application Support" / "Carnivore"
+    guessable = data_root_under(tmp_path) / "Carnivore"
     guessable.mkdir(parents=True)
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
     monkeypatch.setenv("CLOUDE_STATE_DIR", str(explicit))
@@ -76,7 +78,7 @@ def test_resolve_state_dir_env_respects_explicit_value(sj, tmp_path, monkeypatch
 
 
 def test_resolve_state_dir_env_uses_guess_when_unset(sj, tmp_path, monkeypatch):
-    guessable = tmp_path / "Library" / "Application Support" / "Carnivore"
+    guessable = data_root_under(tmp_path) / "Carnivore"
     guessable.mkdir(parents=True)
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
     monkeypatch.delenv("CLOUDE_STATE_DIR", raising=False)

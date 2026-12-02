@@ -23,6 +23,14 @@ REASON_HOST_UNREACHABLE = "host_unreachable"
 
 REASON_VERSION_SKEW = "version_skew"
 
+SERVER_EXITED_TEXT = "server exited unexpectedly"
+
+
+def kill_session_already_gone(stderr_text: str) -> bool:
+    low = stderr_text.lower()
+    return any(t in low for t in ("can't find session", "session not found", "no server", SERVER_EXITED_TEXT))
+
+
 REASON_EXIT_PREFIX = "exit_"
 
 

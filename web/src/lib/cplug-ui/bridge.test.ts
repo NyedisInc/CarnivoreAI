@@ -279,6 +279,7 @@ describe('ViewFrame draws only an allow-scripts sandbox', () => {
         flushSync();
         expect(panel.querySelector('[data-cplug-gate]')).toBeNull();
         window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('focus'));
         flushSync();
         expect(panel.querySelector('[data-cplug-gate]')).not.toBeNull();
         unmount(a);
@@ -401,6 +402,7 @@ describe('ViewFrame draws only an allow-scripts sandbox', () => {
         expect(toolMock).toHaveBeenCalledExactlyOnceWith('pet', 'pet_say', { msg: 'p-armed' });
         expect(panel.posted.find((x) => x.id === 'p-armed')).toEqual({ nonce: panel.nonce, id: 'p-armed', ok: true, result: { ok: true, text: 'ok' } });
 
+        window.dispatchEvent(new Event('focus'));
         window.dispatchEvent(new Event('focus'));
         flushSync();
         panel.sendTool('p-disarmed');

@@ -62,7 +62,7 @@
 <div class="mk2-bar" data-task-manager-mk2-bar data-mk2-chip-mode={mode} bind:this={bar}>
   <div class="mk2-search">
     <input class="mk2-field" data-field data-size="sm" type="search" autocomplete="off" spellcheck="false" value={viewFilter.query}
-           placeholder={t('cplug.huddle.search.placeholder')} aria-label={t('cplug.huddle.search.placeholder')} data-task-manager-search
+           placeholder={t('cplug.taskmanager.search.placeholder')} aria-label={t('cplug.taskmanager.search.placeholder')} data-task-manager-search
            oninput={(event) => setViewQuery((event.currentTarget as HTMLInputElement).value)} onkeydown={onKey} />
   </div>
   <div class="mk2-chips" role="group" aria-label={t('opscenter.cell.task_manager_mk2.chips_label')} data-task-manager-mk2-chips>

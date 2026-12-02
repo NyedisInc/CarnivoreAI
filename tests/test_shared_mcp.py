@@ -15,6 +15,10 @@ import time
 from pathlib import Path
 
 import pytest
+
+from tests.helpers.zsh_launch_shell import zsh_launch_shell  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("zsh_launch_shell")
 from structlog.testing import capture_logs
 
 from src.config import settings

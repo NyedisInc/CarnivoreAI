@@ -17,7 +17,11 @@ SERIAL_ONLY=(
     "tests/test_browser_real_chromium.py"
 )
 
-IGNORE_ARGS=()
+SERIAL_TESTS=(
+    "tests/python/plugins_v3/test_dev_trust_lease_v3.py::test_dev_cli_subprocess_door_auth_hot_reload_under_300ms_and_widening_reprompt"
+)
+
+IGNORE_ARGS=(); DESELECT_ARGS=()
 for f in "${SERIAL_ONLY[@]}"; do
     if [ ! -f "$f" ]; then
         echo "run-tests.sh: $f is named for the serial pass but does not" >&2
@@ -26,6 +30,13 @@ for f in "${SERIAL_ONLY[@]}"; do
         exit 90
     fi
     IGNORE_ARGS+=("--ignore=$f")
+done
+for t in "${SERIAL_TESTS[@]}"; do
+    if [ ! -f "${t%%::*}" ]; then
+        echo "run-tests.sh: ${t%%::*} is named for the serial pass but does not exist (refusal, not a pass)." >&2
+        exit 90
+    fi
+    DESELECT_ARGS+=("--deselect=$t")
 done
 
 export CLOUDE_REQUIRE_NODE=1
@@ -62,7 +73,7 @@ if ! heavy_run_acquire "$REPO_ROOT"; then
     exit 90
 fi
 
-P1_ARGS=("${IGNORE_ARGS[@]}"); P2_ARGS=("${SERIAL_ONLY[@]}")
+P1_ARGS=("${IGNORE_ARGS[@]}"); P2_ARGS=("${SERIAL_ONLY[@]}" "${SERIAL_TESTS[@]}")
 if [ -n "${CLOUDE_TEST_SHARD:-}" ]; then
     [ -n "${CLOUDE_TEST_JUNIT_DIR:-}" ] || { echo "run-tests.sh: CLOUDE_TEST_SHARD needs CLOUDE_TEST_JUNIT_DIR" >&2; exit 90; }
     SERIAL_FLAGS=(); for f in "${SERIAL_ONLY[@]}"; do SERIAL_FLAGS+=(--serial "$f"); done
@@ -71,17 +82,18 @@ if [ -n "${CLOUDE_TEST_SHARD:-}" ]; then
     P1_ARGS=(); P2_ARGS=()
     while IFS= read -r f; do [ -n "$f" ] && P1_ARGS+=("$f"); done < "$CLOUDE_TEST_JUNIT_DIR/pass1-files.txt"
     while IFS= read -r f; do [ -n "$f" ] && P2_ARGS+=("$f"); done < "$CLOUDE_TEST_JUNIT_DIR/pass2-files.txt"
+    case "$CLOUDE_TEST_SHARD" in 1/*) P2_ARGS+=("${SERIAL_TESTS[@]}") ;; esac
 fi
 
 echo "== pass 1 of 2: everything but the serial files, at $WORKERS workers"
 RC_PARALLEL=0
 if [ "${#P1_ARGS[@]}" -gt 0 ]; then
-    "$PYTHON" -m pytest -q -n "$WORKERS" "${P1_ARGS[@]}" ${J1[@]+"${J1[@]}"}
+    "$PYTHON" -m pytest -q -n "$WORKERS" "${P1_ARGS[@]}" "${DESELECT_ARGS[@]}" ${J1[@]+"${J1[@]}"}
     RC_PARALLEL=$?
 fi
 
 echo
-echo "== pass 2 of 2: ${SERIAL_ONLY[*]}, serially, on a quiet machine"
+echo "== pass 2 of 2: ${SERIAL_ONLY[*]} ${SERIAL_TESTS[*]}, serially, on a quiet machine"
 RC_SERIAL=0
 if [ "${#P2_ARGS[@]}" -gt 0 ]; then
     "$PYTHON" -m pytest -q ${J2[@]+"${J2[@]}"} "${P2_ARGS[@]}"

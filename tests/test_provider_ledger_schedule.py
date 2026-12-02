@@ -32,6 +32,9 @@ class TestTheFloorIsPerProvider:
     def test_codex_polls_at_60_seconds_because_its_own_tui_does(self):
         assert schedule.floor_seconds("codex") == 60.0
 
+    def test_antigravity_polls_at_15_seconds_because_it_reads_local_files(self):
+        assert schedule.floor_seconds("antigravity") == 15.0
+
     def test_a_provider_this_build_does_not_know_gets_the_SLOWEST_floor(self):
         assert schedule.floor_seconds("some-future-provider") == 180.0
 

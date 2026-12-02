@@ -201,7 +201,7 @@ async def ask(view: Any, caller: AgentCaller, args: Dict[str, Any]) -> Dict[str,
     task = _plain_line(args, "task", MAX_TASK_CHARS) or await _derived_task(agent)
     port = thread_port.get()
     if port is None:
-        raise QuestionRefused("the huddle plugin is off, so a question has nowhere to go")
+        raise QuestionRefused("the Task Manager plugin is off, so a question has nowhere to go")
     form = args.get("questions")
     from src.core.swarm import question_close
 

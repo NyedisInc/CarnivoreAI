@@ -7,6 +7,9 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from tests.helpers.platform_home import data_root_under, log_root_under, no_xdg  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("no_xdg")
 
 os.environ.setdefault("DEFAULT_WORKING_DIR", tempfile.mkdtemp(prefix="cc_drift_wd_"))
 os.environ.setdefault("LOG_DIRECTORY", tempfile.mkdtemp(prefix="cc_drift_logs_"))
@@ -114,8 +117,27 @@ def test_drift_state_dir_default_when_unset(tmp_path, monkeypatch):
     env = _minimal_child_env(tmp_path, os.environ.get("PATH", "/usr/bin:/bin"))
     bash_result = _resolve_state_dir_bash(install_dir, env)
 
-    expected = str(tmp_path / "Library" / "Application Support" / "Carnivore")
+    expected = str(data_root_under(tmp_path) / "Carnivore")
     assert python_result == bash_result == expected
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="darwin ignores XDG_DATA_HOME by design")
+def test_drift_state_dir_follows_xdg_data_home(tmp_path, monkeypatch):
+    monkeypatch.delenv("CLOUDE_STATE_DIR", raising=False)
+    xdg = tmp_path / "xdgdata"
+    monkeypatch.setenv("XDG_DATA_HOME", str(xdg))
+    install_dir = tmp_path / "install_x"
+    install_dir.mkdir()
+    python_settings = Settings(
+        _env_file=None, DEFAULT_WORKING_DIR=str(tmp_path / "wdx"), LOG_DIRECTORY=None, TOTP_SECRET="x", JWT_SECRET="y"
+    )
+    import unittest.mock as _mock
+
+    with _mock.patch.object(Path, "home", return_value=tmp_path):
+        python_result = str(python_settings.get_state_dir())
+    env = _minimal_child_env(tmp_path, os.environ.get("PATH", "/usr/bin:/bin"))
+    env["XDG_DATA_HOME"] = str(xdg)
+    assert python_result == _resolve_state_dir_bash(install_dir, env) == str(xdg / "Carnivore")
 
 
 def test_drift_state_dir_falls_back_to_legacy_name_when_present(tmp_path, monkeypatch):
@@ -133,14 +155,14 @@ def test_drift_state_dir_falls_back_to_legacy_name_when_present(tmp_path, monkey
     import unittest.mock as _mock
 
     with _mock.patch.object(Path, "home", return_value=tmp_path):
-        legacy = tmp_path / "Library" / "Application Support" / "CloudeCode"
+        legacy = data_root_under(tmp_path) / "CloudeCode"
         legacy.mkdir(parents=True)
         python_result = str(python_settings.get_state_dir())
 
     env = _minimal_child_env(tmp_path, os.environ.get("PATH", "/usr/bin:/bin"))
     bash_result = _resolve_state_dir_bash(install_dir, env)
 
-    expected = str(tmp_path / "Library" / "Application Support" / "Carnivore")
+    expected = str(data_root_under(tmp_path) / "Carnivore")
     assert python_result == bash_result == expected
     assert not legacy.exists()
 
@@ -201,7 +223,7 @@ def _file_case_setup(tmp_path, monkeypatch, name, declare_state_dir=True):
         )
         kwargs["CLOUDE_STATE_DIR"] = str(new_dir)
     else:
-        new_dir = tmp_path / "Library" / "Application Support" / "Carnivore"
+        new_dir = data_root_under(tmp_path) / "Carnivore"
         new_dir.mkdir(parents=True, exist_ok=True)
         (install_dir / ".env").write_text(f"LOG_DIRECTORY={old_dir}\n")
     settings_obj = Settings(

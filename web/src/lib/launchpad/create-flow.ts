@@ -313,11 +313,14 @@ export async function createConsoleFlow(
             ...host.terminalDims(),
         };
         const session = await host.createSession(payload);
-        await persistProjectRow(host, {
-            name: sessionName,
-            path: String(session.working_dir ?? ''),
-        }, t, false);
-        await refreshProjects(host);
+        const isHomeConsole = !workingDir || workingDir === '~';
+        if (!isHomeConsole) {
+            await persistProjectRow(host, {
+                name: sessionName,
+                path: String(session.working_dir ?? ''),
+            }, t, false);
+            await refreshProjects(host);
+        }
         if (!quiet) host.announceSessionCreated(session, nav);
         return { outcome: 'created', session, payload };
     } catch (error) {

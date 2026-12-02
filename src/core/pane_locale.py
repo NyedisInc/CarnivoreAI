@@ -88,12 +88,11 @@ def _os_preference_locale() -> str:
 
 def resolve_pane_locale(environ: Optional[Dict[str, str]] = None) -> str:
     env = os.environ if environ is None else environ
+    available = _available_locales()
 
     for var in _LOCALE_VARS:
-        if is_utf8_locale(env.get(var, "")):
+        if is_utf8_locale(env.get(var, "")) and _first_supported([env[var].strip()], available):
             return ""
-
-    available = _available_locales()
 
     candidates: List[str] = []
     for source in (_user_shell_locale(), *(env.get(v, "") for v in _LOCALE_VARS)):
@@ -126,4 +125,8 @@ def apply_pane_locale(env: Dict[str, str]) -> Dict[str, str]:
     if chosen:
         env["LANG"] = chosen
         logger.info("pane_locale_applied", locale=chosen)
+    available = _available_locales()
+    for var in _LOCALE_VARS:
+        if var != "LANG" and env.get(var) and not _first_supported([env[var].strip()], available):
+            del env[var]
     return env

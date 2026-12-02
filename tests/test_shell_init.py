@@ -18,10 +18,18 @@ os.environ.setdefault("TOTP_SECRET", "testsecretnotreal")
 os.environ.setdefault("JWT_SECRET", "testjwtnotreal")
 
 # ruff: noqa: E402
-from src.core.shell_init import RC_SOURCE, rc_prefixed
+from src.core.launch_profiles import launch_shell
+from src.core.shell_init import rc_prefixed
+from tests.helpers.zsh_launch_shell import ZSH_PATH, zsh_launch_shell  # noqa: F401
 from tests.socket_guard import derive_test_socket
 
 
+
+ZSH = ZSH_PATH
+RC_SOURCE = launch_shell.rc_source(launch_shell.LaunchShell(ZSH, "zsh", ("~/.zshrc",)))
+
+
+pytestmark = pytest.mark.usefixtures("zsh_launch_shell")
 
 
 def test_rc_source_closes_stdin():
@@ -33,14 +41,14 @@ def test_rc_source_still_suppresses_output():
 
 
 def test_rc_source_still_sources_the_users_zshrc():
-    assert RC_SOURCE.startswith("source ~/.zshrc")
+    assert "[ -r ~/.zshrc ]" in RC_SOURCE and ". ~/.zshrc" in RC_SOURCE
 
 
 def test_redirections_are_scoped_to_the_source_builtin(monkeypatch):
     monkeypatch.setattr("src.core.shell_init._install_dirs_on_path", lambda: "")
     built = rc_prefixed("some-agent")
     body = built[len("zsh -c '"):-1]
-    before, _, after = body.partition(";")
+    before, _, after = body.rpartition("; ")
     assert "</dev/null" in before
     assert ">/dev/null" in before
     assert "/dev/null" not in after
@@ -50,7 +58,7 @@ def test_redirections_are_scoped_to_the_source_builtin(monkeypatch):
 def test_rc_prefixed_wraps_in_a_single_zsh_c_string(monkeypatch):
     monkeypatch.setattr("src.core.shell_init._install_dirs_on_path", lambda: "")
     assert rc_prefixed("cld") == (
-        "zsh -c 'source ~/.zshrc >/dev/null 2>&1 </dev/null; cld'"
+        "zsh -c 'if [ -r ~/.zshrc ]; then . ~/.zshrc; fi >/dev/null 2>&1 </dev/null; cld'"
     )
 
 

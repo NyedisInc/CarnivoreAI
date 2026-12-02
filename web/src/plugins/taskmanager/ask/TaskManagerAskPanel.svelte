@@ -7,7 +7,7 @@
   let { messageId, close }: { messageId: number; close: (value: null) => void } = $props();
 </script>
 
-<ModalShell title={t('cplug.huddle.ask.label')} overlayClass="hdq-modal" onCancel={() => close(null)}>
+<ModalShell title={t('cplug.taskmanager.ask.label')} overlayClass="hdq-modal" onCancel={() => close(null)}>
   {#snippet head()}{/snippet}
   {#snippet footer()}{/snippet}
   <TaskManagerAskForm {messageId} mode="panel" onClose={() => close(null)} />

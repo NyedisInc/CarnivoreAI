@@ -8,7 +8,7 @@
   let { item }: { item: HuddleItem } = $props();
 
   const parent = $derived(item.forked_from ?? null);
-  const label = $derived(t('cplug.huddle.fork.from', { title: item.forked_from_title ?? '' }));
+  const label = $derived(t('cplug.taskmanager.fork.from', { title: item.forked_from_title ?? '' }));
   const here = $derived(parent !== null && findItem(parent) !== null);
 </script>
 

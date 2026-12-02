@@ -91,14 +91,14 @@ const dayName = (day: number, locale?: string): string => new Date(2026, 9, 5 + 
 
 export function repeatLabel(rule: TaskManagerRepeat, tr: (key: string, params?: Record<string, string | number>) => string, locale?: string): string {
   const time = rule.time ? clockLabel(rule.time, locale) : '';
-  if (rule.freq === 'hourly') return rule.interval && rule.interval > 1 ? tr('cplug.huddle.schedule.repeat_hours', { n: rule.interval }) : tr('cplug.huddle.schedule.repeat_hour');
-  if (rule.freq === 'monthly') return tr('cplug.huddle.schedule.repeat_monthly', { day: rule.monthday ?? 1, time });
+  if (rule.freq === 'hourly') return rule.interval && rule.interval > 1 ? tr('cplug.taskmanager.schedule.repeat_hours', { n: rule.interval }) : tr('cplug.taskmanager.schedule.repeat_hour');
+  if (rule.freq === 'monthly') return tr('cplug.taskmanager.schedule.repeat_monthly', { day: rule.monthday ?? 1, time });
   if (rule.freq === 'weekly') {
     const days = rule.byweekday ?? [];
-    if (days.join() === WORKDAYS.join()) return tr('cplug.huddle.schedule.repeat_weekdays', { time });
+    if (days.join() === WORKDAYS.join()) return tr('cplug.taskmanager.schedule.repeat_weekdays', { time });
     return `${days.map((d) => dayName(d, locale)).join(', ')} ${time}`;
   }
-  return tr('cplug.huddle.schedule.repeat_daily', { time });
+  return tr('cplug.taskmanager.schedule.repeat_daily', { time });
 }
 
 export interface EditorDraft {

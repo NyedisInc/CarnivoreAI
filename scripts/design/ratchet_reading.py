@@ -13,14 +13,17 @@ INFINITE_JSON = "tests/fixtures/infinite_animations_baseline.json"
 CONTRAST_JSON = "tests/fixtures/design_contrast_roles_baseline.json"
 REACH_JSON = "tests/fixtures/design_reach_ins_baseline.json"
 THIN_JSON = "tests/fixtures/error_log_thin_baseline.json"
+TYPECHECK_JSON = "web/scripts/type-check-ratchet/baseline.json"
+CODENAME_JSON = "tests/fixtures/huddle_code_names_baseline.json"
 BASELINES = {
     THIN_JSON: "thin", BASELINE_JSON: "baseline", CONTROLS_JSON: "controls", LEGACY_JSON: "legacy", UNCOVERED_JSON: "uncovered",
-    INFINITE_JSON: "infinite", CONTRAST_JSON: "contrast", REACH_JSON: "reach",
+    INFINITE_JSON: "infinite", CONTRAST_JSON: "contrast", REACH_JSON: "reach", TYPECHECK_JSON: "typecheck", CODENAME_JSON: "codename",
 }
-KNOWN_SHAPED = frozenset({LEGACY_JSON, UNCOVERED_JSON, THIN_JSON, INFINITE_JSON, CONTRAST_JSON})
+KNOWN_SHAPED = frozenset({LEGACY_JSON, UNCOVERED_JSON, THIN_JSON, INFINITE_JSON, CONTRAST_JSON, TYPECHECK_JSON, CODENAME_JSON})
 EXTRA_LISTS: dict[str, tuple[str, ...]] = {
     "scripts/design/harness_paths.py": ("HARNESS_DIRS", "HARNESS_FILES"),
     "scripts/design/raw_values.py": ("EXEMPT",),
+    "scripts/design/reach_ins.py": ("OWNERS",),
     "web/src/lib/zone-shell/host-scan.ts": ("DIALOG_OPT_OUT",),
     "tests/python/domain_ops/test_bare_raise_ratchet.py": ("BARE_RAISE_KNOWN",),
     "tests/python/domain_ops/test_request_shim_ratchet.py": ("REQUEST_SHIM_KNOWN",),
@@ -165,8 +168,13 @@ def ratchets_in_known(path: str, text: str) -> dict[str, int]:
     prefix = BASELINES[path]
     try:
         doc = json.loads(text)
-        if path in (UNCOVERED_JSON, THIN_JSON):
+        if path in (UNCOVERED_JSON, THIN_JSON, CODENAME_JSON):
             return {f"{prefix}:{name}": int(n) for name, n in doc.items()}
+        if path == TYPECHECK_JSON:
+            errors = doc["errors"]
+            if not isinstance(errors, int) or isinstance(errors, bool):
+                raise TypeError("errors must be an int")
+            return {f"{prefix}:errors": errors}
         if path == INFINITE_JSON:
             return {f"{prefix}:{name}": int(n) for name, n in doc["files"].items()}
         if path == CONTRAST_JSON:

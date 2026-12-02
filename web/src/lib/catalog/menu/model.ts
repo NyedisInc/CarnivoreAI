@@ -124,3 +124,15 @@ export function nodeLabel(node: MenuNode, sources: MenuSources, t: Translate): s
     if (node.page === 'kind') return kindPlural(node.kind, t);
     return t(`warez.menu.${node.page}`);
 }
+
+export function showsRealPage(node: MenuNode, sources: MenuSources): boolean {
+    if (node.scope !== 'installed' || node.kind === 'loadout') return false;
+    return node.page !== 'item' || !sources.installed[node.kind].find((entry) => entry.key === node.key)?.catalogId;
+}
+
+const OWN_SEARCH_KINDS: readonly MenuKind[] = ['theme', 'plugin', 'skill', 'widget'];
+
+export function paneOwnsSearch(node: MenuNode, sources: MenuSources): boolean {
+    if (node.scope !== 'installed' || !showsRealPage(node, sources) || !OWN_SEARCH_KINDS.includes(node.kind)) return false;
+    return !(node.kind === 'skill' && node.page === 'item');
+}

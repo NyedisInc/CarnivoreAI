@@ -8,6 +8,10 @@ import uuid
 from pathlib import Path
 
 import pytest
+from tests.helpers.platform_home import data_root_under, log_root_under, no_xdg  # noqa: F401
+from tests.helpers.structlog_defaults import default_structlog  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("no_xdg", "default_structlog")
 
 os.environ.setdefault("DEFAULT_WORKING_DIR", tempfile.mkdtemp(prefix="cc_sd_wd_"))
 os.environ.setdefault("LOG_DIRECTORY", tempfile.mkdtemp(prefix="cc_sd_logs_"))
@@ -56,25 +60,23 @@ def test_get_state_dir_default_when_unset(tmp_path, monkeypatch):
 
     resolved = settings.get_state_dir()
 
-    expected = tmp_path / "Library" / "Application Support" / "Carnivore"
+    expected = data_root_under(tmp_path) / "Carnivore"
     assert resolved == expected
     assert resolved.is_dir()
-    assert resolved.relative_to(tmp_path) == Path(
-        "Library"
-    ) / "Application Support" / "Carnivore"
+    assert resolved.relative_to(tmp_path) == data_root_under(tmp_path).relative_to(tmp_path) / "Carnivore"
 
 
 def test_get_state_dir_falls_back_to_the_legacy_directory_when_present(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    legacy = tmp_path / "Library" / "Application Support" / "CloudeCode"
+    legacy = data_root_under(tmp_path) / "CloudeCode"
     legacy.mkdir(parents=True)
     (legacy / "session_metadata.json").write_text('{"real": "data"}')
 
     resolved = settings.get_state_dir()
 
-    expected = tmp_path / "Library" / "Application Support" / "Carnivore"
+    expected = data_root_under(tmp_path) / "Carnivore"
     assert resolved == expected
     assert not legacy.exists(), "the legacy directory must be gone, not copied"
     assert (resolved / "session_metadata.json").read_text() == (
@@ -89,7 +91,7 @@ def test_get_state_dir_keeps_the_legacy_directory_when_the_rename_fails(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    legacy = tmp_path / "Library" / "Application Support" / "CloudeCode"
+    legacy = data_root_under(tmp_path) / "CloudeCode"
     legacy.mkdir(parents=True)
     (legacy / "session_metadata.json").write_text('{"real": "data"}')
 
@@ -103,7 +105,7 @@ def test_get_state_dir_keeps_the_legacy_directory_when_the_rename_fails(
     assert resolved == legacy
     assert legacy.exists()
     assert (legacy / "session_metadata.json").read_text() == '{"real": "data"}'
-    carnivore = tmp_path / "Library" / "Application Support" / "Carnivore"
+    carnivore = data_root_under(tmp_path) / "Carnivore"
     assert not carnivore.exists(), (
         "a failed rename must never leave a partial destination behind"
     )
@@ -131,7 +133,7 @@ def test_get_state_dir_default_is_never_under_the_system_temp_dir(monkeypatch):
         resolved = settings.get_state_dir().resolve()
 
         assert resolved == (
-            fake_home / "Library" / "Application Support" / "Carnivore"
+            data_root_under(fake_home) / "Carnivore"
         ).resolve()
         assert resolved.is_dir()
         assert resolved != temp_root
@@ -180,7 +182,7 @@ def test_get_state_dir_uncreatable_does_not_touch_tmp(tmp_path, monkeypatch):
 
 def _configure_dirs(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    new_dir = tmp_path / "Library" / "Application Support" / "Carnivore"
+    new_dir = data_root_under(tmp_path) / "Carnivore"
     old_dir = tmp_path / "old_log_directory"
     new_dir.mkdir(parents=True)
     old_dir.mkdir()
@@ -447,7 +449,7 @@ def test_state_dir_override_unset_when_neither_name_present(monkeypatch, tmp_pat
 
 
 def _home_app_support(tmp_path: Path) -> Path:
-    return tmp_path / "Library" / "Application Support"
+    return data_root_under(tmp_path)
 
 
 def test_pin_third_rung_finds_a_file_only_the_legacy_directory_has(

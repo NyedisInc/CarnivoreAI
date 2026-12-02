@@ -12,11 +12,11 @@
 
 {#if entry && summary}
   <div class="hds" data-task-manager-steps data-open={expanded ? 'on' : undefined}>
-    <button type="button" class="hds-fold" {...buttonAttrs('row', 'bare')} aria-expanded={expanded} aria-label={t('cplug.huddle.steps.label')}
+    <button type="button" class="hds-fold" {...buttonAttrs('row', 'bare')} aria-expanded={expanded} aria-label={t('cplug.taskmanager.steps.label')}
             onclick={() => (expanded = !expanded)}>
       <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={10} />
-      <span class="hds-count" data-task-manager-steps-count>{t('cplug.huddle.steps.count', { done: summary.done, total: summary.total })}</span>
-      {#if summary.now}<span class="hds-now" title={summary.now}>{t('cplug.huddle.steps.now', { text: summary.now })}</span>{/if}
+      <span class="hds-count" data-task-manager-steps-count>{t('cplug.taskmanager.steps.count', { done: summary.done, total: summary.total })}</span>
+      {#if summary.now}<span class="hds-now" title={summary.now}>{t('cplug.taskmanager.steps.now', { text: summary.now })}</span>{/if}
     </button>
     {#if expanded}<div class="hds-list" data-task-manager-steps-list><TaskRows tasks={entry.tasks} /></div>{/if}
   </div>

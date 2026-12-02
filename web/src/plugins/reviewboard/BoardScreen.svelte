@@ -10,7 +10,10 @@ import { activeThemeId, ApiError, markdownPlain, resourcePush, t } from '../sdk'
   import { NoteKeeper, noteKey } from './note-store';
   import BoardFrame from './BoardFrame.svelte';
   import BoardPicker from './BoardPicker.svelte';
+  import HeaderSend from './HeaderSend.svelte';
+  import SendStatus from './SendStatus.svelte';
   import HistoryBar from './HistoryBar.svelte';
+  import { headerSendState } from './header-send';
   import RelinkPicker from './RelinkPicker.svelte';
   import PayloadControls from './PayloadControls.svelte';
   import PayloadNotices from './PayloadNotices.svelte';
@@ -107,6 +110,7 @@ import { activeThemeId, ApiError, markdownPlain, resourcePush, t } from '../sdk'
   const history = $derived(sidecar ? visibleHistory(historyItems(sidecar), sidecar.revisions.length, unfolded) : null);
   const framed = typeof window !== 'undefined' && window.self !== window.top;
   const payloadRevision = $derived((frameRevision ?? revision)?.payload_mode ? (frameRevision ?? revision) : null);
+  const sendKey = $derived(headerSendState({ payload: !!payloadRevision, hasLatest: !!latest, onNewest, draft: loop.draft, sending: loop.sending }));
   const marks = $derived(revision ? anchorState(revision, loop.draft) : { answered: [], noted: [] });
   const promptsLeft = $derived(sidecar && latest ? unansweredCount(shownRevision(sidecar, latest, loop.draft), loop.draft) : 0);
   const inlineList = $derived(inlinePrompts(frameRevision ?? revision, onNewest && !flipped && !payloadRevision));
@@ -346,6 +350,11 @@ import { activeThemeId, ApiError, markdownPlain, resourcePush, t } from '../sdk'
           <IconButton label={t('cplug.reviewboard.action.popout')} icon="external" variant="quiet" iconSize={16} onclick={popOut} />
         {/if}
       </span>
+      {#if sendKey !== 'hidden'}
+        
+        {#if !promptsOpen}<SendStatus confirm={loop.confirm} failed={loop.failed} />{/if}
+        <HeaderSend state={sendKey} onsend={send} />
+      {/if}
     </div>
 
     {#if live && answer}<LiveBar slug={answer.slug} {live} onchanged={load} />{/if}

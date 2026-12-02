@@ -68,7 +68,7 @@
 {#snippet foldKey(id: number, foldable: boolean, open: boolean)}
   {#if foldable}
     <button type="button" class="tkm-post-fold" {...buttonAttrs('secondary', 'bare')} aria-expanded={open} data-task-manager-post-fold={id}
-            aria-label={t(open ? 'cplug.huddle.post.fold' : 'cplug.huddle.post.unfold')} title={t(open ? 'cplug.huddle.post.fold' : 'cplug.huddle.post.unfold')}
+            aria-label={t(open ? 'cplug.taskmanager.post.fold' : 'cplug.taskmanager.post.unfold')} title={t(open ? 'cplug.taskmanager.post.fold' : 'cplug.taskmanager.post.unfold')}
             onclick={() => { opened[id] = !open; }}><Icon name={open ? 'chevron-up' : 'chevron-down'} size={12} strokeWidth={1.75} /></button>
   {/if}
 {/snippet}
@@ -79,7 +79,7 @@
 {/snippet}
 
 {#if feed.length}
-  <ul class="tkm-posts" aria-label={t('cplug.huddle.feed.block')} data-task-manager-feed={item.id}
+  <ul class="tkm-posts" aria-label={t('cplug.taskmanager.feed.block')} data-task-manager-feed={item.id}
       data-task-manager-posts={hasPosts ? item.id : undefined} data-task-manager-questions={questionCount ? item.id : undefined}>
     {#each feed as message (message.id)}
       {#if message.kind === 'question' && message.id !== pick.shown}
@@ -89,14 +89,14 @@
         {@const open = unfolded || opened[message.id] === true}
         {@const closable = canDismissAsk(message)}
         <TaskManagerBubble kind="question" tag="li" cls="tkm-posts-post {closable && armed(message.id) ? 'tkm-posts-post--closing' : ''}" data-task-manager-post={message.id} data-task-manager-post-kind="question"
-                      data-task-manager-post-folded={fold.foldable ? String(!open) : undefined} title={closable ? t('cplug.huddle.question.shift_hint') : undefined}
+                      data-task-manager-post-folded={fold.foldable ? String(!open) : undefined} title={closable ? t('cplug.taskmanager.question.shift_hint') : undefined}
                       onmousedown={closable ? onPostDown : undefined} onclick={(event: MouseEvent) => onQuestionClick(event, message, fold.foldable)}
                       onpointerover={closable ? (event: PointerEvent) => cue.point(message.id, event) : undefined}
                       onpointermove={closable ? (event: PointerEvent) => cue.point(message.id, event) : undefined}
                       onpointerleave={closable ? () => cue.leave(message.id) : undefined}>
           {#snippet lead()}
             {#if closable}
-              <button type="button" class="tkm-post-read" {...buttonAttrs('secondary', 'bare')} aria-label={t('cplug.huddle.question.dismiss')}
+              <button type="button" class="tkm-post-read" {...buttonAttrs('secondary', 'bare')} aria-label={t('cplug.taskmanager.question.dismiss')}
                       data-task-manager-question-dismiss={message.id} onclick={(event: MouseEvent) => dismissQuestion(event, message)}
                       onpointerenter={() => { iconOver = message.id; }} onpointerleave={() => { iconOver = null; }} onfocus={() => { iconOver = message.id; }} onblur={() => { iconOver = null; }}><Icon name={armed(message.id) ? 'close' : QUESTION_BLOCK.icon} size={12} strokeWidth={1.75} /></button>
             {:else}<span class="tkm-post-read tkm-post-mark"><Icon name={QUESTION_BLOCK.icon} size={12} strokeWidth={1.75} /></span>{/if}
@@ -104,11 +104,11 @@
           {#snippet body()}<TaskManagerAsk {message} cls="tkm-post-text{oneLine && fold.foldable && !open ? ' tkm-post-text--one' : ''}" folded={!open} oneLine={oneLine} />{/snippet}
           {#snippet after()}
             {@render foldKey(message.id, fold.foldable, open)}
-            {#if closable && armed(message.id)}<span class="tkm-post-close" data-task-manager-post-close={message.id} aria-hidden="true">{t('cplug.huddle.post.close_cue')}</span>{/if}
+            {#if closable && armed(message.id)}<span class="tkm-post-close" data-task-manager-post-close={message.id} aria-hidden="true">{t('cplug.taskmanager.post.close_cue')}</span>{/if}
             {@render files(message)}
           {/snippet}
         </TaskManagerBubble>
-        {#if pick.hidden > 0}<li class="tkm-posts-more" data-task-manager-more-open={pick.hidden}>{t('cplug.huddle.row.more_open', { n: pick.hidden })}</li>{/if}
+        {#if pick.hidden > 0}<li class="tkm-posts-more" data-task-manager-more-open={pick.hidden}>{t('cplug.taskmanager.row.more_open', { n: pick.hidden })}</li>{/if}
       {:else if isPost(message)}
         {@const meta = POST_KINDS[postKindOf(message) as TaskManagerPostKind]}
         {@const fold = postFold(message.text)}
@@ -116,7 +116,7 @@
         {@const cut = fold.foldable && !open}
         <TaskManagerBubble kind={bubbleKindOf(message)} tag="li" cls="tkm-posts-post {armed(message.id) ? 'tkm-posts-post--closing' : ''}"
                       data-task-manager-post={message.id} data-task-manager-post-kind={message.kind} data-task-manager-post-folded={fold.foldable ? String(!open) : undefined}
-                      title={t('cplug.huddle.post.shift_hint')} onmousedown={onPostDown} onauxclick={(event: MouseEvent) => onMiddleDismiss(event, () => void readPost(item, message, { oneCard }))} onclick={(event: MouseEvent) => onPostClick(event, message)}
+                      title={t('cplug.taskmanager.post.shift_hint')} onmousedown={onPostDown} onauxclick={(event: MouseEvent) => onMiddleDismiss(event, () => void readPost(item, message, { oneCard }))} onclick={(event: MouseEvent) => onPostClick(event, message)}
                       onpointerover={(event: PointerEvent) => cue.point(message.id, event)} onpointermove={(event: PointerEvent) => cue.point(message.id, event)}
                       onpointerleave={() => cue.leave(message.id)}>
           {#snippet lead()}
@@ -129,7 +129,7 @@
           {/snippet}
           {#snippet after()}
             {@render foldKey(message.id, fold.foldable, open)}
-            {#if armed(message.id)}<span class="tkm-post-close" data-task-manager-post-close={message.id} aria-hidden="true">{t('cplug.huddle.post.close_cue')}</span>{/if}
+            {#if armed(message.id)}<span class="tkm-post-close" data-task-manager-post-close={message.id} aria-hidden="true">{t('cplug.taskmanager.post.close_cue')}</span>{/if}
             {@render files(message)}
           {/snippet}
         </TaskManagerBubble>

@@ -42,7 +42,7 @@
     $effect(() => {
         if (isFresh(boardFocus.request)) chosen = 'board';
     });
-    const tabs = $derived<TabDef[]>(SWARM_TABS.map((id) => ({ id, label: t(`cplug.huddle.swarm.page.tab.${id}`) })));
+    const tabs = $derived<TabDef[]>(SWARM_TABS.map((id) => ({ id, label: t(`cplug.taskmanager.swarm.page.tab.${id}`) })));
 
     function pick(id: string): void {
         if (!isOneOf(id, SWARM_TABS)) return;
@@ -88,24 +88,24 @@
 
 {#snippet inactiveToggle()}
     <button type="button" class="pkg-toggle" data-swarm-toggle-inactive aria-pressed={swarmInactive.shown} onclick={() => setSwarmInactive(!swarmInactive.shown)}>
-        {swarmInactive.shown ? t('cplug.huddle.swarm.inactive.hide') : t('cplug.huddle.swarm.inactive.show', { n: live.floor.inactive })}
+        {swarmInactive.shown ? t('cplug.taskmanager.swarm.inactive.hide') : t('cplug.taskmanager.swarm.inactive.show', { n: live.floor.inactive })}
     </button>
 {/snippet}
 
 {#snippet tabStrip()}
-    <Tabs {tabs} active={tab} onSelect={pick} label={t('cplug.huddle.swarm.page.tabs')} idBase="swarm" />
+    <Tabs {tabs} active={tab} onSelect={pick} label={t('cplug.taskmanager.swarm.page.tabs')} idBase="swarm" />
 {/snippet}
 
 {#snippet notes()}
     {#if live.threadsReady === false}
         <div class="pkg-need" data-swarm-needs-permission>
-            <span class="pkg-need-text">{t('cplug.huddle.swarm.need_permission')}</span>
-            <button type="button" class="modal-btn modal-btn-secondary" data-swarm-open-plugins onclick={() => void openFeaturesPage()}>{t('cplug.huddle.swarm.need_permission.open')}</button>
+            <span class="pkg-need-text">{t('cplug.taskmanager.swarm.need_permission')}</span>
+            <button type="button" class="modal-btn modal-btn-secondary" data-swarm-open-plugins onclick={() => void openFeaturesPage()}>{t('cplug.taskmanager.swarm.need_permission.open')}</button>
         </div>
     {/if}
 {/snippet}
 
-<Page title={t('cplug.huddle.swarm.page.title')} onClose={close} {embedded} frame="column" scroll="self" tabs={tabStrip} notes={live.threadsReady === false ? notes : undefined}>
+<Page title={t('cplug.taskmanager.swarm.page.title')} onClose={close} {embedded} frame="column" scroll="self" tabs={tabStrip} notes={live.threadsReady === false ? notes : undefined}>
     <div class="pkg-body" data-swarm-page data-swarm-tab={tab} {...panelAttrs('swarm', tab)}>
         {#if tab === 'board'}
             <SwarmBoard />

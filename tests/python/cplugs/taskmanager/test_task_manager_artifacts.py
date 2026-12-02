@@ -171,3 +171,29 @@ def test_an_agent_reads_the_card_not_the_page(manager):
     ok, out = call(manager, "task_manager_tasks_list", {"item": item})
     seen = [m for m in out["item"]["thread"] if m.get("artifact")]
     assert ok and seen[0]["artifact"] == {"title": "Mock", "description": "d"} and PAGE not in json.dumps(out)
+
+
+def test_cross_project_artifact_forwards_flag_to_reviewboard_port(manager, monkeypatch):
+    from src.plugins.sdk import ports
+    from src.plugins.taskmanager import mcp_artifact, service
+
+    monkeypatch.setattr(service, "project_names", lambda ctx: {"12": "Carnivore", "7": "Blog"})
+    store = huddle_store(manager)
+    other_item = store.add("7", "blog task", actor="joe")["id"]
+    seen: list[bool] = []
+
+    class FakePort:
+        async def publish(self, caller, item_id, *, title, description, html, cross_project=False):
+            seen.append(cross_project)
+            return {"slug": "20261130-mock", "revision": "r1", "card": {"message_id": 99}}
+
+    ports.register(mcp_artifact.PUBLISHER_PORT, FakePort())
+    try:
+        ok, out = call(manager, "task_manager_artifact_add", {
+            "item": other_item, "title": "Mock", "description": "d", "html": PAGE, "cross_project": True,
+        })
+    finally:
+        ports.unregister(mcp_artifact.PUBLISHER_PORT)
+    assert ok, out
+    assert seen == [True]
+    assert out["board"] == "20261130-mock" and out["cross_project"] == {"from": "Carnivore", "to": "Blog"}

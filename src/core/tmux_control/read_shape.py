@@ -21,7 +21,7 @@ Shaped = Tuple[List[str], bool]
 
 SERVER_WIDE_FORMATS = frozenset({"#{version}"})
 
-SESSION_SEP = "\x1f"
+SESSION_SEP = "\t"
 
 
 def segments(args: Sequence[str]) -> Optional[List[List[str]]]:

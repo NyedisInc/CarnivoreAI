@@ -13,6 +13,7 @@ from src.core.ui_preferences.drawer_zone import DrawerZone, SessionRail
 from src.core.ui_preferences.account_checks import check_builtin_login_label, check_owner_display_name, check_account_welcome_seen, check_time_zone
 from src.core.ui_preferences.activity_checks import check_comet_lap_seconds, check_comet_unread_color, check_toast_mode, check_terminal_screen_reader, check_deepsearch_index_scope, check_swarm_chat_muted, check_automation_runs_seen_at, check_warez_last_call, check_automation_runs_read, check_disabled_plugin_ids, check_terminal_layouts_size, check_home_layout_size
 from src.core.ui_preferences.keymap_checks import check_keymap
+from src.core.ui_preferences.owner_checks import check_owner_aliases
 from src.core.ui_preferences.desktop_checks import check_desktop_bools, check_desktop_hotkey, check_desktop_terminal_app, check_desktop_terminal_custom
 from src.core.ui_preferences.sidebar_checks import (
     check_analytics_filters,
@@ -30,6 +31,7 @@ from src.core.ui_preferences.sidebar_checks import (
     check_rail_magnify,
     check_sidebar_layout,
     check_sidebar_tab_colors,
+    check_sidebar_waiting_groups,
     check_stats_bar_rate,
     check_stats_bar_window,
     check_timeline_filters,
@@ -103,6 +105,9 @@ class UiPreferenceValues(BaseModel):
     rail_magnify: Optional[StrictInt] = None
     menu_page_width: Optional[StrictInt] = None
     rail_dock_names: Optional[StrictBool] = None
+    sidebar_waiting_row: Optional[StrictBool] = None
+    sidebar_waiting_groups: Optional[Dict[str, StrictBool]] = None
+    bell_groups: Optional[Dict[str, StrictBool]] = None
     layout_tabs: Optional[List[str]] = None
     stats_bar_rate: Optional[str] = None
     stats_bar_window: Optional[str] = None
@@ -123,6 +128,7 @@ class UiPreferenceValues(BaseModel):
     sidebar_tab_colors: Optional[Dict[str, str]] = None
     builtin_login_label: Optional[str] = None
     owner_display_name: Optional[str] = None
+    owner_aliases: Optional[List[str]] = None
     time_zone: Optional[str] = None
     desktop_banners: Optional[bool] = None
     desktop_banner_hide_command: Optional[bool] = None
@@ -147,6 +153,7 @@ class UiPreferenceValues(BaseModel):
     _menu_page_width = field_validator("menu_page_width")(check_menu_page_width)
     _widget_drawer_view = field_validator("widget_drawer_view", "widget_drawer_view_mobile")(check_widget_drawer_view)
     _sidebar_tab_colors = field_validator("sidebar_tab_colors")(check_sidebar_tab_colors)
+    _sidebar_waiting_groups = field_validator("sidebar_waiting_groups", "bell_groups")(check_sidebar_waiting_groups)
     _drawer_arrangement_size = field_validator("drawer_arrangement")(check_drawer_arrangement_size)
     _collapsed_paths = field_validator("config_editor_collapsed")(check_collapsed_paths)
     _launchpad_sections = field_validator("launchpad_collapsed")(check_launchpad_sections)
@@ -170,6 +177,7 @@ class UiPreferenceValues(BaseModel):
     _desktop_terminal_custom = field_validator("desktop_terminal_custom", mode="before")(check_desktop_terminal_custom)
     _builtin_login_label = field_validator("builtin_login_label")(check_builtin_login_label)
     _owner_display_name = field_validator("owner_display_name")(check_owner_display_name)
+    _owner_aliases = field_validator("owner_aliases")(check_owner_aliases)
     _account_welcome_seen = field_validator("account_welcome_seen", mode="before")(check_account_welcome_seen)
     _time_zone = field_validator("time_zone")(check_time_zone)
     _toast_mode = field_validator("toast_mode")(check_toast_mode)

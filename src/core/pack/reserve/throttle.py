@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import sys
+import threading
 import time
 from contextlib import closing
 from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Mapping, Optional, Set, Tuple
@@ -88,13 +89,15 @@ class Throttle:
         self._measure, self._roots, self._ps, self._set, self._clock, self._select = measure, roots, ps, setpriority, clock, select
         self._exempt, self._start_of, self._argv_of = exempt, start_of, argv_of
         self.enabled = sys.platform == "darwin" if enabled is None else enabled
+        self._lock = threading.RLock()
         self.throttled: Set[int] = set()
         self._started: Dict[int, str] = {}
         self._normal: Set[int] = set()
         self._under_since: Optional[float] = None
 
     def held_pids(self) -> FrozenSet[int]:
-        return frozenset(self.throttled)
+        with self._lock:
+            return frozenset(self.throttled)
 
     def _agent_pids(self) -> Optional[Tuple[Set[int], Set[int], Set[int]]]:
         procs = self._ps()
@@ -126,7 +129,8 @@ class Throttle:
         return self._start_of(pids) or {}
 
     def _restore_strays(self, scope: Set[int]) -> int:
-        gone = self.throttled - scope
+        with self._lock:
+            gone = self.throttled - scope
         if not gone:
             return 0
         now = self._starts(gone)
@@ -134,66 +138,87 @@ class Throttle:
         for pid in gone:
             if self._started.get(pid) is not None and now.get(pid) == self._started[pid] and set_background(pid, False, setpriority=self._set):
                 done += 1
-            self.throttled.discard(pid)
+            with self._lock:
+                self.throttled.discard(pid)
         return done
 
     def _release_attached(self) -> None:
         picked = self._agent_pids()
         if picked is None:
             return
-        for pid in self.throttled & picked[2]:
+        with self._lock:
+            attached_tracked = self.throttled & picked[2]
+        for pid in attached_tracked:
             set_background(pid, False, setpriority=self._set)
-        self.throttled -= picked[2]
+        with self._lock:
+            self.throttled -= picked[2]
 
     def tick(self) -> int:
         if not self.enabled:
             return 0
         figures = self._measure()
         if figures is None:
-            return len(self.throttled)
+            with self._lock:
+                return len(self.throttled)
         busy, line, cores = figures
         now = self._clock()
         if busy > line:
             self._under_since = None
             picked = self._agent_pids()
             if picked is None:
-                return len(self.throttled)
+                with self._lock:
+                    return len(self.throttled)
             now_pids, scope, exempt = picked
-            for pid in (self.throttled & scope) - now_pids:
+            with self._lock:
+                cur = set(self.throttled)
+            for pid in (cur & scope) - now_pids:
                 set_background(pid, False, setpriority=self._set)
             self._restore_strays(scope)
-            fresh = now_pids - self.throttled
+            with self._lock:
+                fresh = now_pids - self.throttled
             starts = self._starts(fresh) if fresh else {}
+            added: Set[int] = set()
             for pid in fresh:
                 if set_background(pid, True, setpriority=self._set):
-                    self.throttled.add(pid)
+                    added.add(pid)
                     if pid in starts:
                         self._started[pid] = starts[pid]
-            for pid in (exempt - self.throttled) - self._normal:
+            with self._lock:
+                self.throttled.update(added)
+                exempt_todo = (exempt - self.throttled) - self._normal
+            for pid in exempt_todo:
                 set_background(pid, False, setpriority=self._set)
             self._normal = set(exempt)
-            self.throttled &= now_pids
-        elif self.throttled:
-            self._release_attached()
-            if busy < line - CLEAR_MARGIN * cores:
-                self._under_since = self._under_since if self._under_since is not None else now
-                if now - self._under_since >= CLEAR_AFTER_SECONDS:
-                    self.clear()
-            else:
-                self._under_since = None
-        self._started = {p: t for p, t in self._started.items() if p in self.throttled}
-        return len(self.throttled)
+            with self._lock:
+                self.throttled &= now_pids
+        else:
+            with self._lock:
+                has_throttled = bool(self.throttled)
+            if has_throttled:
+                self._release_attached()
+                if busy < line - CLEAR_MARGIN * cores:
+                    self._under_since = self._under_since if self._under_since is not None else now
+                    if now - self._under_since >= CLEAR_AFTER_SECONDS:
+                        self.clear()
+                else:
+                    self._under_since = None
+        with self._lock:
+            self._started = {p: t for p, t in self._started.items() if p in self.throttled}
+            return len(self.throttled)
 
     def clear(self) -> int:
         picked = self._agent_pids()
         if picked is None:
             return 0
-        cleared = sum(1 for pid in self.throttled & picked[1] if set_background(pid, False, setpriority=self._set))
+        with self._lock:
+            in_scope = self.throttled & picked[1]
+        cleared = sum(1 for pid in in_scope if set_background(pid, False, setpriority=self._set))
         cleared += self._restore_strays(picked[1])
-        self.throttled.clear()
-        self._started.clear()
-        self._normal.clear()
-        self._under_since = None
+        with self._lock:
+            self.throttled.clear()
+            self._started.clear()
+            self._normal.clear()
+            self._under_since = None
         return cleared
 
     def boot_clear(self) -> int:

@@ -8,6 +8,9 @@ import os
 from pathlib import Path
 
 import pytest
+from tests.helpers.platform_home import data_root_under, log_root_under, no_xdg  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("no_xdg")
 import structlog
 
 from src.core.server_log import breadcrumb, locate, redact
@@ -123,7 +126,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(tmp_path))
     for name in ("CARNIVORE_LOG_FILE", "CLOUDE_LOG_FILE", "CLOUDECODE_LOG_FILE"):
         monkeypatch.delenv(name, raising=False)
-    (tmp_path / "Library" / "Logs" / locate.LAUNCHD_LOG_DIR_NAME).mkdir(parents=True)
+    (log_root_under(tmp_path) / locate.LAUNCHD_LOG_DIR_NAME).mkdir(parents=True)
     (tmp_path / "state").mkdir(mode=0o700)
     locate.own_log_path.cache_clear()
     yield tmp_path
@@ -131,7 +134,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _launchd_log(home: Path) -> Path:
-    path = home / "Library" / "Logs" / locate.LAUNCHD_LOG_DIR_NAME / locate.LAUNCHD_LOG_FILE_NAME
+    path = log_root_under(home) / locate.LAUNCHD_LOG_DIR_NAME / locate.LAUNCHD_LOG_FILE_NAME
     path.write_text("{}\n")
     return path
 
@@ -182,7 +185,7 @@ def _plant(home: Path, path: str, **extra) -> None:
 def test_poisoned_breadcrumb_symlinked_log_is_refused(home: Path, tmp_path: Path) -> None:
     secret = tmp_path / "secret.txt"
     secret.write_text("private")
-    link = home / "Library" / "Logs" / locate.LAUNCHD_LOG_DIR_NAME / locate.LAUNCHD_LOG_FILE_NAME
+    link = log_root_under(home) / locate.LAUNCHD_LOG_DIR_NAME / locate.LAUNCHD_LOG_FILE_NAME
     link.symlink_to(secret)
     _plant(home, str(link))
     with pytest.raises(breadcrumb.BreadcrumbRefused) as caught:
@@ -193,7 +196,7 @@ def test_poisoned_breadcrumb_symlinked_log_is_refused(home: Path, tmp_path: Path
 @pytest.mark.parametrize("name", ["passwd", "launchd.log.1", "server.log", "launchd.log/../launchd.log"])
 def test_poisoned_breadcrumb_wrong_basename_is_refused(home: Path, name: str) -> None:
     _launchd_log(home)
-    _plant(home, str(home / "Library" / "Logs" / locate.LAUNCHD_LOG_DIR_NAME / name))
+    _plant(home, str(log_root_under(home) / locate.LAUNCHD_LOG_DIR_NAME / name))
     with pytest.raises(breadcrumb.BreadcrumbRefused) as caught:
         breadcrumb.read_breadcrumb(home / "state", lstarts=_live_lstarts)
     assert caught.value.reason == "log_path_not_allowed"

@@ -8,14 +8,14 @@
   let { chips, onRemove }: { chips: Chip[]; onRemove: (key: number) => void } = $props();
 </script>
 
-<ul class="hdc" aria-label={t('cplug.huddle.files.pending')} data-task-manager-pending-files>
+<ul class="hdc" aria-label={t('cplug.taskmanager.files.pending')} data-task-manager-pending-files>
   {#each chips as chip (chip.key)}
     <li class="hdc-chip" data-state={chip.status} data-task-manager-pending-file={chip.key}>
       {#if chip.file && chip.file.type.startsWith('image/')}<Thumb file={chip.file} name={chip.name} />{:else}<Icon name="files" size={12} strokeWidth={1.75} />{/if}
       <span class="hdc-name">{chip.name}</span>
-      <span class="hdc-state">{chip.status === 'uploading' ? t('cplug.huddle.files.uploading') : chip.status === 'failed' ? (chip.error ?? t('cplug.huddle.files.failed')) : sizeLabel(chip.size)}</span>
+      <span class="hdc-state">{chip.status === 'uploading' ? t('cplug.taskmanager.files.uploading') : chip.status === 'failed' ? (chip.error ?? t('cplug.taskmanager.files.failed')) : sizeLabel(chip.size)}</span>
       <button type="button" class="oc-ibtn oc-ibtn--bare hdc-remove" data-task-manager-pending-remove={chip.key}
-              aria-label={t('cplug.huddle.files.remove', { name: chip.name })}
+              aria-label={t('cplug.taskmanager.files.remove', { name: chip.name })}
               onclick={() => onRemove(chip.key)}><Icon name="close" size={12} strokeWidth={1.75} /></button>
     </li>
   {/each}

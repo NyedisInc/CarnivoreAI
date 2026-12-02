@@ -15,9 +15,10 @@ from starlette.routing import Match
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
 
 from src.api.catalog_views import item_revocation_status
+from src.core.api_keys import fence as api_key_fence, store as api_key_store
 from src.plugins.host import (activity_log, consent as consent_mod, dependencies, destination_check, dev_routes, gate, github_install_routes, identity, inspector_routes, inspector_telemetry, net_routes, owner_switch, plugin_channels, secret_store, sideload, sideload_git, sideload_git_routes, sideload_routes, purge_guard, purge_kept, registry_routes, purge_owned, purge_removed,
-                             risk, runtime, state as owner_state, system_lifecycle, ui_slots)
-from src.plugins.host import absent_surfaces, renamed, renamed_entry, sidecar_routes, sidecar_ui, sidecar_view, webhook_routes
+                             risk, runtime, state as owner_state, system_lifecycle, ui_slots, update_consent)
+from src.plugins.host import absent_surfaces, unloaded_installs, renamed, renamed_entry, sidecar_routes, sidecar_ui, sidecar_view, webhook_routes
 from src.plugins.host.peer_refusal import refuse_peer_token_writes
 from src.plugins.host.sidecar_registry import SidecarDefinition
 from src.plugins.runtime import sandbox
@@ -238,9 +239,10 @@ def cplug_row(host: runtime.Host, d: CplugDefinition) -> Dict[str, Any]:
         "granted_ui_slots": list(owner_state.granted_ui_slots(host.state_dir, m)),
         "enabled": st.enabled,
         "risks": {p: registry.risk_of(p, m.tier) for p in m.permissions}, "consent_required": consent_required,
+        "consent_owed": owed,
         "reasons": {p: r for p in m.permissions if (r := consent_mod.reason_for(m, p))},
         "warnings": consent_mod.warnings_of(m),
-        "state": status, "needs": needs, "detail": detail,
+        "state": status, "needs": needs, "detail": detail, "update": update_consent.row_field(d, st),
         "runtime": "sidecar" if sidecar else "compiled", "trust": m.tier, "process": process,
         "kind": meta["kind"], "trust_tier": meta["trust_tier"], "trust_badge": meta["trust_badge"],
         "scope": "global", "project_path": None,
@@ -287,26 +289,6 @@ def cplug_row(host: runtime.Host, d: CplugDefinition) -> Dict[str, Any]:
         "dependencies": dependencies.dependency_view(m, host.state_dir),
         **slot_meta,
     }
-
-
-def _orphans(host: runtime.Host) -> List[Dict[str, Any]]:
-    root = host.state_dir / owner_state.STATE_DIR_NAME
-    shipped = {d.id for d in runtime.definitions()} | {d.id for d in runtime.listed()} | runtime.renamed_ids()
-    if not root.is_dir():
-        return []
-    rows = []
-    for folder in sorted(p for p in root.iterdir() if p.is_dir() and ID_PATTERN.match(p.name) and p.name not in shipped and p.name not in identity.HOST_WORDS):
-        size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
-        rows.append({"id": folder.name, "state": "removed", "enabled": False, "storage_bytes": size})
-    try:
-        held = [r for r in identity.installs(host.state_dir) if r.name not in shipped]
-    except identity.LedgerUnreadable:
-        return rows
-    for record in held:
-        folder = identity.data_dir(host.state_dir, record.uuid)
-        size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) if folder.is_dir() else 0
-        rows.append({"id": record.name, "state": "removed", "enabled": False, "storage_bytes": size, "runtime": "sidecar"})
-    return rows
 
 
 def _shipped(cplug_id: str) -> CplugDefinition:
@@ -368,7 +350,7 @@ async def list_cplugs(request: Request, include_agent_plugins: bool = Query(Fals
     host = runtime.host_for(request.app)
 
     def _collect() -> List[Dict[str, Any]]:
-        rows = [cplug_row(host, d) for d in runtime.listed()] + _orphans(host)
+        rows = [cplug_row(host, d) for d in runtime.listed()] + unloaded_installs.orphans(host)
         if include_agent_plugins:
             rows.extend(_agent_plugin_rows(host))
         _attach_catalog_screenshots(request, rows)
@@ -407,11 +389,7 @@ async def get_sheet(cplug_id: str, request: Request) -> Dict[str, Any]:
     host = runtime.host_for(request.app)
     d = _shipped(runtime.canonical_id(cplug_id))
 
-    def _build_sheet() -> Dict[str, Any]:
-        st = owner_state.get(host.state_dir, d.manifest)
-        return consent_mod.sheet(d.manifest, st.grants, st.ui_slot_grants)
-
-    shown = await run_in_threadpool(_build_sheet)
+    shown = await run_in_threadpool(update_consent.sheet_for, host.state_dir, d)
     meta = identity.trust_metadata(d)
     shown = {**shown, "kind": meta["kind"], "trust_tier": meta["trust_tier"], "trust_badge": meta["trust_badge"]}
     if isinstance(d, SidecarDefinition) and meta["unverified"]:
@@ -478,9 +456,22 @@ def _own_check(d: CplugDefinition, body: UpdateBody) -> Optional[SettingsVerdict
     return verdict
 
 
+def _is_api_key_request(request: Request) -> bool:
+    state = getattr(request, "state", None)
+    if getattr(state, "auth_kind", None) == "api_key":
+        return True
+    headers = getattr(request, "headers", None)
+    auth = headers.get("authorization", "") if headers is not None else ""
+    if auth[:7].lower() == "bearer " and api_key_store.is_api_key(auth[7:].strip()):
+        return True
+    return False
+
+
 @host_router.put("/{cplug_id}")
 async def put_cplug(cplug_id: str, body: UpdateBody, request: Request) -> Dict[str, Any]:
     """Change a plugin's owner state (compare-and-set on ``revision``); a retired id acts on the plugin that absorbed it. Output: its row."""
+    if (body.activate_runtime is not None or body.consent is not None) and _is_api_key_request(request):
+        raise HTTPException(status_code=403, detail={"reason": api_key_fence.REASON})
     host = runtime.host_for(request.app)
     cplug_id, body = _folded(cplug_id, body)
     d = _shipped(cplug_id)
@@ -511,13 +502,14 @@ async def put_cplug(cplug_id: str, body: UpdateBody, request: Request) -> Dict[s
             if risk.needs_consent(d.manifest.tier) and (
                 body.enabled is True or not set(wanted) <= set(st.grants) or slot_widening or moved
             ):
+                held_grants, held_slots = update_consent.tick_baseline(d, st)
                 consent_mod.check(
                     d.manifest,
                     wanted,
-                    st.grants,
+                    held_grants,
                     body.consent.model_dump() if body.consent else None,
                     requested_slots=wanted_slots if need_slot_check else None,
-                    current_slots=st.ui_slot_grants,
+                    current_slots=held_slots,
                 )
                 changes["digest"] = d.manifest.code_digest
             if body.settings is not None:

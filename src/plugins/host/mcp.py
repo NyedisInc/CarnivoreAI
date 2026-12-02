@@ -35,7 +35,7 @@ def _adapter(d: CplugDefinition, name: str, spec: ToolSpec) -> Any:
         if not host.enabled(d.id):
             raise ToolError(f"the {d.id} plugin is off")
         ctx = host.context(d.id, infos=lambda: _local_infos(manager), app_state=_app_state(manager))
-        if (spec.gate == "agent" and not caller.external or spec.gate == "agent_direct") and not ctx.has("agent_writes"):
+        if spec.gate in ("agent", "agent_direct") and not ctx.has("agent_writes"):
             raise ToolError(f"{name} is refused: the owner has not granted the {d.id} plugin agent_writes")
         if spec.gate == "inbox":
             from src.core.mcp.approvals import call_context, runtime as approval_runtime  # noqa: PLC0415

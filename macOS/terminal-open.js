@@ -51,7 +51,7 @@ function isSafeExecutable(candidate, deps) {
 }
 
 function loginShell(deps) {
-  return isSafeExecutable(deps.userShell, deps) ? deps.userShell : '/bin/zsh';
+  return isSafeExecutable(deps.userShell, deps) ? deps.userShell : '/bin/sh';
 }
 
 function parseProbeOutput(stdout) {

@@ -45,7 +45,7 @@ class AgentDeps:
     send_input: Callable[[str, str], Awaitable[None]]
     listed: Callable[[str], Awaitable[bool]]
     conversation: Callable[[str], Awaitable[Tuple[Optional[str], Optional[str]]]]
-    resolve_account: Callable[[str, Optional[str], Optional[str], Optional[str]], AccountPick]
+    resolve_account: Callable[..., AccountPick]
     deliver: Optional[Callable[[str, str], Awaitable[None]]] = None
     present: Optional[Callable[[str], Awaitable[bool]]] = None
     harness_present: Callable[[str], bool] = lambda family: probe.tool_present(family)
@@ -90,7 +90,7 @@ class AgentDeps:
             return (info.claude_session_uuid, info.session.working_dir) if info is not None else (None, None)
 
         return cls(create, stop, _watcher_observe(app), send_input, listed, conversation,
-                   lambda family, key, caller, ident: resolve_target_account(family, key, caller, Path(settings.auth_config_file).expanduser(), ident),
+                   lambda family, key, caller, ident=None: resolve_target_account(family, key, caller, Path(settings.auth_config_file).expanduser(), ident),
                    deliver=deliver, present=present)
 
 

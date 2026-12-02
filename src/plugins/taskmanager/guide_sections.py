@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import List, Tuple
+from typing import Iterable, List, Tuple
+
+from src.plugins.sdk.task_manager_seams import GuideSection
 
 CORE_MARKER = "<!-- core -->"
 
@@ -23,6 +25,16 @@ class Section:
     title: str
     text: str
     core: bool
+    key: str = ""
+
+
+def from_plugin(section: GuideSection) -> Section:
+    heading = f"## {section.title} (topic {section.key}, the {section.plugin} feature, section rev {section.rev})"
+    return Section(0, section.title, f"{heading}\n{section.text.strip()}\n", section.core, section.key)
+
+
+def _label(section: Section) -> str:
+    return f"{section.key or section.number} {_TRAILING_NOTE.sub('', section.title)}"
 
 
 def parse(guide: str) -> Tuple[str, List[Section]]:
@@ -38,14 +50,15 @@ def parse(guide: str) -> Tuple[str, List[Section]]:
 
 
 def index_line(sections: List[Section]) -> str:
-    rest = [f"{s.number} {_TRAILING_NOTE.sub('', s.title)}" for s in sections if not s.core]
+    rest = [_label(s) for s in sections if not s.core]
     if not rest:
         return ""
     return "Not shown here (task_manager_guide topic: <number or name> returns one, detail: true returns all): " + "; ".join(rest) + "."
 
 
-def core_text(guide: str) -> str:
+def core_text(guide: str, extra: Iterable[Section] = ()) -> str:
     preamble, sections = parse(guide)
+    sections = [*sections, *extra]
     parts = [_FRONT_MATTER.sub("", preamble).rstrip("\n") + "\n"] + [s.text for s in sections if s.core]
     index = index_line(sections)
     return "\n".join(parts) + ("\n" + index + "\n" if index else "")
@@ -55,13 +68,17 @@ def find(sections: List[Section], topic: object) -> Section:
     if isinstance(topic, bool) or not isinstance(topic, (int, str)) or str(topic).strip() == "":
         raise GuideTopicError("topic must be a section number or part of a section name")
     word = str(topic).strip().lstrip("#").removeprefix("section ").strip().lower()
+    numbered = [s for s in sections if not s.key]
     if word.isdigit():
-        for section in sections:
+        for section in numbered:
             if section.number == int(word):
                 return section
-        raise GuideTopicError(f"no section {word}; sections run {sections[0].number} to {sections[-1].number}")
+        raise GuideTopicError(f"no section {word}; sections run {numbered[0].number} to {numbered[-1].number}")
+    keyed = [s for s in sections if s.key and s.key.lower() == word]
+    if keyed:
+        return keyed[0]
     hits = [s for s in sections if word in s.title.lower()]
     if len(hits) == 1:
         return hits[0]
-    names = ", ".join(f"{s.number} {_TRAILING_NOTE.sub('', s.title)}" for s in (hits or sections))
+    names = ", ".join(_label(s) for s in (hits or sections))
     raise GuideTopicError(f"topic {topic!r} matches {'several sections' if hits else 'no section'}: {names}")

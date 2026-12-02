@@ -19,6 +19,11 @@ const stubLaunchctlDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stub-launchctl-'
 fs.writeFileSync(path.join(stubLaunchctlDir, 'launchctl'), '#!/bin/sh\nexit 113\n', { mode: 0o755 });
 process.env.PATH = `${stubLaunchctlDir}${path.delimiter}${process.env.PATH}`;
 
+if (process.platform !== 'darwin') {
+  console.log('SKIP-FILE: launchd plist behavior is macOS-only');
+  process.exit(0);
+}
+
 let passed = 0;
 let failed = 0;
 const pending = [];

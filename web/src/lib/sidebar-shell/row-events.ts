@@ -7,6 +7,7 @@ import { restoreOffloadedRow } from './row-restore';
 import { cascadeBandFold, toggleBandFold } from './heading-fold';
 import { closestTo, drawer, rg } from './row-globals';
 import { onKeyClick as onBrowserKeyClick } from '../drawer/browser-rows';
+import { isExpanded as isLayoutExpanded } from '../drawer/layouts-model';
 import { searchD } from '../drawer/search-d.svelte';
 import { onPinClick, onRowKeydown } from './row-reorder';
 import { disarmWake } from './wake-arm.svelte';
@@ -126,6 +127,19 @@ function onClick(e: MouseEvent): void {
         return;
     }
     if (armAsleepRow(row)) return;
+    if (row.getAttribute('data-kind') === 'layout' && row.getAttribute('data-band') === 'layouts') {
+        const uuid = row.getAttribute('data-layout-uuid');
+        if (uuid) {
+            const key = `layout:${uuid}`;
+            const expanded = isLayoutExpanded(uuid);
+            const active = row.getAttribute('data-active') === '1';
+            if (active && expanded) {
+                toggleBandFold(key);
+                return;
+            }
+            if (!expanded) toggleBandFold(key);
+        }
+    }
     void activateRow(ctrl, row);
 }
 

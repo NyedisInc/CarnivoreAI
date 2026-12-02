@@ -7,19 +7,21 @@ const { probeEngine } = require('./adopt');
 const { appendEngineLog } = require('../engine/detached-spawn');
 const detached = require('./strategies/detached');
 const launchdAgent = require('./strategies/launchd-agent');
+const systemdUser = require('./strategies/systemd-user');
+const { isServiceStrategy } = require('./constants');
 const child = require('./strategies/child');
 
 const KICKSTART_FILE = 'engine-service-kickstarts.json';
 const KICKSTART_WINDOW_MS = 30 * 60 * 1000;
 
-const STRATEGY_MODULES = Object.freeze({ detached, 'launchd-agent': launchdAgent, child });
+const STRATEGY_MODULES = Object.freeze({ detached, 'launchd-agent': launchdAgent, 'systemd-user': systemdUser, child });
 
 function createEngineHost({ name, service = null, log = () => {}, kickstartGuard = null }) {
   const strategy = STRATEGY_MODULES[name] || detached;
   const ctx = { service, log, kickstartGuard };
   return {
     name: STRATEGY_MODULES[name] ? name : 'detached',
-    serviceOwnsEngine: () => name === 'launchd-agent' && service !== null && service.isEnabled(),
+    serviceOwnsEngine: () => isServiceStrategy(name) && service !== null && service.isEnabled(),
     survivesQuit: () => strategy.SURVIVES_QUIT,
     spawnEngine: (options) => require('./spawn').spawnEngine(strategy.NAME, options),
     start: (manager) => strategy.start(manager, ctx),
@@ -37,7 +39,7 @@ function unregisterForSwitchBack(service, log) {
   try {
     service.unregister();
   } catch (err) {
-    log(`[engine-host] could not unregister the engine login service: ${err.message}; acting as launchd-agent`);
+    log(`[engine-host] could not unregister the engine login service: ${err.message}; acting as the service strategy`);
     return false;
   }
   const still = service.isEnabled();
@@ -52,15 +54,15 @@ function clearCarriedQuietly(userData, log) {
 }
 
 function setHostFromSettings({ env, userData, service = null, log = () => {} }) {
-  const pick = pickStrategy({ env, userData });
+  const pick = pickStrategy({ env, userData, systemdUsable: service && service.strategy === 'systemd-user' ? service.usable : null });
   if (pick.warning) log(`[engine-host] ${pick.warning}`);
   if (pick.name === 'detached' && service && service.isEnabled()) {
     if (pick.source === 'default') {
       log('[engine-host] no explicit engine host setting: keeping the engine login service');
-      pick.name = 'launchd-agent';
+      pick.name = service.strategy || 'launchd-agent';
     } else if (unregisterForSwitchBack(service, log)) {
       clearCarriedQuietly(userData, log);
-    } else pick.name = 'launchd-agent';
+    } else pick.name = service.strategy || 'launchd-agent';
   }
   const logFile = userData ? path.join(userData, 'logs', 'server.log') : null;
   const both = (msg) => { log(msg); if (logFile) appendEngineLog(logFile, `${msg}\n`); };

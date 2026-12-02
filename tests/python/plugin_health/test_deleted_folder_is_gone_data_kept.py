@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import sys
 import asyncio
 import os
 import shutil
@@ -207,6 +208,7 @@ def test_the_watch_reads_the_install_ledger_off_the_loop_thread(served, tmp_path
     asyncio.run(scenario())
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="the plugin folder watch is kqueue only (src/plugins/host/folder_watch.py); its Linux inotify twin is not built yet, a port item beside the engine lifecycle in the native-app PLAN section 9")
 def test_an_unwatchable_folder_is_logged_once_and_covered_at_boot(served, monkeypatch):
     w = served
     seen = []

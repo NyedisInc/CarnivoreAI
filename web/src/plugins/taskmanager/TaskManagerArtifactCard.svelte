@@ -15,11 +15,11 @@
     <span class="hda-size">{sizeLabel(artifact.size)}</span>
   </div>
   <button type="button" class="hda-open" {...buttonAttrs('secondary', 'sm')} data-task-manager-artifact-tab={artifact.id}
-          aria-label={t('cplug.huddle.artifact.open_in_tab_named', { title: artifact.title })}
-          onclick={() => void openArtifactInTab(itemId, artifact)}>{t('cplug.huddle.artifact.open_in_tab')}</button>
+          aria-label={t('cplug.taskmanager.artifact.open_in_tab_named', { title: artifact.title })}
+          onclick={() => void openArtifactInTab(itemId, artifact)}>{t('cplug.taskmanager.artifact.open_in_tab')}</button>
   <button type="button" class="hda-open" {...buttonAttrs('secondary', 'sm')} data-task-manager-artifact-open={artifact.id}
-          aria-label={t('cplug.huddle.artifact.open_named', { title: artifact.title })}
-          onclick={() => void openArtifact(itemId, artifact)}>{t('cplug.huddle.artifact.open')}</button>
+          aria-label={t('cplug.taskmanager.artifact.open_named', { title: artifact.title })}
+          onclick={() => void openArtifact(itemId, artifact)}>{t('cplug.taskmanager.artifact.open')}</button>
 </div>
 
 <style>

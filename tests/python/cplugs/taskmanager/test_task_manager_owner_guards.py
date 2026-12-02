@@ -10,21 +10,6 @@ from src.plugins.taskmanager import answers, lineage, owner_guards
 from src.plugins.taskmanager.cards import state_log
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
 
-HANDOFF = "20261015-cleanup"
-
-
-@pytest.fixture(autouse=True)
-def handoff_root(tmp_path: Path, monkeypatch) -> Path:
-    root = tmp_path / "handoff-root"
-    (root / "log").mkdir(parents=True)
-    (root / "pending").mkdir()
-    queue(root, HANDOFF)
-    monkeypatch.setattr(owner_guards, "HANDOFF_ROOT", root)
-    return root
-
-
-def queue(root: Path, name: str) -> None:
-    (root / "pending" / f"{name}.sh").write_text("#!/bin/bash\n")
 
 
 def _item(manager, text: str = "work") -> tuple:
@@ -179,34 +164,6 @@ def test_review_is_refused_while_a_subtask_is_not_in_review_or_done(manager):
     assert _review(manager, item)[0]
 
 
-def test_review_is_refused_while_a_named_handoff_has_no_result_then_allowed(manager, handoff_root):
-    store, item = _item(manager, f"queued: run ~/.handoff/handoff {HANDOFF}")
-    ok, text = _review(manager, item)
-    assert not ok and f"the handoff {HANDOFF} has not been run yet" in text
-    (handoff_root / "log" / f"{HANDOFF}.result").write_text("step 1 RAN\n")
-    assert _review(manager, item)[0]
-
-
-def test_a_handoff_named_in_the_thread_by_its_script_path_counts(manager):
-    store, item = _item(manager)
-    _reply(manager, item, text=f"saved as ~/.handoff/pending/{HANDOFF}.sh")
-    ok, text = _review(manager, item)
-    assert not ok and HANDOFF in text
-
-
-def test_the_handoff_check_fails_open_without_a_handoff_folder(manager, tmp_path, monkeypatch):
-    monkeypatch.setattr(owner_guards, "HANDOFF_ROOT", tmp_path / "no-such-folder")
-    _, item = _item(manager, f"run ~/.handoff/handoff {HANDOFF}")
-    assert _review(manager, item)[0]
-
-
-def test_handoff_names_resolve_through_one_helper(handoff_root):
-    queue(handoff_root, "other-one")
-    texts = [f"ssh -t mac-mini-m4 '~/.handoff/handoff {HANDOFF}.sh'", "~/.handoff/handoff show other-one.", "plain handoff talk"]
-    assert owner_guards.pending_handoffs(texts) == sorted([HANDOFF, "other-one"])
-    assert owner_guards.handoff_result(f"{HANDOFF}.sh") == handoff_root / "log" / f"{HANDOFF}.result"
-
-
 def test_the_batch_update_and_the_fork_parent_state_are_guarded(manager):
     store, item = _item(manager)
     store.post(item, "q", actor="joe")
@@ -217,14 +174,8 @@ def test_the_batch_update_and_the_fork_parent_state_are_guarded(manager):
     assert store.item(item)["state"] == "open"
 
 
-def test_a_fork_born_in_review_is_guarded_by_its_copied_text(manager):
-    _, item = _item(manager, f"run ~/.handoff/handoff {HANDOFF}")
-    ok, text = call(manager, "task_manager_fork", {"item": item, "fork_state": "review"})
-    assert not ok and HANDOFF in text
-
-
 def test_the_owner_and_the_systems_attributed_moves_are_never_refused(manager):
-    store, item = _item(manager, f"run ~/.handoff/handoff {HANDOFF}")
+    store, item = _item(manager)
     store.post(item, "q", actor="joe")
     assert store.update(item, actor="joe", state="review")["state"] == "review"
     store.update(item, actor="joe", state="open")

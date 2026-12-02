@@ -110,6 +110,8 @@ def world():
     main = Side(root, "main", MAIN, 1, MAIN)
     join = Side(root, "join", JOIN, 2, JOIN)
     yield main, join
+    membership._rebind_requested = False
+    store.CACHE.replace([])
     import shutil
 
     shutil.rmtree(root, ignore_errors=True)

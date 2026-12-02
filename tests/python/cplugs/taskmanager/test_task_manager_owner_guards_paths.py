@@ -13,9 +13,7 @@ from src.plugins.taskmanager.cards import state_log
 from src.plugins.taskmanager.roles import ask
 from src.plugins.taskmanager.rules import TaskManagerInvalid, TaskManagerLocked
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
-from tests.python.cplugs.taskmanager.test_task_manager_owner_guards import HANDOFF, _item, _reply, _review, handoff_root  # noqa: F401
-
-ONE_LINER = f"run ~/.handoff/handoff {HANDOFF} to finish"
+from tests.python.cplugs.taskmanager.test_task_manager_owner_guards import _item, _reply, _review
 
 
 def _newest_move(store, item: int):
@@ -80,36 +78,10 @@ def test_the_agents_question_on_an_item_in_review_withdraws_the_review(manager):
     assert _newest_move(store, item)["detail"] == f"{owner_guards.WITHDRAWN}: the agent asked a question"
 
 
-def test_an_info_naming_a_queued_handoff_on_an_item_in_review_withdraws_the_review(manager):
-    store, item = _in_review(manager)
-    _reply(manager, item, text=f"queued: ~/.handoff/handoff {HANDOFF}")
-    assert store.item(item)["state"] == "open"
-    _, other = _in_review(manager, "second")
-    _reply(manager, other, text="a plain fyi")
-    assert store.item(other)["state"] == "review"
-
-
 def test_a_carnivore_question_on_an_item_in_review_leaves_it_there(manager):
     store, item = _in_review(manager)
     store.post(item, "stalled?", actor="claude", kind="question", author_key="carnivore")
     assert store.item(item)["state"] == "review"
-
-
-
-
-def test_a_handoff_named_only_in_the_review_description_refuses_review(manager):
-    store, item = _item(manager)
-    with pytest.raises(TaskManagerInvalid, match=HANDOFF):
-        store.update(item, actor="claude", state="review", review_fields={"review_description": ONE_LINER})
-    assert store.item(item)["state"] == "open"
-
-
-def test_naming_a_queued_handoff_in_the_review_block_of_an_item_already_in_review_is_refused(manager, handoff_root):
-    store, item = _in_review(manager)
-    with pytest.raises(TaskManagerInvalid, match=HANDOFF):
-        store.update(item, actor="claude", state="review", review_fields={"review_summary": ONE_LINER})
-    (handoff_root / "log" / f"{HANDOFF}.result").write_text("step 1 RAN\n")
-    assert store.update(item, actor="claude", state="review", review_fields={"review_summary": ONE_LINER})["state"] == "review"
 
 
 
@@ -147,22 +119,6 @@ def test_a_forward_of_visitor_responses_is_not_a_round_and_waits_for_an_answer(m
     with closing(store._connect(False)) as conn:
         raw = conn.execute("SELECT parts FROM work_messages WHERE id = ?", (out["message_id"],)).fetchone()[0]
     assert raw == board.visitors_parts_of({"slug": "s", "revisions": ["r1", "r2"]})
-
-
-
-
-def test_an_archived_handoff_and_a_prose_mention_are_not_pending(handoff_root):
-    (handoff_root / "archive").mkdir()
-    (handoff_root / "archive" / "20261006-declined.sh").write_text("#!/bin/bash\n")
-    texts = ["the declined one was ~/.handoff/handoff 20261006-declined", "With no name, ~/.handoff/handoff opens the picker.",
-             "~/.handoff/handoff on the mini"]
-    assert owner_guards.pending_handoffs(texts) == []
-    assert owner_guards.handoff_script(HANDOFF) == handoff_root / "pending" / f"{HANDOFF}.sh"
-
-
-def test_an_item_naming_a_declined_handoff_can_reach_review(manager):
-    _, item = _item(manager, "was ~/.handoff/handoff 20261006-declined, declined")
-    assert _review(manager, item)[0]
 
 
 

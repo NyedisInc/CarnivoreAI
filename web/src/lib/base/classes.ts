@@ -1,5 +1,5 @@
 
-export type ButtonVariant = 'secondary' | 'confirm' | 'danger' | 'quiet' | 'row';
+export type ButtonVariant = 'secondary' | 'confirm' | 'danger' | 'quiet' | 'row' | 'bar';
 export type ButtonSize = 'md' | 'sm' | 'icon' | 'auto' | 'bare';
 export type TagTone = 'neutral' | 'accent' | 'ok' | 'warn' | 'danger' | 'info';
 

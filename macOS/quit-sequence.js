@@ -1,5 +1,5 @@
 
-function createQuitHandler({ teardown, quit, log, onError, defer = setImmediate }) {
+function createQuitHandler({ teardown, quit, skip = () => false, log, onError, defer = setImmediate }) {
   if (typeof teardown !== 'function') {
     throw new TypeError('createQuitHandler requires a teardown function');
   }
@@ -13,6 +13,8 @@ function createQuitHandler({ teardown, quit, log, onError, defer = setImmediate 
   let phase = 'idle';
 
   return async function onBeforeQuit(event) {
+    if (skip()) return;
+
     if (phase === 'done') {
       return;
     }

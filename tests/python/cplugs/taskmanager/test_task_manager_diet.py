@@ -153,7 +153,7 @@ def test_the_huddle_instruction_line_fits_every_variant_and_says_progress_and_re
         text = instructions.guide(None, channel=channel)
         assert len(text) <= instructions.MAX_CHARS == 1800
     text = instructions.guide(None, channel=True)
-    line = next(ln for ln in text.splitlines() if ln.startswith("- huddle:"))
+    line = next(ln for ln in text.splitlines() if ln.startswith("- Task Manager:"))
     assert "task_manager_progress_set" in line and "task_manager_reply" in line and "guide_rev rises" in line
     assert "task_manager_progress_set and task_manager_reply" in mcp.TOOLS["task_manager_guide"].description
 

@@ -80,7 +80,8 @@ def test_the_board_answer_names_no_newer_revision_and_says_how_long_the_frames_l
     for token in (pinned, follow):
         body = get(edge(), "/api/board", token).json()
         assert "latest" not in body and "follows" not in body
-        assert "r2" not in json.dumps(body) or body["revision"] == "r2"
+        unticketed = {**body, "views": [{k: v for k, v in view.items() if k != "frame"} for view in body["views"]]}
+        assert "r2" not in json.dumps(unticketed) or body["revision"] == "r2"
         assert body["frame_ttl"] == 300
 
 

@@ -1,4 +1,4 @@
-/* reserved 1px border */
+/* reserved 1px border the widgets page */
 @layer patterns {
   .oc-search {
     --_bd: var(--oc-line-control);
@@ -71,5 +71,34 @@
     display: inline-flex;
     flex: none;
     align-self: stretch;
+  }
+
+  .oc-search-clearable {
+    --oc-search-end-pad: var(--oc-space-5);
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .oc-search-clearable > :not([data-search-clear]) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .oc-search-clearable .oc-field {
+    padding-right: var(--oc-search-end-pad);
+  }
+
+  .oc-search-clearable .oc-field::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .oc-search-clearable > [data-search-clear] {
+    --oc-ibtn-size: var(--oc-control-h-xs);
+    position: absolute;
+    top: 50%;
+    right: var(--oc-space-1);
+    transform: translateY(-50%);
   }
 }

@@ -95,9 +95,11 @@ function selectFeed({ configPath, env, packaged = true, buildPurpose = null } = 
 
 function createUpdateController({
   updater, getFeed, getAutoUpdate = () => false, isQuiet = () => null, verifyUpdate = async () => ({ ok: false, reason: 'no update verifier configured' }),
-  beforeInstall = async () => {}, recoverEngine = async () => {},
+  beforeInstall = async () => {}, recoverEngine = async () => {}, openRelease = null,
   onChange, setTimer = setTimeout, clearTimer = clearTimeout, log = () => {}
 }) {
+  const notifyOnly = typeof openRelease === 'function';
+  if (notifyOnly) getAutoUpdate = () => false;
   let state = { state: STATE_IDLE, version: null, percent: null, checkedAt: null, detail: null, phase: null };
   let feedUrl = null;
   let timers = [];
@@ -212,6 +214,7 @@ function createUpdateController({
   }
 
   async function download() {
+    if (notifyOnly) return false;
     if (state.state === STATE_READY) return true;
     if (state.state === STATE_AVAILABLE) {
       set({ state: STATE_DOWNLOADING, percent: 0 });
@@ -227,6 +230,15 @@ function createUpdateController({
   }
 
   async function install() {
+    if (notifyOnly) {
+      if (state.state !== STATE_AVAILABLE) return false;
+      try {
+        return (await openRelease(state.version)) === true;
+      } catch (err) {
+        log('[auto-update] could not open the release page: ' + ((err && err.message) || String(err)));
+        return false;
+      }
+    }
     if (installing) return true;
     if (installFailed) { installFailed = false; set({ state: STATE_READY, detail: null }); }
     if (state.state !== STATE_READY && !(await download())) return false;
@@ -311,7 +323,7 @@ function createUpdateController({
 
   const isAutoUpdate = () => getAutoUpdate() === true;
 
-  return { getState: () => state, isAutoUpdate, check, download, install, applyAutoUpdate, start, stop };
+  return { getState: () => state, isAutoUpdate, isNotifyOnly: () => notifyOnly, check, download, install, applyAutoUpdate, start, stop };
 }
 
 function stateLabel(s) {

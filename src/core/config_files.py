@@ -323,13 +323,53 @@ def _pinned_file(path_text: str, trusted_root: Optional[str] = None) -> tuple[Pa
     return path, Path(path.anchor)
 
 
+def _same_file_or_casefolded(candidate: Path, protected: Path) -> bool:
+    try:
+        return os.path.samefile(candidate, protected)
+    except OSError:
+        pass
+    candidate_real = os.path.realpath(candidate)
+    protected_real = os.path.realpath(protected)
+    same_parent = os.path.normcase(os.path.dirname(candidate_real)) == os.path.normcase(
+        os.path.dirname(protected_real)
+    )
+    same_leaf = (
+        os.path.normcase(os.path.basename(candidate_real)).casefold()
+        == os.path.normcase(os.path.basename(protected_real)).casefold()
+    )
+    return same_parent and same_leaf
+
+
+def is_server_secret_file(candidate: Path) -> bool:
+    if app_config_guard.is_app_config(candidate):
+        return True
+    server_env = app_config_guard.app_config_path().parent / ".env"
+    return _same_file_or_casefolded(candidate, server_env)
+
+
+def refuse_if_server_secret_write(candidate: Path, *, root_id: str, rel_path: str) -> None:
+    app_config_guard.refuse_if_app_config(candidate, root_id=root_id, rel_path=rel_path)
+    if is_server_secret_file(candidate):
+        logger.warning("config_files_write_refused_server_env", root=root_id, rel_path=rel_path)
+        raise app_config_guard.AppConfigProtectedError(
+            "this is the cloude server's own .env file - edit it outside the file browser"
+        )
+
+
 def resolve_row_path(root_id: str, rel_path: str, project_path: Optional[str], *, pinned_absolute: bool = False,
                      trusted_root: Optional[str] = None) -> tuple[Path, Optional[Path]]:
     if pinned_absolute:
-        return _pinned_file(rel_path, trusted_root)
-    roots = resolve_roots(project_path)
-    root = roots[root_id] if root_id in roots else None
-    return resolve_safe_path(root_id, rel_path, project_path), root
+        path, root = _pinned_file(rel_path, trusted_root)
+    else:
+        roots = resolve_roots(project_path)
+        root = roots[root_id] if root_id in roots else None
+        path = resolve_safe_path(root_id, rel_path, project_path)
+    if is_server_secret_file(path):
+        logger.warning("config_files_read_refused_server_secret", root=root_id, rel_path=rel_path)
+        raise ConfigFileError(
+            "this is the cloude server's own configuration file and cannot be read in the file browser"
+        )
+    return path, root
 
 
 def read_file(root_id: str, rel_path: str, project_path: Optional[str], *, _pinned_absolute: bool = False,
@@ -380,7 +420,7 @@ def write_file(
         path = resolve_safe_path(root_id, rel_path, project_path)
         roots = resolve_roots(project_path)
         root = roots[root_id]
-    app_config_guard.refuse_if_app_config(path, root_id=root_id, rel_path=rel_path)
+    refuse_if_server_secret_write(path, root_id=root_id, rel_path=rel_path)
     is_executable, is_sensitive, read_only = classify(root, path)
     if read_only:
         raise ConfigFileError("this file is under a read-only root (plugins/)")

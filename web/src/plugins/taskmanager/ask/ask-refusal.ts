@@ -16,7 +16,7 @@ export function refusalSentence(tr: Translate, refused: AskRefusedQuestion, cont
   const head = `question ${refused.id}: `;
   const reason = context.reason.startsWith(head) ? context.reason.slice(head.length) : context.reason;
   const params = { task: context.title, box: prompt ? mdPlain(prompt) : refused.id, reason };
-  const family = context.title.trim() ? 'cplug.huddle.ask.refused' : 'cplug.huddle.ask.refused_untitled';
+  const family = context.title.trim() ? 'cplug.taskmanager.ask.refused' : 'cplug.taskmanager.ask.refused_untitled';
   const key = `${family}.${refused.rule}`;
   const text = tr(key, params);
   return text === key ? tr(`${family}.${FALLBACK_RULE}`, params) : text;

@@ -41,9 +41,9 @@ from src.plugins.save.vault import constants as K  # noqa: E402
 from src.plugins.save.vault import location, restore  # noqa: E402
 from src.plugins.save.vault.chunks import BlobStore  # noqa: E402
 from src.plugins.save.vault.manifest import FileEntry, Manifest, ManifestError, ManifestStore  # noqa: E402
+from src.plugins.sdk import transcript_files  # noqa: E402
 from src.plugins.sdk.blob_codec import BlobCorrupt, BlobMissing, CodecUnavailable, chain_sha  # noqa: E402
 
-DEFAULT_STATE = Path.home() / "Library" / "Application Support" / "Carnivore"
 KIND_LEDGER = "ledger_row"
 KIND_MANIFEST_MISSING = "manifest_missing"
 KIND_MANIFEST_DIGEST = "manifest_digest_mismatch"
@@ -272,7 +272,7 @@ def select_rows(rows: Sequence[Dict[str, Any]], manifests: ManifestStore, args: 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--scratch", type=Path, required=True)
-    parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
+    parser.add_argument("--state", type=Path, default=None, help="state directory (default: this install's)")
     parser.add_argument("--vault", type=Path, default=None)
     parser.add_argument("--sample", type=int, default=5)
     parser.add_argument("--seed", type=int, default=20261127)
@@ -286,6 +286,8 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
+    if args.state is None:
+        args.state = transcript_files.state_dir()
     try:
         vault = args.vault or location.resolve_root(args.state)
         ledger = open_json(vault / K.OFFLOAD_FILE)

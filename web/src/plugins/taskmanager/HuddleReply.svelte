@@ -24,8 +24,8 @@
   let mode = $state<'reply' | 'comment'>('reply');
   const split = $derived(options.replySplit && !noSend && !iconSend);
   const MODES = $derived([
-    { value: 'reply', label: t('cplug.huddle.thread.send') },
-    { value: 'comment', label: t('cplug.huddle.thread.comment') },
+    { value: 'reply', label: t('cplug.taskmanager.thread.send') },
+    { value: 'comment', label: t('cplug.taskmanager.thread.comment') },
   ]);
 
   let draft = $state('');
@@ -37,10 +37,10 @@
   const attached = createAttachments((file) => uploadFile(item.id, file));
   let dropping = $state(false);
   const look = $derived(submitLook(!!draft.trim() || attached.ids.length > 0, sent.on));
-  const submitLabel = $derived(t(look === 'sent' ? 'cplug.huddle.submit.sent' : 'cplug.huddle.thread.send'));
+  const submitLabel = $derived(t(look === 'sent' ? 'cplug.taskmanager.submit.sent' : 'cplug.taskmanager.thread.send'));
   const submitOff = $derived(look === 'idle' ? true : (look === 'ready' && (sending || attached.busy)));
-  const hint = $derived(t(hasFormAsk(item) ? 'cplug.huddle.thread.reply_comment' : hasNumberedAsk(item) ? 'cplug.huddle.thread.reply_numbered' : 'cplug.huddle.thread.reply_placeholder'));
-  const placeholder = $derived(agentName ? t('cplug.huddle.chat.reply_placeholder', { name: agentName }) : split && mode === 'comment' ? t('cplug.huddle.thread.comment_placeholder') : hint);
+  const hint = $derived(t(hasFormAsk(item) ? 'cplug.taskmanager.thread.reply_comment' : hasNumberedAsk(item) ? 'cplug.taskmanager.thread.reply_numbered' : 'cplug.taskmanager.thread.reply_placeholder'));
+  const placeholder = $derived(agentName ? t('cplug.taskmanager.chat.reply_placeholder', { name: agentName }) : split && mode === 'comment' ? t('cplug.taskmanager.thread.comment_placeholder') : hint);
   async function send(quiet = false): Promise<void> {
     const text = draft.trim();
     const ids = attached.ids;
@@ -88,15 +88,15 @@
   <form class="oc-inline-field oc-focus-host" class:hdt-actions--row={onRow} class:hdt-actions--drop={dropping} data-task-manager-actions={item.id}
         ondragover={onDragOver} ondragleave={() => (dropping = false)} ondrop={onDrop} data-task-manager-reply-on-row={onRow ? item.id : undefined} onsubmit={(event) => { event.preventDefault(); void sendPicked(); }}>
     <textarea class="oc-inline-field__input" data-field rows="1" bind:value={draft} bind:this={box} onkeydown={onKeydown} onpaste={onPaste}
-              {placeholder} title={t('cplug.huddle.thread.keys_title')} aria-label={placeholder}
+              {placeholder} title={t('cplug.taskmanager.thread.keys_title')} aria-label={placeholder}
               data-huddle-reply={item.id}></textarea>
     <button type="submit" class="oc-inline-field__key" onclick={(event) => { event.preventDefault(); void sendPicked(); }} data-ready={look !== 'idle' ? '' : undefined}
             data-task-manager-submit-look={look} data-task-manager-split={split ? item.id : undefined} data-mode={mode} disabled={submitOff}
-            aria-label={split && mode === 'comment' ? t('cplug.huddle.thread.comment') : submitLabel} title={t(split && mode === 'comment' ? 'cplug.huddle.thread.comment_title' : 'cplug.huddle.thread.keys_title')}><Icon name={split && mode === 'comment' ? 'chat' : 'send'} size={14} /></button>
+            aria-label={split && mode === 'comment' ? t('cplug.taskmanager.thread.comment') : submitLabel} title={t(split && mode === 'comment' ? 'cplug.taskmanager.thread.comment_title' : 'cplug.taskmanager.thread.keys_title')}><Icon name={split && mode === 'comment' ? 'chat' : 'send'} size={14} /></button>
     {#if split}
       <span class="oc-inline-field__key" data-task-manager-mode-key={item.id}>
         <Icon name="chevron-down" size={10} />
-        <select class="oc-inline-field__select" aria-label={t('cplug.huddle.thread.mode')} value={mode} onchange={(event) => (mode = (event.currentTarget as HTMLSelectElement).value === 'comment' ? 'comment' : 'reply')}>
+        <select class="oc-inline-field__select" aria-label={t('cplug.taskmanager.thread.mode')} value={mode} onchange={(event) => (mode = (event.currentTarget as HTMLSelectElement).value === 'comment' ? 'comment' : 'reply')}>
           {#each MODES as option (option.value)}<option value={option.value} selected={option.value === mode}>{option.label}</option>{/each}
         </select>
       </span>
@@ -109,12 +109,12 @@
 <form class="hdt-actions oc-focus-host" class:hdt-actions--row={onRow} class:hdt-actions--drop={dropping} data-task-manager-actions={item.id}
       ondragover={onDragOver} ondragleave={() => (dropping = false)} ondrop={onDrop} data-task-manager-reply-on-row={onRow ? item.id : undefined} onsubmit={(event) => { event.preventDefault(); void sendPicked(); }}>
   <textarea class="hdt-input" class:hdt-input--rows3={split} data-field={base ? '' : undefined} rows="1" bind:value={draft} bind:this={box} onkeydown={onKeydown} onpaste={onPaste}
-            {placeholder} title={t('cplug.huddle.thread.keys_title')} aria-label={placeholder}
+            {placeholder} title={t('cplug.taskmanager.thread.keys_title')} aria-label={placeholder}
             data-huddle-reply={item.id}></textarea>
   {#if split}
-    <SplitButton label={t(mode === 'comment' ? 'cplug.huddle.thread.comment' : look === 'sent' ? 'cplug.huddle.submit.sent' : 'cplug.huddle.thread.send')} options={MODES} value={mode}
+    <SplitButton label={t(mode === 'comment' ? 'cplug.taskmanager.thread.comment' : look === 'sent' ? 'cplug.taskmanager.submit.sent' : 'cplug.taskmanager.thread.send')} options={MODES} value={mode}
                  onChange={(next) => (mode = next === 'comment' ? 'comment' : 'reply')} onMain={() => void sendPicked()} disabled={submitOff} variant={look === 'idle' ? 'quiet' : 'confirm'}
-                 selectLabel={t('cplug.huddle.thread.mode')} title={t(mode === 'comment' ? 'cplug.huddle.thread.comment_title' : 'cplug.huddle.thread.keys_title')}
+                 selectLabel={t('cplug.taskmanager.thread.mode')} title={t(mode === 'comment' ? 'cplug.taskmanager.thread.comment_title' : 'cplug.taskmanager.thread.keys_title')}
                  attrs={{ 'data-task-manager-submit-look': look, 'data-task-manager-split': item.id, 'data-mode': mode }} />
   {:else if iconSend}
     <button type="submit" class="oc-ibtn hdt-send hdt-send--icon" onclick={(event) => { event.preventDefault(); void send(); }} class:oc-ibtn--bare={look === 'idle'} class:hdt-send--ready={look !== 'idle'}
@@ -128,17 +128,17 @@
   {:else if !noSend && iconSend}
     
     <button type="button" class="oc-ibtn oc-ibtn--bare" onclick={() => void comment()} disabled={submitOff || look === 'idle'}
-            aria-label={t('cplug.huddle.thread.comment')} title={t('cplug.huddle.thread.comment_title')} data-task-manager-comment={item.id}><Icon name="chat" size={14} /></button>
+            aria-label={t('cplug.taskmanager.thread.comment')} title={t('cplug.taskmanager.thread.comment_title')} data-task-manager-comment={item.id}><Icon name="chat" size={14} /></button>
     {#if item.unread && !inTabs}
       <button type="button" class="oc-ibtn oc-ibtn--bare" onclick={() => void markRead(item)}
-              aria-label={t('cplug.huddle.thread.mark_read')} title={t('cplug.huddle.thread.mark_read_title')} data-task-manager-mark-read={item.id}><Icon name="check" size={14} /></button>
+              aria-label={t('cplug.taskmanager.thread.mark_read')} title={t('cplug.taskmanager.thread.mark_read_title')} data-task-manager-mark-read={item.id}><Icon name="check" size={14} /></button>
     {/if}
   {:else if !noSend}
     <button type="button" class="oc-btn oc-btn--sm oc-btn--ghost" data-btn="quiet" data-size="sm" onclick={() => void comment()} disabled={submitOff || look === 'idle'}
-            title={t('cplug.huddle.thread.comment_title')} data-task-manager-comment={item.id}>{t('cplug.huddle.thread.comment')}</button>
+            title={t('cplug.taskmanager.thread.comment_title')} data-task-manager-comment={item.id}>{t('cplug.taskmanager.thread.comment')}</button>
     {#if item.unread && !inTabs}
       <button type="button" class="oc-btn oc-btn--sm oc-btn--ghost" data-btn="quiet" data-size="sm" onclick={() => void markRead(item)}
-              title={t('cplug.huddle.thread.mark_read_title')} data-task-manager-mark-read={item.id}>{t('cplug.huddle.thread.mark_read')}</button>
+              title={t('cplug.taskmanager.thread.mark_read_title')} data-task-manager-mark-read={item.id}>{t('cplug.taskmanager.thread.mark_read')}</button>
     {/if}
   {/if}
 </form>

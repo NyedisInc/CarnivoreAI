@@ -27,7 +27,7 @@ logger = structlog.get_logger()
 
 def _require_port() -> None:
     if thread_port.get() is None:
-        raise HTTPException(status_code=409, detail={"code": "swarm_off", "message": "the huddle plugin is off"})
+        raise HTTPException(status_code=409, detail={"code": "swarm_off", "message": "the task manager plugin is off"})
 
 
 router = APIRouter(prefix="/swarm", tags=["swarm"], dependencies=[Depends(require_auth)])

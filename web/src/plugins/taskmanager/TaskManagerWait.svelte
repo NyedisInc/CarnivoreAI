@@ -5,15 +5,15 @@
 
   let { item }: { item: HuddleItem } = $props();
 
-  const line = $derived(waitLine(item, new Date(), { t, due: { today: t('cplug.huddle.schedule.today'), tomorrow: t('cplug.huddle.schedule.tomorrow') } }));
+  const line = $derived(waitLine(item, new Date(), { t, due: { today: t('cplug.taskmanager.schedule.today'), tomorrow: t('cplug.taskmanager.schedule.tomorrow') } }));
 </script>
 
 {#if line.on}
-  <p class="tkm-wait" data-task-manager-wait={item.id} title={t(line.hold ? 'cplug.huddle.wait.forks_tip' : 'cplug.huddle.wait.tip')}>
+  <p class="tkm-wait" data-task-manager-wait={item.id} title={t(line.hold ? 'cplug.taskmanager.wait.forks_tip' : 'cplug.taskmanager.wait.tip')}>
     <span class="tkm-wait-on">{line.on}</span>
     {#if line.check}<span class="tkm-wait-note" data-task-manager-wait-check={item.id}>{line.check}</span>{/if}
     {#if line.extended}<span class="tkm-wait-note" data-task-manager-wait-extended={item.id}>{line.extended}</span>{/if}
-    {#if line.asked}<span class="tkm-wait-note" data-task-manager-wait-asked={item.id}>{t('cplug.huddle.wait.asked')}</span>{/if}
+    {#if line.asked}<span class="tkm-wait-note" data-task-manager-wait-asked={item.id}>{t('cplug.taskmanager.wait.asked')}</span>{/if}
   </p>
 {/if}
 

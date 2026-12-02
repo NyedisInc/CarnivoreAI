@@ -19,17 +19,20 @@ CAP, ORIGIN_CAP, RESERVE = 32768, 16384, 4096
 TOMB_TTL_MS = 30 * 24 * 3600 * 1000
 MAX_SHORT_DESCRIPTION = 200
 MAX_DICT_BYTES = 4096
+MAX_SHAPE_CHUNKS = 32
+SHAPE_CHUNK_CHARS = 3000
 MAX_PARENT_KEY = 128
 MAX_ICON_LEN = 64
 
 _UID = r"[0-9a-f]{32}"
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_SHAPE_HASH = re.compile(r"[0-9a-f]{16}")
 _BANDS = "|".join(sorted(panel._KIND_BANDS))
 _KEY = re.compile(
     rf"(?:c:(?P<cuid>{_UID}):(?P<cf>name|parent_uid|hue|gone)"
     rf"|p:(?P<puid>{_UID}):(?P<pf>name|company_uid|color|short_description|archived|parent_uid|home_iid)"
     rf"|g:(?P<guid>{_UUID}):(?P<gf>name|parent_key|style|icon|rule|gone)"
-    rf"|ly:(?P<lyuid>{_UUID}):(?P<lyf>name|shape|style|gone)"
+    rf"|ly:(?P<lyuid>{_UUID}):(?P<lyf>name|shape|shape_chunks|style|gone|s\.(?:0|[1-9][0-9]?))"
     rf"|(?P<sections>a:sections)"
     rf"|l:(?P<list>pin|ord|go|lo|b\.(?:{_BANDS})|b\.p\.{_UID}|gm\.{_UUID}|gb\.{_UUID}|lm\.{_UUID}):(?P<item>{_UUID}/{_UUID}|ly/{_UUID}|{_UUID}))"
 )
@@ -100,6 +103,38 @@ def _valid_rule_dict(v: Any) -> bool:
     return True
 
 
+def _valid_shape_chunks_meta(v: Any) -> bool:
+    if v is None:
+        return True
+    if not isinstance(v, dict) or set(v) != {"n", "h"}:
+        return False
+    n, h = v["n"], v["h"]
+    return (
+        isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= MAX_SHAPE_CHUNKS
+        and isinstance(h, str) and _SHAPE_HASH.fullmatch(h) is not None
+    )
+
+
+def _valid_shape_chunk(idx_text: str, v: Any) -> bool:
+    try:
+        idx = int(idx_text)
+    except ValueError:
+        return False
+    if not (0 <= idx < MAX_SHAPE_CHUNKS):
+        return False
+    if not isinstance(v, dict) or set(v) != {"i", "n", "h", "data"}:
+        return False
+    i, n, h, data = v["i"], v["n"], v["h"], v["data"]
+    if (
+        isinstance(i, bool) or not isinstance(i, int) or i != idx
+        or isinstance(n, bool) or not isinstance(n, int) or not (1 <= n <= MAX_SHAPE_CHUNKS) or idx >= n
+        or not isinstance(h, str) or _SHAPE_HASH.fullmatch(h) is None
+        or not isinstance(data, str) or not data
+    ):
+        return False
+    return _json_size(v) <= MAX_DICT_BYTES
+
+
 def valid_shape(v: Any) -> bool:
     if v is None or isinstance(v, (bool, int, str)):
         return True
@@ -145,6 +180,10 @@ def valid(key: str, v: Any) -> bool:
             return _text(v, layouts_store.NAME_MAX)
         if field == "shape":
             return v is None or (isinstance(v, (dict, str)) and _json_size(v) <= MAX_DICT_BYTES)
+        if field == "shape_chunks":
+            return _valid_shape_chunks_meta(v)
+        if field.startswith("s."):
+            return _valid_shape_chunk(field[2:], v)
         if field == "style":
             return _valid_style_dict(v)
         return isinstance(v, bool)

@@ -11,12 +11,12 @@
 </script>
 
 {#if rows.length > 0}
-  <section class="hdt-trail" data-task-manager-trail={item.id} aria-label={t('cplug.huddle.trail.label')}>
-    <h4 class="hdt-trail-label">{t('cplug.huddle.trail.label')}</h4>
+  <section class="hdt-trail" data-task-manager-trail={item.id} aria-label={t('cplug.taskmanager.trail.label')}>
+    <h4 class="hdt-trail-label">{t('cplug.taskmanager.trail.label')}</h4>
     <ol class="hdt-trail-list">
       {#each rows as row (row.id)}
         <li class="hdt-trail-row" data-task-manager-trail-row={row.id}>
-          <span class="hdt-trail-who">{trailWho(row, t('cplug.huddle.trail.unknown'))}</span>
+          <span class="hdt-trail-who">{trailWho(row, t('cplug.taskmanager.trail.unknown'))}</span>
           <time class="hdt-trail-time">{messageTime(row.created_at)}</time>
           <span class="hdt-trail-line">{row.preview}</span>
         </li>

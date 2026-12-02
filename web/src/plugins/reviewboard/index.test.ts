@@ -24,6 +24,6 @@ describe('reviewboard web plugin', () => {
             'task_manager_board_public_links_remove',
         ]);
         expect(manifest.ui.topics).toEqual(['boards', 'drafts', 'visitors']);
-        expect(reviewboardCplug.tabs?.map((t) => t.id)).toEqual(['reviewboard']);
+        expect(reviewboardCplug.tabs?.map((t) => t.id)).toEqual(['reviewboard', 'reviewboard-boards']);
     });
 });

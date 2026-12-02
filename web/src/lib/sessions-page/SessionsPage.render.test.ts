@@ -66,7 +66,7 @@ describe('SessionsPage shell', () => {
         flushSync();
         await vi.waitFor(() => expect(document.querySelector('.sp-count')?.textContent).toBe('2 of 2'));
 
-        expect((api.list as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toContain('agent=claude%2Ccodex');
+        expect((api.list as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).not.toContain('agent=');
         expect(document.body.textContent).not.toContain('a shell');
 
         const q = <T extends Element>(sel: string): T => {

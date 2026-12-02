@@ -34,6 +34,7 @@ def _forged_folder(tmp_path: Path, epoch: str) -> Path:
 
 @pytest.fixture
 def forged_server(tmp_path: Path, tmux_test_socket: str) -> Iterator[Path]:
+    _tmux("kill-server")
     try:
         assert _tmux("new-session", "-d", "-s", VICTIM, "-c", str(tmp_path), "sleep 600").returncode == 0
         epoch = _tmux("display-message", "-p", "-t", f"={VICTIM}:", "#{session_created}").stdout.strip()

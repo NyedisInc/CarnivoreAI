@@ -27,7 +27,7 @@ export function addAgentWidget(id: number, target: DropTarget | null): boolean {
   const last = store.state.layout.rows[store.state.layout.rows.length - 1];
   const place: DropTarget | null = target ?? (last ? { kind: 'new', after: last.id } : null);
   if (place) store.moveTo(chatSlotId(id) as SlotId, place);
-  store.announce(t('cplug.huddle.swarm.drawer.widget_added'));
+  store.announce(t('cplug.taskmanager.swarm.drawer.widget_added'));
   return true;
 }
 

@@ -179,6 +179,7 @@ def test_enable_restart_kill_disable_uninstall_purge_leave_no_residue(tmp_path, 
                 assert egress_log.EgressLog(state).recent(key, 50) and KEYCHAIN
 
                 rows.clear()
+                assert identity.mark_removed(state, NAME, version="1.0.0", publisher_key_id="3463B8E8", removed_at="2026-12-01T00:00:00Z")
                 sidecar_registry.current().reload()
                 listing = (await http.get("/api/v1/cplugs")).json()["cplugs"]
                 removed = [r for r in listing if r["id"] == NAME]

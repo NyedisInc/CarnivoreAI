@@ -1,6 +1,17 @@
 
 import pytest
 
+from tests.helpers.structlog_defaults import default_structlog  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def no_held_tells_between_tests():
+    from src.plugins.taskmanager import send_queue
+
+    send_queue.reset()
+    yield
+    send_queue.reset()
+
 
 @pytest.fixture(autouse=True)
 def plain_sessions_record_no_swarm_row(monkeypatch):
@@ -41,12 +52,21 @@ def no_nested_projects(monkeypatch):
 
 
 @pytest.fixture
-def default_structlog():
-    import structlog
+def owner_prefs(monkeypatch):
+    from src.core.owner_identity import identity, names
 
-    saved = structlog.get_config()
-    structlog.reset_defaults()
-    try:
-        yield
-    finally:
-        structlog.configure(**saved)
+    state: dict = {}
+    monkeypatch.setattr(identity, "os_account_full_name", lambda uid=None: None)
+    names.install(lambda: {"values": dict(state)})
+    yield state
+    names.uninstall()
+
+
+@pytest.fixture(autouse=True)
+def owner_names_are_generic_by_default(owner_prefs):
+    pass
+
+
+@pytest.fixture
+def owner_joe(owner_prefs):
+    owner_prefs.update({"owner_display_name": "Joe", "owner_aliases": ["ccsliinc"]})

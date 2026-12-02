@@ -9,7 +9,7 @@
 
 {#if source}
   <div class="tkm-inbox-from" data-task-manager-from-inbox={item.id}>
-    <p class="tkm-inbox-from-label">{t('cplug.huddle.inbox.from')}</p>
+    <p class="tkm-inbox-from-label">{t('cplug.taskmanager.inbox.from')}</p>
     <p class="tkm-inbox-from-text" data-task-manager-from-inbox-text={item.id}>{source.text}</p>
   </div>
 {/if}

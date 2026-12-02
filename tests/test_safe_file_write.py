@@ -67,7 +67,8 @@ def test_file_in_place_of_directory_refused(tmp_path: Path) -> None:
     assert caught.value.reason == "directory_not_a_directory"
 
 
-def test_group_writable_directory_refused(tmp_path: Path) -> None:
+def test_group_writable_directory_refused(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("src.core.safe_file_write._group_is_owners_private_group", lambda gid: False)
     d = tmp_path / "d"
     d.mkdir()
     os.chmod(d, 0o770)
@@ -111,3 +112,15 @@ def test_io_failure_is_named_and_cleans_up(tmp_path: Path, monkeypatch: pytest.M
 def test_rejects_non_plain_names(tmp_path: Path, bad: str) -> None:
     with pytest.raises(ValueError):
         write_private_file(tmp_path, bad, b"x", 0o600)
+
+
+def test_group_writable_directory_in_the_owners_private_group_is_accepted(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("src.core.safe_file_write._group_is_owners_private_group", lambda gid: True)
+    d = tmp_path / "d"
+    d.mkdir()
+    os.chmod(d, 0o770)
+    assert write_private_file(d, "f", b"x", 0o600).read_bytes() == b"x"
+    os.chmod(d, 0o707)
+    with pytest.raises(UnsafeFileTargetError) as caught:
+        write_private_file(d, "g", b"x", 0o600)
+    assert caught.value.reason == "directory_foreign_writable"

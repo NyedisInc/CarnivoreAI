@@ -68,8 +68,8 @@ its group, layout and company colors again. ``sidebar_arrangement`` (superseded 
 ``config_editor_pinned`` (the file drawer's pin, removed 2026-09-23), ``warez_modem_sound`` (the Elite Access sound option,
 removed the owner, 2026-10-18), ``install_report_notice_seen`` (the install notice modal, removed the same day),
 ``sidebar_show_open`` and ``sidebar_show_sleeping`` with their ``_mobile`` twins (the #1766 section toggles, replaced by
-``sidebar_list_open`` and ``sidebar_list_sleeping``) and ``bell_kinds`` (the top bell is unfiltered; the choice lives in
-``waiting_kinds``) were typed fields kept so stored files loaded; nothing reads them, so they retire here with the rest."""
+``sidebar_list_open`` and ``sidebar_list_sleeping``) and ``bell_kinds`` (the retired first home of the kinds choice; the bell's own
+choice is now ``bell_groups``, #3432, and the widget's is ``waiting_kinds``) were typed fields kept so stored files loaded; nothing reads them, so they retire here with the rest."""
 
 FOOT_BAR_LAYOUT_OPTIONS = ("a", "b", "c")
 """The three built layouts each half of the terminal foot bar can take
@@ -124,6 +124,8 @@ DRAWER_ZONE_WIDGET_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 SIDEBAR_TAB_COLOR_NAMES = ("orange", "green", "cyan", "yellow", "coral", "violet")
 
+SIDEBAR_WAITING_GROUP_IDS = ("approvals", "waiting", "task_manager", "automations", "alerts")
+
 SIDEBAR_TAB_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 MAX_SIDEBAR_TAB_COLORS = 64
@@ -144,6 +146,9 @@ BUILTIN_LOGIN_LABEL_MAX = 40
 
 OWNER_DISPLAY_NAME_MAX = 60
 """Longest name the drawer's account chip is asked to hold."""
+
+OWNER_ALIASES_MAX_COUNT = 20
+"""Most extra handles (a login, a nickname) the owner may list; each is at most ``OWNER_DISPLAY_NAME_MAX`` characters."""
 
 MAX_DISABLED_PLUGINS = 200
 """Far more plugins than a build ships (three today); bounds a hand-edited

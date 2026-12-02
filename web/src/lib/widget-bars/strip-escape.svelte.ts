@@ -1,4 +1,4 @@
-/* the bottom bar */
+/* and the key is claimed the bottom bar */
 import { untrack } from 'svelte';
 import { floatingShowing, ownsEscape } from '../sidebar-widgets/escape-guards';
 

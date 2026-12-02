@@ -38,6 +38,7 @@ class Memory:
         self._clock = clock
         self._lock = threading.Lock()
         self._here: Dict[str, float] = {}
+        self._here_shape: Dict[Tuple[str, str], float] = {}
         self._started: Dict[Tuple[str, str], Tuple[float, str, str]] = {}
         self._refused: Dict[Tuple[str, str], float] = {}
         self._let: Dict[Tuple[str, str], float] = {}
@@ -49,10 +50,14 @@ class Memory:
         for key in sorted(table, key=lambda k: stamp(table[k]))[:max(0, len(table) - _MAX_KEPT)]:
             del table[key]
 
-    def note_here(self, session: str) -> None:
+    def note_here(self, session: str, shape: Optional[str] = None) -> None:
         with self._lock:
-            self._here[session] = self._clock()
-            self._trim(self._here, HERE_WINDOW_S)
+            if shape is None:
+                self._here[session] = self._clock()
+                self._trim(self._here, HERE_WINDOW_S)
+            else:
+                self._here_shape[(session, shape)] = self._clock()
+                self._trim(self._here_shape, HERE_WINDOW_S)
 
     def note_delegated(self, session: str) -> None:
         with self._lock:
@@ -74,9 +79,11 @@ class Memory:
             self._refused[key] = now
             return "block"
 
-    def lets_through(self, session: str) -> bool:
+    def lets_through(self, session: str, shape: Optional[str] = None) -> bool:
         with self._lock:
-            return self._clock() - self._here.get(session, float("-inf")) <= HERE_WINDOW_S
+            now = self._clock()
+            return (now - self._here.get(session, float("-inf")) <= HERE_WINDOW_S
+                    or (shape is not None and now - self._here_shape.get((session, shape), float("-inf")) <= HERE_WINDOW_S))
 
     def note_start(self, session: str, tool_use_id: str, project_uid: str, command_shape: str) -> None:
         with self._lock:
@@ -196,7 +203,7 @@ def decide(engine, session: str, command: str, folder: str, *, tool_use_id: str 
             return Verdict("run")
         heavy = (override == "always_offload" or is_heavy(command) or expects_long(command, background, timeout_ms)
                  or precheck_learn.learned_heavy(engine.store, project["uid"], command_shape))
-        if not heavy or memory.lets_through(session):
+        if not heavy or memory.lets_through(session, command_shape or "command"):
             return Verdict("run")
         work, est_rt = _sized_workload(engine.store, project["uid"], command, command_shape)
         answer = _placed(engine, project, pol, JobRequest(command=command, folder=folder, kind=work.kind), work=work, est_runtime_s=est_rt)
@@ -217,7 +224,7 @@ def decide_agent(engine, session: str, folder: str, *, family: Optional[str] = N
         if project is None:
             return Verdict("run")
         pol = policy_mod.get(engine.store, project["uid"])
-        if not pol.auto_delegate or memory.lets_through(session):
+        if not pol.auto_delegate or memory.lets_through(session, AGENT_SHAPE):
             return Verdict("run")
         work, est_rt = _sized_workload(engine.store, project["uid"], "", None, agent=True)
         answer = _placed(engine, project, pol, engine_agent.AgentRequest(command="", folder=folder, kind="suite", task="subagent"),

@@ -425,7 +425,7 @@
         warezCards
         warezKind="skill"
         onStar={(id) => skillFavorites.toggle(id)}
-        kit
+        kit oneBar
         countBeside
         selectedId={tab === 'skills' ? selectedId : null}
         onSelect={(id) => {

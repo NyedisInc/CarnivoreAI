@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from tests.helpers.platform_home import data_root_under
+
 ROOT = Path(__file__).resolve().parents[3]
 SNAPSHOT = ROOT / "scripts" / "upgrade_snapshot.py"
 
@@ -33,14 +35,14 @@ def _resolve(home: Path) -> str:
 
 
 def test_current_carnivore_dir_is_found_when_config_will_not_import(tmp_path):
-    support = tmp_path / "Library" / "Application Support"
+    support = data_root_under(tmp_path)
     (support / "Carnivore").mkdir(parents=True)
     line = _resolve(tmp_path)
     assert line.startswith(str(support / "Carnivore")), line
 
 
 def test_legacy_cloudecode_dir_is_still_found(tmp_path):
-    support = tmp_path / "Library" / "Application Support"
+    support = data_root_under(tmp_path)
     (support / "CloudeCode").mkdir(parents=True)
     line = _resolve(tmp_path)
     assert line.startswith(str(support / "CloudeCode")), line

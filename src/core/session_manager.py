@@ -69,7 +69,7 @@ from src.plugins.sdk import turn_events
 from src.core.hosts.registry import HostRegistry
 from src.core.db_models import SESSION_CLAUDE_UUID_SOURCE_HOOK
 from src.core.product_identity import ENV_PREFIX
-from src.core.tmux_listing import TmuxListing, coerce_listing
+from src.core.tmux_listing import TmuxListing, coerce_listing, kill_session_already_gone
 from src.core.launch_profiles import create_seam, restart_seam
 from src.core.launch_profiles.launched_with import launched_with_for_row
 from src.core.launch_record import launch_record
@@ -126,6 +126,7 @@ from src.core import toast_auto_ack
 from src.core.bounded_stream import OFFER_ACCEPTED, OFFER_OVERFLOWED
 from src.core import listing_attention
 from src.core.attention.display import activity_hint_for, status_source_for, to_display
+from src.core.sessions.attachable_project import stamp_project
 from src.core.unread_store import UnreadStore, live_session_row_ids
 from src.core.unique_tmp_path import unique_tmp_path
 from src.core.upload_sweeper import UploadSweeper, datastore_project_paths
@@ -2910,6 +2911,7 @@ class SessionManager:
                 row["parent_session_id"] = (
                     identity["parent_session_id"] if identity else None
                 )
+                stamp_project(row, identity)
                 status_row = status_map.get(name)
                 raw_tmux_status = status_row["status"] if status_row else STATUS_UNKNOWN
                 row_epoch = unread_identity.remember(
@@ -3187,7 +3189,7 @@ class SessionManager:
             return {"name": name, "killed": True, "already_gone": False}
 
         stderr_text = stderr.decode("utf-8", errors="replace").strip()
-        if "can't find session" in stderr_text.lower() or "session not found" in stderr_text.lower():
+        if kill_session_already_gone(stderr_text):
             logger.info(
                 "external_session_already_gone", name=name, stderr=stderr_text
             )

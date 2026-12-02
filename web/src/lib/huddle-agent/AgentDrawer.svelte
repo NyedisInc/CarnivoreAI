@@ -46,9 +46,9 @@
     }
 
     const menu = $derived([
-        { key: 'popout', label: t('cplug.huddle.swarm.drawer.pop_out'), run: popOut },
-        { key: 'terminal', label: t('cplug.huddle.swarm.drawer.agent_terminal'), run: () => void agentTerminal() },
-        { key: 'widget', label: t('cplug.huddle.swarm.drawer.make_widget'), run: makeWidget },
+        { key: 'popout', label: t('cplug.taskmanager.swarm.drawer.pop_out'), run: popOut },
+        { key: 'terminal', label: t('cplug.taskmanager.swarm.drawer.agent_terminal'), run: () => void agentTerminal() },
+        { key: 'widget', label: t('cplug.taskmanager.swarm.drawer.make_widget'), run: makeWidget },
     ]);
 
     function barDown(event: PointerEvent): void {
@@ -165,26 +165,26 @@
 </script>
 
 {#snippet close()}
-    <button type="button" class="oc-ibtn oc-ibtn--bare had-close" data-agent-drawer-close aria-label={t('cplug.huddle.swarm.drawer.close')}
+    <button type="button" class="oc-ibtn oc-ibtn--bare had-close" data-agent-drawer-close aria-label={t('cplug.taskmanager.swarm.drawer.close')}
             onclick={closeWithFocus}><Icon name="close" size={12} /></button>
 {/snippet}
 
 
 {#snippet back()}
-    <span class="had-back"><IconButton label={t('cplug.huddle.swarm.drawer.back')} icon="back" iconSize={16} variant="quiet" data-agent-drawer-back
+    <span class="had-back"><IconButton label={t('cplug.taskmanager.swarm.drawer.back')} icon="back" iconSize={16} variant="quiet" data-agent-drawer-back
                                        onclick={closeWithFocus} /></span>
 {/snippet}
 
 {#if agentDrawer.id !== null}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <aside class="had" class:had--phone={phone} transition:fly={slide} bind:this={panel} aria-label={t('cplug.huddle.swarm.drawer.label')}
+    <aside class="had" class:had--phone={phone} transition:fly={slide} bind:this={panel} aria-label={t('cplug.taskmanager.swarm.drawer.label')}
            data-agent-drawer={agentDrawer.id} data-agent-drawer-width={phone ? null : width} data-agent-drawer-phone={phone ? '' : null}
            style:width={phone ? null : `min(${width}px, 85vw)`} style:top={frame ? `${frame.top}px` : null} style:left={frame ? `${frame.left}px` : null}
            style:height={frame ? `${frame.height}px` : null} onpointerdown={swipeDown} onpointerup={swipeUp} onpointercancel={() => (swipeFrom = null)}>
         {#if !phone}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div class="had-grip" role="separator" aria-orientation="vertical" tabindex="0" data-agent-drawer-grip
-             aria-label={t('cplug.huddle.swarm.drawer.resize')} aria-valuemin={AGENT_DRAWER_MIN_PX} aria-valuemax={AGENT_DRAWER_MAX_PX} aria-valuenow={width}
+             aria-label={t('cplug.taskmanager.swarm.drawer.resize')} aria-valuemin={AGENT_DRAWER_MIN_PX} aria-valuemax={AGENT_DRAWER_MAX_PX} aria-valuenow={width}
              onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key} ondblclick={resetDrawerWidth}></div>
         {/if}
         <AgentChatFrame id={agentDrawer.id} bind:tab={agentDrawer.tab} {t} onOpenedTerminal={closeAgentDrawer} onBarDown={phone ? undefined : barDown} menu={menu}

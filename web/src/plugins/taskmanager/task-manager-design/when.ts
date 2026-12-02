@@ -33,12 +33,12 @@ function sameDay(a: Parts, b: Parts): boolean {
 
 function clockOf(p: Parts): string {
   const hour = p.hour % 12 || 12;
-  return t(p.hour < 12 ? 'cplug.huddle.tm.time_am' : 'cplug.huddle.tm.time_pm', { h: hour, mm: String(p.minute).padStart(2, '0') });
+  return t(p.hour < 12 ? 'cplug.taskmanager.tm.time_am' : 'cplug.taskmanager.tm.time_pm', { h: hour, mm: String(p.minute).padStart(2, '0') });
 }
 
 function dateOf(p: Parts, now: Parts): string {
-  const month = t(`cplug.huddle.tm.month_${p.month}`);
-  return p.year === now.year ? t('cplug.huddle.tm.month_day', { month, day: p.day }) : t('cplug.huddle.tm.month_day_year', { month, day: p.day, year: String(p.year) });
+  const month = t(`cplug.taskmanager.tm.month_${p.month}`);
+  return p.year === now.year ? t('cplug.taskmanager.tm.month_day', { month, day: p.day }) : t('cplug.taskmanager.tm.month_day_year', { month, day: p.day, year: String(p.year) });
 }
 
 export function messageClock(atSec: number, nowSec: number, zone: string): string {
@@ -49,30 +49,30 @@ export function messageClock(atSec: number, nowSec: number, zone: string): strin
 
 export function ageWords(atSec: number, nowSec: number, zone: string): string {
   const s = Math.max(0, Math.round(nowSec - atSec));
-  if (s < MINUTE_S) return t('cplug.huddle.tm.age_now');
-  if (s < HOUR_S) return t('cplug.huddle.tm.age_m', { n: Math.floor(s / MINUTE_S) });
-  if (s < AGE_HOURS_SHOWN * HOUR_S) return t('cplug.huddle.tm.age_h', { n: Math.floor(s / HOUR_S) });
+  if (s < MINUTE_S) return t('cplug.taskmanager.tm.age_now');
+  if (s < HOUR_S) return t('cplug.taskmanager.tm.age_m', { n: Math.floor(s / MINUTE_S) });
+  if (s < AGE_HOURS_SHOWN * HOUR_S) return t('cplug.taskmanager.tm.age_h', { n: Math.floor(s / HOUR_S) });
   const at = partsIn(atSec, zone);
   const now = partsIn(nowSec, zone);
-  return sameDay(at, now) ? t('cplug.huddle.tm.age_today') : dateOf(at, now);
+  return sameDay(at, now) ? t('cplug.taskmanager.tm.age_today') : dateOf(at, now);
 }
 
 export function closedWords(atSec: number, nowSec: number, zone: string): string {
   const s = Math.max(0, Math.round(nowSec - atSec));
-  if (s < MINUTE_S) return t('cplug.huddle.tm.closed_ago', { age: t('cplug.huddle.tm.age_m', { n: 1 }) });
-  if (s < HOUR_S) return t('cplug.huddle.tm.closed_ago', { age: t('cplug.huddle.tm.age_m', { n: Math.floor(s / MINUTE_S) }) });
+  if (s < MINUTE_S) return t('cplug.taskmanager.tm.closed_ago', { age: t('cplug.taskmanager.tm.age_m', { n: 1 }) });
+  if (s < HOUR_S) return t('cplug.taskmanager.tm.closed_ago', { age: t('cplug.taskmanager.tm.age_m', { n: Math.floor(s / MINUTE_S) }) });
   const at = partsIn(atSec, zone);
   const now = partsIn(nowSec, zone);
-  return sameDay(at, now) ? t('cplug.huddle.tm.closed_earlier_today') : dateOf(at, now);
+  return sameDay(at, now) ? t('cplug.taskmanager.tm.closed_earlier_today') : dateOf(at, now);
 }
 
 export function runWords(atSec: number, nowSec: number, zone: string): string {
   const at = partsIn(atSec, zone);
   const now = partsIn(nowSec, zone);
-  return t('cplug.huddle.tm.run_at', { day: sameDay(at, now) ? t('cplug.huddle.tm.age_today') : dateOf(at, now), time: clockOf(at) });
+  return t('cplug.taskmanager.tm.run_at', { day: sameDay(at, now) ? t('cplug.taskmanager.tm.age_today') : dateOf(at, now), time: clockOf(at) });
 }
 
 export function closerText(task: Pick<Task, 'closedBy'>): string {
-  if (!task.closedBy) return t('cplug.huddle.tm.not_recorded');
-  return task.closedBy === OWNER ? t('cplug.huddle.tm.you') : task.closedBy;
+  if (!task.closedBy) return t('cplug.taskmanager.tm.not_recorded');
+  return task.closedBy === OWNER ? t('cplug.taskmanager.tm.you') : task.closedBy;
 }

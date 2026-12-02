@@ -18,7 +18,7 @@ os.environ.setdefault("TOTP_SECRET", "testsecretnotreal")
 os.environ.setdefault("JWT_SECRET", "testjwtnotreal")
 
 # ruff: noqa: E402
-from src.core.auto_sleep.mac_awake import CAFFEINATE_PATH, MacAwakeGuard, reconcile_at_boot
+from src.core.auto_sleep.mac_awake import CAFFEINATE_PATH, MacAwakeGuard, awake_argv, reconcile_at_boot
 
 
 class FakeProc:
@@ -66,8 +66,13 @@ class FakeLauncher:
         return FakeProc(self._next_pid)
 
 
-def _guard(launcher: FakeLauncher, *, caffeinate_path: str = "/usr/bin/caffeinate") -> MacAwakeGuard:
-    return MacAwakeGuard(server_pid=4242, launcher=launcher, caffeinate_path=caffeinate_path)
+FAKE_CAFFEINATE = str(Path(tempfile.mkdtemp(prefix="cc_macawake_bin_")) / "caffeinate")
+Path(FAKE_CAFFEINATE).write_text("")
+EXPECTED_ARGV = [FAKE_CAFFEINATE, "-i", "-w", "4242"]
+
+
+def _guard(launcher: FakeLauncher, *, caffeinate_path: str = FAKE_CAFFEINATE) -> MacAwakeGuard:
+    return MacAwakeGuard(server_pid=4242, launcher=launcher, caffeinate_path=caffeinate_path, settle_seconds=0)
 
 
 def test_reconcile_starts_on_the_first_positive_count(tmp_path: Path) -> None:
@@ -78,7 +83,7 @@ def test_reconcile_starts_on_the_first_positive_count(tmp_path: Path) -> None:
     guard.reconcile(1)
 
     assert guard.active is True
-    assert launcher.calls == [["/usr/bin/caffeinate", "-i", "-w", "4242"]]
+    assert launcher.calls == [EXPECTED_ARGV]
 
 
 def test_reconcile_is_idempotent_while_already_running(tmp_path: Path) -> None:
@@ -100,7 +105,14 @@ def test_reconcile_stops_the_tracked_child_when_count_returns_to_zero(tmp_path: 
     guard.reconcile(0)
 
     assert guard.active is False
-    assert launcher.calls == [["/usr/bin/caffeinate", "-i", "-w", "4242"]]
+    assert launcher.calls == [EXPECTED_ARGV]
+
+
+def test_a_systemd_inhibit_binary_gets_the_inhibitor_lock_argv_tied_to_the_server_pid() -> None:
+    argv = awake_argv("/usr/bin/systemd-inhibit", 4242)
+    assert argv[0] == "/usr/bin/systemd-inhibit" and "--what=idle:sleep" in argv and "--mode=block" in argv
+    assert argv[argv.index("tail"):] == ["tail", "--pid=4242", "-f", "/dev/null"]
+    assert awake_argv("/usr/bin/caffeinate", 4242) == ["/usr/bin/caffeinate", "-i", "-w", "4242"]
 
 
 def test_reconcile_zero_with_nothing_running_starts_nothing(tmp_path: Path) -> None:

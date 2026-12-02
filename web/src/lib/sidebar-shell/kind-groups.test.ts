@@ -217,6 +217,18 @@ it('a project with only a live shell gets its heading with that shell under it; 
     assert.deepEqual(namesInGroup(html, 'p:10'), ['cloude_myapp']);
 });
 
+it('a home console bound to an expanded /Users/<name> fallback project stays in TERMINALS and never spawns a project heading (#3429)', async () => {
+    const rows = fixtureRows().concat([{
+        name: 'carnivore_console-abc12345', label: null, is_pinned: false,
+        agent_family: 'shell', project_id: 71, project_name: 'alex',
+        working_dir: '/Users/alex', status: 'unknown',
+        created_by_cloude: true, session_id: null,
+    }]);
+    const html = body(rows);
+    assert.ok(namesInGroup(html, 'terminals').includes('carnivore_console-abc12345'));
+    assert.ok(!html.includes('data-group="p:71"'), 'home console on /Users/alex must not create a project heading');
+});
+
 it('the folder subtitle draws for a terminal row and never for an agent row', async () => {
     const html = body(fixtureRows());
     assert.ok(html.includes('session-sidebar-row-subtitle'));

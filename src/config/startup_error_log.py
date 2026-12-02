@@ -5,8 +5,9 @@ from pathlib import Path
 from typing import Optional
 
 from src.core.safe_file_write import write_private_file
+from src.config import platform_dirs
 
-STARTUP_ERROR_DIR = Path.home() / "Library" / "Logs" / "Carnivore"
+STARTUP_ERROR_DIR = platform_dirs.log_root() / "Carnivore"
 STARTUP_ERROR_NAME = "startup-error.log"
 STARTUP_ERROR_FILE = STARTUP_ERROR_DIR / STARTUP_ERROR_NAME
 STARTUP_ERROR_MODE = 0o600

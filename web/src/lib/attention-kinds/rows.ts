@@ -1,7 +1,8 @@
 /* the Task Manager */
-import { createdMs, targetNameFor, type ApprovalItem } from '../approvals/approvals-model';
+import { createdMs, isQuestionItem, targetNameFor, type ApprovalItem } from '../approvals/approvals-model';
 import { headline } from '../approvals/approval-display';
 import type { TaskManagerGroup, HuddleItem } from '../../plugins/taskmanager/huddle-model';
+import { waitingTarget } from '../approvals/waiting';
 import { senderText, type AppAlert, type Severity } from '../app-alerts/alerts-model';
 import type { RunRow } from '../../opscenter/cells/developer/model';
 import { resultOf } from '../../opscenter/cells/developer/model';
@@ -11,10 +12,12 @@ export type Translate = (key: string, params?: Record<string, unknown> | null) =
 
 export type AttentionTarget =
   | { source: 'approval'; sessionId: string }
+  | { source: 'link'; href: string }
   | { source: 'huddle'; list: string; itemId: number }
   | { source: 'alert'; alertId: number }
   | { source: 'automation'; automationId: string };
 
+/* waiting on the owner */
 export interface AttentionRow {
   key: string;
   source: KindOrigin;
@@ -24,14 +27,17 @@ export interface AttentionRow {
   what: string;
   where: string;
   atMs: number | null;
+  question?: boolean;
   target: AttentionTarget;
 }
 
 export function approvalWhat(item: ApprovalItem): string {
+  if (item.source === 'waiting') return (item.title || item.kind || '').trim();
   if (item.display) return headline(item.display);
   return (item.question || item.summary || item.action || item.kind || '').trim();
 }
 
+/* waiting on the owner */
 export function taskManagerWaitingSince(item: Pick<HuddleItem, 'thread'>): number | null {
   const posts = (item.thread ?? []).filter((m) => Number.isFinite(m.created_at) && m.created_at > 0);
   const open = posts.filter((m) => m.kind === 'question' && !m.answered);
@@ -39,6 +45,7 @@ export function taskManagerWaitingSince(item: Pick<HuddleItem, 'thread'>): numbe
   return pick === null ? null : pick * 1000;
 }
 
+/* waiting on the owner */
 export function taskManagerRows(groups: readonly TaskManagerGroup[] | null): AttentionRow[] {
   const rows: AttentionRow[] = [];
   for (const group of groups ?? []) {
@@ -53,6 +60,7 @@ export function taskManagerRows(groups: readonly TaskManagerGroup[] | null): Att
         what: (item.title || item.text || '').trim(),
         where: group.name ?? '',
         atMs: taskManagerWaitingSince(item),
+        question: true,
         target: { source: 'huddle', list: group.list, itemId: item.id },
       });
     }
@@ -70,7 +78,8 @@ export function approvalRows(items: readonly ApprovalItem[]): AttentionRow[] {
     what: approvalWhat(item),
     where: (targetNameFor(item, null) ?? item.project ?? '').trim(),
     atMs: createdMs(item),
-    target: { source: 'approval' as const, sessionId: item.session_id ?? item.tmux_session ?? '' },
+    question: isQuestionItem(item),
+    target: waitingTarget(item) ? { source: 'link' as const, href: waitingTarget(item)! } : { source: 'approval' as const, sessionId: item.session_id ?? item.tmux_session ?? '' },
   }));
 }
 

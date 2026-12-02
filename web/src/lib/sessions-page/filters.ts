@@ -2,7 +2,9 @@ import type { HistoryGroup, HistoryProject, HistorySession } from '../projects-s
 import type { SessionListItem } from '../sessions/types';
 import { ASKING, BUSY, STATUS } from '../activity-status';
 
-export const AGENT_FAMILIES: readonly string[] = ['claude', 'codex'];
+export const AGENT_FAMILIES: readonly string[] = ['claude', 'codex', 'agy', 'antigravity', 'hermes', 'openclaw', 'local', 'custom'];
+
+const NON_AGENT_KINDS: ReadonlySet<string> = new Set(['shell', 'browser', 'layout']);
 
 export interface PageRow {
     readonly s: HistorySession;
@@ -36,8 +38,10 @@ export interface Signals {
 }
 
 export function isAgentRow(s: HistorySession): boolean {
-    const family = (s.agent_family ?? '').toLowerCase();
-    return AGENT_FAMILIES.includes(family) && (s.kind ?? '') !== 'shell';
+    const kind = (s.kind ?? '').toLowerCase();
+    if (NON_AGENT_KINDS.has(kind)) return false;
+    const family = (s.agent_family ?? '').trim().toLowerCase();
+    return family !== '' && family !== 'shell' && family !== 'unknown';
 }
 
 export function rowsFromGroups(groups: readonly HistoryGroup[], peers: readonly HistoryGroup[], noProject: string): PageRow[] {

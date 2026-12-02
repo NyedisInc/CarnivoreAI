@@ -67,9 +67,9 @@ describe('ui.actions, action and ui.menu', () => {
         declared[0]!.run();
         declared[3]!.run();
         expect(r.posted.filter((m) => m.verb === 'action')).toEqual([
-            { verb: 'action', nonce: r.nonce, id: 'grid', on: true },
-            { verb: 'action', nonce: r.nonce, id: 'mode:edit', on: true },
-            { verb: 'action', nonce: r.nonce, id: 'reload' },
+            { verb: 'action', nonce: r.nonce, id: 'grid', on: true, from: 'menu' },
+            { verb: 'action', nonce: r.nonce, id: 'mode:edit', on: true, from: 'menu' },
+            { verb: 'action', nonce: r.nonce, id: 'reload', from: 'menu' },
         ]);
     });
 

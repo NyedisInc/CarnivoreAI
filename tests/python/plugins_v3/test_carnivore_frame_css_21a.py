@@ -37,49 +37,51 @@ def test_inject_frame_css_idempotent() -> None:
     with_head = b"<html><head><title>x</title></head><body>hi</body></html>"
     injected = sidecar_view._inject_frame_css(with_head)
     assert injected.count(b"carnivore-frame.css") == 1
-    assert b'<head><link rel="stylesheet" href="carnivore-frame.css"><title>x</title>' in injected
+    assert b'<head><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script><title>x</title>' in injected
 
-    already = b'<head><link rel="stylesheet" href="carnivore-frame.css"></head><body>ok</body>'
+    linked = b'<head><link rel="stylesheet" href="carnivore-frame.css"></head><body>ok</body>'
+    assert sidecar_view._inject_frame_css(linked) == b'<head><script src="carnivore-frame.js"></script><link rel="stylesheet" href="carnivore-frame.css"></head><body>ok</body>'
+    already = sidecar_view._inject_frame_css(linked)
     assert sidecar_view._inject_frame_css(already) == already
 
     comment_bypass = b"<html><head><!-- carnivore-frame.css --></head><body>hi</body></html>"
     injected_comment = sidecar_view._inject_frame_css(comment_bypass)
-    assert b'<head><link rel="stylesheet" href="carnivore-frame.css"><!-- carnivore-frame.css -->' in injected_comment
+    assert b'<head><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script><!-- carnivore-frame.css -->' in injected_comment
 
     script_bypass = b'<html><head><script>const x = "carnivore-frame.css";</script></head><body>hi</body></html>'
     injected_script = sidecar_view._inject_frame_css(script_bypass)
-    assert b'<head><link rel="stylesheet" href="carnivore-frame.css"><script>' in injected_script
+    assert b'<head><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script><script>' in injected_script
 
 
 def test_inject_frame_css_ignores_tags_in_leading_comments_and_handles_doctype_and_uppercase() -> None:
     leading_comment = b"<!-- <head> --><html><head></head><body>x</body></html>"
     assert (
         sidecar_view._inject_frame_css(leading_comment)
-        == b'<!-- <head> --><html><head><link rel="stylesheet" href="carnivore-frame.css"></head><body>x</body></html>'
+        == b'<!-- <head> --><html><head><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script></head><body>x</body></html>'
     )
 
     commented_html_and_head = b"<!-- <html><head></head> --><!doctype html><html><body>x</body></html>"
     assert (
         sidecar_view._inject_frame_css(commented_html_and_head)
-        == b'<!-- <html><head></head> --><!doctype html><html><head><link rel="stylesheet" href="carnivore-frame.css"></head><body>x</body></html>'
+        == b'<!-- <html><head></head> --><!doctype html><html><head><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script></head><body>x</body></html>'
     )
 
     doctype_no_head = b"<!doctype html><html><body>x</body></html>"
     assert (
         sidecar_view._inject_frame_css(doctype_no_head)
-        == b'<!doctype html><html><head><link rel="stylesheet" href="carnivore-frame.css"></head><body>x</body></html>'
+        == b'<!doctype html><html><head><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script></head><body>x</body></html>'
     )
 
     uppercase_head = b'<HTML><HEAD lang="en"></HEAD><BODY>x</BODY></HTML>'
     assert (
         sidecar_view._inject_frame_css(uppercase_head)
-        == b'<HTML><HEAD lang="en"><link rel="stylesheet" href="carnivore-frame.css"></HEAD><BODY>x</BODY></HTML>'
+        == b'<HTML><HEAD lang="en"><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script></HEAD><BODY>x</BODY></HTML>'
     )
 
     comment_only_head = b"<!-- <head> --><body>x</body>"
     assert (
         sidecar_view._inject_frame_css(comment_only_head)
-        == b'<link rel="stylesheet" href="carnivore-frame.css">\n<!-- <head> --><body>x</body>'
+        == b'<link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script>\n<!-- <head> --><body>x</body>'
     )
 
 
@@ -89,19 +91,19 @@ def test_inject_frame_css_skips_script_and_style_tags_and_malformed_comments() -
     script_head = b"<html><script>const s = '<head>';</script><head></head></html>"
     assert (
         sidecar_view._inject_frame_css(script_head)
-        == b'<html><script>const s = \'<head>\';</script><head><link rel="stylesheet" href="carnivore-frame.css"></head></html>'
+        == b'<html><script>const s = \'<head>\';</script><head><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script></head></html>'
     )
 
     style_head = b"<html><style>.x::before { content: '<head>'; }</style><head></head></html>"
     assert (
         sidecar_view._inject_frame_css(style_head)
-        == b'<html><style>.x::before { content: \'<head>\'; }</style><head><link rel="stylesheet" href="carnivore-frame.css"></head></html>'
+        == b'<html><style>.x::before { content: \'<head>\'; }</style><head><link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script></head></html>'
     )
 
     script_only_fake_tags = b"<script>const a = '<html><head>';</script><body>x</body>"
     assert (
         sidecar_view._inject_frame_css(script_only_fake_tags)
-        == b'<link rel="stylesheet" href="carnivore-frame.css">\n<script>const a = \'<html><head>\';</script><body>x</body>'
+        == b'<link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script>\n<script>const a = \'<html><head>\';</script><body>x</body>'
     )
 
     unclosed_comments = ("<!--" * 20000 + "<head></head>").encode("utf-8")
@@ -109,7 +111,7 @@ def test_inject_frame_css_skips_script_and_style_tags_and_malformed_comments() -
     res = sidecar_view._inject_frame_css(unclosed_comments)
     elapsed = time.monotonic() - t0
     assert elapsed < 0.2
-    assert res.startswith(b'<link rel="stylesheet" href="carnivore-frame.css">\n')
+    assert res.startswith(b'<link rel="stylesheet" href="carnivore-frame.css"><script src="carnivore-frame.js"></script>\n')
 
 
 def test_inject_frame_css_handles_turkish_capital_i_dot_above() -> None:
@@ -121,7 +123,7 @@ def test_inject_frame_css_handles_turkish_capital_i_dot_above() -> None:
     ).encode("utf-8")
     injected = sidecar_view._inject_frame_css(html).decode("utf-8")
     assert injected.count("carnivore-frame.css") == 1
-    assert "<head><link rel=\"stylesheet\" href=\"carnivore-frame.css\"><title>\u0130stanbul</title></head>" in injected
+    assert "<head><link rel=\"stylesheet\" href=\"carnivore-frame.css\"><script src=\"carnivore-frame.js\"></script><title>\u0130stanbul</title></head>" in injected
     assert "<script>const s = '<head>'; // \u0130\u0130</script>" in injected
 
 

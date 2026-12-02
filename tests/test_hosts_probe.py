@@ -84,6 +84,9 @@ async def test_a_missing_tmux_is_named_in_the_hosts_own_words(host: FakeSshHost)
 
 @pytest.mark.asyncio
 async def test_a_tmux_on_a_well_known_path_is_found_off_the_login_path(host: FakeSshHost) -> None:
+    for directory in SYSTEM_PATH.split(":"):
+        if os.path.exists(os.path.join(directory, "tmux")):
+            pytest.skip(f"{directory}/tmux exists, so a tmux that is off the login path cannot be staged")
     stage(host, tmux="")
     elsewhere = host.root / "opt" / "tmux"
     elsewhere.parent.mkdir()

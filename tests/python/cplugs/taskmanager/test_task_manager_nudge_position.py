@@ -103,7 +103,7 @@ def test_the_lead_line_names_at_most_five_working_first_and_the_ways_to_answer()
     now = 100000.0
     cands = [cand(now, 3700, id=i, position=i, text=f"item {i}", claude_working=int(i == 6)) for i in range(1, 8)]
     line = lines.claimed_line(cands, now, TEXTS, 5)
-    assert line.startswith("huddle nudge: no progress for 61 min on ")
+    assert line.startswith("task manager nudge: no progress for 61 min on ")
     assert line.index('"item 6" (working: you hold its claim)') < line.index('"item 1" (open)') and "and 2 more" in line and '"item 7"' not in line
     assert "task_manager_progress_set" in line and "task_manager_ask" in line and "review" in line and line.endswith(". ")
     assert "\n" not in line
@@ -159,5 +159,5 @@ def test_every_default_text_is_a_template_the_lines_fill_and_a_custom_one_is_use
     assert lines.claimed_line([c], now, custom, 5) == 'look at "ship it" (open) (62 min), {nope} '
     assert not hasattr(settings, "INSTALL_TEXT") and "installText" not in settings.TEXT_KEYS
     assert settings.read({settings.CLAIMED_TEXT: "   "}).texts[settings.CLAIMED_TEXT] == settings.default(settings.CLAIMED_TEXT)
-    assert lines.unclaimed_line(c, now, TEXTS).startswith('huddle nudge: "ship it" has sat open and unclaimed for 62 min.')
-    assert lines.pickup_line(c, now, TEXTS).startswith("huddle nudge: you have been idle for 62 min and hold no swarm item.")
+    assert lines.unclaimed_line(c, now, TEXTS).startswith('task manager nudge: "ship it" has sat open and unclaimed for 62 min.')
+    assert lines.pickup_line(c, now, TEXTS).startswith("task manager nudge: you have been idle for 62 min and hold no swarm item.")

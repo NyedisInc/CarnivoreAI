@@ -31,6 +31,8 @@ class SidecarFacts:
     safe_env_or_owner: bool = False
     process: str = "unknown"
     blocked_by: Tuple[str, ...] = ()
+    old_format: bool = False
+    update_known: bool = False
 
 
 def _verdict(word: str, reason: Optional[str] = None) -> Verdict:
@@ -58,6 +60,8 @@ def _unloaded_verdict(f: SidecarFacts) -> Optional[Verdict]:
         return _verdict(model.WORD_HELD, model.REASON_SIDELOAD_OFF)
     if not f.record_ok:
         return _verdict(model.WORD_HELD, model.REASON_INSTALL_RECORD_MISSING)
+    if f.old_format:
+        return _verdict(model.WORD_HELD, model.REASON_OLD_FORMAT if f.update_known else model.REASON_OLD_FORMAT_NO_UPDATE)
     return _verdict(model.WORD_HELD, model.REASON_MANIFEST_INVALID)
 
 

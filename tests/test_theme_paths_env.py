@@ -4,7 +4,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 from src.core import theme_paths
+from tests.helpers.platform_home import data_root_under, no_xdg  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("no_xdg")
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -37,7 +42,7 @@ def _clear_env(monkeypatch, tmp_path):
     for name in ("CARNIVORE", "CLOUDE", "CLOUDECODE"):
         monkeypatch.delenv(f"{name}_USER_THEMES_DIR", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    support = tmp_path / "Library" / "Application Support"
+    support = data_root_under(tmp_path)
     support.mkdir(parents=True)
     return support
 

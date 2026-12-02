@@ -28,7 +28,7 @@ export interface AskQuestionDef {
 
 export interface ApprovalItem {
   id: string;
-  source: 'dialog' | 'agent_action' | 'startup_prompt';
+  source: 'dialog' | 'agent_action' | 'startup_prompt' | 'waiting';
   host?: string;
   host_label?: string | null;
   session_id?: string;
@@ -61,6 +61,9 @@ export interface ApprovalItem {
   args?: Record<string, unknown> | null;
   confirm_text?: string | null;
   display?: ApprovalDisplay | null;
+  title?: string | null;
+  reason?: string | null;
+  target?: string | null;
 }
 
 export interface ApprovalConsequence {
@@ -103,7 +106,7 @@ export function isStartupPrompt(item: ApprovalItem): boolean {
 
 const STARTUP_KINDS: ReadonlySet<string> = new Set([
   'trust', 'oauth_login', 'codex_trust', 'external_imports', 'mcp_server', 'bypass_permissions',
-  'resume_picker', 'onboarding_theme', 'login_method', 'dev_channels', 'chrome_extension', 'effort_nudge', 'unrecognized',
+  'resume_picker', 'onboarding_theme', 'login_method', 'dev_channels', 'chrome_extension', 'effort_nudge', 'codex_update', 'unrecognized',
 ]);
 
 export function startupKindKey(kind: string | undefined): string {

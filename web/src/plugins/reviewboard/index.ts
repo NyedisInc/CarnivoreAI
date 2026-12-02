@@ -3,6 +3,7 @@ import type { CplugManifest, CplugWeb } from '../sdk';
 import { ApiError, authFetch, cplugEnabled, lazyComponent, registerPageRowAction, registerPostedPageOpener, registerBoardAttachments, registerProjectPanel, unregisterBoardAttachments, registerRoundOpener } from '../sdk';
 import { boardCardSource, openRound } from './board-api';
 import { reviewboardTab } from './board-tab';
+import { reviewboardsTab } from './boards-tab';
 import { sharePageRowAction } from './public/page-row-action';
 import { publicLinksOn } from './public/public-links-on';
 
@@ -21,7 +22,7 @@ async function openPosted(page: { item: number; title: string }): Promise<boolea
 }
 
 export const reviewboardCplug: CplugWeb = {
-  id: 'reviewboard', manifest: manifest as CplugManifest, tabs: [reviewboardTab], stop: unregisterBoardAttachments, start: () => {
+  id: 'reviewboard', manifest: manifest as CplugManifest, tabs: [reviewboardTab, reviewboardsTab], stop: unregisterBoardAttachments, start: () => {
     const on = (): boolean => cplugEnabled(reviewboardCplug.manifest);
     registerRoundOpener(openRound, on);
     registerBoardAttachments(boardCardSource, on);

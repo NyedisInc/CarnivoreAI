@@ -131,14 +131,18 @@ export function refusalCode(error: unknown): string | null {
     return typeof detail?.code === 'string' ? detail.code : null;
 }
 
+const WITH_SERVER_WORDS: ReadonlySet<string> = new Set(['git_failed', 'manifest_invalid']);
+
+export function knownRefusalWords(code: string, said: string, t: Translate): string | null {
+    if (!KNOWN_REFUSALS.some((known) => known === code)) return null;
+    const words = t(`plugins.page.sideload.refused.${code}`);
+    return WITH_SERVER_WORDS.has(code) ? `${words}: ${said}` : words;
+}
+
 export function refusalText(error: unknown, t: Translate): string {
     const code = refusalCode(error);
     const said = error instanceof Error ? error.message : '';
-    if (code && (KNOWN_REFUSALS as readonly string[]).includes(code)) {
-        const words = t(`plugins.page.sideload.refused.${code}`);
-        return code === 'git_failed' || code === 'manifest_invalid' ? `${words}: ${said}` : words;
-    }
-    return said || t('plugins.page.sideload.failed');
+    return (code ? knownRefusalWords(code, said, t) : null) ?? (said || t('plugins.page.sideload.failed'));
 }
 
 export function untilWhen(status: SideloadStatus | null, t: Translate): string | null {

@@ -53,6 +53,31 @@ def test_clone_registers_the_project_under_parent_slash_repo(state: Path, tmp_pa
     assert Path(body["path"]).resolve() == (parent / "widgets").resolve()
     clone = [c for c in calls if c[:3] == ("gh", "repo", "clone")][0]
     assert clone[3] == "https://github.com/acme/widgets.git"
+    assert clone[5:] == ("--", "-c", "core.hooksPath=/dev/null")
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "-uhttps://github.com/acme/widgets",
+        "--upload-pack=sh/acme/widgets",
+        "file:///tmp/acme/widgets",
+        "ext::sh -c id/acme/widgets",
+        "fd::1/acme/widgets",
+        "http://github.com/acme/widgets",
+        "git://github.com/acme/widgets",
+        "acme/widgets --depth=1",
+    ],
+)
+def test_m2_clone_refuses_flag_injection_and_dangerous_schemes(
+    state: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad_url: str
+) -> None:
+    calls = _fake_gh(monkeypatch)
+    resp = client_for(project_clone_routes.router).post(
+        "/projects/clone", json={"repo_url": bad_url, "parent_dir": str(tmp_path / "work")}
+    )
+    assert resp.status_code in (400, 422), (bad_url, resp.status_code, resp.text)
+    assert not [c for c in calls if c[:3] == ("gh", "repo", "clone")]
 
 
 def test_clone_refuses_an_unparseable_url_before_touching_disk(state: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -24,6 +24,7 @@ pytest.importorskip("fastapi")
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from tests.helpers.platform_home import data_root_under, log_root_under, no_xdg  # noqa: F401
 from src.api import diagnostics_routes
 from src.api.auth import require_auth
 from src.config import settings
@@ -133,7 +134,7 @@ def test_a_failing_section_does_not_kill_the_bundle(world, monkeypatch):
 
 def test_offline_bundle_creates_and_renames_nothing(tmp_path, monkeypatch):
     home = tmp_path / "home"
-    legacy = home / "Library" / "Application Support" / "CloudeCode"
+    legacy = data_root_under(home) / "CloudeCode"
     legacy.mkdir(parents=True)
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setattr(settings, "state_dir_override", None)
@@ -144,7 +145,7 @@ def test_offline_bundle_creates_and_renames_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(builder, "locate_state_dir", lambda: None)
     monkeypatch.setitem(builder._SECTIONS, "disk", builder._disk)
     assert builder.build_bundle(mode="offline")["disk"] is None
-    assert not (home / "Library" / "Application Support" / "Carnivore").exists()
+    assert not (data_root_under(home) / "Carnivore").exists()
 
 
 def test_config_is_never_loaded_through_the_settings_models(world, monkeypatch):

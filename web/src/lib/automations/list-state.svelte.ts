@@ -18,6 +18,7 @@ export const view = $state({
   pills: [] as Pill[],
   sort: { k: 'light' as SortKey, d: 1 as 1 | -1 },
   dens: 'comfortable' as 'comfortable' | 'compact',
+  /* waiting on the owner */
   confirmId: null as string | null,
   busyId: null as string | null,
 });

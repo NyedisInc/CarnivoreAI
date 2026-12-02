@@ -95,7 +95,7 @@ class GroupWriter:
             raise TaskManagerInvalid("group must be a group id")
         row = conn.execute(f"SELECT {GROUP_COLS} FROM work_item_groups WHERE id = ? AND deleted = 0", (group_id,)).fetchone()
         if row is None:
-            raise TaskManagerNotFound(f"no huddle group {group_id}")
+            raise TaskManagerNotFound(f"no Task Manager group {group_id}")
         return row
 
     def list_of(self, group_id: int) -> str:

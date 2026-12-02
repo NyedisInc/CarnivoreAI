@@ -58,12 +58,12 @@ function handlers(ctx) {
     'app.account': () => openWebAccount(ctx),
     'app.quit': () => {
       console.log('Quit requested from the menu.');
-      ctx.app.quit();
+      ctx.requestQuit();
     },
     'app.quit_stop': () => {
       console.log('Quit and stop engine requested from the menu.');
       ctx.setQuitIntent('engine');
-      ctx.app.quit();
+      ctx.requestQuit();
     },
     // there is nothing
     'update.install': () => { Promise.resolve(ctx.autoUpdate.install()).then((ok) => { if (!ok) ctx.autoUpdate.check(); }); },

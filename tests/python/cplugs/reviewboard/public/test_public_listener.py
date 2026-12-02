@@ -25,7 +25,7 @@ def test_the_door_refuses_an_out_of_range_port() -> None:
 def test_the_uvicorn_config_is_all_refusals_and_caps() -> None:
     config = build_config(edge_for(), ListenerSpec(host=LOOPBACK, port=0))
     assert config.ws == "none" and config.lifespan == "off" and config.proxy_headers is False
-    assert config.server_header is False and config.access_log is False and config.h11_max_incomplete_event_size == 16 * 1024
+    assert config.server_header is False and config.access_log is False and config.h11_max_incomplete_event_size == 64 * 1024
     assert config.limit_concurrency == 64 and issubclass(config.http, H11Protocol)
 
 

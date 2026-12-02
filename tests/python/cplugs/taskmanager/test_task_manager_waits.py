@@ -91,15 +91,35 @@ def test_an_agent_cannot_park_without_saying_what_and_the_owner_always_can(manag
     assert moved["state"] == "waiting" and "wait" not in moved and wait_row(store, item) == {}
 
 
-def test_waiting_on_the_owner_is_a_question_not_a_wait(manager):  # noqa: F811
+@pytest.fixture
+def owner_named(owner_prefs):
+    owner_prefs.update({"owner_display_name": "Sam", "owner_aliases": ["sam99", "the boss"]})
+
+
+def test_waiting_on_the_owner_is_a_question_not_a_wait(manager, owner_named):  # noqa: F811
     store = huddle_store(manager)
     item = store.add("all", "needs a call", actor="joe")["id"]
-    for who in ("Joe to answer", "the owner's ok"):
+    for who in ("Sam to answer", "SAM99's call", "the boss", "the owner's ok", "the user"):
         ok, text = call(manager, "task_manager_update", {"item": item, "state": "waiting", "waiting_on": who, "wait_kind": "person"})
-        assert not ok and "task_manager_ask" in text
+        assert not ok and "task_manager_ask" in text, who
     assert store.item(item)["state"] == "open"
-    ok, answer = call(manager, "task_manager_update", {"item": item, "state": "waiting", "waiting_on": "joe runs the handoff script", "wait_kind": "install"})
+    ok, answer = call(manager, "task_manager_update", {"item": item, "state": "waiting", "waiting_on": "sam runs the install script", "wait_kind": "install"})
     assert ok and answer["state"] == "waiting"
+
+
+def test_no_person_is_the_owner_until_the_preferences_name_him(owner_prefs):
+    assert waits.names_owner("waiting on the owner") and waits.names_owner("the operator runs it") and not waits.names_owner("Joe to answer")
+    owner_prefs.update({"owner_display_name": "Sam Jones"})
+    assert waits.names_owner("Sam Jones to answer") and waits.names_owner("Sam to answer") and not waits.names_owner("Samantha to answer")
+
+
+def test_the_operating_system_full_name_is_the_fallback_name(owner_prefs, monkeypatch):
+    from src.core.owner_identity import identity
+
+    monkeypatch.setattr(identity, "os_account_full_name", lambda uid=None: "Pat Kim")
+    assert waits.names_owner("Pat runs it") and not waits.names_owner("Sam runs it")
+    owner_prefs["owner_display_name"] = "Sam"
+    assert waits.names_owner("Sam runs it") and not waits.names_owner("Pat runs it")
 
 
 @pytest.mark.parametrize("kind,seconds", [("install", 3600), ("session", 3 * 3600), ("person", 86400), ("vendor", 86400)])
@@ -269,6 +289,34 @@ def test_failed_returns_the_task_open_with_the_reason(client, env, told):  # noq
     done = client.post(ROUTE.format(item), json={"token": token, "result": "failed", "reason": "exit 3 at step 2"})
     assert done.status_code == 200 and env.store.item(item)["state"] == "open"
     assert any(m["text"] == "wait failed: exit 3 at step 2" for m in env.store.item(item)["thread"]) and wait_row(env.store, item)["status"] == "failed"
+
+
+def test_skipped_returns_the_task_open_says_nothing_ran_and_the_wait_can_be_reopened(client, env, told):  # noqa: F811
+    item = env.add(client)["id"]
+    token = park(env.store, item, waiting_on="the queued script")["wait_token"]
+    done = client.post(ROUTE.format(item), json={"token": token, "result": "skipped", "reason": "archived unrun"})
+    assert done.status_code == 200 and done.json()["result"] == "skipped" and env.store.item(item)["state"] == "open"
+    assert any(m["text"] == "skipped, closed without running: archived unrun" for m in env.store.item(item)["thread"])
+    assert wait_row(env.store, item)["status"] == "skipped" and waits.SKIPPED in waits.REOPENABLE
+    assert client.post(ROUTE.format(item), json={"token": token, "result": "skipped"}).status_code == 403
+
+
+def test_a_skipped_wait_with_no_reason_names_what_it_waited_on(client, env, told):  # noqa: F811
+    item = env.add(client)["id"]
+    token = park(env.store, item, waiting_on="the queued script")["wait_token"]
+    assert client.post(ROUTE.format(item), json={"token": token, "result": "skipped"}).status_code == 200
+    assert any(m["text"] == "skipped, closed without running: the queued script" for m in env.store.item(item)["thread"])
+
+
+def test_the_mcp_tool_ends_a_wait_as_skipped(manager):  # noqa: F811
+    mine = huddle_store(manager)
+    parked = mine.add("all", "build", actor="joe")["id"]
+    ok, _ = call(manager, "task_manager_update", {"item": parked, "state": "waiting", **INSTALL})
+    assert ok
+    ok, answer = call(manager, "task_manager_wait_update", {"item": parked, "result": "skipped", "reason": "owner archived it"})
+    assert ok and answer["result"] == "skipped" and answer["state"] == "open"
+    assert wait_row(mine, parked)["status"] == "skipped"
+    assert any(m["text"] == "skipped, closed without running: owner archived it" for m in mine.item(parked)["thread"])
 
 
 def test_a_wrong_missing_expired_or_ended_wait_token_is_refused_the_same_way(client, env, told):  # noqa: F811

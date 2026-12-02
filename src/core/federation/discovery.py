@@ -474,7 +474,7 @@ class Discovery:
             ref = bonjour.get_addr_info(
                 host, lambda ec, h, addrs: self._on_addr(ec, name, addrs), loader=self._loader,
             )
-        except bonjour.DNSServiceError as exc:
+        except (bonjour.DNSServiceError, bonjour.BonjourUnavailableError) as exc:
             logger.warning("federation_addrinfo_failed", error=str(exc))
             return
         self._replace(self._addr, name, ref)

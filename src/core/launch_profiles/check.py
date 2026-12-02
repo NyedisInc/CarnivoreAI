@@ -27,7 +27,9 @@ def harness_binary(harness: str) -> Optional[str]:
     if harness == "codex":
         return shutil.which("codex")
     if harness == "shell":
-        return shutil.which("zsh") or "/bin/zsh"
+        from src.core.launch_profiles.launch_shell import interactive_shell_path
+
+        return interactive_shell_path()
     return None
 
 
@@ -45,7 +47,7 @@ async def run_check(profile: LaunchProfile) -> Dict[str, Any]:
         return {"status": "missing", "binary": None, "output": f"{profile.harness} is not installed", "exit_code": None}
     try:
         proc = await asyncio.create_subprocess_exec(
-            binary, "--version", env=scrubbed_env(), stdin=asyncio.subprocess.DEVNULL,
+            binary, *(("-c", "exit 0") if profile.harness == "shell" else ("--version",)), env=scrubbed_env(), stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     except OSError as exc:
         return {"status": "missing", "binary": binary, "output": f"could not start: {exc.strerror or exc}", "exit_code": None}

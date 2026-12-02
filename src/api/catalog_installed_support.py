@@ -17,6 +17,7 @@ from src.core.sessions.ports import InstallRoots
 from src.plugins.host.adoption import BUILTIN_SOURCE
 from src.core.skill_watch.store import default_watch_store
 from src.core.catalog import publisher_rename
+from src.core.skills.cplug_targets import live_targets
 from src.core.skills.required import mark_declined
 from src.core.skills.legacy_trash import trash_root_for
 from src.core.skills.kinds import KIND_CPLUG, KIND_MOD
@@ -125,7 +126,7 @@ def uninstall_with(services: Any, install_id: str) -> UninstallResponse:
         if row is None:
             raise not_found_404(install_id)
         refuse_builtin(row)
-        targets = ledger.targets(install_id)
+        targets = live_targets(ledger, row, services.settings_reader.state_dir())
         if row.kind == KIND_MOD:
             catalog_mod_gates.unregister_before_uninstall(targets)
         trashed, missing = trash_targets(
@@ -278,7 +279,7 @@ def apply_update_with(
     stamp = iso_from(services.clock)
 
     with services.catalog.ledger() as ledger:
-        targets = ledger.targets(row.install_id)
+        targets = live_targets(ledger, row, services.settings_reader.state_dir())
         if not targets:
             logger.error(
                 "skill_update_no_targets",

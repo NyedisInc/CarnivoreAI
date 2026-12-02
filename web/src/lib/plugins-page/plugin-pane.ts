@@ -59,11 +59,11 @@ export function paneReason(plugin: CplugItem, t: Translate): PaneReason | null {
         return { kind: 'held', lead: t('plugins.page.pane.reason.held'), more };
     }
     if (plugin.state === 'needs_approval') {
-        const labels = plugin.permissions.filter((p) => plugin.missing.includes(p.name)).map((p) => p.label);
-        if (labels.length === 0) {
+        const count = plugin.permissions.filter((p) => plugin.missing.includes(p.name)).length;
+        if (count === 0) {
             return { kind: 'grant', lead: t('plugins.page.pane.reason.approve'), more: t('plugins.page.pane.reason.approve_more') };
         }
-        return { kind: 'grant', lead: t('plugins.page.pane.reason.grant'), more: t('plugins.page.pane.reason.grant_more', { names: labels.join(', ') }) };
+        return { kind: 'grant', lead: t('plugins.page.pane.reason.grant'), more: t('plugins.page.pane.reason.grant_more', { count }) };
     }
     return null;
 }
@@ -116,6 +116,12 @@ export interface PurgePrice {
     readonly bytes: number;
     readonly confirm_token: string;
     readonly dry_run: boolean;
+}
+
+const FORGET_ROUTE = '/cplug-owner/forget';
+
+export async function forgetPlugin(name: string, fetcher: typeof authFetch = authFetch): Promise<{ forgot: string; data_folder_removed: boolean }> {
+    return fetcher(FORGET_ROUTE, { method: 'POST', body: JSON.stringify({ name }) });
 }
 
 export async function purgeCplug(cplugId: string, confirmToken?: string, fetcher: typeof authFetch = authFetch): Promise<PurgePrice> {

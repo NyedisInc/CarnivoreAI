@@ -5,11 +5,17 @@ const { createServiceControl } = require('./service-control');
 
 const STILL_REGISTERED = new Set(['enabled', 'requires-approval']);
 
+function linuxControl() {
+  const cp = require('child_process');
+  return require('./service-control-systemd').createSystemdServiceControl({
+    execFile: cp.execFile, execFileSync: cp.execFileSync, getSpec: () => { throw new Error('no engine spec while unregistering'); }, home: require('os').homedir(), user: require('os').userInfo().username });
+}
+
 function runUnregister({ app, proc = process, log = console.log }) {
-  app.setActivationPolicy('prohibited');
+  if (process.platform === 'darwin') app.setActivationPolicy('prohibited');
   app.on('window-all-closed', () => {});
   app.whenReady().then(() => {
-    const control = createServiceControl({ app, execFile, uid: proc.getuid() });
+    const control = proc.platform === 'linux' ? linuxControl() : createServiceControl({ app, execFile, uid: proc.getuid() });
     const before = control.status();
     const after = control.unregister();
     log(`[unregister-login-service] ${before} -> ${after}`);

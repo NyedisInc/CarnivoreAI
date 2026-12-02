@@ -1,3 +1,4 @@
+// waiting on the owner
 
 'use strict';
 
@@ -25,11 +26,13 @@ function needYouKind(info, led) {
   return NEED_YOU_INNER[state && state.inner] || null;
 }
 
+/* waiting on the owner */
 function waitingRows(rows, led) {
   return (Array.isArray(rows) ? rows : []).filter((info) => info && typeof info === 'object')
     .map((info) => ({ info, kind: needYouKind(info, led) })).filter((w) => w.kind);
 }
 
+/* waiting on the owner */
 function needYouCount(rows, led) {
   return waitingRows(rows, led).length;
 }

@@ -377,10 +377,18 @@ describe('RULE: a shell console never toasts a refused project root', () => {
     test('a new console in a folder that holds other projects opens with no error line', async () => {
         const refusal = Object.assign(new Error('refused'), { status: 409, body: { code: 'project_root_refused' } });
         const rec = recorder({ createProject: async () => { throw refusal; } });
-        const result = await createConsoleFlow(rec.host, enT());
+        const result = await createConsoleFlow(rec.host, enT(), '/Users/me/parent');
 
         expect(result.outcome).toBe('created');
         expect(rec.calls.filter(([kind]) => kind === 'showError')).toHaveLength(0);
+    });
+
+    test('a home console on ~ never posts /projects to mint a garbage console-* project (#3429)', async () => {
+        const rec = recorder();
+        const result = await createConsoleFlow(rec.host, enT());
+
+        expect(result.outcome).toBe('created');
+        expect(rec.calls.map(([kind]) => kind)).not.toContain('createProject');
     });
 });
 

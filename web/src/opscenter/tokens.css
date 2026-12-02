@@ -270,6 +270,8 @@
   --oc-frame-pair-side-w: 184px;
   --oc-frame-detail-w: clamp(360px, 36cqi, 560px);
   --oc-frame-find-w: 240px;
+  --oc-toolbar-search-w: 220px;
+  --oc-toolbar-search-min-w: 140px;
   --oc-frame-sticky-top: 0px;
   --oc-page-gutter: 16px;
   --oc-page-max: 1680px;
@@ -409,6 +411,18 @@
   --oc-kind-plugin: oklch(from var(--color-fg, #cbd6d9) calc(0.30 + 0.50 * l) 0.12 160);
   --oc-catalog: var(--oc-kind-plugin);
   --oc-kind-ink: var(--oc-ground-page);
+  /* the reading pane */
+  --oc-place-right: oklch(from var(--color-fg, #cbd6d9) calc(0.16 + 0.7 * l) 0.14 225);
+  --oc-place-bottom: oklch(from var(--color-fg, #cbd6d9) calc(0.16 + 0.7 * l) 0.14 155);
+  --oc-place-drawer: oklch(from var(--color-fg, #cbd6d9) calc(0.16 + 0.7 * l) 0.14 330);
+  --oc-place-glance: oklch(from var(--color-fg, #cbd6d9) calc(0.16 + 0.7 * l) 0.14 90);
+  --oc-place-board: oklch(from var(--color-fg, #cbd6d9) calc(0.16 + 0.7 * l) 0.14 285);
+  --oc-widget-group-overview: oklch(from var(--color-fg, #cbd6d9) calc(0.30 + 0.50 * l) 0.13 250);
+  --oc-widget-group-sessions: oklch(from var(--color-fg, #cbd6d9) calc(0.30 + 0.50 * l) 0.11 215);
+  --oc-widget-group-catalog: oklch(from var(--color-fg, #cbd6d9) calc(0.26 + 0.52 * l) 0.15 335);
+  --oc-widget-group-monitoring: oklch(from var(--color-fg, #cbd6d9) calc(0.32 + 0.50 * l) 0.12 115);
+  --oc-widget-group-tools: oklch(from var(--color-fg, #cbd6d9) calc(0.24 + 0.52 * l) 0.04 250);
+  --oc-widget-group-live: oklch(from var(--color-fg, #cbd6d9) calc(0.28 + 0.50 * l) 0.16 15);
   --oc-series-1: oklch(from var(--color-bg, #02161e) calc(0.8 - 0.3 * clamp(0, (l - 0.3) * 2, 1)) 0.14 25);
   --oc-series-2: oklch(from var(--color-bg, #02161e) calc(0.8 - 0.3 * clamp(0, (l - 0.3) * 2, 1)) 0.14 70);
   --oc-series-3: oklch(from var(--color-bg, #02161e) calc(0.8 - 0.3 * clamp(0, (l - 0.3) * 2, 1)) 0.14 110);
@@ -495,6 +509,17 @@
     --oc-kind-skill: #9672fe;
     --oc-kind-theme: #dfd7ca;
     --oc-kind-plugin: #67cc9a;
+    --oc-place-right: var(--oc-cyan, var(--oc-text-primary));
+    --oc-place-bottom: var(--oc-green);
+    --oc-place-drawer: var(--oc-orange);
+    --oc-place-glance: var(--oc-text-secondary);
+    --oc-place-board: var(--oc-text-bright);
+    --oc-widget-group-overview: var(--oc-cyan, var(--oc-text-primary));
+    --oc-widget-group-sessions: var(--oc-green);
+    --oc-widget-group-catalog: var(--oc-orange);
+    --oc-widget-group-monitoring: var(--oc-text-secondary);
+    --oc-widget-group-tools: var(--oc-text-muted);
+    --oc-widget-group-live: var(--oc-coral);
     --oc-focus-lift: var(--oc-text-bright);
     --oc-surface-sunken: var(--oc-ground-content);
   }

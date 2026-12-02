@@ -4,7 +4,8 @@ from __future__ import annotations
 import os
 import shlex
 
-RC_SOURCE = "source ~/.zshrc >/dev/null 2>&1 </dev/null"
+from src.core.launch_profiles import launch_shell
+
 
 
 def _install_dirs_on_path() -> str:
@@ -15,13 +16,14 @@ def _install_dirs_on_path() -> str:
     folders = [d for d in path_with_install_dirs("").split(os.pathsep) if d]
     if not folders and not guard:
         return ""
-    text = "typeset -U path; "
+    text = ""
     if guard:
-        text += f"path=({shlex.quote(guard)} $path); "
-    if folders:
-        text += f"path+=({' '.join(shlex.quote(d) for d in folders)}); "
-    return text
+        text += f'PATH={shlex.quote(guard)}":$PATH"; '
+    for folder in folders:
+        quoted = shlex.quote(folder)
+        text += f'case ":$PATH:" in *":"{quoted}":"*) ;; *) PATH="$PATH":{quoted};; esac; '
+    return text + "export PATH; "
 
 
 def rc_prefixed(command: str) -> str:
-    return f"zsh -c {shlex.quote(f'{RC_SOURCE}; {_install_dirs_on_path()}{command}')}"
+    return launch_shell.wrap(f"{_install_dirs_on_path()}{command}", source_rc=True)

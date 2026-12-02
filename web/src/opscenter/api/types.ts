@@ -292,7 +292,7 @@ export interface AccountUsage {
 }
 
 export interface LedgerTotalWindow {
-  provider?: 'claude' | 'codex' | null;
+  provider?: 'claude' | 'codex' | 'antigravity' | null;
   kind: string;
   window_seconds?: number | null;
   label: string;

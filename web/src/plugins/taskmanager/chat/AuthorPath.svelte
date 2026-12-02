@@ -15,7 +15,7 @@
 </script>
 
 {#snippet face(crumb: AuthorCrumb)}
-  {#if lead}{:else if mark?.set === 'glyph'}<Glyph name={mark.name} size={11} />{:else if mark}<Icon name={mark.name} size={11} />{/if}<span class="hdc-crumb-name">{crumbLabel(crumb, t('cplug.huddle.chat.you'))}</span>
+  {#if lead}{:else if mark?.set === 'glyph'}<Glyph name={mark.name} size={11} />{:else if mark}<Icon name={mark.name} size={11} />{/if}<span class="hdc-crumb-name">{crumbLabel(crumb, t('cplug.taskmanager.chat.you'))}</span>
 {/snippet}
 
 <div class="hdc-path" class:hdc-path--lead={lead} data-chat-author-path>
@@ -26,7 +26,7 @@
     {:else if own}
       <span class="hdc-crumb" class:hdc-crumb--lead={lead} data-crumb-kind={own.kind} use:lineageTip={tip}>{@render face(own)}</span>
     {/if}
-    {#if more > 0}<span class="hdc-path-more" data-chat-askers-more={more}>{t('cplug.huddle.chat.head.more', { count: more })}</span>{/if}
+    {#if more > 0}<span class="hdc-path-more" data-chat-askers-more={more}>{t('cplug.taskmanager.chat.head.more', { count: more })}</span>{/if}
   </span>
   {#if since}<time class="hdc-path-time" data-chat-since datetime={new Date((at ?? 0) * 1000).toISOString()}>{since}</time>{/if}
 </div>

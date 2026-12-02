@@ -54,7 +54,7 @@ async def _guard(work: Awaitable[Any], *, wrap: bool = True) -> Any:
     except CardRefused as exc:
         raise ToolError(f"{exc.code}: {exc}") from None
     except card_port.CardsOff:
-        raise ToolError("cards_off: the huddle plugin is off, so there are no cards") from None
+        raise ToolError("cards_off: the Task Manager plugin is off, so there are no cards") from None
     except (db.DatastoreUnreadableError, sqlite3.Error):
         raise ToolError("the Swarm datastore could not be read") from None
 

@@ -73,6 +73,16 @@ def test_review_screen_after_submit_is_read_apart():
     assert extract_dialog(pane, "claude") is None and extract_review("nothing") is None
 
 
+def test_review_screen_without_the_ready_question_line_is_read_apart():
+    from src.core.approvals.review_read import review_answers
+
+    pane = ("←  ☒ Top  ✔ Submit  →\n\nReview your answers\n\n ● Which toppings?\n   → Cheese, Olives\n\n"
+            "❯ 1. Submit answers\n  2. Cancel\n")
+    d = extract_review(pane)
+    assert d.options == ("Submit answers", "Cancel") and d.cursor == 0
+    assert review_answers(pane) == ([("Which toppings?", "Cheese, Olives")], False)
+
+
 
 WIDTHS = (40, 50, 60, 80)
 

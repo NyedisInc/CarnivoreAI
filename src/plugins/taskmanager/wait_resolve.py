@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import structlog
 
@@ -12,8 +12,8 @@ from src.plugins.sdk import CplugContext
 
 logger = structlog.get_logger()
 
-CLEARED, FAILED = "cleared", "failed"
-RESULTS = (CLEARED, FAILED)
+CLEARED, FAILED, SKIPPED = "cleared", "failed", "skipped"
+RESULTS = (CLEARED, FAILED, SKIPPED)
 MAX_REASON = 300
 REFUSED = "no live wait on this task accepts that: the token is wrong, was already used, or the wait has ended"
 
@@ -34,10 +34,7 @@ async def resolve(ctx: CplugContext, item_id: int, result: str, reason: Optional
         raise TaskManagerForbidden(REFUSED)
     if by_agent and wait["status"] == waits.ESCALATED:
         raise TaskManagerForbidden("the owner has been asked about this wait (push, drop or wait longer); he answers it, an agent cannot end it")
-    if result == CLEARED:
-        status, text, detail = waits.CLEARED, wait_copy.cleared(reason or wait["waiting_on"] or "the wait"), wait_runner.CLEARED_DETAIL
-    else:
-        status, text, detail = waits.FAILED, wait_copy.failed(reason), wait_runner.FAILED_DETAIL
+    status, text, detail = _ending(result, reason, wait["waiting_on"] or "the wait")
     item = await wait_runner.finish(ctx, wait, status, text, detail)
     if item is None:
         raise TaskManagerForbidden(REFUSED)
@@ -45,11 +42,16 @@ async def resolve(ctx: CplugContext, item_id: int, result: str, reason: Optional
     return {"ok": True, "item_id": item_id, "result": result, "state": item["state"]}
 
 
-async def _clear_hold(ctx: CplugContext, item_id: int, result: str, reason: str, *, by_agent: bool, by: str) -> Dict[str, Any]:
+def _ending(result: str, reason: str, what: str) -> Tuple[str, str, str]:
     if result == CLEARED:
-        text, detail = wait_copy.cleared(reason or blockers.HOLD_TEXT), wait_runner.CLEARED_DETAIL
-    else:
-        text, detail = wait_copy.failed(reason), wait_runner.FAILED_DETAIL
+        return waits.CLEARED, wait_copy.cleared(reason or what), wait_runner.CLEARED_DETAIL
+    if result == SKIPPED:
+        return waits.SKIPPED, wait_copy.skipped(reason or what), wait_runner.SKIPPED_DETAIL
+    return waits.FAILED, wait_copy.failed(reason), wait_runner.FAILED_DETAIL
+
+
+async def _clear_hold(ctx: CplugContext, item_id: int, result: str, reason: str, *, by_agent: bool, by: str) -> Dict[str, Any]:
+    _, text, detail = _ending(result, reason, blockers.HOLD_TEXT)
     who = (by or CARNIVORE_KEY) if by_agent else OWNER_KEY
     item = await wait_runner.finish_hold(ctx, item_id, who, text, detail, tell=not by_agent)
     if item is None:

@@ -37,8 +37,8 @@ describe('the words', () => {
         const words: HealthRow['word'][] = ['on', 'off', 'needs_approval', 'held'];
         const reasons = ['new_install', 'grant_waiting', 'code_changed', 'changed_on_disk', 'safe_mode', 'third_party_off', 'sideload_off', 'revoked',
             'index_expired', 'trust_refused', 'needs_plugin', 'folder_unreadable', 'folder_missing', 'manifest_invalid', 'install_record_missing',
-            'crashed', 'unavailable', 'runtime_down'];
-        const buttons = ['turn_off', 'turn_on', 'review', 'leave_safe_mode', 'turn_on_third_party', 'turn_on_developer', 'open_catalog', 'turn_on_needed_plugin', 'show_log'];
+            'crashed', 'unavailable', 'runtime_down', 'old_format', 'old_format_no_update'];
+        const buttons = ['turn_off', 'turn_on', 'review', 'leave_safe_mode', 'turn_on_third_party', 'turn_on_developer', 'open_catalog', 'turn_on_needed_plugin', 'show_log', 'update_to_fix'];
         for (const word of words) expect(wordOf(row({ word }), t)).not.toContain('MISSING');
         for (const reason of reasons) expect(reasonOf(row({ reason }), t), reason).not.toContain('MISSING');
         for (const button of buttons) expect(buttonLabelOf(row({ button }), t), button).not.toContain('MISSING');
@@ -111,6 +111,7 @@ describe('the buttons', () => {
         toggle: vi.fn<HealthDoors['toggle']>(), openPane: vi.fn<HealthDoors['openPane']>(), select: vi.fn<HealthDoors['select']>(),
         openDeveloperZone: vi.fn<HealthDoors['openDeveloperZone']>(), openCatalog: vi.fn<HealthDoors['openCatalog']>(),
         leaveSafeMode: vi.fn<HealthDoors['leaveSafeMode']>(async () => {}),
+        update: vi.fn<HealthDoors['update']>(async () => {}),
     });
     const subject = { itemId: 'cplug:clock', blockedBy: ['base'] };
 
@@ -123,6 +124,8 @@ describe('the buttons', () => {
         await runHealthButton({ button: 'turn_on_developer' }, null, d);
         await runHealthButton({ button: 'open_catalog' }, null, d);
         await runHealthButton({ button: 'leave_safe_mode' }, null, d);
+        await runHealthButton({ button: 'update_to_fix', id: 'carnivore/oldone' }, null, d);
+        expect(d.update).toHaveBeenCalledWith('carnivore/oldone');
         expect(d.toggle.mock.calls).toEqual([['cplug:clock', false], ['cplug:clock', true]]);
         expect(d.openPane).toHaveBeenCalledWith('cplug:clock', 'permissions');
         expect(d.select).toHaveBeenCalledWith('cplug:base');

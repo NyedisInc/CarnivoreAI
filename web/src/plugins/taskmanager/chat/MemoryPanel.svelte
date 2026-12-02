@@ -26,9 +26,9 @@
 
   const dirty = $derived(file !== null && text !== file.text);
   const undo = $derived(undoAction(dirty, file?.backups ?? []));
-  const fileChoices = $derived(files.map((row) => ({ value: row.path, label: row.state === 'held' ? `${row.title} (${t('cplug.huddle.chat.memory.held')})` : row.title })));
+  const fileChoices = $derived(files.map((row) => ({ value: row.path, label: row.state === 'held' ? `${row.title} (${t('cplug.taskmanager.chat.memory.held')})` : row.title })));
   const backupChoices = $derived([
-    { value: '', label: t('cplug.huddle.chat.memory.revert') },
+    { value: '', label: t('cplug.taskmanager.chat.memory.revert') },
     ...(file?.backups ?? []).map((b) => ({ value: b.id, label: backupLabel(b) })),
   ]);
 
@@ -57,21 +57,21 @@
 
   function open(next: string): Promise<void> {
     path = next;
-    return run(async () => take(await readMemoryFile(agentId, next)), 'cplug.huddle.chat.memory.load_failed');
+    return run(async () => take(await readMemoryFile(agentId, next)), 'cplug.taskmanager.chat.memory.load_failed');
   }
 
   function save(): Promise<void> {
     return run(async () => {
       take(await saveMemoryFile(agentId, path, text));
       files = await listMemoryFiles(agentId);
-    }, 'cplug.huddle.chat.memory.save_failed', t('cplug.huddle.chat.memory.saved'));
+    }, 'cplug.taskmanager.chat.memory.save_failed', t('cplug.taskmanager.chat.memory.saved'));
   }
 
   function restore(backupId?: string): Promise<void> {
     return run(async () => {
       take(await restoreMemoryFile(agentId, path, backupId));
       files = await listMemoryFiles(agentId);
-    }, 'cplug.huddle.chat.memory.restore_failed', t('cplug.huddle.chat.memory.restored'));
+    }, 'cplug.taskmanager.chat.memory.restore_failed', t('cplug.taskmanager.chat.memory.restored'));
   }
 
   function undoNow(): void {
@@ -83,35 +83,35 @@
     void run(async () => {
       files = await listMemoryFiles(agentId);
       take(await readMemoryFile(agentId, path));
-    }, 'cplug.huddle.chat.memory.load_failed');
+    }, 'cplug.taskmanager.chat.memory.load_failed');
   });
 </script>
 
-<AnchoredPopup class="hdc-memory" label={t('cplug.huddle.chat.memory.title', { name })} placement="manual" outside="none"
+<AnchoredPopup class="hdc-memory" label={t('cplug.taskmanager.chat.memory.title', { name })} placement="manual" outside="none"
                initialFocus="none" returnFocus={false} onClose={onclose} data-memory-panel>
   <div class="hdc-memory-inner">
     <header class="hdc-memory-head">
-      <span class="hdc-memory-title">{t('cplug.huddle.chat.memory.title', { name })}</span>
-      <IconButton label={t('cplug.huddle.chat.memory.close')} icon="close" variant="close" iconSize={14} data-memory-close onclick={onclose} />
+      <span class="hdc-memory-title">{t('cplug.taskmanager.chat.memory.title', { name })}</span>
+      <IconButton label={t('cplug.taskmanager.chat.memory.close')} icon="close" variant="close" iconSize={14} data-memory-close onclick={onclose} />
     </header>
     <div class="hdc-memory-pick">
-      <Select size="sm" aria-label={t('cplug.huddle.chat.memory.file')} value={path} options={fileChoices} disabled={busy || dirty}
+      <Select size="sm" aria-label={t('cplug.taskmanager.chat.memory.file')} value={path} options={fileChoices} disabled={busy || dirty}
               data-memory-file onchange={(event: Event) => void open((event.currentTarget as HTMLSelectElement).value)} />
     </div>
     <div class="hdc-memory-body">
       {#if file}
         <MarkdownEditor value={text} oninput={(next) => (text = next)} {mode} framed onMode={(next) => (mode = next)}
-                        label={t('cplug.huddle.chat.memory.file')} emptyText={t('cplug.huddle.chat.memory.empty')}
+                        label={t('cplug.taskmanager.chat.memory.file')} emptyText={t('cplug.taskmanager.chat.memory.empty')}
                         textProps={{ 'data-memory-text': '' }} />
       {/if}
     </div>
     <footer class="hdc-memory-foot">
-      <Button variant="secondary" size="sm" disabled={busy || undo === 'none'} data-memory-undo onclick={undoNow}>{t('cplug.huddle.chat.memory.undo')}</Button>
-      <Select size="sm" aria-label={t('cplug.huddle.chat.memory.revert')} bind:value={revertTo} options={backupChoices}
+      <Button variant="secondary" size="sm" disabled={busy || undo === 'none'} data-memory-undo onclick={undoNow}>{t('cplug.taskmanager.chat.memory.undo')}</Button>
+      <Select size="sm" aria-label={t('cplug.taskmanager.chat.memory.revert')} bind:value={revertTo} options={backupChoices}
               disabled={busy || dirty || (file?.backups.length ?? 0) === 0} data-memory-revert
               onchange={() => { if (revertTo) void restore(revertTo); }} />
       <span class="hdc-memory-notice" aria-live="polite" data-memory-notice>{notice}</span>
-      <Button variant="confirm" size="sm" disabled={busy || !dirty} data-memory-save onclick={save}>{t('cplug.huddle.chat.memory.save')}</Button>
+      <Button variant="confirm" size="sm" disabled={busy || !dirty} data-memory-save onclick={save}>{t('cplug.taskmanager.chat.memory.save')}</Button>
     </footer>
   </div>
 </AnchoredPopup>

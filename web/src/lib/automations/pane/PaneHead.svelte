@@ -20,6 +20,7 @@
 
   const row = $derived(rowOf(automation));
   const last = $derived(row.sig.last);
+  // waiting on the owner
   const running = $derived(!!last && isLive(last.status) && last.status !== 'waiting_on_you');
   const light = $derived(lightOf(automation.enabled, data.paused, last?.status ?? null));
   const words = $derived(

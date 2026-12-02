@@ -449,3 +449,52 @@ def test_deleted_group_markers_have_their_own_limit_newest_first(trio):
     assert order == [G1] and len(gone) == panel_groups.MAX_TOMBS and gone[0] == G2
     flat = panel_merge.flatten({"groups": groups})
     assert f"g:{G2}:gone" in flat and f"g:{G1}:name" in flat
+
+
+def test_panel_layouts_decode_rekeys_unresolved_peer_component_slots():
+    from src.core.pack.globalsync import panel_layouts
+
+    peer_stale_a = "terminal:peer:7a1c0e52-3b94-4d6f-9a28-5e0d4c7b1f36/9b3e6a41-c2d7-4e58-8f10-2a6c5d9e7b03"
+    peer_stale_b = "terminal:peer:7a1c0e52-3b94-4d6f-9a28-5e0d4c7b1f36/c05d8f72-1e46-4b93-a7d2-6f3b9e1a4c58"
+    peer_tab_1 = "terminal:peer:7a1c0e52-3b94-4d6f-9a28-5e0d4c7b1f36/11111111-1111-4111-8111-111111111111"
+    peer_tab_2 = "terminal:peer:7a1c0e52-3b94-4d6f-9a28-5e0d4c7b1f36/22222222-2222-4222-8222-222222222222"
+    peer_taken = "terminal:peer:7a1c0e52-3b94-4d6f-9a28-5e0d4c7b1f36/33333333-3333-4333-8333-333333333333"
+    raw = {
+        "layout": {
+            "v": 6,
+            "rows": [
+                {"id": "r1", "kind": "flex", "size": 0.5, "slots": [{"id": "terminal:@primary", "fr": 0.5}, {"id": peer_taken, "fr": 0.5}]},
+                {"id": "r2", "kind": "flex", "size": 0.5, "slots": [{"id": peer_stale_a, "fr": 0.5, "span": 2}, {"id": peer_stale_b, "fr": 0.5}]},
+                {"id": "r3", "kind": "flex", "size": 0.2, "slots": [], "reserved": [{"of": peer_stale_a, "at": 0}]},
+            ],
+            "hidden": [],
+            "collapsed": [],
+            "heroCollapsed": False,
+        },
+        "groups": {
+            "terminal:@primary": {"tabs": [peer_tab_1]},
+            peer_taken: {"tabs": [peer_taken]},
+            peer_stale_a: {"tabs": [peer_taken, peer_tab_2]},
+            peer_stale_b: {"tabs": [peer_stale_b]},
+        },
+    }
+    suuid_map = {
+        "local-1": 10,
+        "local-2": 20,
+        "local-3": 30,
+    }
+    def local_fn(iid: str, suuid: str) -> str:
+        return {
+            "11111111-1111-4111-8111-111111111111": "local-1",
+            "22222222-2222-4222-8222-222222222222": "local-2",
+            "33333333-3333-4333-8333-333333333333": "local-3",
+        }.get(suuid, "")
+
+    decoded = panel_layouts._decode_shape(raw, local_fn, suuid_map)
+    assert decoded is not None
+    r2_ids = [s["id"] for s in decoded["layout"]["rows"][1]["slots"]]
+    assert r2_ids == ["terminal:row:20", "terminal:c1"]
+    assert decoded["layout"]["rows"][2]["reserved"] == [{"of": "terminal:row:20", "at": 0}]
+    assert "terminal:row:20" in decoded["groups"] and decoded["groups"]["terminal:row:20"]["tabs"] == ["terminal:row:30", "terminal:row:20"]
+    assert "terminal:c1" in decoded["groups"]
+    assert all(not k.startswith("terminal:peer:") for k in decoded["groups"])

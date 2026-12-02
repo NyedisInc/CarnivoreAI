@@ -15,8 +15,7 @@
     import CatalogFilterRail from './CatalogFilterRail.svelte';
     import WarezMenu from './menu/WarezMenu.svelte';
     import WarezPane from './menu/WarezPane.svelte';
-    import Icon from '../../opscenter/ui/Icon.svelte';
-    import { nodeLabel } from './menu/model';
+    import { nodeLabel, paneOwnsSearch } from './menu/model';
     import { HOME_NODE, MENU_KINDS, nodeHash, type MenuKind, type MenuNode } from './menu/route';
     import { createMenuData } from './menu/sources.svelte';
     import { newestItems } from './census';
@@ -142,6 +141,7 @@
     });
     let view = $state<ManagerView>(readPageView(VIEW_KEY, 'cards') === 'cards' ? 'grid' : 'list');
     let searchInput = $state<HTMLInputElement | undefined>();
+    let pageRoot = $state<HTMLDivElement | undefined>();
     let wantedId = $state<string | null>(null);
     let notFoundId = $state<string | null>(null);
     let debounce: ReturnType<typeof setTimeout> | null = null;
@@ -173,6 +173,7 @@
     const gridShown = $derived(bands && node.scope === 'store' && node.page === 'newest' ? packless.filter((card) => !!card.id && newestIds.has(card.id)) : packless);
     const menuOn = $derived(bands && !embedded);
     const installedPane = $derived(menuOn && (node.scope === 'installed' || node.scope === 'publish' || (node.scope === 'look' && node.page !== 'updates')));
+    const pageSearch = $derived(installedPane && paneOwnsSearch(node, sources));
     const selected = $derived(
         selectedId
             ? (shown.find((card) => card.id === selectedId) ??
@@ -303,6 +304,7 @@
         }
     }
 
+    const phonePage = $derived(menuOn && searchInTitle && phoneView === 'page');
     function backFromPage(): void {
         if (node.scope === 'installed' && node.page === 'item') navigate({ scope: 'installed', page: 'kind', kind: node.kind });
         else {
@@ -361,7 +363,7 @@
         if (!action) return;
         event.preventDefault();
         dispatchCatalogKeyAction(action, {
-            searchInput,
+            searchInput: pageSearch ? (pageRoot?.querySelector<HTMLInputElement>('[data-frame-region="tools"][data-hosted] input[type="search"]') ?? undefined) : searchInput,
             selectedId,
             moveSelection: (step) =>
                 stepCatalogSelection({
@@ -462,7 +464,6 @@
     {#if card}{@render detailPane(card, () => navigate({ scope: 'installed', page: 'kind', kind: card.kind as MenuKind }))}{/if}
 {/snippet}
 
-
 {#snippet searchField()}
     <SearchField
         value={typed}
@@ -524,8 +525,9 @@
 
     
     <Page
+        bind:root={pageRoot}
         class="cat"
-        title={title ?? t(SKILL_KEYS.screenTitle)}
+        title={phonePage ? nodeLabel(node, sources, t) : (title ?? t(SKILL_KEYS.screenTitle))}
         icon="floppy-525"
         {embedded}
         onClose={embedded || readonly ? undefined : close}
@@ -535,8 +537,9 @@
         side={searchInTitle ? undefined : sideNav}
         sideLabel={menuOn ? nodeLabel(node, sources, t) : (title ?? t(SKILL_KEYS.screenTitle))}
         actions={searchInTitle ? undefined : pageActions}
-        find={searchInTitle ? undefined : searchField}
-        search={!embedded && searchInTitle && !(menuOn && phoneView === 'menu') ? searchField : undefined}
+        find={searchInTitle || pageSearch ? undefined : searchField}
+        search={!embedded && searchInTitle && !pageSearch && !(menuOn && phoneView === 'menu') ? searchField : undefined}
+        onBack={phonePage ? backFromPage : undefined}
         backIcon="chevron-left"
         omnibar="kit"
         controls={!embedded && searchInTitle && !(menuOn && phoneView === 'menu') ? flipControl : undefined}
@@ -557,15 +560,6 @@
             
             <div class="screen__menu"><WarezMenu {sources} {node} phone onNavigate={navigate} {t} /></div>
         {:else}
-            {#if menuOn && searchInTitle}
-                <div class="screen__back">
-                    <button type="button" class="screen__backbtn" data-back onclick={backFromPage}>
-                        <Icon name="chevron-left" size={14} />
-                        <span>{node.scope === 'installed' && node.page === 'item' ? nodeLabel({ scope: 'installed', page: 'kind', kind: node.kind }, sources, t) : t('warez.title')}</span>
-                    </button>
-                    <h1 class="screen__backtitle">{nodeLabel(node, sources, t)}</h1>
-                </div>
-            {/if}
         <div class="screen__body" class:screen__body--flush={menuOn}>
             {#if installedPane && (node.scope === 'installed' || node.scope === 'look' || node.scope === 'publish')}
                 <div class="screen__installed"><WarezPane {node} {sources} {t} onNavigate={navigate} onChanged={() => void menu.reload()} {catalogDetail} /></div>
@@ -677,47 +671,6 @@
         flex: 1;
         min-height: 0;
         overflow-y: auto;
-    }
-
-    .screen__back {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex: none;
-        min-height: 52px;
-        padding: 0 12px;
-        background: var(--oc-ground-titlerow);
-        box-shadow: inset 0 -1px 0 0 var(--oc-line-rule);
-        font-family: var(--font-mono);
-    }
-
-    .screen__backbtn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: 44px;
-        padding: 0 10px 0 4px;
-        border: 1px solid transparent;
-        border-radius: 2px;
-        background: transparent;
-        color: var(--oc-text-primary);
-        font: inherit;
-        font-size: 13px;
-        cursor: pointer;
-    }
-
-    .screen__backtitle {
-        flex: 1 1 0;
-        min-width: 0;
-        margin: 0;
-        overflow: hidden;
-        color: var(--oc-orange);
-        font-size: var(--oc-fs-title, 12px);
-        font-weight: 400;
-        letter-spacing: var(--oc-tracking-title, 0.8px);
-        text-overflow: ellipsis;
-        text-transform: uppercase;
-        white-space: nowrap;
     }
 
     .screen__installed {

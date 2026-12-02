@@ -96,7 +96,7 @@ function isStranded(entry: OutboxEntry, nowMs: number): boolean {
 }
 
 export function keptNoticeKey(): string {
-  return isStored() ? 'cplug.huddle.outbox.kept' : 'cplug.huddle.outbox.keptMemory';
+  return isStored() ? 'cplug.taskmanager.outbox.kept' : 'cplug.taskmanager.outbox.keptMemory';
 }
 
 async function flush(all: boolean): Promise<void> {

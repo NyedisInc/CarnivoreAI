@@ -123,11 +123,11 @@ def test_patch_notifications_is_refused_and_leaves_the_file_untouched(client, co
 
 
 def test_a_patch_to_another_block_leaves_a_legacy_notifications_block_byte_for_byte(client, config_path):
-    resp = client.patch("/api/v1/config/settings", json={"workspace": {"default_shell": "/bin/zsh"}})
+    resp = client.patch("/api/v1/config/settings", json={"workspace": {"default_shell": "/bin/sh"}})
     assert resp.status_code == 200, resp.text
     on_disk = json.loads(config_path.read_text())
     assert on_disk["notifications"] == BASE_CONFIG["notifications"]
-    assert on_disk["workspace"]["default_shell"] == "/bin/zsh"
+    assert on_disk["workspace"]["default_shell"] == "/bin/sh"
     assert "topic-secret-abc" not in resp.text
 
 
@@ -146,7 +146,7 @@ def test_patch_rejects_unknown_top_level_key(client, config_path):
 def test_patch_rejects_unknown_nested_key(client, config_path):
     resp = client.patch(
         "/api/v1/config/settings",
-        json={"workspace": {"default_shell": "/bin/zsh", "sudo_command": "rm -rf /"}},
+        json={"workspace": {"default_shell": "/bin/sh", "sudo_command": "rm -rf /"}},
     )
     assert resp.status_code == 422
     on_disk = json.loads(config_path.read_text())
@@ -166,7 +166,7 @@ def test_patch_writes_backup_of_prior_content(client, config_path):
     before = config_path.read_text()
     resp = client.patch(
         "/api/v1/config/settings",
-        json={"workspace": {"default_shell": "/bin/zsh"}},
+        json={"workspace": {"default_shell": "/bin/sh"}},
     )
     assert resp.status_code == 200, resp.text
 
@@ -178,7 +178,7 @@ def test_patch_writes_backup_of_prior_content(client, config_path):
 def test_patch_leaves_no_stray_tmp_file(client, config_path):
     resp = client.patch(
         "/api/v1/config/settings",
-        json={"workspace": {"default_shell": "/bin/zsh"}},
+        json={"workspace": {"default_shell": "/bin/sh"}},
     )
     assert resp.status_code == 200, resp.text
     tmp_path = config_path.with_suffix(config_path.suffix + ".tmp")

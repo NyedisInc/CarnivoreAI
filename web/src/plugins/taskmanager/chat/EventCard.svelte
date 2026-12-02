@@ -11,7 +11,7 @@
 <div class="hde" data-chat-event={event || undefined}>
   {#if cardId !== null}
     {@const id = cardId}
-    <IconButton label={t('cplug.huddle.chat.card_open', { id })} icon="card" data-chat-card-open={String(id)} onclick={() => void openCardOnBoard(id)} />
+    <IconButton label={t('cplug.taskmanager.chat.card_open', { id })} icon="card" data-chat-card-open={String(id)} onclick={() => void openCardOnBoard(id)} />
   {/if}
   {#if label}<span class="hde-label">{label}</span>{/if}
   <p class="hde-text">{text}</p>

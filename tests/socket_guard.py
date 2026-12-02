@@ -237,7 +237,10 @@ def _guarded(original: Callable, label: str) -> Callable:
             and tmux_start_retry.is_tmux_start_argv(_as_argv_list(cmd) or [])
         ):
             return tmux_start_retry.run_tmux_start_with_retry(original, args, kwargs)
-        return original(*args, **kwargs)
+        outcome = original(*args, **kwargs)
+        if verdict == "safe" and label in tmux_start_retry.RETRYABLE_SUBPROCESS_LABELS:
+            _wait_until_killed_server_is_gone(_as_argv_list(cmd) or [])
+        return outcome
 
     wrapper.__name__ = getattr(original, "__name__", "guarded")
     wrapper.__doc__ = f"Socket-guarded wrapper around {label}."
@@ -484,6 +487,15 @@ _SWEEP_DEAD_MIN_AGE_S: float = 3600.0
 _SWEEP_LIVE_MIN_AGE_S: float = 12 * 3600.0
 _SWEEP_MAX_ENTRIES: int = 100_000
 _SWEEP_MAX_TMUX_PROBES: int = 200
+
+
+def _wait_until_killed_server_is_gone(argv: List[str]) -> None:
+    if "kill-server" not in argv or "-L" not in argv or argv.index("-L") + 1 >= len(argv):
+        return
+    path = os.path.join(tmux_socket_dir(), argv[argv.index("-L") + 1])
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline and _socket_answers(path):
+        time.sleep(0.02)
 
 
 def _socket_answers(path: str) -> bool:

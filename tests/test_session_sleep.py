@@ -448,3 +448,12 @@ def test_with_no_registration_the_close_kills_exactly_its_name_on_the_rows_socke
         assert again["direct_kill_rc"] != 0
     finally:
         os.system(f"{shutil.which('tmux')} -L {socket} kill-server >/dev/null 2>&1")
+
+
+def test_kill_session_already_gone_reads_tmux_last_session_exit() -> None:
+    from src.core.tmux_listing import kill_session_already_gone
+
+    assert kill_session_already_gone("server exited unexpectedly")
+    assert kill_session_already_gone("can't find session: x")
+    assert kill_session_already_gone("no server running on /tmp/x")
+    assert not kill_session_already_gone("permission denied")

@@ -5,7 +5,7 @@ import asyncio
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -59,9 +59,9 @@ def _names_for(uuids: List[str]) -> List[str]:
     return [by_uuid[u] for u in uuids if u in by_uuid]
 
 
-def _mac_awake(request: Request) -> bool:
+def _mac_status(request: Request) -> Tuple[str, Optional[str]]:
     guard = getattr(request.app.state, "mac_awake_guard", None)
-    return bool(guard.active) if guard is not None else False
+    return guard.status() if guard is not None else ("off", None)
 
 
 def _holding(request: Request) -> List[SleepHoldEntry]:
@@ -78,7 +78,7 @@ def _verdicts(request: Request) -> List[SleepVerdictEntry]:
 
 
 def _state(
-    config: AutoSleepConfig, *, mac_awake: bool, holding: List[SleepHoldEntry] | None = None,
+    config: AutoSleepConfig, *, mac_status: Tuple[str, Optional[str]] = ("off", None), holding: List[SleepHoldEntry] | None = None,
     verdicts: List[SleepVerdictEntry] | None = None,
 ) -> AutoSleepState:
     return AutoSleepState(
@@ -92,7 +92,9 @@ def _state(
         max_idle_minutes=MAX_IDLE_MINUTES,
         keep_awake=_names_for(config.keep_awake),
         keep_awake_session_uuids=list(config.keep_awake),
-        mac_awake=mac_awake,
+        mac_awake=mac_status[0] == "held",
+        mac_awake_state=mac_status[0],
+        mac_awake_reason=mac_status[1],
     )
 
 
@@ -139,7 +141,7 @@ async def get_auto_sleep(request: Request) -> AutoSleepState:
         config = await asyncio.to_thread(store.read, _config_path())
     except (FileNotFoundError, ValueError) as exc:
         raise _unreadable(exc) from exc
-    return await asyncio.to_thread(_state, config, mac_awake=_mac_awake(request), holding=_holding(request),
+    return await asyncio.to_thread(_state, config, mac_status=_mac_status(request), holding=_holding(request),
                                    verdicts=_verdicts(request))
 
 
@@ -176,7 +178,7 @@ async def put_auto_sleep(body: AutoSleepWrite, request: Request) -> AutoSleepSta
         logger.error("auto_sleep_unwritable", error=type(exc).__name__)
         raise _unreadable(exc) from exc
     _changed(request)
-    return await asyncio.to_thread(_state, config, mac_awake=_mac_awake(request), holding=_holding(request),
+    return await asyncio.to_thread(_state, config, mac_status=_mac_status(request), holding=_holding(request),
                                    verdicts=_verdicts(request))
 
 
@@ -214,7 +216,7 @@ async def put_keep_awake(body: KeepAwakeWrite, request: Request) -> AutoSleepSta
         raise api_error(422, "invalid_keep_awake", exc) from exc
     _changed(request)
     await asyncio.to_thread(reconcile_mac_awake, request, config)
-    return await asyncio.to_thread(_state, config, mac_awake=_mac_awake(request), holding=_holding(request),
+    return await asyncio.to_thread(_state, config, mac_status=_mac_status(request), holding=_holding(request),
                                    verdicts=_verdicts(request))
 
 

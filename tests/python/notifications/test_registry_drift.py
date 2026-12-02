@@ -62,7 +62,7 @@ def test_every_alert_key_maps_to_exactly_one_type() -> None:
 
     expected = {account_k.ALERT_KEY: "alert.account",
                 repair.ALERT_KEY: "alert.phone_link",
-                "cplug.huddle.ping": "alert.plugin",
+                "cplug.taskmanager.ping": "alert.plugin",
                 "pack_skills.alpha_changed": "pack.skills",
                 "pack_skills.placer_gone:iid": "pack.skills",
                 "backup_health.usb_backup": "alert.save_pipeline",

@@ -43,7 +43,7 @@ from src.core.skills.ledger import (
 )
 from src.core.skills.kinds import resolve_manifest_path
 from src.core.skill_manager.root_create import creation_boundary
-from src.core.live_install_roots import HARNESS_CLAUDE, HARNESS_CODEX
+from src.core.live_install_roots import HARNESS_CLAUDE, HARNESS_CODEX, HARNESS_MOD
 from src.core.skills.roots import (
     ROOT_ABSENT,
     ROOT_IS_SYMLINK,
@@ -123,6 +123,11 @@ def _shadow_refusal(
 
 
 def _root_refusal(check_state: str, target: Target, root: Path) -> InstallRefusal:
+    if check_state == ROOT_ABSENT and target.harness == HARNESS_MOD:
+        return InstallRefusal(
+            code=ROOT_ABSENT_CODE,
+            detail=f"claude code is not set up on this computer yet: there is no {root.parent} folder to put {root.name} in",
+        )
     if check_state == ROOT_ABSENT:
         return InstallRefusal(
             code=ROOT_ABSENT_CODE,
@@ -244,7 +249,7 @@ def plan_install(
     occupied: list[Path] = []
     for target in targets:
         state = check_root(target, folder_name).state
-        if state == ROOT_ABSENT and create_roots:
+        if state == ROOT_ABSENT and (create_roots or target.harness == HARNESS_MOD):
             boundary = creation_boundary(target, scope, roots_project)
             if boundary is not None:
                 planned.append(

@@ -6,7 +6,7 @@ vi.mock('../sdk', () => ({
   resourcePush: () => ({ onChange: () => {} }),
   familyOf: (t: string) => t,
   t: (key: string) => ({
-    'cplug.huddle.role.lead_on': 'make project lead', 'cplug.huddle.role.lead_off': 'stop being project lead',
+    'cplug.taskmanager.role.lead_on': 'make project lead', 'cplug.taskmanager.role.lead_off': 'stop being project lead',
   } as Record<string, string>)[key] ?? key,
 }));
 

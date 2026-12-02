@@ -69,8 +69,12 @@ resolve_state_dir() {
         "${python_bin}" -c "import os, sys; print(os.path.expanduser(sys.argv[1]))" "${raw}"
     else
         "${python_bin}" -c "
-import os
-base = os.path.join(os.path.expanduser('~'), 'Library', 'Application Support')
+import os, sys
+if sys.platform == 'darwin':
+    base = os.path.join(os.path.expanduser('~'), 'Library', 'Application Support')
+else:
+    xdg = os.environ.get('XDG_DATA_HOME', '')
+    base = xdg if os.path.isabs(xdg) else os.path.join(os.path.expanduser('~'), '.local', 'share')
 current = os.path.join(base, 'Carnivore')
 legacy = os.path.join(base, 'CloudeCode')
 print(current if os.path.isdir(current) or not os.path.isdir(legacy) else legacy)

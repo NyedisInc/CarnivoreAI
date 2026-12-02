@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
+import subprocess  # noqa: F401
 import sys
 from typing import Optional, Tuple
 
 import structlog
 
+from src.core import secret_store
 from src.core.test_write_guard import running_under_test
 
 logger = structlog.get_logger()
@@ -85,21 +86,10 @@ def read_password_state(service: str, account: str) -> Tuple[str, Optional[str]]
     store = _key_store_for(service)
     if store is not None:
         return store.read_state(service, account)
-    try:
-        result = subprocess.run(
-            [SECURITY_BIN, "find-generic-password", "-s", service, "-a", account, "-w"],
-            capture_output=True, text=True, timeout=TIMEOUT_SECONDS, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        logger.warning("relay_keychain_read_failed", error=type(exc).__name__)
+    backend = secret_store.backend_for()
+    if backend is None:
         return READ_UNAVAILABLE, None
-    if result.returncode != 0:
-        absent = result.returncode == _EXIT_NOT_FOUND
-        (logger.info if absent else logger.warning)(
-            "relay_keychain_item_unread", exit_code=result.returncode)
-        return (READ_ABSENT if absent else READ_UNAVAILABLE), None
-    value = result.stdout.strip()
-    return (READ_OK, value) if value else (READ_ABSENT, None)
+    return backend.read_state(service, account)
 
 
 def read_password(service: str, account: str) -> Optional[str]:
@@ -113,20 +103,10 @@ def write_password(service: str, account: str, secret: str, replace: bool = True
     if store is not None:
         store.write(service, account, secret, replace)
         return
-    for name, value in (("service", service), ("account", account), ("secret", secret)):
-        if not _SAFE_SECRET.fullmatch(value):
-            raise KeychainWriteError(f"{name} has characters security -i cannot take")
-    update = "-U " if replace else ""
-    command = f"add-generic-password {update}-s {service} -a {account} -w {secret}\n"
-    try:
-        result = subprocess.run(
-            [SECURITY_BIN, "-i"], input=command, capture_output=True, text=True,
-            timeout=TIMEOUT_SECONDS, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise KeychainWriteError(type(exc).__name__) from None
-    if result.returncode != 0 or result.stderr.strip():
-        raise KeychainWriteError(f"security exited {result.returncode}")
+    backend = secret_store.backend_for()
+    if backend is None:
+        raise KeychainWriteError("no secret store on this platform")
+    backend.write(service, account, secret, replace)
 
 
 def delete_password(service: str, account: str) -> bool:
@@ -135,14 +115,8 @@ def delete_password(service: str, account: str) -> bool:
     store = _key_store_for(service)
     if store is not None:
         return store.delete(service, account)
-    try:
-        result = subprocess.run(
-            [SECURITY_BIN, "delete-generic-password", "-s", service, "-a", account],
-            capture_output=True, text=True, timeout=TIMEOUT_SECONDS, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.returncode == 0
+    backend = secret_store.backend_for()
+    return backend.delete(service, account) if backend is not None else False
 
 
 def read_publish_token() -> Optional[str]:

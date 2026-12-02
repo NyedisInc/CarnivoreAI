@@ -52,6 +52,7 @@ from src.core import db
 from src.core.json_artifact import atomic_write_json, read_for_update
 from src.core.skills import kinds
 from src.plugins.host import registry_store
+from src.plugins.host import state as owner_state
 from src.plugins.host.app_probe import app_answers
 from src.plugins.host.ledger_names import NAME_PREFIX
 
@@ -80,7 +81,7 @@ def configured_renames() -> Dict[str, str]:
     return {d.manifest.renamed_from: d.id for d in runtime.definitions() if d.manifest.renamed_from}
 
 
-_STATE_FIELDS = ("enabled", "grants", "settings", "revision", "digest", "updated_at", "ui_slot_grants", "state_extra")
+_STATE_FIELDS = (*owner_state.STATE_FIELDS, "state_extra")
 
 
 def _is_stored_entry(entry: Any) -> bool:

@@ -9,7 +9,7 @@ setLocale('en');
 
 const DAYS = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7'];
 const row = (name: string, enabled = true, family_hidden = false, calls = 0) =>
-    ({ name, description: `${name} does a thing.`, write: false, enabled, default_enabled: true, family_hidden, hidden_because: family_hidden ? 'its family is off' : '', calls,
+    ({ name, tokens: 100, description: `${name} does a thing.`, write: false, enabled, default_enabled: true, family_hidden, hidden_because: family_hidden ? 'its family is off' : '', calls,
         daily: [0, 0, 0, 0, 0, 0, calls] });
 
 function harness(failPut = false, unreadable = false) {
@@ -18,10 +18,13 @@ function harness(failPut = false, unreadable = false) {
     const puts: Record<string, boolean>[] = [];
     const posts: string[] = [];
     const shown = () => tools.map((x) => (unreadable ? { ...x, calls: null, daily: null } : x));
-    const answer = () => ({ usage: unreadable ? null : { since, days: DAYS }, groups: [
-        { group: 'a', tools: shown().filter((x) => x.name.startsWith('a_')) },
-        { group: 'b', tools: shown().filter((x) => x.name.startsWith('b_')) },
-    ] });
+    const group = (letter: string) => {
+        const own = shown().filter((x) => x.name.startsWith(`${letter}_`));
+        return { group: letter, on: own.filter((x) => x.enabled).length, total: own.length, tools: own };
+    };
+    const answer = () => ({ usage: unreadable ? null : { since, days: DAYS }, groups: [group('a'), group('b')], totals: {
+        registered: tools.length, on: tools.filter((x) => x.enabled).length, tokens_approximate: true,
+        tokens: tools.filter((x) => x.enabled && !x.family_hidden).reduce((n, x) => n + x.tokens, 0) } });
     const fetcher = (async (_path: string, init?: RequestInit) => {
         if (init?.method === 'POST') {
             posts.push(_path);
@@ -61,6 +64,30 @@ async function render(h: ReturnType<typeof harness>): Promise<HTMLElement> {
 }
 
 describe('mcp tool switches panel', () => {
+    test('the top line says how many tools are on and about how many tokens, and follows a switch', async () => {
+        const root = await render(harness());
+        const line = () => root.querySelector('[data-mcp-tools="totals"]')!.textContent;
+        expect(line()).toBe('3 of 3 tools on, about 200 tokens');
+        root.querySelector<HTMLElement>('[data-mcp-tool="a_one"]')!.click();
+        await settle();
+        expect(line()).toBe('2 of 3 tools on, about 100 tokens');
+        expect(root.querySelector('[data-mcp-tools-group="a"]')!.textContent).toContain('1 of 2 on');
+    });
+
+    test('an older server with no counts still gets an honest headline from the rows', async () => {
+        const h = harness();
+        const bare = (async (path: string, init?: RequestInit) => {
+            const { totals: _t, ...rest } = (await (h.fetcher as never as (p: string, i?: RequestInit) => Promise<Record<string, unknown>>)(path, init)) as { totals: unknown };
+            return { ...rest, groups: (rest as unknown as { groups: { group: string; tools: unknown[] }[] }).groups.map(({ group, tools }) => ({ group, tools })) };
+        }) as never;
+        const target = document.createElement('div');
+        document.body.append(target);
+        mounted.push(mount(McpToolSwitchesPanel, { target, props: { fetcher: bare } }));
+        await settle();
+        expect(target.querySelector('[data-mcp-tools="totals"]')!.textContent).toBe('3 of 3 tools on, about 200 tokens');
+        expect(target.querySelector('[data-mcp-tools-group="a"]')!.textContent).toContain('2 of 2 on');
+    });
+
     test('a fold closes its rows and opens them again', async () => {
         const root = await render(harness());
         expect(root.querySelectorAll('[data-mcp-tool]').length).toBe(3);

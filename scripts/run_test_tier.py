@@ -177,8 +177,6 @@ def run_pytest(label: str, files: list[str], workers: int, marker: str | None = 
                 if (m := _FAILED_LINE.match(line)):
                     failed_ids.append(m.group(1))
             rc = proc.wait()
-            if rc == 1 and failed_ids:
-                return rerun_failed_once(label, list(dict.fromkeys(failed_ids)))
         else:
             rc = subprocess.run(cmd + files, cwd=REPO).returncode
         if rc == 5 or not junit.is_file():
@@ -188,6 +186,8 @@ def run_pytest(label: str, files: list[str], workers: int, marker: str | None = 
     if empty:
         print(f"{label}: these files collected zero tests: {empty}", file=sys.stderr)
         return REFUSED
+    if rerun_once and rc == 1 and failed_ids:
+        return rerun_failed_once(label, list(dict.fromkeys(failed_ids)))
     return PASS if rc == 0 else FAIL if rc == 1 else REFUSED
 
 

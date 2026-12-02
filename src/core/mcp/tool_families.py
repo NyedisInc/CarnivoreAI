@@ -56,9 +56,9 @@ _RESTART = "A Codex or plain-HTTP pane needs a restart or /mcp reconnect to see 
 
 FAMILIES: tuple[Family, ...] = (
     Family(
-        key="huddle", label="huddle tools", kind=SWITCH,
+        key="huddle", label="task manager tools", kind=SWITCH,
         prefixes=(TASK_MANAGER_PREFIX,),
-        why="the owner turned huddle tools off for agents on this computer",
+        why="the owner turned task manager tools off for agents on this computer",
         how=f"The owner turns them on in {_PANEL}."),
     Family(
         key="swarm", label="swarm tools", kind=SWITCH, prefixes=("swarm_",), excludes=SWARM_SWITCH_TOOLS,

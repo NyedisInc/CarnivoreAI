@@ -333,7 +333,11 @@ async def test_socket_peer_uid_spoof_sibling_isolation_and_frame_hardening(tmp_p
             r, wr = await asyncio.open_unix_connection(str(real_spoof))
             wr.write(b'{"jsonrpc":"2.0","id":1,"method":"storage.get","params":{"key":"x"}}\n')
             await wr.drain()
-            assert await asyncio.wait_for(r.read(1024), timeout=2.0) == b""
+            try:
+                refused = await asyncio.wait_for(r.read(1024), timeout=2.0)
+            except ConnectionResetError:
+                refused = b""
+            assert refused == b""
             wr.close()
     finally:
         await srv_spoof.stop()

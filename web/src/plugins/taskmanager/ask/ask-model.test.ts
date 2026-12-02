@@ -85,7 +85,7 @@ describe('payloadOf and answerWords', () => {
     expect(payload).toEqual({ a: { value: true, note: 'but later' }, b: { choice: null, other: 'z' }, c: { choices: ['q'] }, e: { note: 'only a note' } });
   });
   test('a stored answer reads back in words', () => {
-    const tr = (key: string): string => ({ 'cplug.huddle.ask.other': 'autre', 'cplug.huddle.ask.dismissed': 'ecarte' }[key] ?? key);
+    const tr = (key: string): string => ({ 'cplug.taskmanager.ask.other': 'autre', 'cplug.taskmanager.ask.dismissed': 'ecarte' }[key] ?? key);
     expect(answerWords({ order: ['n', 'm'], labels: ['N', 'M'] }, tr)).toBe('N > M');
     expect(answerWords({ labels: ['P', 'R'], other: 'z' }, tr)).toBe('P, R, autre: z');
     expect(answerWords({ label: 'close' }, tr)).toBe('close');

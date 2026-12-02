@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { payloadArch, payloadRoot, TREE_ARCHES, resolvePayload, enginePath, applyPayloadEnv, payloadEngineEnv, pycacheEnv, stageTmux } = require('../../macOS/engine/payload-select.js');
+const { payloadArch, payloadRoot, TREE_ARCHES, resolvePayload, enginePath, applyPayloadEnv, payloadEngineEnv, pycacheEnv, stageTmux, userToolDirs } = require('../../macOS/engine/payload-select.js');
 
 test('arm64 picks arm64', () => {
   assert.equal(payloadArch('arm64'), 'arm64');
@@ -53,12 +53,20 @@ test('no payload, a half-built tree, an empty path and an unknown arch all fall 
 
 test('the engine PATH: payload bin first, Homebrew kept after the inherited PATH, payload python never on it', () => {
   const payload = { binDir: '/P/bin', pythonBinDir: '/P/python/bin' };
-  const finder = enginePath(payload, { inheritedPath: '/usr/bin:/bin:/usr/sbin:/sbin' });
+  const finder = enginePath(payload, { inheritedPath: '/usr/bin:/bin:/usr/sbin:/sbin', platform: 'darwin' });
   assert.equal(finder, '/P/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin');
-  const withUser = enginePath(payload, { inheritedPath: '/Users/a/.local/bin:/usr/bin', shellBinDir: '/S/bin' });
+  const withUser = enginePath(payload, { inheritedPath: '/Users/a/.local/bin:/usr/bin', shellBinDir: '/S/bin', platform: 'darwin' });
   assert.equal(withUser, '/P/bin:/S/bin:/Users/a/.local/bin:/usr/bin:/opt/homebrew/bin:/usr/local/bin:/bin:/usr/sbin:/sbin');
   assert.ok(!enginePath(payload, { inheritedPath: '' }).includes('/P/python/bin'), 'python/bin would shadow the user python and pip');
   assert.ok(enginePath(payload, { inheritedPath: '' }).endsWith('/usr/sbin:/sbin'));
+});
+
+test('the Linux engine PATH adds ~/.local/bin and never Homebrew; macOS keeps its two dirs (#3444)', () => {
+  const payload = { binDir: '/P/bin' };
+  assert.equal(enginePath(payload, { inheritedPath: '/usr/bin:/bin', platform: 'linux', home: '/home/a' }),
+    '/P/bin:/usr/bin:/bin:/home/a/.local/bin:/usr/local/bin:/usr/sbin:/sbin');
+  assert.ok(!enginePath(payload, { inheritedPath: '', platform: 'linux', home: '/home/a' }).includes('homebrew'));
+  assert.deepEqual(userToolDirs('darwin', '/Users/a'), ['/opt/homebrew/bin', '/usr/local/bin']);
 });
 
 test('stageTmux re-stages a staged copy whose bytes no longer match its hash key (R2-BR N5)', () => {
@@ -195,6 +203,7 @@ test('payload cache: same inputs reuse, a changed lock byte, a missing key file 
   assert.equal(b.runs, 2);
   assert.notEqual(cacheKey('arm64', { payloadDir: recipe, pins: '{"pins":2}' }), key2, 'a moved pin changes the key');
   assert.notEqual(cacheKey('x86_64', { payloadDir: recipe, pins }), key2, 'the arch changes the key');
+  assert.notEqual(cacheKey('x86_64', { payloadDir: recipe, pins, os: 'linux' }), cacheKey('x86_64', { payloadDir: recipe, pins }), 'a Linux and a macOS x86_64 tree never share a key (#3444)');
   assert.equal(go(key2, true), false, 'the force variable rebuilds');
   assert.equal(b.runs, 3);
   fs.rmSync(path.join(out, 'payload-arm64', KEY_FILE));

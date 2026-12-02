@@ -2,6 +2,7 @@ import type { ManagerController } from '../manager-frame/manager-controller.svel
 import type { ManagerAdapter } from '../manager-frame/types';
 import type { CplugItem, CplugSheet, CplugsAdapter } from './cplugs-adapter';
 import type { GrantOptions } from './cplug-grant';
+import { grantOptionsFor } from './approval-flow';
 
 export function createPluginActions(opts: {
     ctl: ManagerController;
@@ -43,15 +44,7 @@ export function createPluginActions(opts: {
         async grantFromSheet(plugin, ticks, slotTicks): Promise<void> {
             if (!plugin.consentRequired) return ctl.toggle(plugin.id, true);
             await ctl.guard(plugin.id, async () => {
-                const seen = seenSheet?.(plugin.cplugId);
-                const sheetSlots = (seen?.ui_slots ?? []).map((s) => s.slot);
-                const itemSlots = plugin.uiContribute ? Object.keys(plugin.uiContribute) : [];
-                const uiSlots = sheetSlots.length > 0 ? sheetSlots : itemSlots;
-                await grant(plugin.cplugId, ticks, {
-                    enable: !plugin.enabled,
-                    seen,
-                    ...(slotTicks !== undefined ? { slotTicks, ...(uiSlots.length > 0 ? { uiSlots } : {}) } : {}),
-                });
+                await grant(plugin.cplugId, ticks, grantOptionsFor(plugin, seenSheet?.(plugin.cplugId), slotTicks));
                 await ctl.load();
             });
         },

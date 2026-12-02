@@ -5,7 +5,7 @@ import json
 import os
 import threading
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 STATE_FOLDER = "agy-state"
 
@@ -80,7 +80,13 @@ def prune(state_dir: Path, live_pids: set) -> int:
     except OSError:
         return 0
     for entry in entries:
-        stem = entry.name[:-5] if entry.name.endswith(".json") else ""
+        name = entry.name
+        if name.endswith(".json"):
+            stem = name[:-5]
+        elif ".json." in name and name.endswith(".tmp"):
+            stem = name.split(".json.", 1)[0]
+        else:
+            stem = ""
         if stem.isdigit() and int(stem) not in live_pids:
             try:
                 os.unlink(entry.path)
@@ -91,7 +97,44 @@ def prune(state_dir: Path, live_pids: set) -> int:
 
 
 _CONV_CACHE_LOCK = threading.Lock()
+_FILE_CACHE: Dict[str, Dict[str, Tuple[Tuple[int, int, int], float, Optional[Dict[str, Any]]]]] = {}
 _CONV_CACHE: Dict[str, Tuple[Tuple[Any, ...], Dict[str, Dict[str, Any]]]] = {}
+
+
+def cached_entries(folder: Path) -> List[Tuple[float, Dict[str, Any]]]:
+    try:
+        entries = [e for e in os.scandir(folder) if e.name.endswith(".json")]
+    except OSError:
+        return []
+    key = os.fspath(folder)
+    with _CONV_CACHE_LOCK:
+        prev_files = dict(_FILE_CACHE.get(key) or {})
+    next_files: Dict[str, Tuple[Tuple[int, int, int], float, Optional[Dict[str, Any]]]] = {}
+    out: List[Tuple[float, Dict[str, Any]]] = []
+    for e in entries:
+        try:
+            st = e.stat()
+        except OSError:
+            continue
+        stat_key = (st.st_ino, st.st_size, st.st_mtime_ns)
+        cached = prev_files.get(e.path)
+        if cached is not None and cached[0] == stat_key:
+            data = cached[2]
+        else:
+            try:
+                with open(e.path, encoding="utf-8") as handle:
+                    parsed = json.load(handle)
+                data = parsed if isinstance(parsed, dict) else None
+            except (OSError, ValueError):
+                data = None
+        next_files[e.path] = (stat_key, st.st_mtime, data)
+        if data is not None:
+            out.append((st.st_mtime, data))
+    with _CONV_CACHE_LOCK:
+        if len(_FILE_CACHE) > 16:
+            _FILE_CACHE.clear()
+        _FILE_CACHE[key] = next_files
+    return out
 
 
 def _conversation_index(folder: Path) -> Dict[str, Dict[str, Any]]:
@@ -114,14 +157,7 @@ def _conversation_index(folder: Path) -> Dict[str, Dict[str, Any]]:
         if cached is not None and cached[0] == fp:
             return cached[1]
     by_conv: Dict[str, Dict[str, Any]] = {}
-    for e in entries:
-        try:
-            with open(e.path, encoding="utf-8") as handle:
-                data = json.load(handle)
-        except (OSError, ValueError):
-            continue
-        if not isinstance(data, dict):
-            continue
+    for _mtime, data in cached_entries(folder):
         cid = data.get("conversation_id")
         if not isinstance(cid, str) or not cid:
             continue

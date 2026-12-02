@@ -23,6 +23,7 @@ HOST_WORDS = frozenset({"state", "safe-mode", "r", "restart", "kill", "profiles"
 ROADMAP_IDS = frozenset({
     "archive", "stats", "budget", "github", "slack", "discord", "telegram", "sns", "unread", "share", "huddle",
     "deepsearch", "backup", "summarize", "save", "ntfy", "pushover", "n8n", "homeassistant", "spotify", "addons",
+    "handoff",
 })
 RETIRED_IDS: FrozenSet[str] = frozenset()
 RESERVED_ROUTES = frozenset({"secrets", "restart", "kill", "purge", "grants", "ui"})
@@ -247,6 +248,13 @@ def installs(state_dir: Path) -> List[InstallRecord]:
     return [_record_of(name, row) for name, row in sorted(_read(state_dir).items())]
 
 
+def _forget_update(doc: Dict[str, Any], name: str) -> bool:
+    item = doc.get("items", {}).get(name)
+    tomb = doc.get("tombstones", {}).get(name)
+    holders = [item, tomb.get("state") if isinstance(tomb, dict) else None]
+    return any([h.pop("prior_consent", None) is not None for h in holders if isinstance(h, dict)])
+
+
 def register_install(state_dir: Path, name: str, catalog_id: str, shipped_ids: Collection[str], *, publisher_key_id: str = "",
                      source: str = "", commit_sha: str = "", sideload: bool = False, github: bool = False, renamed_ids: Collection[str] = ()) -> InstallRecord:
     if not isinstance(name, str) or not INSTALL_NAME.match(name):
@@ -273,8 +281,9 @@ def register_install(state_dir: Path, name: str, catalog_id: str, shipped_ids: C
                     held.source or source,
                     commit_sha or held.commit_sha,
                 )
+                doc = _doc_for_update(state_dir)
+                forgot = _forget_update(doc, name)
                 if stamped != held or "removed" in row:
-                    doc = _doc_for_update(state_dir)
                     tomb = doc.setdefault("tombstones", {}).pop(name, None)
                     item = dict(doc.setdefault("items", {}).get(name) or {"unstored": True})
                     if isinstance(tomb, dict) and isinstance(tomb.get("sideload_record"), dict):
@@ -284,9 +293,12 @@ def register_install(state_dir: Path, name: str, catalog_id: str, shipped_ids: C
                     if isinstance(tomb, dict) and isinstance(tomb.get("state"), dict):
                         owner_state._set_item_state(doc, name, tomb["state"])
                     _save(state_dir, doc)
+                elif forgot:
+                    _save(state_dir, doc)
                 return stamped
         record = InstallRecord(name, uuid.uuid4().hex, catalog_id, publisher_key_id, source, commit_sha)
         doc = _doc_for_update(state_dir)
+        _forget_update(doc, name)
         doc.setdefault("tombstones", {}).pop(name, None)
         item = dict(doc.setdefault("items", {}).get(name) or {"unstored": True})
         _apply_record(item, record)
@@ -355,6 +367,7 @@ def mark_removed(state_dir: Path, name: str, *, version: str, publisher_key_id: 
         items = doc.setdefault("items", {})
         tombstones = doc.setdefault("tombstones", {})
         removed_block = {"at": removed_at, "version": version, "publisher_key_id": publisher_key_id}
+        _forget_update(doc, name)
         item = items.pop(name, None)
         if isinstance(item, dict) and "install_uuid" in item:
             ledger_row: Dict[str, Any] = {**row, "removed": removed_block}

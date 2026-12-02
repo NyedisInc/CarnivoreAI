@@ -56,16 +56,23 @@ def _rate_limit_key(request: Request) -> str:
     if request.scope.get("via_link"):
         return get_remote_address(request)
     try:
-        trust_proxy = settings.load_auth_config().auth_rate_limits.trust_proxy_headers
+        cfg = settings.load_auth_config()
+        trust_proxy = cfg.auth_rate_limits.trust_proxy_headers
+        trusted_hosts = list(getattr(getattr(cfg, "mcp", None), "trusted_proxy_hosts", None) or ())
     except Exception:
         trust_proxy = False
+        trusted_hosts = []
 
     if trust_proxy:
         xff = request.headers.get("x-forwarded-for")
         if xff:
-            first = xff.split(",")[0].strip()
-            if first:
-                return first
+            from src.core.mcp import trusted_proxy as trusted_proxy_mod  # noqa: PLC0415
+
+            parts = [p.strip() for p in xff.split(",") if p.strip()]
+            for hop in reversed(parts):
+                if trusted_hosts and trusted_proxy_mod.is_trusted(hop, trusted_hosts):
+                    continue
+                return hop
     return get_remote_address(request)
 
 

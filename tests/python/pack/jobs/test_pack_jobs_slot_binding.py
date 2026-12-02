@@ -104,15 +104,13 @@ def test_missing_file_or_table_answers_none_and_creates_nothing(world, tmp_path:
     assert slot_lookup.live_agent_slot(str(slot)) is None
 
 
-def test_trust_is_true_only_while_the_job_lives_and_only_for_the_plain_rule(world):
+def test_trust_is_true_only_while_the_job_lives_and_only_for_the_slot_rules(world):
     slot = _hold(world, state=HostState.PARKED)
     assert projects.in_agent_slot_db(str(slot / "src"))
     world.store.host_set(JOB, state=HostState.STOPPED)
     assert not projects.in_agent_slot_db(str(slot / "src"))
     assert rules.Seams(lambda: None, lambda _f: None, lambda _f: False, lambda _f: False).in_agent_slot("/x") is False
-    guards = [rules._external_imports_guard, rules._trust_permissions_guard, rules._bypass_accept_guard]
-    for guard in guards:
-        assert "in_agent_slot" not in guard.__code__.co_names
+    assert "in_agent_slot" not in rules._external_imports_guard.__code__.co_names
 
 
 def test_plain_guard_allows_a_live_slot_and_declines_a_finished_one(world):
@@ -138,8 +136,35 @@ def test_plain_guard_allows_a_live_slot_and_declines_a_finished_one(world):
         r._measured_folder, r.plain_dialog_folder, r.shows_folder = r_measured, r_plain, r_shows
 
 
-@pytest.mark.parametrize("guard_name", ["_external_imports_guard", "_trust_permissions_guard"])
-def test_the_other_trust_rules_decline_a_live_agent_slot_even_when_the_seam_says_yes(world, guard_name):
+def _slot_ctx(folder: str, in_slot, monkeypatch: pytest.MonkeyPatch):
+    seams = rules.Seams(lambda: None, lambda _f: None, lambda _f: False, lambda _f: False, in_agent_slot=in_slot)
+
+    async def info(_sid):
+        return SimpleNamespace(session=SimpleNamespace(working_dir=folder), agent_family="claude", startup_gate=rules.GATE_AWAITING)
+
+    async def measured(_ctx):
+        return folder, folder
+
+    monkeypatch.setattr(rules, "_measured_folder", measured)
+    monkeypatch.setattr(rules, "_variant_shows_folder", lambda _d, _w: True)
+    return rules.Ctx(session_id="s", dialog=SimpleNamespace(), pane_pid=1, scope="projects", info=info, seams=seams, grid_on=False)
+
+
+@pytest.mark.parametrize("guard_name", ["_trust_permissions_guard", "_bypass_accept_guard"])
+def test_permissions_trust_and_bypass_accept_follow_a_live_slot_with_beast_off(world, monkeypatch, guard_name):
+    slot = _hold(world)
+    folder = str(slot.resolve() / "src")
+    ctx = _slot_ctx(folder, projects.in_agent_slot_db, monkeypatch)
+    guard = getattr(rules, guard_name)
+    verdict = asyncio.run(guard(ctx))
+    assert (verdict.outcome, verdict.evidence) == (rules.ALLOW, "agent_slot")
+    other = _slot_ctx(str(world.root / "elsewhere"), projects.in_agent_slot_db, monkeypatch)
+    assert asyncio.run(guard(other)).outcome == rules.DECLINE
+    world.store.host_set(JOB, state=HostState.STOPPED)
+    assert asyncio.run(guard(ctx)).outcome == rules.DECLINE
+
+
+def test_the_imports_rule_declines_a_live_agent_slot_even_when_the_seam_says_yes(world):
     slot = _hold(world)
     folder = str(slot.resolve() / "src")
     seams = rules.Seams(lambda: None, lambda _f: None, lambda _f: False, lambda _f: False, in_agent_slot=lambda _f: True)
@@ -148,5 +173,5 @@ def test_the_other_trust_rules_decline_a_live_agent_slot_even_when_the_seam_says
         return SimpleNamespace(session=SimpleNamespace(working_dir=folder), agent_family="claude", startup_gate=rules.GATE_AWAITING)
 
     ctx = rules.Ctx(session_id="s", dialog=SimpleNamespace(), pane_pid=1, scope="projects", info=info, seams=seams)
-    verdict = asyncio.run(getattr(rules, guard_name)(ctx))
+    verdict = asyncio.run(rules._external_imports_guard(ctx))
     assert (verdict.outcome, verdict.reason) == (rules.DECLINE, "not_a_project")

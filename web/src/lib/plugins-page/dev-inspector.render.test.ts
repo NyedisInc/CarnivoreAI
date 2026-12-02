@@ -114,7 +114,7 @@ function builtinItem(): CplugItem {
     return toCplugItem(
         {
             id: 'huddle',
-            name_key: 'cplug.huddle.name',
+            name_key: 'cplug.taskmanager.name',
             version: '1.0.0',
             tier: 'builtin',
             enabled: true,

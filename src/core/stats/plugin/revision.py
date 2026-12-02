@@ -12,6 +12,7 @@ TABLE_META = "rollup_meta"
 TABLE_RELEASED = "rollup_released"
 _REVISION_KEY = "revision"
 _ALLOWLIST_KEY = "allowlist"
+_EMPTY_DIM_RESTAMP_KEY = "empty_dim_restamp_v2"
 
 _DDL = (
     f"CREATE TABLE IF NOT EXISTS {TABLE_META} (key TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID",
@@ -32,14 +33,60 @@ def exists(conn: sqlite3.Connection) -> bool:
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (TABLE_REV,)).fetchone() is not None
 
 
+def _empty_dim_groups(conn: sqlite3.Connection) -> Set[Tuple[str, int]]:
+    pairs: Set[Tuple[str, int]] = set()
+    pairs.update(
+        (str(r[0]), int(r[1]))
+        for r in conn.execute(
+            "SELECT s.conversation_id, c.t FROM counter_hour c "
+            "JOIN dim_source s ON s.id = c.src "
+            "JOIN dim_model m ON m.id = c.model "
+            "JOIN dim_project p ON p.id = c.project "
+            "WHERE m.name = '' OR p.name = '' "
+            "GROUP BY s.conversation_id, c.t"
+        )
+    )
+    pairs.update(
+        (str(r[0]), int(r[1]))
+        for r in conn.execute(
+            "SELECT s.conversation_id, u.t FROM usage_hour u "
+            "JOIN dim_source s ON s.id = u.src "
+            "JOIN dim_project p ON p.id = u.project "
+            "WHERE p.name = '' "
+            "GROUP BY s.conversation_id, u.t"
+        )
+    )
+    return pairs
+
+
+def restamp_empty_dim_groups(conn: sqlite3.Connection) -> int:
+    if not exists(conn):
+        return 0
+    done = conn.execute(f"SELECT value FROM {TABLE_META} WHERE key = ?", (_EMPTY_DIM_RESTAMP_KEY,)).fetchone()
+    if done and done[0]:
+        return 0
+    conn.execute(f"INSERT OR REPLACE INTO {TABLE_META} (key, value) VALUES (?, 1)", (_EMPTY_DIM_RESTAMP_KEY,))
+    pairs = _empty_dim_groups(conn)
+    if pairs:
+        rev = _bump(conn)
+        conn.executemany(
+            f"INSERT INTO {TABLE_REV} (conversation_id, hour, rev) VALUES (?, ?, {rev}) "
+            "ON CONFLICT(conversation_id, hour) DO UPDATE SET rev = excluded.rev",
+            sorted(pairs),
+        )
+    return len(pairs)
+
+
 def ensure(conn: sqlite3.Connection, now: Optional[float] = None) -> None:
     if exists(conn):
+        restamp_empty_dim_groups(conn)
         return
     for statement in _DDL:
         conn.execute(statement)
     seed = int((time.time() if now is None else now) * 1000)
     conn.execute(f"INSERT OR IGNORE INTO {TABLE_META} (key, value) VALUES (?, ?)", (_REVISION_KEY, seed))
     conn.execute(_BACKFILL, (seed, seed))
+    conn.execute(f"INSERT OR REPLACE INTO {TABLE_META} (key, value) VALUES (?, 1)", (_EMPTY_DIM_RESTAMP_KEY,))
 
 
 def current(conn: sqlite3.Connection) -> int:

@@ -55,8 +55,8 @@
              use:descriptionTip={foldable && !open ? mdPlain(block.description) : null} onclick={onSection}>
           {#if foldable}
             <button type="button" class="tkm-review-fold" {...buttonAttrs('row', 'bare')} aria-expanded={open} data-task-manager-review-fold
-                    title={t(open ? 'cplug.huddle.review.hide' : 'cplug.huddle.review.show')}
-                    aria-label={t(open ? 'cplug.huddle.review.hide' : 'cplug.huddle.review.show')}>
+                    title={t(open ? 'cplug.taskmanager.review.hide' : 'cplug.taskmanager.review.show')}
+                    aria-label={t(open ? 'cplug.taskmanager.review.hide' : 'cplug.taskmanager.review.show')}>
               <Icon name={open ? 'chevron-down' : 'chevron-right'} size={10} />
             </button>
           {/if}
@@ -69,12 +69,12 @@
       {/if}
       {#if !foldAll || open || !block.summary}
       <div class="tkm-review-part tkm-review-todo" data-task-manager-review-part>
-        <span class="tkm-review-key">{t('cplug.huddle.review.part')}</span>
+        <span class="tkm-review-key">{t('cplug.taskmanager.review.part')}</span>
         <TaskManagerActionTag action={block.action} {id} />
         {#if block.where}<span class="tkm-review-path" data-task-manager-review-where>{block.where}</span>{/if}
         {#if target}
           <a class="tkm-review-link" href={target.href} data-task-manager-review-link data-link-kind={target.kind}
-             target={target.hash ? undefined : '_blank'} rel={target.hash ? undefined : 'noopener'} onclick={onLink}>{linkIssue ? t('cplug.huddle.review.open_issue', { number: linkIssue }) : t('cplug.huddle.review.open')}</a>
+             target={target.hash ? undefined : '_blank'} rel={target.hash ? undefined : 'noopener'} onclick={onLink}>{linkIssue ? t('cplug.taskmanager.review.open_issue', { number: linkIssue }) : t('cplug.taskmanager.review.open')}</a>
         {/if}
       </div>
       {/if}

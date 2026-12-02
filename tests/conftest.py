@@ -11,6 +11,10 @@ from typing import Any, Iterator
 
 import pytest
 
+from tests.helpers import temp_dir_cleanup
+
+temp_dir_cleanup.install()
+
 sys.dont_write_bytecode = True
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
@@ -32,6 +36,10 @@ os.environ.setdefault(
 )
 
 os.environ.setdefault("CLOUDE_CODEX_DIR", tempfile.mkdtemp(prefix="cc_test_codex_home_"))
+os.environ.setdefault(
+    "CLOUDE_AGY_HOME",
+    os.path.join(tempfile.mkdtemp(prefix="cc_test_agy_home_"), "antigravity-cli"),
+)
 
 os.environ["CARNIVORE_ACCOUNTS_DIR"] = tempfile.mkdtemp(prefix="cc_test_accounts_")
 
@@ -484,3 +492,10 @@ def _drop_listing_caches():
 def git_env_cleared(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in [key for key in os.environ if key.startswith("GIT_")]:
         monkeypatch.delenv(name)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _umask_022_for_the_session():
+    old = os.umask(0o022)
+    yield
+    os.umask(old)

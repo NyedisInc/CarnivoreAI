@@ -294,3 +294,21 @@ def test_recent_logs_hands_back_a_new_list_not_the_live_buffer(registry):
     view.clear()
 
     assert registry.log_line_count("ses_1") == 1
+
+
+def test_registered_ids_for_tmux_name_ignores_remote_backends(registry):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from src.core.hosts.remote_backend import make_remote_backend
+    from src.core.tmux_backend import TmuxBackend
+
+    local_backend = TmuxBackend.for_external(session_name="cloude_shared", working_dir=Path("/tmp"))
+    remote_backend = make_remote_backend(
+        SimpleNamespace(socket="far", host_key="studio"), "ses_remote_ssh", Path("/far"), session_name="cloude_shared"
+    )
+    registry.backends["ses_local"] = local_backend
+    registry.backends["ses_remote_ssh"] = remote_backend
+
+    assert local_backend.tmux_session == remote_backend.tmux_session == "cloude_shared"
+    assert registry.registered_ids_for_tmux_name("cloude_shared") == ["ses_local"]
+    assert registry.registered_ids_for_tmux_name("cloude_shared", also="ses_remote_ssh") == ["ses_local", "ses_remote_ssh"]

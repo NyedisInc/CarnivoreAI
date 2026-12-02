@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from src.core import transcript_import_paths
+
 from src.core.db import connect, db_path_for
 from src.core.db_migration import ensure_db_migrated
 from src.core.db_models import PROJECT_SOURCE_ADOPTION, SESSION_ATTRIBUTION_NONE
@@ -78,6 +80,7 @@ def test_a_folder_gone_from_disk_never_becomes_a_project(conn, tmp_path):
 
 
 def test_a_real_folder_a_user_creates_in_is_minted_as_user_never_adoption(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(transcript_import_paths, "SCRATCH_PREFIXES", ("/nonexistent-scratch-root",))
     monkeypatch.setenv("CARNIVORE_ACCOUNTS_DIR", str(tmp_path / "accounts"))
     folder = tmp_path / "work" / "app"
     folder.mkdir(parents=True)

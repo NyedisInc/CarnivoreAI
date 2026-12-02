@@ -23,11 +23,13 @@ logger = structlog.get_logger()
 def _install_deepsearch_and_time_zone(ctx: "BootContext") -> None:
     from src.core.deepsearch import index_scope as deepsearch_index_scope, scope_migration as deepsearch_scope_migration
     from src.core.deepsearch.cache import db as deepsearch_cache_db
+    from src.core.owner_identity import names as owner_names
     from src.core.time_zone import app_time_zone
 
     store = ctx.ui_preferences_store
     deepsearch_index_scope.install(store.read)
     app_time_zone.install(store.read)
+    owner_names.install(store.read)
     deepsearch_scope_migration.migrate(Path(settings.get_state_dir()), store)
     deepsearch_cache_db.warm_in_background(Path(settings.get_state_dir()))
 

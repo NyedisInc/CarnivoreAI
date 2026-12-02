@@ -225,6 +225,14 @@ def holders_among(identity: Tuple[int, int], pids: Iterable[int]) -> Set[int]:
     return found
 
 
+def _is_zombie(pid: int) -> bool:
+    try:
+        with open("/proc/%d/stat" % pid, "rb") as handle:
+            return handle.read().rpartition(b")")[2].split()[:1] == [b"Z"]
+    except OSError:
+        return False
+
+
 def _vnodes_procfs(pid: int) -> Optional[Set[Tuple[int, int]]]:
     base = "/proc/%d/fd" % pid
     try:
@@ -232,6 +240,8 @@ def _vnodes_procfs(pid: int) -> Optional[Set[Tuple[int, int]]]:
     except FileNotFoundError:
         return None
     except OSError as exc:
+        if isinstance(exc, PermissionError) and _is_zombie(pid):
+            return set()
         raise _Unmeasurable(str(exc)) from exc
     held: Set[Tuple[int, int]] = set()
     for name in names:

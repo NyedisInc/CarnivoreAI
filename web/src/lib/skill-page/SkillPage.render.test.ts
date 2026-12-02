@@ -79,6 +79,8 @@ describe('the warez skill page', () => {
         expect(star.getAttribute('aria-pressed')).toBe('false');
         const skull = page.querySelector<HTMLElement>('.oc-titlebar__actions [data-act="remove-open"]')!;
         expect(skull.getAttribute('data-btn')).toBe('quiet');
+        expect(skull.getAttribute('data-tone')).toBe('danger');
+        expect(skull.getAttribute('data-size')).toBe('icon');
         expect(skull.getAttribute('aria-expanded')).toBe('false');
         expect(page.querySelector('.skp-titlebar')).toBeNull();
         skull.click();

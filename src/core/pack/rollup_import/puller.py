@@ -20,10 +20,12 @@ logger = structlog.get_logger()
 
 ROLLUP_PATH = "/federation/pack/rollup"
 MIN_INTERVAL_SECONDS = 15.0
+V2_REFRESH_INTERVAL_SECONDS = 60.0
 PAGE_BYTES = 512 * 1024
 BULK_MAX_BODY = 1024 * 1024 + 64 * 1024
 MAX_PAGES = 5000
 REV_KEY = "stats"
+V2_REV_KEY = "v2"
 
 PostFn = Callable[[str, str, Optional[dict]], Awaitable[Tuple[int, Any]]]
 
@@ -31,6 +33,12 @@ PostFn = Callable[[str, str, Optional[dict]], Awaitable[Tuple[int, Any]]]
 def advertised(snapshot: Any) -> Optional[int]:
     rev = (snapshot.get("pipeline_rev") if isinstance(snapshot, dict) else None)
     value = rev.get(REV_KEY) if isinstance(rev, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
+
+
+def advertised_v2(snapshot: Any) -> Optional[int]:
+    rev = (snapshot.get("pipeline_rev") if isinstance(snapshot, dict) else None)
+    value = rev.get(V2_REV_KEY) if isinstance(rev, dict) else None
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
 
 
@@ -177,9 +185,20 @@ class RollupImporter:
         rev = advertised(snapshot)
         state = await asyncio.to_thread(self._read_state, peer_id) if rev is not None else None
         want_v2 = caps_mod.has(self._caps(peer_id), caps_mod.CAP_ROLLUP_V2)
-        own_due = rev is not None and (
+        v2_rev = advertised_v2(snapshot) if want_v2 else None
+        usage_or_init_due = rev is not None and (
             state is None or state.via != "" or state.revision != rev or (want_v2 and state.v2_rev is None)
         )
+        v2_only_due = (
+            rev is not None
+            and not usage_or_init_due
+            and want_v2
+            and v2_rev is not None
+            and state is not None
+            and state.v2_rev is not None
+            and state.v2_rev < v2_rev
+        )
+        own_due = usage_or_init_due or v2_only_due
         relay_rev = relay_pull.advertised(snapshot) if caps_mod.has(self._caps(peer_id), caps_mod.CAP_ROLLUP_RELAY) else None
         if relay_rev is not None and caps_mod.mesh_on() and not self.signed_mode(peer_id):
             self._note_once(peer_id, "relay_unsigned")
@@ -191,7 +210,8 @@ class RollupImporter:
         if post is None:
             return
         now = self._clock()
-        if own_due and now - self._last_attempt.get(peer_id, float("-inf")) >= MIN_INTERVAL_SECONDS:
+        own_interval = MIN_INTERVAL_SECONDS if usage_or_init_due else V2_REFRESH_INTERVAL_SECONDS
+        if own_due and now - self._last_attempt.get(peer_id, float("-inf")) >= own_interval:
             self._last_attempt[peer_id] = now
             await self._pull(peer_id, post, state)
         relay_key = peer_id + "#relay"
@@ -233,7 +253,7 @@ class RollupImporter:
         signed_mode = self.signed_mode(peer_id)
         names_later: Optional[Tuple[Any, Any, signed.Proof]] = None
         v2_later: Optional[Tuple[Any, signed.Proof]] = None
-        v2_unsigned: Optional[Any] = None
+        v2_unsigned: Optional[Tuple[Any, int]] = None
         started_digest = ""
         for _ in range(MAX_PAGES):
             page = await self._page(post, since, until, cursor, stream, v2=want_v2)
@@ -272,7 +292,9 @@ class RollupImporter:
                     if "project_names" in page and not signed_mode:
                         await asyncio.to_thread(self._names, peer_id, page.get("project_names"), page.get("project_homes"))
                 if not signed_mode and "v2" in page:
-                    v2_unsigned = page.get("v2")
+                    raw_v2_rev = page.get("v2_rev")
+                    v2_rev_val = raw_v2_rev if isinstance(raw_v2_rev, int) and not isinstance(raw_v2_rev, bool) else until
+                    v2_unsigned = (page.get("v2"), v2_rev_val)
             applied = await asyncio.to_thread(self._apply, peer_id, groups, verified)
             if applied is None:
                 return
@@ -283,7 +305,7 @@ class RollupImporter:
                     if v2_later is not None:
                         await asyncio.to_thread(self._v2_signed, peer_id, *v2_later)
                     elif v2_unsigned is not None:
-                        await asyncio.to_thread(self._v2_unsigned, peer_id, v2_unsigned, until)
+                        await asyncio.to_thread(self._v2_unsigned, peer_id, v2_unsigned[0], v2_unsigned[1])
                 logger.debug("pack_rollup_pulled", peer=peer_id[:8], revision=until)
                 return
             nxt = page.get("next_cursor")

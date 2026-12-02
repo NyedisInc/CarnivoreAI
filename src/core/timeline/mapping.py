@@ -72,6 +72,9 @@ IGNORED: Mapping[str, str] = {
     "attachment||ultra_effort_exit": "state (effort mode)",
     "attachment||workflow_keyword_request": "harness bookkeeping (a workflow keyword was typed)",
     "attachment||peer_mention": "harness bookkeeping",
+    "data-flow-records||": "harness bookkeeping (data-flow snapshot rows, thousands per busy conversation)",
+    "data-flow-incomplete||": "harness bookkeeping (data-flow gap codes)",
+    "derived-from||": "harness bookkeeping (the sessions a conversation was derived from)",
 }
 
 IGNORED_PREFIXES: Tuple[str, ...] = ("file-history-", "api-request", "artifact-")

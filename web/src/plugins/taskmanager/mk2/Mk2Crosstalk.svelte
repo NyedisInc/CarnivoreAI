@@ -13,14 +13,14 @@
 </script>
 
 {#if feed.rows.length > 0}
-  <div class="tn-line between"><span class="tn-overline">{t('cplug.huddle.trail.label')}</span><span class="tn-subtle">{feed.rows.length}</span></div>
-  <ul class="mk2-xt" data-mk2-crosstalk={item.id} aria-label={t('cplug.huddle.trail.label')}>
+  <div class="tn-line between"><span class="tn-overline">{t('cplug.taskmanager.trail.label')}</span><span class="tn-subtle">{feed.rows.length}</span></div>
+  <ul class="mk2-xt" data-mk2-crosstalk={item.id} aria-label={t('cplug.taskmanager.trail.label')}>
     {#each feed.rows as row (row.id)}
       {@const open = opened[row.id] === true}
       <li class="mk2-xt-card" data-mk2-crosstalk-card={row.id} data-open={open ? 'true' : 'false'}>
-        <button type="button" class="mk2-xt-head" data-btn="row" aria-expanded={open} aria-label={t(open ? 'cplug.huddle.post.fold' : 'cplug.huddle.post.unfold')}
+        <button type="button" class="mk2-xt-head" data-btn="row" aria-expanded={open} aria-label={t(open ? 'cplug.taskmanager.post.fold' : 'cplug.taskmanager.post.unfold')}
                 onclick={() => { opened[row.id] = !open; }}>
-          <span class="mk2-xt-who">{trailWho(row, t('cplug.huddle.trail.unknown'))}</span>
+          <span class="mk2-xt-who">{trailWho(row, t('cplug.taskmanager.trail.unknown'))}</span>
           <time class="mk2-xt-time">{messageTime(row.created_at)}</time>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} size={12} strokeWidth={1.75} />
         </button>

@@ -111,8 +111,9 @@ def test_env_is_applied_after_the_rc_and_an_endpoint_unsets_what_it_owns(tmp_pat
     ]
     s = _settings(tmp_path / "s", migrated)
     home, _ = _stubs(tmp_path)
-    (home / ".zshrc").write_text(
-        "export RC_SET=from-rc ANTHROPIC_BASE_URL=https://rc.invalid OPENROUTER_API_KEY=rc-leftover\n")
+    for rc in (".zshrc", ".bashrc"):
+        (home / rc).write_text(
+            "export RC_SET=from-rc ANTHROPIC_BASE_URL=https://rc.invalid OPENROUTER_API_KEY=rc-leftover\n")
     env = _run(s.get_agent_command("cld-env"), tmp_path, "env")["env"]
     assert env["RC_SET"] == "from profile"
     env = _run(s.get_agent_command("claude-lms"), tmp_path, "lms")["env"]

@@ -15,6 +15,7 @@
     import { authFetch } from '../../../opscenter/api/auth.svelte';
     import { t } from '../../i18n/index.svelte';
     import { provideInset } from '../../../opscenter/ui/page-inset';
+    import { claimWhileMounted, getFrameHost } from '../../../opscenter/ui/frame-host.svelte';
     import type { MenuKind, MenuNode, SkillsTab } from './route';
 
     interface Props {
@@ -29,6 +30,7 @@
     const { kind, tab, focusId = null, focusTab = null, onNavigate, onChanged }: Props = $props();
 
     provideInset();
+    const host = getFrameHost();
 
     let census = $state<Census | null>(null);
 
@@ -46,12 +48,18 @@
 
     const pickTab = (id: string): void => onNavigate({ scope: 'installed', page: 'kind', kind: 'skill', ...(id === 'installed' ? {} : { tab: id as SkillsTab }) });
 
+    claimWhileMounted(host, () => (kind === 'skill' && !focusId ? { tabs: skillTabs } : {}));
+
     const pick = (key: string, tab?: string): void => onNavigate({ scope: 'installed', page: 'item', kind, key, ...(tab && tab !== 'overview' ? { tab } : {}) });
 
     const toList = (): void => onNavigate({ scope: 'installed', page: 'kind', kind });
 
     const toStore = (): void => onNavigate({ scope: 'store', page: 'kind', kind });
 </script>
+
+{#snippet skillTabs()}
+    <Tabs tabs={tabDefs} active={view} onSelect={pickTab} label={t('warez.skills.tabs')} idBase="wskills" />
+{/snippet}
 
 {#snippet highlights()}
     <SkillsHighlights {census} {t} />
@@ -63,9 +71,7 @@
     {:else if kind === 'plugin'}
         <PluginsScreen embedded storeOnly scope="plugins" {focusId} {focusTab} onSelect={pick} {onChanged} />
     {:else if kind === 'skill'}
-        {#if !focusId}
-            <div class="wik__tabs"><Tabs tabs={tabDefs} active={view} onSelect={pickTab} label={t('warez.skills.tabs')} idBase="wskills" /></div>
-        {/if}
+        {#if !focusId && !host}{@render skillTabs()}{/if}
         <div class="wik__panel" {...(focusId ? {} : panelAttrs('wskills', view))}>
             {#if view === 'pack' && !focusId}
                 <PackSkillsTab />
@@ -91,13 +97,6 @@
         height: 100%;
         min-width: 0;
         min-height: 0;
-    }
-
-    .wik__tabs {
-        flex: none;
-        padding: 0 var(--oc-page-gutter);
-        background: var(--oc-ground-tabstrip);
-        box-shadow: inset 0 -1px 0 var(--oc-line-rule);
     }
 
     .wik__panel {

@@ -224,7 +224,7 @@ def test_a_stale_call_to_a_hidden_tool_gets_the_named_refusal_not_the_read_only_
 
 def test_huddle_and_swarm_keep_their_refusal_words(cfg) -> None:
     huddle = asyncio.run(tools.call_tool(None, PANE, "task_manager_tasks_list", {}))["content"][0]["text"]
-    assert huddle == ("task_manager_tasks_list is off: the owner turned huddle tools off for agents on this computer "
+    assert huddle == ("task_manager_tasks_list is off: the owner turned task manager tools off for agents on this computer "
                       "(settings > sessions & agents > mcp server). Do not retry; tell the owner in your reply instead.")
     cfg.agent_swarm_tools = False
     swarm = asyncio.run(tools.call_tool(None, PANE, "swarm_roster", {}))["content"][0]["text"]
@@ -280,7 +280,7 @@ def test_whoami_lists_the_hidden_families_with_why_and_how(world, cfg) -> None:
     result = asyncio.run(tools.call_tool(None, WRITE_TOKEN, "whoami", {}))
     body = json.loads(result["content"][0]["text"])
     rows = {r["family"]: r for r in body["hidden_families"]}
-    assert set(rows) == {"huddle tools", "pack tools", "messaging tools", "ai tools", "app settings tools"}
+    assert set(rows) == {"task manager tools", "pack tools", "messaging tools", "ai tools", "app settings tools"}
     assert all(r["why"] and r["how_to_enable"] for r in rows.values())
     assert "computer_add" in rows["pack tools"]["how_to_enable"]
     cfg.agent_huddle_tools = cfg.agent_app_settings_tools = True

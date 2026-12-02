@@ -137,9 +137,9 @@ describe('the board card follows its plugin', () => {
 
 describe('the type word', () => {
   it('comes from the extension, case blind, and falls back to file', () => {
-    expect(typeKey('Spec.DOCX')).toBe('cplug.huddle.board.type.document');
-    expect(typeKey('logo.svg')).toBe('cplug.huddle.board.type.svg');
-    expect(typeKey('README')).toBe('cplug.huddle.board.type.file');
-    expect(typeKey('a.exe')).toBe('cplug.huddle.board.type.file');
+    expect(typeKey('Spec.DOCX')).toBe('cplug.taskmanager.board.type.document');
+    expect(typeKey('logo.svg')).toBe('cplug.taskmanager.board.type.svg');
+    expect(typeKey('README')).toBe('cplug.taskmanager.board.type.file');
+    expect(typeKey('a.exe')).toBe('cplug.taskmanager.board.type.file');
   });
 });

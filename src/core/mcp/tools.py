@@ -300,9 +300,17 @@ def is_write(name: str, live: Optional[dict] = None) -> bool:
 
 def allowed(caller: Optional[AgentCaller], name: str, switches: Optional[agent_tool_switches.AgentToolSwitches] = None,
             live: Optional[dict] = None, enabled_memo: Optional[dict] = None) -> bool:
-    if not cplug_mcp.available(name, live, enabled_memo) or notify_tools.hidden_reason(caller, name) or tool_switches.hidden_reason(caller, name) or agent_tool_switches.hidden_reason(caller, name, switches):
+    canonical = aliases.canonical(name)
+    if (
+        not cplug_mcp.available(canonical, live, enabled_memo)
+        or notify_tools.hidden_reason(caller, canonical)
+        or tool_switches.hidden_reason(caller, canonical, called_as=name)
+        or (canonical != name and tool_switches.hidden_reason(caller, name))
+        or agent_tool_switches.hidden_reason(caller, name, switches)
+        or (canonical != name and agent_tool_switches.hidden_reason(caller, canonical, switches))
+    ):
         return False
-    return not (caller is not None and caller.scope == "read" and is_write(name, live))
+    return not (caller is not None and caller.scope == "read" and is_write(canonical, live))
 
 
 LARGE_BODY_TOOLS = cplug_mcp.BODY_LIMITS
@@ -359,7 +367,15 @@ async def call_tool(manager: Any, caller: AgentCaller, name: str, args: Any) -> 
     args = merged_tools.with_preset(called, args) if called in merged_tools.MERGED else args
     mcp_events.take_gate_denied()
     reply_sentence.begin_call()
-    if (why := tool_switches.hidden_reason(caller, name, called_as=called) or agent_tool_switches.hidden_reason(caller, called)):
+    why = (
+        tool_switches.hidden_reason(caller, name, called_as=called)
+        or (name != called and tool_switches.hidden_reason(caller, called))
+        or agent_tool_switches.hidden_reason(caller, called)
+        or (name != called and agent_tool_switches.hidden_reason(caller, name))
+    )
+    if why:
+        if name != called and why.startswith(f"{name} "):
+            why = f"{called}{why[len(name):]}"
         mcp_events.mark_gate_denied()
         result = _fail(why)
     else:
@@ -427,8 +443,10 @@ def pane_only_refusal(caller: AgentCaller, name: str, args: dict) -> Optional[st
             "send the file's content instead")
 
 
-_TARGETED_WRITES = frozenset({"session_notes_put", "session_send_message", "session_pin", "session_unpin"}) | frozenset(
-    s.name for m in (session_control_tools,) for s in m.SPECS if s.reach and s.gate == "arrange")
+_TARGETED_WRITES = frozenset({
+    "session_notes_put", "session_send_message", "session_pin", "session_unpin", "bookmark_add",
+}) | frozenset(
+    s.name for m in _ROUTE_MODULES for s in getattr(m, "SPECS", ()) if s.reach and s.gate == "arrange")
 
 
 async def _park_external(manager: Any, caller: AgentCaller, name: str, args: dict) -> dict:
@@ -455,7 +473,7 @@ async def _park_external(manager: Any, caller: AgentCaller, name: str, args: dic
         if stored_uuid:
             return await call_tool(manager.fresh(), inner, name, {**args, "target": stored_uuid})
         if not target_id:
-            return await call_tool(manager, inner, name, args)
+            return await call_tool(manager.fresh() if hasattr(manager, "fresh") else manager, inner, name, args)
         fresh = manager.fresh()
         again = next((i for i in await _all_infos(fresh) if i.session.id == target_id), None)
         if again is None:

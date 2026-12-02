@@ -63,11 +63,18 @@
 
     const selectedProfile = $derived(profiles.find((p) => p.id === selectedProfileId) ?? profiles[0] ?? null);
     const isLocal = $derived(!selectedComputerKey || selectedComputerKey === 'local');
+    const HARNESS_PROVIDER: Record<string, string> = {
+        claude: 'claude',
+        codex: 'codex',
+        agy: 'antigravity',
+        antigravity: 'antigravity',
+    };
     const matchingAccounts = $derived.by(() => {
         if (!selectedProfile || selectedProfile.account.mode === 'pinned') return [];
-        const h = selectedProfile.harness;
-        if (h !== 'claude' && h !== 'codex') return [];
-        return accounts.filter((a) => a.provider === h);
+        const h: string = selectedProfile.harness;
+        const provider = HARNESS_PROVIDER[h] ?? (selectedProfile.icon === 'logo-antigravity' ? 'antigravity' : null);
+        if (!provider) return [];
+        return accounts.filter((a) => a.provider === provider);
     });
     const showModelInput = $derived(
         isLocal &&

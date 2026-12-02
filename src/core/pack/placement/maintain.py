@@ -24,7 +24,7 @@ logger = structlog.get_logger()
 
 
 async def drain(app_state: Any, open_db: Callable[[], sqlite3.Connection]) -> int:
-    from src.core.swarm import body, spawn, store
+    from src.core.swarm import body, naming_rules, spawn, store
 
     def load():
         with closing(open_db()) as conn:
@@ -57,9 +57,9 @@ async def drain(app_state: Any, open_db: Callable[[], sqlite3.Connection]) -> in
             started += 1
         except spawn.SpawnQueued as exc:
             await asyncio.to_thread(note, "queued", str(exc))
-        except spawn.SpawnRefused as exc:
+        except (spawn.SpawnRefused, spawn.SpawnRedirect, naming_rules.NameRefused) as exc:
             await asyncio.to_thread(_cancel, open_db, row["id"], f"refused: {exc}"[:500])
-        except (sqlite3.Error, KeyError, TypeError, OSError) as exc:
+        except (sqlite3.Error, KeyError, TypeError, ValueError, OSError) as exc:
             logger.warning("pack_queue_retry_failed", queue_id=row["id"], error=type(exc).__name__)
     return started
 

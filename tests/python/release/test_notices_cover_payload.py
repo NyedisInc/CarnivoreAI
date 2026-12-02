@@ -85,7 +85,10 @@ def real_trees() -> tuple[Path, Path]:
     return trees
 
 
+@pytest.mark.mac_gui_session
 def test_real_payload_every_binary_and_wheel_has_a_notice() -> None:
+    if sys.platform != "darwin":
+        pytest.skip("the arm64 and x86_64 macOS payload trees are built on a Mac; the Linux payload and its notices are the .deb packaging item of the native-app PLAN section 9")
     arm, x86 = real_trees()
     recipe = json.loads(gn.RECIPE.read_text())
     lock = gn.LOCK.read_text()

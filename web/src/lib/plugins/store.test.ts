@@ -76,7 +76,7 @@ function sampleRows(): CplugRow[] {
     return [
         {
             id: 'huddle',
-            name_key: 'cplug.huddle.name',
+            name_key: 'cplug.taskmanager.name',
             version: '1.0.0',
             tier: 'builtin',
             kind: 'plugin',
@@ -200,7 +200,7 @@ describe('pluginsStore consolidation across all 4 legacy entry points', () => {
         mockState.rows = [
             {
                 id: 'taskmanager',
-                name_key: 'cplug.huddle.name',
+                name_key: 'cplug.taskmanager.name',
                 version: '1.0.0',
                 tier: 'builtin',
                 kind: 'plugin',

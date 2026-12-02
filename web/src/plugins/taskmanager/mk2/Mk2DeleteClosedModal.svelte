@@ -20,7 +20,7 @@
     <p class="mk2-closed-purge__ask" data-mk2-delete-closed-ask>{t(everywhere ? 'opscenter.cell.task_manager_mk2.delete_closed.ask_all' : 'opscenter.cell.task_manager_mk2.delete_closed.ask', { count })}</p>
   {/snippet}
   {#snippet footer()}
-    <Button variant="secondary" data-mk2-delete-closed-cancel bind:element={cancel} onclick={() => close(null)}>{t('cplug.huddle.row.note_cancel')}</Button>
+    <Button variant="secondary" data-mk2-delete-closed-cancel bind:element={cancel} onclick={() => close(null)}>{t('cplug.taskmanager.row.note_cancel')}</Button>
     <Button variant="danger" data-mk2-delete-closed-confirm onclick={() => close(true)}>{t('opscenter.cell.task_manager_mk2.delete_closed.confirm', { count })}</Button>
   {/snippet}
 </ModalShell>

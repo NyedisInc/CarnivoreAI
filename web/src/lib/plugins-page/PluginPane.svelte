@@ -8,12 +8,14 @@
     import type { Translate } from '../sessions/types';
     import type { PluginInspectorSnapshot } from '../plugins/store.svelte';
     import ActivityLog from './ActivityLog.svelte';
-    import type { ActivityRow, CplugItem, CplugUiSlotRow } from './cplugs-adapter';
+    import type { ActivityRow, CplugItem, CplugSheet, CplugUiSlotRow } from './cplugs-adapter';
     import DisableConfirm from './DisableConfirm.svelte';
     import PermissionSheet from './PermissionSheet.svelte';
     import PluginData from './PluginData.svelte';
     import PluginOverview from './PluginOverview.svelte';
     import PluginSettings from './PluginSettings.svelte';
+    import UpdateConfirm from './UpdateConfirm.svelte';
+    import { updateCard } from './update-confirm';
     import type { HealthRow } from './plugin-health';
     import { paneReason, paneTabs, type PaneTab, type PurgePrice } from './plugin-pane';
     import './plugin-pane.css';
@@ -30,6 +32,7 @@
         onGrant: (ticks: string[], slotTicks?: string[]) => void;
         uiSlots?: readonly CplugUiSlotRow[];
         sheetStamp?: string;
+        sheet?: CplugSheet;
         loadActivity: (cplugId: string) => Promise<ActivityRow[]>;
         purge?: (cplugId: string, confirmToken?: string) => Promise<PurgePrice>;
         onPurged?: () => void;
@@ -45,12 +48,14 @@
         t: Translate;
     }
 
-    const { plugin, tab, onTab, asking = false, busy = false, error = null, onConfirmOff, onCancelOff, onGrant, uiSlots = [], sheetStamp = '', loadActivity, purge, onPurged, onUninstall, onDisableAndUninstall, uninstalling = false, uninstallError = null, health, canActHealth = false, onHealth, inspector = null, onInspectLogs, t }: Props = $props();
+    const { plugin, tab, onTab, asking = false, busy = false, error = null, onConfirmOff, onCancelOff, onGrant, uiSlots = [], sheetStamp = '', sheet, loadActivity, purge, onPurged, onUninstall, onDisableAndUninstall, uninstalling = false, uninstallError = null, health, canActHealth = false, onHealth, inspector = null, onInspectLogs, t }: Props = $props();
 
     const reason = $derived(paneReason(plugin, t));
     const revoked = $derived(isInstalledRevoked(plugin));
     const revocationReason = $derived(installedRevocationReason(plugin));
     const tabs = $derived(paneTabs(plugin, t));
+    let laterFor = $state<string | null>(null);
+    const update = $derived(laterFor !== null && laterFor === sheetStamp ? null : updateCard(plugin, sheet, t));
     const idBase = $derived(`plugin-pane-${plugin.cplugId}`);
 </script>
 
@@ -63,12 +68,19 @@
             busy={uninstalling || busy}
             {t}
         />
+    {:else if update}
+        <UpdateConfirm card={update} {busy} onConfirm={() => onGrant([], [])} onDismiss={() => (laterFor = sheetStamp)} {t} />
     {:else if reason}
         <div class="plp__why" data-plugin-reason={reason.kind}>
-            <p class="plp__why-text">{reason.lead} <span class="plp__why-more">{reason.more}</span></p>
-            {#if reason.kind === 'grant'}
-                <Button variant="confirm" data-plugin-review onclick={() => onTab('permissions')}>{t('plugins.page.pane.review')}</Button>
-            {/if}
+            <div class="plp__why-head">
+                <p class="plp__why-lead">{reason.lead}</p>
+                {#if reason.kind === 'grant'}
+                    <span class="plp__why-act"
+                        ><Button variant="confirm" data-plugin-review onclick={() => onTab('permissions')}>{t('plugins.page.pane.review')}</Button></span
+                    >
+                {/if}
+            </div>
+            <p class="plp__why-more">{reason.more}</p>
         </div>
     {/if}
     {#if error}<p class="plp__error" role="alert" data-plugin-pane-error>{error}</p>{/if}
@@ -79,7 +91,7 @@
     <div class="plp__panel" {...panelAttrs(idBase, tab)} data-plugin-panel={tab}>
         {#key plugin.id}
             {#if tab === 'overview'}
-                <PluginOverview {plugin} {health} canAct={canActHealth} onHealth={onHealth} {inspector} {onInspectLogs} {t} />
+                <PluginOverview {plugin} {health} canAct={canActHealth} onHealth={onHealth} {inspector} {onInspectLogs} onForgotten={onPurged} {t} />
             {:else if tab === 'settings'}
                 <PluginSettings {plugin} {t} />
             {:else if tab === 'permissions'}

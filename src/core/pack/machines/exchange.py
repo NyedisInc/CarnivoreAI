@@ -88,6 +88,10 @@ class PackMachines:
         self._live_noticed: Dict[str, float] = {}
         self._stale_timers: Dict[str, threading.Timer] = {}
         self._kick_task: Optional["asyncio.Task[None]"] = None
+        try:
+            self._loop: Optional[asyncio.AbstractEventLoop] = asyncio.get_running_loop()
+        except RuntimeError:
+            self._loop = None
         self._lease_until = 0.0
         self._peer_want_until = 0.0
         self._agents = agents
@@ -249,6 +253,7 @@ class PackMachines:
         task.add_done_callback(self._pull_tasks.discard)
 
     async def serve_exchange(self, caller_id: str, caller_label: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        self._loop = asyncio.get_running_loop()
         snapshot = body.get("snapshot")
         if not roster_mod.snapshot_ok(snapshot, caller_id):
             raise ValueError("snapshot_identity")
@@ -272,6 +277,7 @@ class PackMachines:
         return reply
 
     async def beat(self, peer_id: str, post: PostFn, peer_capabilities: List[str]) -> bool:
+        self._loop = asyncio.get_running_loop()
         if not caps_mod.has(peer_capabilities, caps_mod.CAP_MACHINE):
             return False
         try:
@@ -310,13 +316,32 @@ class PackMachines:
         for peer_id, post, caps in self._connected():
             await self.beat(peer_id, post, caps)
 
-    def kick(self, delay: float = KICK_DELAY_SECONDS) -> None:
+    def _kick_on_loop(self, delay: float) -> None:
         if self._kick_task is not None and not self._kick_task.done():
             return
         try:
-            self._kick_task = asyncio.get_running_loop().create_task(self._kick_run(delay))
+            loop = asyncio.get_running_loop()
         except RuntimeError:
             self._kick_task = None
+            return
+        self._loop = loop
+        self._kick_task = loop.create_task(self._kick_run(delay))
+
+    def kick(self, delay: float = KICK_DELAY_SECONDS) -> None:
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is not None:
+            self._loop = running
+            self._kick_on_loop(delay)
+            return
+        loop = self._loop
+        if loop is not None and not loop.is_closed():
+            try:
+                loop.call_soon_threadsafe(self._kick_on_loop, delay)
+            except RuntimeError:
+                pass
 
     def notify_load_shift(self) -> None:
         self._invalidate_snapshot()
@@ -340,6 +365,7 @@ class PackMachines:
         return self.viewer_live() or self._clock() < self._peer_want_until
 
     async def run_tick(self) -> None:
+        self._loop = asyncio.get_running_loop()
         last_keepalive = self._clock()
         while True:
             await asyncio.sleep(self.TICK_SECONDS)

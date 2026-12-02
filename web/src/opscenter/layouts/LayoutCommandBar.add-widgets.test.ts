@@ -49,3 +49,19 @@ test('narrow: no button', () => {
   viewport.wide = false;
   expect(open().querySelector('[data-bar-tool="add-widgets"]')).toBeNull();
 });
+
+test('empty search textarea stays single-line without growing from wrapped placeholder (#3411)', () => {
+  viewport.wide = true;
+  const host = open();
+  const textarea = host.querySelector('textarea.lcb__input') as HTMLTextAreaElement;
+  Object.defineProperty(textarea, 'scrollHeight', { configurable: true, value: 66 });
+  expect(textarea.style.height).toBe('');
+  textarea.value = 'foo';
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  flushSync();
+  expect(textarea.style.height).toBe('66px');
+  textarea.value = '';
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  flushSync();
+  expect(textarea.style.height).toBe('');
+});

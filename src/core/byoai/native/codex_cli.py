@@ -120,6 +120,9 @@ async def chat(target: Target, key: Optional[str], request: ChatRequest) -> Chat
 async def run_agent(target: Target, key: Optional[str], request: AgentRequest) -> AgentResult:
     if request.mcp_config or request.allowed_tools:
         raise Unsupported("codex_cli agent runs take a sandbox, not tools or an MCP config")
+    if request.max_budget_usd is not None:
+        cli_run.check_budget(request.max_budget_usd)
+        raise Unsupported("codex_cli agent runs do not support a USD spend cap; route capped runs to claude_cli")
     prompt = f"{request.system}\n\n{request.prompt}" if request.system else request.prompt
     text, usage, raw = await _exec(target.connection, target.model, request.permission_mode or "read-only",
                                    prompt, request.cwd, None, request.timeout_s or AGENT_TIMEOUT_S)

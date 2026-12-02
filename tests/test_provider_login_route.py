@@ -88,6 +88,9 @@ class FakeManager:
         self.calls: list = []
         self.counter = 0
 
+    def _writable_datastore_connection(self):
+        return None
+
     async def create_session(self, session_id: str, **kwargs):
         self.counter += 1
         working_dir = kwargs.get("working_dir")

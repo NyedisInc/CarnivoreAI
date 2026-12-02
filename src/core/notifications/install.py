@@ -122,6 +122,11 @@ async def install(app_state: Any, manager: Any) -> Installed:
         open_checks.register_open_checks(
             engine, lambda: getattr(app_state, "attention_watcher", None), pending.get_store)
         contracts.install_sink(engine.offer)
+        from src.core.mcp import events as mcp_events  # noqa: PLC0415
+
+        mcp_disp = mcp_events.get_dispatcher()
+        mcp_disp.bind_loop(asyncio.get_running_loop())
+        contracts.add_listener(mcp_disp.emit_notify_event)
     except (OSError, ValueError, KeyError, RuntimeError, ImportError) as exc:
         log.warning("notification_install_failed", error_type=type(exc).__name__, error=str(exc)[:200])
         await uninstall(installed)
@@ -130,6 +135,11 @@ async def install(app_state: Any, manager: Any) -> Installed:
 
 
 async def uninstall(installed: Optional[Installed]) -> None:
+    from src.core.mcp import events as mcp_events  # noqa: PLC0415
+
+    mcp_disp = mcp_events.get_dispatcher()
+    contracts.remove_listener(mcp_disp.emit_notify_event)
+    await mcp_disp.stop()
     contracts.uninstall_sink()
     engine_mod.install_engine(None)
     routing_view.uninstall_routing()

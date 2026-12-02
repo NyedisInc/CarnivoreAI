@@ -45,7 +45,7 @@ export function statusSectionOf(item: HuddleItem): TaskManagerSectionKey {
 }
 
 export function sectionKey(key: TaskManagerSectionKey): string {
-  return `cplug.huddle.section.${key}`;
+  return `cplug.taskmanager.section.${key}`;
 }
 
 export interface StatusSection {

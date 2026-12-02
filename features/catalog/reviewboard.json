@@ -41,7 +41,8 @@
     "Press the note key in the board header to open the notes panel in the top right corner. Write markdown, switch to preview, and press ? for the list of what the preview understands. Drag the bottom left corner to resize it; the size is kept on this device. The words survive a reload: a prompt board keeps them in its draft, a payload board in this browser, until a send goes through. On a phone it opens as a sheet from the bottom.",
     "With the review board on, open a project on the projects page: under its session groups a closed reviews group lists that project's boards whose task is done (ticked), newest closed first, each with its task, revision count and how long ago it closed. Unfold it, press show all for the rest, and tap a row or open to bring the board back up as a page row. Reopen the task and the board leaves the group. Agents ask task_manager_boards_list with state closed and project set to the project's id.",
     "Claude calls task_manager_board_create or task_manager_board_revision_add with layer {kind: questions, v: 1, title, items: [...]} and no html. Answer in the frame; each question has a note key. Your answers autosave as the draft and Send hands them back to Claude as values and notes.",
-    "Claude runs a board live with task_manager_board_live_set (each call overwrites one working draft: no new revision, no card, the task stays where it is); say 'bookmark that' (task_manager_board_milestone_add) to freeze the draft as a named revision, and task_manager_board_live_stop ends the session. The board header shows a live mark, a bookmark key and an end key."
+    "Claude runs a board live with task_manager_board_live_set (each call overwrites one working draft: no new revision, no card, the task stays where it is); say 'bookmark that' (task_manager_board_milestone_add) to freeze the draft as a named revision, and task_manager_board_live_stop ends the session. The board header shows a live mark, a bookmark key and an end key.",
+    "Press the review boards key in the sidebar rail to see every board grouped by project, with closed boards folded under each project; press a row to open it as a page. On a board page, the send key at the right end of the header sends the draft without opening the prompts."
   ],
   "id": "reviewboard",
   "issues": [
@@ -141,7 +142,7 @@
     "src/plugins/reviewboard/layers/inject.py",
     "web/src/plugins/reviewboard/layer-payload.ts"
   ],
-  "updated": "2026-10-16",
+  "updated": "2026-11-27",
   "where": [
     "The review board plugin on the plugins page, with its boards folder setting.",
     "GET /api/v1/cplugs/reviewboard/boards and /boards/{slug}.",
@@ -154,6 +155,7 @@
     "The notes panel pinned top right of the board page, opened from the note key in the board header (the same markdown editor as the notepad widget, with its ? hints key).",
     "The closed reviews group on a project's page (the projects page, one project open), after its session groups, while the plugin is on; GET /api/v1/cplugs/reviewboard/boards?state=closed&project=<id> and task_manager_boards_list with state and project.",
     "A review board whose revision names a questions layer: the questions are drawn in the page frame (inline under their parts, or in a panel at the frame's edge). A rows layer draws a list of rows to review, each with its own picks and a note.",
-    "A live board in the review tab: a live state word, a draft mark at the end of the history track, and a live row with bookmark and end keys; its prompts can sit inline under their anchored rows. MCP: task_manager_board_live_set, _milestone_add and _live_stop; routes POST /boards/live, PUT /boards/{slug}/live, POST /boards/{slug}/live/milestone, /live/end and /live/send."
+    "A live board in the review tab: a live state word, a draft mark at the end of the history track, and a live row with bookmark and end keys; its prompts can sit inline under their anchored rows. MCP: task_manager_board_live_set, _milestone_add and _live_stop; routes POST /boards/live, PUT /boards/{slug}/live, POST /boards/{slug}/live/milestone, /live/end and /live/send.",
+    "The review boards key in the sidebar rail (its slide-out lists every board by project), and the send key at the right end of a board page's header."
   ]
 }

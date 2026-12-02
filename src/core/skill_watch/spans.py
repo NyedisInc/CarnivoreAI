@@ -25,6 +25,8 @@ SubsSeen = Tuple[AgentFilesSignature, Optional[str], Optional[str]]
 MAX_SPAN_BYTES = 4 * 1024 * 1024
 MAX_SPAN_LINES = 3000
 MAX_LINE = 1024 * 1024
+
+SUB_HEAD_BYTES = 256
 EXCERPT_CHARS = 140
 
 ENDED_HUMAN = "human"
@@ -149,7 +151,7 @@ class SpanState:
     end_ts: Optional[str] = None
     cwd: Optional[str] = None
     sub_read: int = 0
-    subs: Dict[str, Tuple[int, int]] = field(default_factory=dict)
+    subs: Dict[str, Tuple[int, int, bytes]] = field(default_factory=dict)
     subs_seen: Optional[SubsSeen] = None
 
     def __post_init__(self) -> None:
@@ -246,7 +248,9 @@ def _read_subagent_file(fd: int, fpath: str, start: Optional[float], state: Span
     if not stat.S_ISREG(info.st_mode):
         return
     prev = state.subs.get(fpath)
-    pos = prev[1] if prev and prev[0] == info.st_ino and info.st_size >= prev[1] else 0
+    head = os.pread(fd, SUB_HEAD_BYTES, 0)
+    same = prev is not None and prev[0] == info.st_ino and info.st_size >= prev[1] and head[:len(prev[2])] == prev[2]
+    pos = prev[1] if prev and same else 0
     if pos == 0 and start is not None and info.st_mtime < start:
         return
     with os.fdopen(os.dup(fd), "rb") as handle:
@@ -266,7 +270,7 @@ def _read_subagent_file(fd: int, fpath: str, start: Optional[float], state: Span
                 pos = handle.tell()
                 continue
             _count_subagent_line(line, state)
-    state.subs[fpath] = (info.st_ino, pos)
+    state.subs[fpath] = (info.st_ino, pos, head)
 
 
 def _read_subagents(path: str, state: SpanState) -> None:

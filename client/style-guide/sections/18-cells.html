@@ -1052,7 +1052,7 @@ facts use the server's period summaries and keep missing data distinct from zero
         bell (<code>bell</code> icon) when all is on or two or more kinds are checked, and that kind's own icon and name when exactly one is; the
         count is the copy's rail badge and the <code>.oc-qs-count</code> line at the top of the widget, a hairline-underlined tracked uppercase label
         in <code>--oc-yellow</code> (<code>widgets/placement-options.ts</code>, <code>cells/questions/sources.ts</code>,
-        <code>cells/questions/placement.ts</code>). Each check is drawn as the one check mark (<code>.oc-check__box</code>, <code>lib/base/mark.css</code>, filled green through the row's own <code>aria-checked</code>; a check disabled by all is dimmed whole); the single letter at a row's end is the menu's hotkey (<code>menu-key</code>), not a stray character. The widget body carries no filter of its own, and the top bell has none.</dd>
+        <code>cells/questions/placement.ts</code>). Each check is drawn as the one check mark (<code>.oc-check__box</code>, <code>lib/base/mark.css</code>, filled green through the row's own <code>aria-checked</code>; a check disabled by all is dimmed whole); the single letter at a row's end is the menu's hotkey (<code>menu-key</code>), not a stray character. The widget body carries no filter of its own; the top bell has its own five group switches in Settings (#3432).</dd>
     <dt>states</dt>
     <dd>Nothing waiting draws the base state (<code>.oc-state--inline</code>), "nothing waiting on you". A row that cannot open draws
         the same state as an error (the coral bar).</dd>

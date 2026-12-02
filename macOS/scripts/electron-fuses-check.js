@@ -112,6 +112,23 @@ function readThinWire(buf, expectedCpu) {
     return [extractWire(buf, arch)];
 }
 
+function readElfWire(buf) {
+    if (buf.length < 20 || buf.readUInt32BE(0) !== 0x7f454c46) throw new FuseError('the Linux Electron executable is not an ELF binary');
+    if (buf[4] !== 2 || buf[5] !== 1 || buf.readUInt16LE(18) !== 0x3e) throw new FuseError('the Linux Electron executable is not a 64-bit little endian x86_64 ELF');
+    return [extractWire(buf, 'x86_64-linux')];
+}
+
+function checkBuiltLinux(macOSDir, builderArgs) {
+    const pkg = JSON.parse(fs.readFileSync(path.join(macOSDir, 'package.json'), 'utf8'));
+    const expected = expectedFromPackage(pkg);
+    const exe = path.join(path.resolve(macOSDir, outputDirFromArgs(builderArgs)), 'linux-unpacked', (pkg.build.linux && pkg.build.linux.executableName) || 'carnivore');
+    if (!fs.existsSync(exe)) throw new FuseError(`the build wrote no ${exe}: cannot read its fuses`);
+    const wires = readElfWire(fs.readFileSync(exe));
+    const bad = mismatches(wires, expected);
+    if (bad.length > 0) throw new FuseError(`the built Electron's fuses differ from package.json: ${bad.join('; ')}`);
+    return `built Linux executable fuses match package.json (${Object.keys(expected).length} fuses plus WasmTrapHandlers)`;
+}
+
 function readSliceWires(buf) {
     const slices = fatSlices(buf);
     const out = [];
@@ -166,6 +183,10 @@ function main(argv) {
             checkPackage(JSON.parse(fs.readFileSync(path.join(macOSDir, 'package.json'), 'utf8')));
             return 0;
         }
+        if (cmd === 'built-linux') {
+            process.stderr.write(`electron-fuses-check: ${checkBuiltLinux(macOSDir, builderArgs)}\n`);
+            return 0;
+        }
         if (cmd === 'built') {
             process.stderr.write(`electron-fuses-check: ${checkBuilt(macOSDir, builderArgs)}\n`);
             return 0;
@@ -175,7 +196,7 @@ function main(argv) {
         process.stderr.write(`electron-fuses-check: refusing the build: ${err.message}\n`);
         return 1;
     }
-    process.stderr.write('usage: electron-fuses-check.js check | built -- <electron-builder args>\n');
+    process.stderr.write('usage: electron-fuses-check.js check | built | built-linux -- <electron-builder args>\n');
     return 2;
 }
 
@@ -183,5 +204,5 @@ if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
 module.exports = {
     SENTINEL, FUSE_INDEX, HARDENED, WASM_TRAP_INDEX, FRAMEWORK_REL, FRAMEWORK_IN_APP, SPLIT_TARGETS, FuseError,
-    expectedFromPackage, checkPackage, fatSlices, readThinWire, readSliceWires, mismatches, checkBuilt,
+    expectedFromPackage, checkPackage, fatSlices, readThinWire, readSliceWires, readElfWire, mismatches, checkBuilt, checkBuiltLinux,
 };

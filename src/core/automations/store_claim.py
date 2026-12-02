@@ -51,10 +51,14 @@ class ClaimMixin:
                 retry_at = row["retry_due_at"]
                 if retry_at is not None and retry_at <= now:
                     tx.execute("UPDATE automations SET retry_due_at = NULL WHERE automation_id = ?", (automation_id,))
-                    claimed.append(ClaimMixin._insert_claimed(tx, automation_id, "retry", retry_at, boot_id, now,
-                                                        int(row["retry_attempt"]) + 1))
-                    logged.append(("claimed", {"automation_id": automation_id, "run_id": claimed[-1], "trigger": "retry",
-                                               "attempt": int(row["retry_attempt"]) + 1}))
+                    target = json.loads(row["target"])
+                    if int(row["retry_max"]) > 0 and not gates.spends(target):
+                        claimed.append(ClaimMixin._insert_claimed(tx, automation_id, "retry", retry_at, boot_id, now,
+                                                            int(row["retry_attempt"]) + 1))
+                        logged.append(("claimed", {"automation_id": automation_id, "run_id": claimed[-1], "trigger": "retry",
+                                                   "attempt": int(row["retry_attempt"]) + 1}))
+                    else:
+                        tx.execute("UPDATE automations SET retry_attempt = 0 WHERE automation_id = ?", (automation_id,))
         for event, fields in logged:
             scheduler_log.write(event, **fields)
         return [self.run(r) for r in claimed]

@@ -178,9 +178,14 @@ class AutomationStore(ClaimMixin):
             values = self._contract({k: fields.get(k, current[k]) for k in contract.CONTRACT_FIELDS}, clean_target)
             who = actor or {"kind": "app"}
             fire = self._next_fire(cron, enabled, now)
-            sets = {"name": name, "name_key": name.casefold(), "enabled": int(enabled), "cron": cron, "target": json.dumps(clean_target),
-                    "delivery": json.dumps(clean_delivery), "next_fire_at": fire, "updated_at": now, **values,
-                    "updated_by": who["kind"], "updated_actor": json.dumps(who)}
+            sets: Dict[str, Any] = {
+                "name": name, "name_key": name.casefold(), "enabled": int(enabled), "cron": cron, "target": json.dumps(clean_target),
+                "delivery": json.dumps(clean_delivery), "next_fire_at": fire, "updated_at": now, **values,
+                "updated_by": who["kind"], "updated_actor": json.dumps(who),
+            }
+            if enabled != current["enabled"] or clean_target != current["target"] or values["retry_max"] < current["retry_max"] or values["retry_max"] == 0:
+                sets["retry_due_at"] = None
+                sets["retry_attempt"] = 0
             try:
                 tx.execute(f"UPDATE automations SET {', '.join(f'{k}=?' for k in sets)}, revision=revision+1 WHERE automation_id=?",
                            (*sets.values(), automation_id))

@@ -44,11 +44,14 @@ def build_args(*, model: Optional[str], isolate: bool, tools_off: bool,
                json_schema: Optional[Mapping[str, Any]] = None,
                system_file: Optional[str] = None, mcp_file: Optional[str] = None,
                strict_mcp: bool = True, allowed_tools: Tuple[str, ...] = (),
-               permission_mode: Optional[str] = None, max_budget_usd: Optional[float] = None) -> List[str]:
+               permission_mode: Optional[str] = None, max_budget_usd: Optional[float] = None,
+               max_turns: Optional[int] = None) -> List[str]:
     cli_run.check_model(model)
     cli_run.check_tool_names(allowed_tools)
     cli_run.check_choice(permission_mode, PERMISSION_MODES, "permission mode")
     cli_run.check_budget(max_budget_usd)
+    if max_turns is not None and (isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1):
+        raise ByoaiError("max_turns must be a whole number of at least 1")
     args = ["-p", "--output-format", "json", "--no-session-persistence"]
     if model:
         args += ["--model", model]
@@ -69,6 +72,8 @@ def build_args(*, model: Optional[str], isolate: bool, tools_off: bool,
         args += ["--permission-mode", permission_mode]
     if max_budget_usd is not None:
         args += ["--max-budget-usd", f"{max_budget_usd:g}"]
+    if max_turns is not None:
+        args += ["--max-turns", str(max_turns)]
     if json_schema is not None:
         args += ["--json-schema", json.dumps(json_schema, separators=(",", ":"))]
     if system_file:
@@ -184,7 +189,7 @@ async def run_agent(target: Target, key: Optional[str], request: AgentRequest) -
                           tools_off=not request.allowed_tools and mcp_file is None,
                           system_file=system_file, mcp_file=mcp_file, strict_mcp=mcp_file is not None,
                           allowed_tools=request.allowed_tools, permission_mode=request.permission_mode,
-                          max_budget_usd=request.max_budget_usd)
+                          max_budget_usd=request.max_budget_usd, max_turns=request.max_turns)
         text, usage, body = await _run(conn, args, request.prompt, request.cwd,
                                        request.timeout_s or AGENT_TIMEOUT_S)
     return AgentResult(text=text, usage=usage, raw=body)

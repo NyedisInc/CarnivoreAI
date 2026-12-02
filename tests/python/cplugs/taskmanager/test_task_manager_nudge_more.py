@@ -113,7 +113,7 @@ def test_an_idle_session_with_no_claim_is_told_to_pick_up_the_top_open_item(clie
     rig.sweep(0.5)
     assert len(rig.pasted) == 1
     text = rig.pasted[0][1]
-    assert text.startswith("huddle nudge: you have been idle for ") and 'Pick up the next open item, "first open"' in text
+    assert text.startswith("task manager nudge: you have been idle for ") and 'Pick up the next open item, "first open"' in text
     assert "second open" not in text and "parked" not in text and "taken" not in text
     assert rig.item(first["id"])["nudge"]["count"] == 1 and "nudge" not in rig.item(second["id"])
     rig.sweep(0.6)

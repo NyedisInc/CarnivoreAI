@@ -38,7 +38,7 @@
   const project = $derived(huddle.lists.find((row) => row.key === item.list)?.name ?? item.list);
   const task = $derived(taskOf({ item, project, list: item.list }, { steps: stepsOfItem(item.list, item.id), clock: ages.wording() }));
   const view = $derived(inspectionOf(task.id, () => task.messages));
-  const wait = $derived(waitLine(item, new Date(), { t, due: { today: t('cplug.huddle.schedule.today'), tomorrow: t('cplug.huddle.schedule.tomorrow') } }));
+  const wait = $derived(waitLine(item, new Date(), { t, due: { today: t('cplug.taskmanager.schedule.today'), tomorrow: t('cplug.taskmanager.schedule.tomorrow') } }));
   const action = $derived(actionDataOf(item, wait));
   const workers = $derived(statusLinesOf(progressOf(item.id), sinceRead(), { t }));
   /* the review card */
@@ -62,7 +62,7 @@
   const TAB_ICON: Readonly<Record<string, string>> = { action: 'bolt', discussion: 'chat', details: 'info', subtasks: 'list' };
   const taskTabs = $derived<TabDef[]>((['action', 'discussion', 'details', 'subtasks'] as const).map((id) => ({
     id,
-    label: id === 'discussion' && newCount(task) ? t('cplug.huddle.tm.tab_unread', { n: newCount(task) }) : t(`cplug.huddle.tm.tab_${id}`),
+    label: id === 'discussion' && newCount(task) ? t('cplug.taskmanager.tm.tab_unread', { n: newCount(task) }) : t(`cplug.taskmanager.tm.tab_${id}`),
     icon: TAB_ICON[id],
     dot: id === 'discussion' && newCount(task) > 0,
   })));
@@ -90,13 +90,13 @@
 </script>
 
 <div class="mk2-design" data-task-manager-mk2-tabs={item.id}>
-  <section class="tn-detail" aria-label={t('cplug.huddle.tm.details_of', { title: task.title })}>
-    <Tabs compact collapse tabs={taskTabs} active={view.tab} onSelect={(id) => { view.tab = id as Tab; viewer = null; source = -1; }} label={t('cplug.huddle.tm.task_view')} {idBase}>{#snippet trailing()}<Mk2MarkRead {item} />{/snippet}</Tabs>
+  <section class="tn-detail" aria-label={t('cplug.taskmanager.tm.details_of', { title: task.title })}>
+    <Tabs compact collapse tabs={taskTabs} active={view.tab} onSelect={(id) => { view.tab = id as Tab; viewer = null; source = -1; }} label={t('cplug.taskmanager.tm.task_view')} {idBase}>{#snippet trailing()}<Mk2MarkRead {item} />{/snippet}</Tabs>
     <div class="tn-tabbody" {...panelAttrs(idBase, view.tab)} data-task-manager-mk2-tab={view.tab} data-mk2-detailed={detailed ? '' : undefined}>
       {#if viewer}
         <Mk2SharedViewer itemId={task.id} resource={viewer} {backTab} bind:version={resourceVersion} onBack={() => { viewer = null; view.tab = backTab; }} onSource={inspectSource} />
       {:else if view.tab === 'discussion'}
-        {#if sourceResource}<button type="button" class="tn-chip" use:titleWhenTruncated {...buttonAttrs('secondary', 'sm')} onclick={restoreResource}>{t('cplug.huddle.tm.back_to', { tab: sourceResource.name })}</button>{/if}
+        {#if sourceResource}<button type="button" class="tn-chip" use:titleWhenTruncated {...buttonAttrs('secondary', 'sm')} onclick={restoreResource}>{t('cplug.taskmanager.tm.back_to', { tab: sourceResource.name })}</button>{/if}
         <Mk2Discussion {task} {view} {source} {detailed} onResource={openResource} />
       {:else if view.tab === 'details'}
         <Mk2Details {task} {item} {detailed} onResource={openResource} onSource={inspectSource} />
@@ -104,7 +104,7 @@
         <Mk2Subtasks {item} />
       {:else}
         {#if review && actionable === null}<HuddleReview block={review} id={item.id} issue={item.github_issue} foldAll unfolded={detailed} />{/if}
-        {#if actionable !== null}<div class="mk2-actionable" data-mk2-actionable={actionable}><TaskManagerRowPosts {item} parts={wrapperParts('opened', item)} only={actionable} unfolded={detailed} oneLine />{#if inFront > 0}<div class="mk2-actionable-more" data-mk2-more={inFront}>{t('cplug.huddle.tm.cards_more', { n: inFront })}</div>{/if}</div>{/if}
+        {#if actionable !== null}<div class="mk2-actionable" data-mk2-actionable={actionable}><TaskManagerRowPosts {item} parts={wrapperParts('opened', item)} only={actionable} unfolded={detailed} oneLine />{#if inFront > 0}<div class="mk2-actionable-more" data-mk2-more={inFront}>{t('cplug.taskmanager.tm.cards_more', { n: inFront })}</div>{/if}</div>{/if}
         <dl class="mk2-rows">
           {#if workers.length || action.statusKey}
             <dt>{t('opscenter.cell.task_manager_mk2.tab.status')}</dt>

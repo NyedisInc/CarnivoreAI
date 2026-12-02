@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import IO, List, Sequence
@@ -22,7 +24,15 @@ def zstd_threads() -> int:
     return max(1, (os.cpu_count() or 2) // 2)
 
 
+def _zstd_bin() -> str:
+    return shutil.which("zstd") or "zstd"
+
+
 def create_command(root: str, names: Sequence[str], out_path: str, level: int, threads: int) -> List[str]:
+    if sys.platform != "darwin":
+        zstd = f"{_zstd_bin()} -{level} -T{threads} --long={K.ZSTD_LONG_WINDOW}"
+        return [K.NICE_BIN, "-n", str(K.NICE_LEVEL), K.TAR_BIN, "--format=pax", "-I", zstd,
+                "-cf", out_path, "-C", root, "--", *names]
     options = f"zstd:compression-level={level},zstd:threads={threads},zstd:long={K.ZSTD_LONG_WINDOW}"
     return [K.NICE_BIN, "-n", str(K.NICE_LEVEL), K.TAR_BIN, "--no-mac-metadata", "--format", "pax", "--zstd",
             "--options", options, "-cf", out_path, "-C", root, "--", *names]
@@ -54,6 +64,8 @@ def extract_archive(archive: str, dest: str) -> None:
 
 
 def open_plain_tar_stream(archive: str) -> subprocess.Popen:
+    if sys.platform != "darwin":
+        return subprocess.Popen([_zstd_bin(), "-dc", "--", archive], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     return subprocess.Popen([K.TAR_BIN, "-cf", "-", f"@{archive}"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 

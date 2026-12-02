@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 _ports: Dict[str, Any] = {}
 _listeners: List[Callable[[str], None]] = []
@@ -19,6 +19,10 @@ def unregister(name: str) -> None:
 
 def get(name: str) -> Optional[Any]:
     return _ports.get(name)
+
+
+def named(prefix: str) -> List[Tuple[str, Any]]:
+    return sorted(((name, port) for name, port in _ports.items() if name.startswith(prefix)), key=lambda pair: pair[0])
 
 
 def subscribe(listener: Callable[[str], None]) -> Callable[[], None]:

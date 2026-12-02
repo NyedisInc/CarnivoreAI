@@ -6,7 +6,9 @@
     import type { CplugItem } from './cplugs-adapter';
     import DependencyPanel from './DependencyPanel.svelte';
     import PluginHealthLine from './PluginHealthLine.svelte';
+    import PluginForget from './PluginForget.svelte';
     import PluginHealthPill from './PluginHealthPill.svelte';
+    import PluginIdentityFacts from './PluginIdentityFacts.svelte';
     import type { HealthRow } from './plugin-health';
     import { surfaceChips } from './plugin-pane';
 
@@ -19,6 +21,7 @@
         onInspectLogs?: (cplugId: string) => void;
         onRestart?: (cplugId: string) => Promise<unknown>;
         onPauseToggle?: (cplugId: string, paused: boolean) => Promise<unknown>;
+        onForgotten?: () => void;
         t: Translate;
     }
 
@@ -31,6 +34,7 @@
         onInspectLogs,
         onRestart = (id) => pluginsStore.restartPlugin(id),
         onPauseToggle = (id, paused) => (paused ? pluginsStore.pausePlugin(id) : pluginsStore.resumePlugin(id)),
+        onForgotten,
         t,
     }: Props = $props();
 
@@ -99,6 +103,9 @@
         <PluginHealthLine row={health} {canAct} onAct={onHealth} {t} />
     </div>
 {/if}
+{#if plugin.forgettable}
+    <PluginForget {plugin} {onForgotten} {t} />
+{/if}
 {#if !removed}
     <div class="plp-region">
         <h3 class="pl-label">{t('plugins.page.pane.adds')}</h3>
@@ -115,24 +122,8 @@
     <DependencyPanel deps={plugin.deps} name={plugin.name} {t} />
 {/if}
 <div class="plp-region">
-    <dl class="mgr-facts">
-        {#if plugin.version}
-            <dt>{t('plugins.page.fact.version')}</dt>
-            <dd>{plugin.version}{#if plugin.byline}{' '}<span class="plp-dim">{plugin.byline}</span>{/if}</dd>
-        {/if}
-        <dt>{t('plugins.page.fact.id')}</dt>
-        <dd data-plugin-id>{plugin.cplugId}</dd>
+    <PluginIdentityFacts {plugin} {t}>
         {#if plugin.thirdParty}
-            <dt>{t('plugins.page.fact.trust')}</dt>
-            <dd data-plugin-trust>{t(plugin.unverified ? 'plugins.page.fact.trust_unverified' : 'plugins.page.fact.trust_third_party')}</dd>
-            {#if plugin.changedFiles.length}
-                <dt>{t('plugins.page.fact.changed_files')}</dt>
-                <dd data-plugin-changed>{plugin.changedFiles.join(', ')}</dd>
-            {/if}
-            {#if plugin.publisher}
-                <dt>{t('plugins.page.fact.publisher')}</dt>
-                <dd data-plugin-publisher>{plugin.publisher}</dd>
-            {/if}
             {#if plugin.pageProblem}
                 <dt>{t('plugins.page.fact.page')}</dt>
                 <dd data-plugin-page-problem>{t('plugins.page.fact.page_problem', { reason: plugin.pageProblem })}</dd>
@@ -142,5 +133,5 @@
                 <dd data-plugin-tools>{plugin.tools.join(', ')}</dd>
             {/if}
         {/if}
-    </dl>
+    </PluginIdentityFacts>
 </div>

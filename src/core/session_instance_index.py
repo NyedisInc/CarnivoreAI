@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, Optional, Tuple
 
 import structlog
 
+from src.core.db import column_exists, table_exists
 from src.core.hosts.ddl import LOCAL_HOST_KEY, host_scope
 from src.core.session_agent_provenance import (
     DEFINITE_LAUNCH_SOURCES,
@@ -33,6 +34,8 @@ class InstanceFacts:
     activity_state_at: Optional[Any] = None
     claude_session_uuid: Optional[str] = None
     working_dir: Optional[str] = None
+    project_id: Optional[int] = None
+    project_name: Optional[str] = None
 
 
 class InstanceIndex:
@@ -69,6 +72,8 @@ class InstanceIndex:
             "parent_session_id": facts.parent_session_id,
             "agent_type": facts.agent_type,
             "claude_session_uuid": facts.claude_session_uuid or None,
+            "project_id": facts.project_id,
+            "project_name": facts.project_name,
         }
 
     def row_identity(
@@ -123,19 +128,26 @@ def build_instance_index(
     chunk_size = 400
     facts: Dict[InstanceKey, InstanceFacts] = {}
     try:
-        scope_sql, scope_params = host_scope(conn, host_key)
+        scope_sql, scope_params = host_scope(conn, host_key, column="s.host_key")
+        if table_exists(conn, "projects") and column_exists(conn, "sessions", "project_id"):
+            project_cols = "s.project_id, p.display_name AS project_name"
+            project_join = "LEFT JOIN projects p ON p.id = s.project_id "
+        else:
+            project_cols = "NULL AS project_id, NULL AS project_name"
+            project_join = ""
         for start in range(0, len(wanted), chunk_size):
             chunk = wanted[start:start + chunk_size]
             placeholders = ",".join("?" for _ in chunk)
             rows = conn.execute(
-                "SELECT id, parent_session_id, agent_type, agent_family, "
-                "agent_family_source, title, tmux_name, tmux_created_epoch, "
-                "activity_state, activity_state_at, claude_session_uuid, "
-                "working_dir "
-                "FROM sessions "
-                f"WHERE tmux_socket = ? AND tmux_name IN ({placeholders}) "
-                f"AND tmux_created_epoch IS NOT NULL{scope_sql} "
-                "ORDER BY id ASC",
+                "SELECT s.id, s.parent_session_id, s.agent_type, s.agent_family, "
+                "s.agent_family_source, s.title, s.tmux_name, s.tmux_created_epoch, "
+                "s.activity_state, s.activity_state_at, s.claude_session_uuid, "
+                f"s.working_dir, {project_cols} "
+                "FROM sessions s "
+                f"{project_join}"
+                f"WHERE s.tmux_socket = ? AND s.tmux_name IN ({placeholders}) "
+                f"AND s.tmux_created_epoch IS NOT NULL{scope_sql} "
+                "ORDER BY s.id ASC",
                 (socket, *chunk, *scope_params),
             ).fetchall()
             for raw in rows:
@@ -160,6 +172,8 @@ def build_instance_index(
                         activity_state_at=row.get("activity_state_at"),
                         claude_session_uuid=row.get("claude_session_uuid"),
                         working_dir=row.get("working_dir"),
+                        project_id=row.get("project_id"),
+                        project_name=row.get("project_name"),
                     )
                 else:
                     facts[key] = InstanceFacts(
@@ -173,6 +187,8 @@ def build_instance_index(
                         activity_state_at=existing.activity_state_at,
                         claude_session_uuid=existing.claude_session_uuid,
                         working_dir=existing.working_dir,
+                        project_id=existing.project_id,
+                        project_name=existing.project_name,
                     )
     except (sqlite3.Error, TypeError, ValueError) as exc:
         logger.warning(

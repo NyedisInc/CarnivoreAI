@@ -94,7 +94,11 @@ def is_named(route: Route, index: TestIndex) -> bool:
         return True
     a_any, b_any = a.startswith("{"), b.startswith("{")
     if a_any and b_any:
-        return bool(index.pairs)
+        static = [s for s in segs[:-2] if not s.startswith("{")]
+        if not static:
+            return False
+        prefix = static[-1]
+        return any(first == prefix for first, _ in index.pairs)
     if a_any:
         return any(second == b for _, second in index.pairs)
     if b_any:

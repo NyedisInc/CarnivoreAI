@@ -4,6 +4,8 @@
   import ItemSettingsPanel from '../item-settings/ItemSettingsPanel.svelte';
   import type { MenuNode } from '../drawer-tabs/add-component-menu';
   import { t } from '../i18n/index.svelte';
+  import { addLocalToast } from '../toast-surface';
+  import { failureReason } from '../errors/failure-reason';
   import { writeItem } from '../item-settings/api';
   import { itemSettings, storedNode } from '../item-settings/store.svelte';
   import { untrack } from 'svelte';
@@ -86,7 +88,15 @@
     try {
       await writeItem('widget', cell.id, { values: { [key]: value } });
       await itemSettings.refresh(true);
-    } catch {
+    } catch (error) {
+      addLocalToast({
+        id: `widget-setting-error:${cell.id}:${key}:${Date.now()}`,
+        session_id: null,
+        kind: 'ItemSettingsError',
+        title,
+        body: t('item_settings.error.save', { reason: failureReason(error) }),
+        local: true,
+      });
     }
   }
 

@@ -13,11 +13,18 @@ import structlog
 from src.config import mcp_launch
 from src.core.agy.state import state_folder
 from src.core.safe_file_write import SafeFileWriteError, UnsafeFileTargetError, write_private_file
+from src.core.test_write_guard import assert_test_write_allowed
 
 logger = structlog.get_logger()
 
 SCRIPT_NAME = "agy_statusline.py"
 AGY_HOME = Path.home() / ".gemini" / "antigravity-cli"
+AGY_HOME_ENV = "CLOUDE_AGY_HOME"
+
+
+def default_agy_home() -> Path:
+    override = os.environ.get(AGY_HOME_ENV)
+    return Path(override) if override else AGY_HOME
 PLUGIN_NAME = "carnivore-agy"
 PLUGIN_SOURCE = Path(__file__).with_name("plugin")
 PLUGIN_FILES = ("plugin.json", "hooks.json", "carnivore_launch_line_hook.py", "carnivore_precheck_hook.py", "rules/carnivore.md")
@@ -82,10 +89,12 @@ def install_plugin(config_dir: Path, source: Path = PLUGIN_SOURCE) -> str:
             target = dest / name
             if target.is_file() and not target.is_symlink() and target.read_bytes() == data:
                 continue
+            assert_test_write_allowed(target)
             write_private_file(target.parent, target.name, data, 0o644)
             changed = True
         stale = dest / "mcp_config.json"
         if "mcp_config.json" not in wanted and stale.is_file() and not stale.is_symlink():
+            assert_test_write_allowed(stale)
             stale.unlink()
             changed = True
     except (OSError, SafeFileWriteError, UnsafeFileTargetError) as exc:
@@ -94,13 +103,14 @@ def install_plugin(config_dir: Path, source: Path = PLUGIN_SOURCE) -> str:
     return "installed" if changed else "unchanged"
 
 
-def install(state_dir: Path, agy_home: Path = AGY_HOME, config_dir: Optional[Path] = None) -> str:
-    if not agy_home.is_dir():
+def install(state_dir: Path, agy_home: Optional[Path] = None, config_dir: Optional[Path] = None) -> str:
+    target_home = agy_home if agy_home is not None else default_agy_home()
+    if not target_home.is_dir():
         return "no_agy"
     source = Path(__file__).with_name("statusline_bridge.py")
     try:
         write_private_file(Path(state_dir) / "bin", SCRIPT_NAME, source.read_bytes(), 0o600)
-        path = agy_home / "settings.json"
+        path = target_home / "settings.json"
         try:
             current = json.loads(path.read_text(encoding="utf-8") or "{}")
         except FileNotFoundError:
@@ -113,13 +123,14 @@ def install(state_dir: Path, agy_home: Path = AGY_HOME, config_dir: Optional[Pat
         outcome = "installed" if merged is not None else ("owner_command" if owner else "unchanged")
         merged = with_verbosity(current if merged is None else merged)
         if merged == current:
-            install_plugin(config_dir or agy_home.parent / "config")
+            install_plugin(config_dir or target_home.parent / "config")
             return outcome
         mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
-        write_private_file(agy_home, "settings.json", (json.dumps(merged, indent=2) + "\n").encode("utf-8"), mode)
+        assert_test_write_allowed(path)
+        write_private_file(target_home, "settings.json", (json.dumps(merged, indent=2) + "\n").encode("utf-8"), mode)
     except (OSError, ValueError, SafeFileWriteError, UnsafeFileTargetError) as exc:
         logger.warning("agy_statusline_install_failed", error=type(exc).__name__)
         return "failed"
     logger.info("agy_statusline_installed")
-    install_plugin(config_dir or agy_home.parent / "config")
+    install_plugin(config_dir or target_home.parent / "config")
     return outcome if outcome != "unchanged" else "installed"

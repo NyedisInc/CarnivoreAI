@@ -73,16 +73,19 @@
     }
 
     .bar-edge:hover,
+    .bar-edge:global([data-line-lit]),
     .bar-edge:focus-visible {
-      --_line: var(--oc-text-dim);
+      --_line: var(--oc-orange);
     }
 
     .bar-edge--side:hover,
+    .bar-edge--side:global([data-line-lit]),
     .bar-edge--side:focus-visible {
       box-shadow: inset var(--oc-grip-line) 0 0 0 var(--_line);
     }
 
     .bar-edge--bottom:hover,
+    .bar-edge--bottom:global([data-line-lit]),
     .bar-edge--bottom:focus-visible {
       box-shadow: inset 0 var(--oc-grip-line) 0 0 var(--_line);
     }

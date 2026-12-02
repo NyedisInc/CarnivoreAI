@@ -35,6 +35,7 @@ EXCLUDED_GLOBS: Tuple[str, ...] = tuple(g for g in FOLDER_RENAME_EXCLUDED if g n
 )
 EXCLUDED_REGEXES: Tuple[Pattern[str], ...] = tuple(glob_to_regex(g) for g in EXCLUDED_GLOBS)
 
+OLD_STRING_KEY_ROW = "old string keys cplug.huddle.* (renamed in S6)"
 INVARIANT_PATTERNS: Tuple[Tuple[str, Pattern[str]], ...] = (
     ("MCP tool names task_manager_*", re.compile(r"\btask_manager_[a-z][a-z_]*")),
     ("huddle_* names (old tools, tables, columns)", re.compile(r"\bhuddle_[a-z]\w*")),
@@ -43,7 +44,7 @@ INVARIANT_PATTERNS: Tuple[Tuple[str, Pattern[str]], ...] = (
     ("tab id huddle", re.compile(r"TASK_MANAGER_TAB = 'huddle'|\"tabs\": \[\"huddle\"\]")),
     ("Pack key huddle", re.compile(r"manifest\[[\"']huddle[\"']\]|[\"']huddle[\"']: task_manager_side")),
     ("route /cplugs/huddle", re.compile(r"cplugs/huddle(?![\w-])(?<!python/cplugs/huddle)(?<!src/cplugs/huddle)")),
-    ("string keys cplug.huddle.*", re.compile(rf"cplug\.huddle\.(?!(?:{_TOPIC_ALT})(?![\w.-]))")),
+    (OLD_STRING_KEY_ROW, re.compile(rf"cplug\.huddle\.(?!(?:{_TOPIC_ALT})(?![\w.-]))")),
     ("bundled skill huddle", re.compile(r"carnivore/huddle\b|bundled/huddle\b|register_guide\(\"huddle\"|extensions\(\"huddle\"")),
     ("browser storage keys", re.compile(r"(?:cloude|carnivore)\.huddle\.")),
     ("channel kind huddle", re.compile(r"CHANNEL_META_KIND: \"huddle\"")),

@@ -107,7 +107,11 @@ with no look of its own, pending Alex's ruling on #2033.</p>
         and an optional row below for removable pills, each slot drawn only when given. Plain, it sits in a page bar
         (the page kit's <code>PageToolbar</code> draws through it) and scrolls sideways on a phone;
         <code>.oc-toolbar--band</code> is a standalone strip on the band ground with a hairline under it, and
-        <code>.oc-toolbar--wrap</code> wraps on a phone instead. A control that does not fit goes to the one widget
+        <code>.oc-toolbar--wrap</code> wraps on a phone instead (its extras shrink to the bar and wrap, so no control is clipped; every manager
+        page's bar); <code>.oc-toolbar--merged</code> (the <code>merged</code> prop, implies wrap) is ONE BAR: the extras dissolve so a page's
+        chips (<code>.oc-toolbar__chips</code>, the toolbar's own slot class) and notes flow with the search and the end in one wrapping row,
+        a phone giving the search and the chips a row each (the skills page). The variants are the bar's, never a page's, so a tool row a
+        host frame draws for a hosted page looks the same as on the page's own frame. A control that does not fit goes to the one widget
         menu, never a menu of the toolbar's own. From 768px up the filters cluster (<code>.oc-toolbar__facets</code>) may shrink to the
         bar and wrap its groups onto a second line, so a wide set of filters is never clipped by the page body; below 768px it stays
         one row that scrolls sideways.</dd>
@@ -141,11 +145,11 @@ with no look of its own, pending Alex's ruling on #2033.</p>
 button recipe or the one field (<code>data-btn</code>, <code>data-field</code>), reserves the 1px border the focus rule lights, and reads tokens only.</p>
 <dl class="sg-facts">
     <dt>icon button</dt>
-    <dd><code>IconButton.svelte</code>, <code>icon-button.css</code> (<code>variant="danger"</code> is bare like quiet with the glyph coral at rest: a destructive key, nothing new on hover): the base button at <code>data-size="icon"</code>, the one square. The
+    <dd><code>IconButton.svelte</code>, <code>icon-button.css</code> (<code>variant="danger"</code> is bare like quiet with the glyph coral at rest: a destructive key, nothing new on hover; with <code>aria-expanded</code> true it wears the coral edge and a faint wash, the skill page's remove skull): the base button at <code>data-size="icon"</code>, the one square. The
         <code>.oc-ibtn</code> class family (<code>--bare</code>, <code>--close</code>, <code>--float</code>) is the same recipe in the same sheet, not a copy
         (top-down cleanup M19), so a class button and an <code>IconButton</code> dim, hover and focus alike. <code>label</code> is required and is both the accessible name and the tooltip (an icon-only control is the one place a
         tooltip is right). Variants: secondary (the framed square; <code>pressed</code> makes it a toggle), quiet (no frame until pointed at), close (quiet,
-        coral under the pointer), float (the faint floating icon), strong (the framed square with the glyph in the primary text token, so it reads at 3:1 on every theme; the successor order arrows). An optional <code>tooltip</code> is the hover tip when it must differ from the name (a hint, a shortcut); <code>label</code> stays the accessible name. a custom property on the button or an ancestor sets the square; a phone gets the thumb target.</dd>
+        coral under the pointer), float (the faint floating icon), pin (<code>variant="pin"</code>, <code>data-tone="pin"</code>: the left sidebar row pin's look as a base toggle, the glyph muted at rest and never hidden, the accent on hover, focus and while pressed; the plugin frame bar's toggles, 2026-12-01), strong (the framed square with the glyph in the primary text token, so it reads at 3:1 on every theme; the successor order arrows). An optional <code>tooltip</code> is the hover tip when it must differ from the name (a hint, a shortcut); <code>label</code> stays the accessible name. a custom property on the button or an ancestor sets the square; a phone gets the thumb target.</dd>
     <dt>switch</dt>
     <dd><code>Switch.svelte</code>: a real button with <code>role="switch"</code> and <code>aria-checked</code>, drawn as the app's square check
         (<code>.oc-check</code>), so Space and Enter work natively and the state is never color alone. <code>bind:checked</code>; a caller that may refuse

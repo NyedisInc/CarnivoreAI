@@ -217,5 +217,7 @@ def test_rc_prefixed_puts_the_guard_first_after_the_rc(monkeypatch):
 
     monkeypatch.setattr("src.core.kill_guard.shims.pane_guard_dir", lambda: "/s/bin/guard")
     built = rc_prefixed("agent")
-    assert "path=(/s/bin/guard $path)" in built
-    assert built.index("source ~/.zshrc") < built.index("path=(/s/bin/guard $path)") < built.index("agent")
+    assert "PATH=/s/bin/guard\":$PATH\"" in built
+    from src.core.launch_profiles.launch_shell import launch_shell
+    rc_marker = ". ~/.zshrc" if "~/.zshrc" in launch_shell().rc else "-ic"
+    assert built.index(rc_marker) < built.index("PATH=/s/bin/guard\":$PATH\"") < built.index("agent")

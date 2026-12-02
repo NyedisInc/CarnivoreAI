@@ -16,12 +16,12 @@ function readPins(arch) {
 function cacheKey(arch, opts = {}) {
   const dir = opts.payloadDir || PAYLOAD_DIR;
   const h = crypto.createHash('sha256');
-  h.update(`arch:${arch}\n`);
+  h.update(`arch:${arch}\nos:${opts.os || 'darwin'}\n`);
   for (const f of RECIPE_FILES) {
     const bytes = fs.readFileSync(path.join(dir, f));
     h.update(`${f}:${bytes.length}\n`).update(bytes).update('\n');
   }
-  h.update(`pins:${opts.pins !== undefined ? opts.pins : readPins(arch)}\n`);
+  h.update(`pins:${opts.pins !== undefined ? opts.pins : readPins(opts.target || arch)}\n`);
   return h.digest('hex');
 }
 

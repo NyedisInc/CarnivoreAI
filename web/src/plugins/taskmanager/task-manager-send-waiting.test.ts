@@ -17,9 +17,9 @@ describe('waitingToSend', () => {
 
 describe('the send key words', () => {
   test('say send to carnivore with the count, or that nothing waits', () => {
-    expect(t('cplug.huddle.send.button')).toBe('send to carnivore');
-    expect(t('cplug.huddle.send.waiting', { count: 3 })).toBe('send to carnivore: 3 changes waiting');
-    expect(t('cplug.huddle.send.waiting', { count: 1 })).toBe('send to carnivore: 1 change waiting');
-    expect(t('cplug.huddle.send.nothing')).toBe('nothing waiting to send');
+    expect(t('cplug.taskmanager.send.button')).toBe('send to carnivore');
+    expect(t('cplug.taskmanager.send.waiting', { count: 3 })).toBe('send to carnivore: 3 changes waiting');
+    expect(t('cplug.taskmanager.send.waiting', { count: 1 })).toBe('send to carnivore: 1 change waiting');
+    expect(t('cplug.taskmanager.send.nothing')).toBe('nothing waiting to send');
   });
 });

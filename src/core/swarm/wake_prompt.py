@@ -19,7 +19,7 @@ _REASONS = {
 
 
 REPORTING_DUTY = ("Reporting duty: when your job is done, call swarm_report with a summary for your parent (an agent with no "
-                  "parent tells the owner on its thread). Answer an agent that wrote to you with crosstalk_reply; a huddle "
+                  "parent tells the owner on its thread). Answer an agent that wrote to you with crosstalk_reply; a Task Manager "
                   "note does not count as an answer, and only the owner's words reset the crosstalk loop breaker.")
 
 CARD_DUTY = ("Card duty: if you hold a card, keep its handoff current with swarm_card_handoff, write it before you stop, and "

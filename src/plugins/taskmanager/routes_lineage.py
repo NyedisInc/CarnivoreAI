@@ -19,7 +19,7 @@ async def item_lineage(item_id: int, ctx: CplugContext = Ctx) -> Dict[str, Any]:
         with closing(store._read_connection()) as conn:
             row = conn.execute("SELECT deleted FROM work_items WHERE id = ?", (item_id,)).fetchone()
             if row is None:
-                raise TaskManagerNotFound(f"no huddle item {item_id}")
+                raise TaskManagerNotFound(f"no Task Manager item {item_id}")
             return {"item_id": item_id, "deleted": bool(row[0]), "lineage": lineage.for_item(conn, item_id)}
 
     return await run_store(read)

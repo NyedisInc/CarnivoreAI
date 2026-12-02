@@ -90,3 +90,14 @@
         one row per file (<code>.hdbc-files</code>, <code>.hdbc-file</code>: <code>.hdbc-name</code> and a type word <code>.hdbc-type</code> from the catalog; a removed file is struck
         through (<code>.hdbc-file--removed</code>) and carries the base <code>Tag</code> "removed"). The files come through one shared read per board, so every revision's card of a board shows the same answer. Tokens only; the base gives every control its thumb target on a touch screen.</dd>
 </dl>
+<h3 class="sg-h3" id="chrome-review-boards-tab">review board plugin: the review boards slide-out and the header send</h3>
+<p>The review boards rail key opens a slide-out (<code>ReviewBoardsBody.svelte</code>, <code>.rb-bl</code>) with a search <code>Field</code>
+        (<code>.rb-bl-filter</code>) over every board grouped by project. <code>BoardsGroup.svelte</code> draws a project's fold head
+        (<code>.rb-bl-head</code> around a base row <code>Button</code> whose direct children are the fold chevron (direct, so it turns), the project's color square <code>.rb-bl-mark</code>, its name <code>.rb-bl-name</code>
+        and the board count <code>.rb-bl-count</code>) and, folded by default, a "closed (n)" sub-fold (<code>.rb-bl-head--closed</code>).
+        <code>BoardsRow.svelte</code> is a row (<code>.rb-bl-row</code>): a state light (<code>.rb-bl-led</code>, yellow for your turn, green with
+        claude, cyan live, coral undelivered, quiet when empty or closed), the title (<code>.rb-bl-title</code>) and one meta line
+        (<code>.rb-bl-meta</code>) holding only the state word (<code>.rb-bl-word</code>) and an "open" <code>Tag</code> while a page row of the
+        board is open. <code>HeaderSend.svelte</code> is the lowercase "send" key at the right end of the board header: the base confirm
+        <code>Button</code> (small), disabled while the draft is empty and reading "sending" while the round posts. <code>SendStatus.svelte</code> is the confirm line and the "send failed" warning, shared by the
+        prompts tray and, while the tray is folded, the header beside the key.</p>

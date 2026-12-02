@@ -12,11 +12,11 @@
   <span class="hdeg-name">{group.name}</span>
   <span class="hdeg-count" data-task-manager-group-count={group.id}>0</span>
   <button type="button" class="oc-ibtn oc-ibtn--bare hdeg-key" data-task-manager-group-remove={group.id}
-          aria-label={t('cplug.huddle.group.remove', { name: group.name })} title={t('cplug.huddle.group.remove_title')}
+          aria-label={t('cplug.taskmanager.group.remove', { name: group.name })} title={t('cplug.taskmanager.group.remove_title')}
           onclick={() => void removeGroup(group)}><Icon name="close" size={11} /></button>
   <TaskManagerTail scope={String(group.id)} />
 </div>
-<p class="hdeg-line" data-task-manager-group-empty={group.id}>{t('cplug.huddle.group.empty')}</p>
+<p class="hdeg-line" data-task-manager-group-empty={group.id}>{t('cplug.taskmanager.group.empty')}</p>
 
 <style>
   @layer components {

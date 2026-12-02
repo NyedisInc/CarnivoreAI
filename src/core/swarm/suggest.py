@@ -96,7 +96,7 @@ async def suggest(view: Any, caller: AgentCaller, args: Dict[str, Any]) -> Dict[
             raise SuggestRefused("a company agent suggests projects for its own company only")
     port = thread_port.get()
     if port is None:
-        raise SuggestRefused("the huddle plugin is off, so there is nowhere to post the suggestion")
+        raise SuggestRefused("the Task Manager plugin is off, so there is nowhere to post the suggestion")
 
     def record(conn: sqlite3.Connection) -> int:
         why = _problem(conn, kind, name, company_id)

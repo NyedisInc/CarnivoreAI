@@ -119,7 +119,7 @@ def _settings_with_agents(agents_cfg: AgentsConfig):
 def _sources(command: str) -> str:
     import re
 
-    match = re.search(r"source ([^ ]+\.zsh)(?: |$)", command.replace("'", ""))
+    match = re.search(r"(?:source|\.) ([^ ]+\.zsh)(?: |$)", command.replace("'", ""))
     if match:
         return Path(match.group(1)).name
     names = [n for n in ("claude.zsh", "codex-default.zsh", "shell-default.zsh") if launches(command, n)]
@@ -166,22 +166,22 @@ def test_the_codex_standard_launch_carries_no_alt_screen():
 
 
 def test_a_model_is_one_literal_argument_to_a_model_wrapper():
+    import os
     import subprocess
 
-    from src.core.shell_init import RC_SOURCE
-
     s = _settings_with_agents(AgentsConfig())
+    home = Path(tempfile.mkdtemp(prefix="cc_pwn_home_"))
+    probe = 'cldl() { echo "ARGC:$#|GOT:[$1]"; }\n'
+    for rc in (".zshrc", ".bashrc", ".kshrc", ".shrc"):
+        (home / rc).write_text(probe)
     marker = Path(tempfile.mkdtemp(prefix="cc_pwn_")) / "pwned"
     payload = f"foo; touch {marker}; echo"
     cmd = s.get_agent_command("local", model=payload)
-    probed = cmd.replace(
-        RC_SOURCE,
-        'cldl() { echo "ARGC:$#|GOT:[$1]"; }',
-    )
-    assert probed != cmd, "the rc source was not where it was expected"
-    proc = subprocess.run(["/bin/sh", "-c", probed],
-                          capture_output=True, text=True, timeout=10)
-    assert proc.stdout.strip() == f"ARGC:1|GOT:[{payload}]", proc.stderr
+    env = {k: v for k, v in os.environ.items() if k != "ZDOTDIR"}
+    env.update(HOME=str(home), ENV=str(home / ".shrc"))
+    proc = subprocess.run(["/bin/sh", "-c", cmd], capture_output=True, text=True, timeout=10, env=env)
+    lines = proc.stdout.strip().splitlines()
+    assert lines and lines[-1] == f"ARGC:1|GOT:[{payload}]", proc.stderr
     assert not marker.exists()
 
 

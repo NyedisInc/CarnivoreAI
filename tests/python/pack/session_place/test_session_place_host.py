@@ -101,7 +101,7 @@ class Sim:
         async def listed(session_id: str) -> bool:
             return False
 
-        def resolve(family: str, key: Optional[str], caller: Optional[str]) -> AccountPick:
+        def resolve(family: str, key: Optional[str], caller: Optional[str], ident: Optional[str] = None) -> AccountPick:
             if isinstance(self.accounts, Exception):
                 raise self.accounts
             return self.accounts
@@ -430,3 +430,41 @@ def test_wire_refuses_an_option_like_branch_and_an_odd_effort() -> None:
     with pytest.raises(ValueError):
         PeerCreateBody(**base, branch="main", effort='x" y')
     assert PeerCreateBody(**base, branch="feat/a-1", effort="high").effort == "high"
+
+
+def test_agent_deps_from_app_resolve_account_works_with_session_place_host(sim: Sim, monkeypatch: Any) -> None:
+    from src.core.pack.jobs import agent_host
+
+    seen: List[tuple] = []
+
+    def fake_resolve(family: str, key: Optional[str], caller: Optional[str], config_path: Path, ident: Optional[str] = None) -> AccountPick:
+        seen.append((family, key, caller, ident))
+        return AccountPick("work", {}, "work", "same")
+
+    async def fake_create(plan: Any, session_id: str, label: str, working_dir: str) -> agent_launch.WorkerRef:
+        sim.created.append({"plan": plan, "session_id": session_id, "label": label, "dir": working_dir})
+        return agent_launch.WorkerRef(session_id, sim.uuid, f"carnivore_{session_id}", 1234)
+
+    async def fake_stop(*a: Any, **k: Any) -> None:
+        return None
+
+    async def fake_get_session_info(*a: Any, **k: Any) -> Any:
+        return None
+
+    fake_app = SimpleNamespace(state=SimpleNamespace(
+        session_manager=SimpleNamespace(get_session_info=fake_get_session_info, send_input=fake_stop, tmux_socket_name=lambda: "test"),
+        attention_watcher=None,
+    ))
+    monkeypatch.setattr(agent_host, "resolve_target_account", fake_resolve)
+    monkeypatch.setattr(agent_launch, "worker_hooks", lambda _app: (fake_create, fake_stop))
+    deps = AgentDeps.from_app(fake_app)
+    deps.harness_present = lambda _family: True
+    sim.host.agent.bind(deps)
+
+    assert deps.resolve_account("claude", "acct", HOME).account_id == "work"
+    assert deps.resolve_account("claude", "acct", HOME, "a@x.co").account_id == "work"
+    assert seen[-2:] == [("claude", "acct", HOME, None), ("claude", "acct", HOME, "a@x.co")]
+
+    reply = sim.post(account_key="acct")
+    assert reply.status_code == 200, reply.text
+    assert seen[-1] == ("claude", "acct", HOME, None)

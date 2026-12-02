@@ -82,6 +82,8 @@ def test_each_refusal(world, monkeypatch, case):
     if case == "forbidden_home":
         world.env.extra_forbidden = (str(world.root.parent),)
     if case == "cloud_only":
+        if not hasattr(os, "chflags"):
+            pytest.skip("cloud-only (dataless) files are an iCloud file-flag concept; Linux has no flag to stand in for it")
         monkeypatch.setattr(inventory, "SF_DATALESS", 0x8000)
         os.chflags(world.root / "src" / "a.py", 0x8000)
     plan = pack_plan(world, panes=panes)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -21,7 +21,7 @@ async def get_conversations(
     request: Request, from_: datetime = Query(alias="from"), to: datetime = Query(),
     provider: Literal["claude", "codex"] | None = None, project: str | None = None,
     model: str | None = None, host: str | None = None,
-    scope: Literal["local", "pack"] = Query("pack"),
+    scope: Annotated[Literal["local", "pack"], Query()] = "pack",
     limit: int = Query(insights.CONVERSATION_CAP, ge=1, le=insights.CONVERSATION_CAP),
 ) -> dict:
     """The costliest conversations of a range, at most 500: duration, cost, tokens, project and model."""
@@ -39,7 +39,7 @@ async def get_conversations(
 @router.get("/impact", response_model=None)
 async def get_impact(request: Request, annotation_id: UUID, metric: ImpactMetric = "estimated_cost_nano_usd",
                      days: int = Query(7, ge=1, le=30),
-                     scope: Literal["local", "pack"] = Query("pack")) -> dict:
+                     scope: Annotated[Literal["local", "pack"], Query()] = "pack") -> dict:
     """A per-conversation metric `days` before against `days` after one marker, with a seeded bootstrap interval."""
     return await _run(insights.impact, await _on(request), annotation_id=str(annotation_id),
                       metric=metric, days=days, scope=scope)

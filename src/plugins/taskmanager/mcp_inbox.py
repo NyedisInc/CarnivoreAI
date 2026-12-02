@@ -17,7 +17,7 @@ LIST_ARGS = frozenset({"list"})
 def _entry_id(args: dict) -> int:
     value = args.get("inbox_id")
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise ToolError("inbox_id is required: the entry id from the 'huddle inbox:' line or task_manager_entries_list")
+        raise ToolError("inbox_id is required: the entry id from the 'Task Manager inbox:' line or task_manager_entries_list")
     return value
 
 
@@ -67,7 +67,7 @@ async def _file_one(ctx: CplugContext, caller: AgentCaller, entry: Dict[str, Any
     item_id = added["id"]
     await run(lambda: store.link_item(entry["id"], item_id, task_files.pastes_for(ctx)))
     if spec.state in (inbox_filing.TODO, inbox_filing.WORKING):
-        await update(ctx, caller, {"item": item_id, "state": spec.state})
+        await update(ctx, caller, {"item": item_id, "state": spec.state, **carry})
     if spec.ask is not None:
-        await ask(ctx, caller, {"item": item_id, **spec.ask})
+        await ask(ctx, caller, {"item": item_id, **spec.ask, **carry})
     return {"item_id": item_id, "title": spec.title, "state": spec.state}

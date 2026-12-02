@@ -21,13 +21,13 @@
 
   const options = $derived(
     question?.type === 'yes_no'
-      ? [{ id: 'yes', label: question.labels?.[0] ?? t('cplug.huddle.ask.yes'), patch: { value: true } as AskValue }, { id: 'no', label: question.labels?.[1] ?? t('cplug.huddle.ask.no'), patch: { value: false } as AskValue }]
+      ? [{ id: 'yes', label: question.labels?.[0] ?? t('cplug.taskmanager.ask.yes'), patch: { value: true } as AskValue }, { id: 'no', label: question.labels?.[1] ?? t('cplug.taskmanager.ask.no'), patch: { value: false } as AskValue }]
       : (question?.options ?? []).map((o) => ({ id: o.id, label: o.label, patch: { choice: o.id, other: '' } as AskValue })),
   );
   const answered = $derived(message.answered || ask.answered);
   const stored = $derived<AskAnswer | undefined>(question ? findItem(message.item_id)?.thread.find((m) => m.answers_to === message.id)?.answers?.[question.id] : undefined);
   const byComment = $derived(answeredByComment(findItem(message.item_id)?.thread ?? [], message.id));
-  const words = $derived(answerWords(stored, t) || sent || t(byComment ? 'cplug.huddle.ask.answered_by_comment' : 'cplug.huddle.ask.answered'));
+  const words = $derived(answerWords(stored, t) || sent || t(byComment ? 'cplug.taskmanager.ask.answered_by_comment' : 'cplug.taskmanager.ask.answered'));
 
   $effect(() => {
     if (ask.error) {
@@ -43,15 +43,15 @@
     error = '';
     if (!ask.read) await ask.load();
     let ok = false;
-    if (ask.missing || !ask.read) error = t('cplug.huddle.ask.gone');
+    if (ask.missing || !ask.read) error = t('cplug.taskmanager.ask.gone');
     else if (dismiss) ok = await ask.dismiss();
     else {
       ask.set(question.id, patch ?? {});
       ok = await ask.submit();
     }
-    if (ok) sent = dismiss ? t('cplug.huddle.ask.dismissed') : label;
+    if (ok) sent = dismiss ? t('cplug.taskmanager.ask.dismissed') : label;
     else {
-      if (!error) error = ask.error || t('cplug.huddle.ask.gone');
+      if (!error) error = ask.error || t('cplug.taskmanager.ask.gone');
       ask.reset();
     }
     busy = false;
@@ -69,12 +69,12 @@
     {#if answered}
       <div class="hdq-answer" data-ask-answer={question.id}><TaskManagerMarkdown text={words} inline /></div>
     {:else}
-      <div class="hdq-pills" role="group" aria-label={t('cplug.huddle.ask.inline_label')} data-ask-field={question.id}>
+      <div class="hdq-pills" role="group" aria-label={t('cplug.taskmanager.ask.inline_label')} data-ask-field={question.id}>
         {#each options as option (option.id)}
-          <Button disabled={busy} data-ask-option={option.id} title={t('cplug.huddle.ask.answer_hint')}
+          <Button disabled={busy} data-ask-option={option.id} title={t('cplug.taskmanager.ask.answer_hint')}
                   onclick={(event) => void act(event, option.patch, option.label)}><TaskManagerMarkdown text={option.label} inline /></Button>
         {/each}
-        {#if busy}<span class="hdq-sending" role="status" data-ask-sending={question.id}>{t('cplug.huddle.ask.sending')}</span>{/if}
+        {#if busy}<span class="hdq-sending" role="status" data-ask-sending={question.id}>{t('cplug.taskmanager.ask.sending')}</span>{/if}
       </div>
       {#if error}<div class="hdq-note hdq-note--error" role="alert" data-ask-error>{error}</div>{/if}
     {/if}

@@ -68,6 +68,57 @@ def _encode_shape(raw_shape: Any, row_to_pair: Mapping[int, List[str]]) -> Dict[
     return _rewrite_strings(parsed, _to_peer)
 
 
+def _collect_strings(obj: Any, out: List[str]) -> None:
+    if isinstance(obj, str):
+        out.append(obj)
+    elif isinstance(obj, list):
+        for item in obj:
+            _collect_strings(item, out)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            if isinstance(k, str):
+                out.append(k)
+            _collect_strings(v, out)
+
+
+def _rekey_unresolved_peer_components(decoded: Dict[str, Any]) -> Dict[str, Any]:
+    layout_obj = decoded.get("layout")
+    groups_obj = decoded.get("groups")
+    layout_strings: List[str] = []
+    if layout_obj is not None:
+        _collect_strings(layout_obj, layout_strings)
+    group_keys = [k for k in groups_obj.keys() if isinstance(k, str)] if isinstance(groups_obj, dict) else []
+    taken: Set[str] = set(layout_strings) | set(group_keys)
+    unresolved = list(dict.fromkeys(s for s in (*layout_strings, *group_keys) if _PEER_SLOT.match(s)))
+    if not unresolved:
+        return decoded
+    renames: Dict[str, str] = {}
+    fallback_n = 1
+    for stale in unresolved:
+        chosen: Optional[str] = None
+        if isinstance(groups_obj, dict):
+            entry = groups_obj.get(stale)
+            tabs = entry.get("tabs") if isinstance(entry, dict) else None
+            if isinstance(tabs, list):
+                for tab in tabs:
+                    if isinstance(tab, str) and _ROW_SLOT.match(tab) and tab not in taken:
+                        chosen = tab
+                        break
+        if chosen is None:
+            while f"terminal:c{fallback_n}" in taken:
+                fallback_n += 1
+            chosen = f"terminal:c{fallback_n}"
+            fallback_n += 1
+        taken.add(chosen)
+        renames[stale] = chosen
+    out = dict(decoded)
+    if layout_obj is not None:
+        out["layout"] = _rewrite_strings(layout_obj, lambda s: renames.get(s, s))
+    if isinstance(groups_obj, dict):
+        out["groups"] = {renames.get(k, k) if isinstance(k, str) else k: v for k, v in groups_obj.items()}
+    return out
+
+
 def _decode_shape(raw_shape: Any, local_member_fn: LocalMemberFn, suuid_to_rowid: Mapping[str, int]) -> Optional[Dict[str, Any]]:
     parsed = _safe_json_loads(raw_shape)
     if parsed is None:
@@ -83,7 +134,8 @@ def _decode_shape(raw_shape: Any, local_member_fn: LocalMemberFn, suuid_to_rowid
             return text
         return f"terminal:row:{row_id}"
 
-    return _rewrite_strings(parsed, _to_row)
+    decoded = _rewrite_strings(parsed, _to_row)
+    return _rekey_unresolved_peer_components(decoded) if isinstance(decoded, dict) else decoded
 
 
 def collect(

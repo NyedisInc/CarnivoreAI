@@ -128,7 +128,7 @@ def test_an_idle_open_item_is_nudged_once_with_a_born_read_thread_line(client, r
     rig.sweep(1.2)
     assert len(rig.pasted) == 1
     target, text = rig.pasted[0]
-    assert target == "ses_new" and text.startswith("huddle nudge: ") and "unclaimed" in text and "check the build" in text and "task_manager_changes" in text
+    assert target == "ses_new" and text.startswith("task manager nudge: ") and "unclaimed" in text and "check the build" in text and "task_manager_changes" in text
     after = rig.item(item["id"])
     assert after["nudge"]["count"] == 1 and after["nudge"]["stalled"] is False
     (line,) = rig.nudge_lines(item["id"])

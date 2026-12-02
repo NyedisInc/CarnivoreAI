@@ -94,7 +94,7 @@ def _turn_label(origin: str, text: str) -> str:
     if first:
         head = text[:first.start()].strip().splitlines()[-1] if text[:first.start()].strip() else ""
         return (head or "peer message")[:80]
-    return {"channel": "huddle change", "task_notification": "subagent returned", "human": "prompt"}.get(origin, origin)[:80]
+    return {"channel": "Task Manager change", "task_notification": "subagent returned", "human": "prompt"}.get(origin, origin)[:80]
 
 
 def _origin(record: Dict[str, Any]) -> str:

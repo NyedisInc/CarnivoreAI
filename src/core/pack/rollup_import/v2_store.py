@@ -97,7 +97,7 @@ def _clean_usage_5m(raw: Any) -> Optional[List[tuple]]:
             _req_str(cid) is None
             or not _is_int(b5)
             or _req_str(model) is None
-            or _req_str(proj) is None
+            or _opt_str(proj) is None
             or not all(_is_int(x) for x in nums)
         ):
             return None

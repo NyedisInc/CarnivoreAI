@@ -28,10 +28,10 @@ def _state(complete: bool = True, joined: bool = False) -> setup_state.SetupStat
 def _free_pair() -> int:
     while True:
         with socket.socket() as a, socket.socket() as b:
-            a.bind(("127.0.0.1", 0))
+            a.bind(("0.0.0.0", 0))
             port = a.getsockname()[1]
             try:
-                b.bind(("127.0.0.1", port + 1))
+                b.bind(("0.0.0.0", port + 1))
             except OSError:
                 continue
             return port

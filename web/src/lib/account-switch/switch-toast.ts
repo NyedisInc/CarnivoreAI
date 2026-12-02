@@ -37,7 +37,9 @@ function isShort(frame: SwitchedFrame): boolean {
 }
 
 function providerName(provider: string): string {
-  return provider === 'claude' || provider === 'codex' ? t(`ledger.editor.provider_${provider}`) : provider;
+  return provider === 'claude' || provider === 'codex' || provider === 'antigravity'
+    ? t(`ledger.editor.provider_${provider}`)
+    : provider;
 }
 
 export function toastFor(frame: SwitchedFrame): Record<string, unknown> | null {

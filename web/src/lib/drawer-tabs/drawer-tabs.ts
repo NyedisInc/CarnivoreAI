@@ -142,6 +142,8 @@ export const DRAWER_LIST_ID = 'session-sidebar-list';
 
 export const DRAWER_SEARCH_ID = 'session-sidebar-search';
 
+export const DRAWER_WAITING_ID = 'session-sidebar-waiting';
+
 export const DRAWER_DEEP_SEARCH_KEY = 'carnivore.session.sidebar.deepSearch';
 
 export const DRAWER_SEARCH_MODE_KEY = 'carnivore.session.sidebar.searchMode';

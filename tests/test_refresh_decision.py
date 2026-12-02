@@ -251,6 +251,7 @@ def test_restart_fails_when_the_derived_copy_is_stale_after_restart(tmp_path):
     for rel in (
         "scripts/refresh_decision.py",
         "macOS/bootstrap.js",
+        "macOS/platform-dirs.js",
         "macOS/engine/fs-perms.js",
         "macOS/engine/payload-select.js",
         "macOS/python-lock.js",

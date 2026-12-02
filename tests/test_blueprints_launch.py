@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tests.blueprints_helpers import (
-    RecordingManager, db_for, git, make_repo, member, mount, patch_settings, spec,
+    RecordingManager, codex_home_logged_in, db_for, git, make_repo, member, mount, patch_settings, spec,
 )
 
 # ruff: noqa: E402
@@ -58,6 +58,7 @@ def _world(tmp_path: Path, monkeypatch, app, fail_labels=()) -> RecordingManager
     config = tmp_path / "config.json"
     config.write_text('{"blueprints": {"worktree_root": "%s"}}' % (tmp_path / "wt"))
     patch_settings(monkeypatch, app.state, config)
+    codex_home_logged_in(monkeypatch)
     from src.core import session_change_notice
 
     monkeypatch.setattr(session_change_notice, "publish", lambda s, f: None)

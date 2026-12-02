@@ -261,7 +261,7 @@
     "web/src/opscenter/shell/fixtures/": "vitest fixtures that mount CellFrame for tests; never rendered by the app",
     "web/src/opscenter/cells/plugin-view/fixtures/": "vitest fixture: the plugin-view cell under a host title strip for Cell.header.test.ts; never rendered by the app",
     "web/src/opscenter/cells/terminal-group/fixtures/": "vitest fixtures for the page tab tests (Cell.pages.test.ts); never rendered by the app",
-    "web/src/plugins/taskmanager/style-guide/": "the huddle plugin's own live specimens, listed to the guide through web/src/plugins/style-guide.ts (#1630)",
+    "web/src/plugins/taskmanager/style-guide/": "the Task Manager plugin's own live specimens, listed to the guide through web/src/plugins/style-guide.ts (#1630)",
     "web/src/style-guide/": "this guide's own specimen harness",
     "web/src/lib/sidebar-widgets/fixtures/": "vitest fixtures for the sidebar rail tests (rail.test.ts); never rendered by the app",
     "web/src/opscenter/cells/files/fixtures/": "vitest fixtures that mount the files widget under a host for Cell.test.ts; never rendered by the app",
@@ -269,7 +269,9 @@
     "web/src/lib/zone-shell/fixtures/": "vitest fixtures that mount a zone and the bar keys for zone-shell.test.ts and zone-keys.test.ts; never rendered by the app",
     "web/src/lib/dialog-frame/fixtures/": "vitest fixtures that open AnchoredPopup for anchored-popup.test.ts; never rendered by the app",
     "web/src/lib/right-drawer/fixtures/": "vitest fixtures: a notes cell stand-in for right-drawer-zone.test.ts; never rendered by the app",
-    "web/src/opscenter/ui/fixtures/": "vitest fixture: mounts RunChartTable with a cell snippet for RunChartTable.render.test.ts; never rendered by the app",
+    "web/src/lib/catalog/menu/fixtures/": "vitest fixture: the warez and pack host frames around their real wrappers for InstalledSkillsOneBody.render.test.ts; never rendered by the app",
+    "web/src/lib/widgets-page/fixtures/": "vitest fixtures: a warez-shaped host frame and the inset wrapper around the widgets page for WidgetsScreen.hosted.render.test.ts; never rendered by the app",
+    "web/src/opscenter/ui/fixtures/": "vitest fixtures: RunChartTable with a cell snippet for RunChartTable.render.test.ts, and host and hosted pages for Page.hosted.render.test.ts; never rendered by the app",
     "web/src/plugins/taskmanager/mk2/fixtures/": "vitest fixtures that mount a TM Mark II cell under a frame header for Cell.render.test.ts; never rendered by the app",
     "web/src/opscenter/engine/rects/AbsSurface.fixture.svelte": "vitest fixture: a host that mounts AbsSurface with bare cells for AbsSurface.render.test.ts; never rendered by the app",
     "web/src/opscenter/engine/rects/AbsSurface.terminal.fixture.svelte": "vitest fixture: a host that mounts AbsSurface with the terminal page's real CellHost cells for AbsSurface.terminal.test.ts; never rendered by the app"
@@ -898,6 +900,7 @@
         "session-sidebar-scroll",
         "session-sidebar-search",
         "session-sidebar-stats",
+        "session-sidebar-waiting",
         "session-sidebar-tabbody",
         "session-sidebar-toggle",
         "session-sidebar-toggle-mark",
@@ -1595,8 +1598,10 @@
         "oc-page__search",
         "oc-toolbar",
         "oc-toolbar--band",
+        "oc-toolbar--merged",
         "oc-toolbar--wrap",
         "oc-toolbar__below",
+        "oc-toolbar__chips",
         "oc-toolbar__end",
         "oc-toolbar__extras",
         "oc-toolbar__facets",
@@ -2196,9 +2201,6 @@
       "classes": [
         "cat",
         "cat-col",
-        "screen__back",
-        "screen__backbtn",
-        "screen__backtitle",
         "screen__body",
         "screen__body--flush",
         "screen__detail",
@@ -2659,6 +2661,14 @@
         "oc-nav-sub",
         "oc-sidebar",
         "oc-sidebar-head"
+      ]
+    },
+    "web/src/lib/sidebar-waiting/WaitingRow.svelte": {
+      "section": "chrome",
+      "classes": [
+        "sbw",
+        "sbw__glyph",
+        "sbw__title"
       ]
     },
     "web/src/lib/drawer-tabs/DrawerSearch.svelte": {
@@ -3454,6 +3464,10 @@
       "section": "ledger-catalog",
       "classes": []
     },
+    "web/src/lib/plugins-page/UpdateConfirm.svelte": {
+      "section": "ledger-catalog",
+      "classes": []
+    },
     "web/src/lib/plugins-page/PluginSettings.svelte": {
       "section": "ledger-catalog",
       "classes": []
@@ -3535,11 +3549,27 @@
       "section": "ledger-catalog",
       "classes": []
     },
+    "web/src/lib/plugins-page/PluginApprovalFlow.svelte": {
+      "section": "ledger-catalog",
+      "classes": []
+    },
+    "web/src/lib/plugins-page/PluginGrantIdentity.svelte": {
+      "section": "ledger-catalog",
+      "classes": []
+    },
+    "web/src/lib/plugins-page/PluginIdentityFacts.svelte": {
+      "section": "ledger-catalog",
+      "classes": []
+    },
     "web/src/lib/plugins-page/PluginOverview.svelte": {
       "section": "ledger-catalog",
       "classes": []
     },
     "web/src/lib/plugins-page/PluginData.svelte": {
+      "section": "ledger-catalog",
+      "classes": []
+    },
+    "web/src/lib/plugins-page/PluginForget.svelte": {
       "section": "ledger-catalog",
       "classes": []
     },
@@ -3587,9 +3617,23 @@
         "plp__error",
         "plp__panel",
         "plp__why",
+        "plp__why-act",
+        "plp__why-head",
+        "plp__why-lead",
         "plp__why-more",
-        "plp__why-text",
         "wik"
+      ]
+    },
+    "web/src/lib/plugins-page/permission-rows.css": {
+      "section": "ledger-catalog",
+      "classes": [
+        "plp-check-all",
+        "plp-perm",
+        "plp-perm__id",
+        "plp-perm__reason",
+        "plp-perm__tags",
+        "plp-perm__tick",
+        "plp-perm__title"
       ]
     },
     "web/src/lib/deepsearch/DeepSearchResults.svelte": {
@@ -4445,12 +4489,8 @@
         "is-lifted",
         "is-over",
         "is-reason",
-        "oc-facet",
-        "oc-facet__key",
-        "oc-facet__select",
-        "oc-field",
         "oc-rank__name",
-        "oc-toolbar",
+        "oc-segmented",
         "pn-band",
         "pn-brief",
         "pn-detail",
@@ -4472,7 +4512,15 @@
         "session-row-menu",
         "session-row-menu__find",
         "session-row-menu__head",
+        "session-row-menu__item",
+        "session-row-menu__key",
         "session-row-menu__none",
+        "session-row-menu__reason",
+        "sf",
+        "sf__control",
+        "sf__label",
+        "sf__row",
+        "sf__title",
         "t-drop",
         "t-have",
         "t-name",
@@ -4481,6 +4529,8 @@
         "wp-body",
         "wp-card",
         "wp-card__titles",
+        "wp-dock",
+        "wp-dockwrap",
         "wp-grid",
         "wp-group",
         "wp-hero__none",
@@ -4515,20 +4565,7 @@
         "wp-stick",
         "wp-tile",
         "wp-tile--board",
-        "wp-wmark",
-        "oc-page__search",
-        "session-row-menu__item",
-        "session-row-menu__key",
-        "session-row-menu__reason",
-        "sf",
-        "sf__control",
-        "sf__label",
-        "sf__row",
-        "sf__title",
-        "wp-dock",
-        "wp-dockwrap",
-        "wp-find",
-        "oc-segmented"
+        "wp-wmark"
       ]
     },
     "web/src/lib/hosts-page/AddHostModal.svelte": {
@@ -5629,7 +5666,6 @@
     "web/src/lib/manager-frame/manager-frame.css": {
       "section": "ledger-catalog",
       "classes": [
-        "cat",
         "mgr",
         "mgr-actions",
         "mgr-actions__row",
@@ -5659,12 +5695,7 @@
       "section": "ledger-catalog",
       "classes": [
         "mgr",
-        "oc-page__chips",
-        "oc-toolbar",
-        "oc-toolbar__end",
-        "oc-toolbar__search",
         "sk-page",
-        "oc-toolbar__extras",
         "sk-context",
         "sk-detail",
         "sk-harness",
@@ -5950,8 +5981,23 @@
       "section": "ledger-catalog",
       "classes": [
         "mgr",
+        "oc-check",
         "oc-wso",
+        "pn-detail",
         "sf",
+        "sf-matrix",
+        "sf-matrix__ask",
+        "sf-matrix__ask-actions",
+        "sf-matrix__ask-text",
+        "sf-matrix__cell",
+        "sf-matrix__col",
+        "sf-matrix__frame",
+        "sf-matrix__hint",
+        "sf-matrix__label",
+        "sf-matrix__locked",
+        "sf-matrix__note",
+        "sf-matrix__row",
+        "sf-matrix__words",
         "sf__control",
         "sf__default",
         "sf__empty",
@@ -5967,22 +6013,7 @@
         "sf__title",
         "sf__warn",
         "sf__warn-detail",
-        "sf__warn-message",
-        "oc-check",
-        "sf-matrix",
-        "sf-matrix__ask",
-        "sf-matrix__ask-actions",
-        "sf-matrix__ask-text",
-        "sf-matrix__cell",
-        "sf-matrix__col",
-        "sf-matrix__frame",
-        "sf-matrix__hint",
-        "sf-matrix__label",
-        "sf-matrix__locked",
-        "sf-matrix__note",
-        "sf-matrix__row",
-        "sf-matrix__words",
-        "wp-screen"
+        "sf__warn-message"
       ]
     },
     "web/src/lib/item-settings/SettingsForm.svelte": {
@@ -6927,6 +6958,14 @@
       "section": "controls",
       "classes": []
     },
+    "web/src/opscenter/ui/HostedPage.svelte": {
+      "section": "controls",
+      "classes": []
+    },
+    "web/src/opscenter/ui/PageSub.svelte": {
+      "section": "controls",
+      "classes": []
+    },
     "web/src/opscenter/ui/SearchField.svelte": {
       "section": "controls",
       "classes": []
@@ -7495,6 +7534,8 @@
         "qc-fact__value--wrap",
         "qc-facts",
         "qc-head",
+        "qc-head-open",
+        "qc-headrow",
         "qc-hl",
         "qc-host",
         "qc-more",
@@ -9444,6 +9485,7 @@
         "oc-card-media",
         "oc-card-media__img",
         "oc-facet",
+        "oc-facet--framed",
         "oc-facet__key",
         "oc-facet__select",
         "oc-kit-label",
@@ -12691,8 +12733,7 @@
       "classes": [
         "wik",
         "wik__empty",
-        "wik__panel",
-        "wik__tabs"
+        "wik__panel"
       ]
     },
     "web/src/lib/catalog/menu/InstalledPage.svelte": {
@@ -13530,6 +13571,8 @@
         "cu-frame__mark",
         "cu-frame__name",
         "cu-frame__note",
+        "cu-frame__own",
+        "cu-frame__status",
         "cu-gate",
         "cu-gate__shield",
         "cu-layout",
@@ -13705,8 +13748,10 @@
     "web/src/lib/base/search-field.css": {
       "section": "base-set",
       "classes": [
+        "oc-field",
         "oc-ibtn--bare",
         "oc-search",
+        "oc-search-clearable",
         "oc-search__clear",
         "oc-search__hint",
         "oc-search__icon",
@@ -14894,11 +14939,14 @@
         "oc-page__chips",
         "oc-page__detail-body",
         "oc-page__detail-body--fill",
+        "oc-page__hosted",
+        "oc-page__inset-end",
         "oc-page__main",
         "oc-page__search",
         "oc-page__tools--end",
         "oc-page__view",
         "oc-titlebar",
+        "oc-titlebar__actions",
         "oc-titlebar__back",
         "oc-titlebar__controls",
         "oc-titlebar__omni-row",
@@ -15092,7 +15140,9 @@
       "classes": [
         "tsnd",
         "tsnd-pop",
+        "tsnd__error",
         "tsnd__lab",
+        "tsnd__retry",
         "tsnd__row",
         "tsnd__title"
       ]
@@ -15135,7 +15185,9 @@
         "sb-sleep-fold__chev",
         "sb-sleep-fold__chev--open",
         "sb-sleep-fold__count",
-        "sb-sleep-fold__moon"
+        "sb-sleep-fold__moon",
+        "sb-sleep-fold__tip-icon",
+        "sb-sleep-fold__tip-row"
       ]
     }
   }

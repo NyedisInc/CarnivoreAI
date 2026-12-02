@@ -32,7 +32,7 @@ export function markerOf(item: Pick<HuddleItem, 'marker'>): MarkerId | null {
 }
 
 export function markerKey(id: MarkerId): string {
-  return `cplug.huddle.marker.${id}`;
+  return `cplug.taskmanager.marker.${id}`;
 }
 
 export function markersInUse(items: readonly Pick<HuddleItem, 'marker'>[]): { id: MarkerId; count: number }[] {

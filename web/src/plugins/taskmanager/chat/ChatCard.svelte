@@ -36,7 +36,7 @@
     if (busy) return;
     busy = true;
     skipFailed = '';
-    if (!(await write(() => skipQuestion(item.id)))) skipFailed = huddle.notice || t('cplug.huddle.refused.failed');
+    if (!(await write(() => skipQuestion(item.id)))) skipFailed = huddle.notice || t('cplug.taskmanager.refused.failed');
     busy = false;
   }
   async function approve(withNote: boolean): Promise<void> {
@@ -55,15 +55,15 @@
 <article class="hdc-card hdc-card--{look}" data-chat-card={look} data-huddle-item={item.id}>
   {@render head?.()}
   {#if variant === 'ask' && question}
-    {#if question.task}<p class="hdc-ask-task" data-chat-ask-task><span class="hdc-ask-label">{t('cplug.huddle.chat.ask.task')}</span> {question.task}</p>{/if}
+    {#if question.task}<p class="hdc-ask-task" data-chat-ask-task><span class="hdc-ask-label">{t('cplug.taskmanager.chat.ask.task')}</span> {question.task}</p>{/if}
     <p class="hdc-ask-summary" data-chat-ask-summary>{question.summary}</p>
     <button type="button" class="hdc-ask-more" aria-expanded={detailsOpen} data-chat-ask-details-toggle
-            onclick={() => (detailsOpen = !detailsOpen)}>{t(detailsOpen ? 'cplug.huddle.chat.ask.details.hide' : 'cplug.huddle.chat.ask.details.show')}</button>
+            onclick={() => (detailsOpen = !detailsOpen)}>{t(detailsOpen ? 'cplug.taskmanager.chat.ask.details.hide' : 'cplug.taskmanager.chat.ask.details.show')}</button>
     {#if detailsOpen}
       <div class="hdc-ask-details" data-chat-ask-details>
         <div class="hdc-card-text"><ChatMarkdown source={question.details} /></div>
         {#if others.length}
-          <span class="hdc-ask-label">{t('cplug.huddle.chat.ask.details.askers')}</span>
+          <span class="hdc-ask-label">{t('cplug.taskmanager.chat.ask.details.askers')}</span>
           <ul class="hdc-ask-list" data-chat-ask-askers>
             {#each others as asker, i (i)}
               <li><AuthorPath path={asker.author_path?.length ? asker.author_path : [{ kind: 'agent', name: asker.name, agent_id: asker.agent_id }]} {now} /></li>
@@ -74,7 +74,7 @@
     {/if}
   {:else}
     <header class="hdc-card-head">
-      <span class="hdc-card-kind">{t(`cplug.huddle.chat.card.${look}`)}</span>
+      <span class="hdc-card-kind">{t(`cplug.taskmanager.chat.card.${look}`)}</span>
       <h3 class="hdc-card-title">{item.title || item.text}</h3>
     </header>
     {#if item.title && item.text}<div class="hdc-card-text"><ChatMarkdown source={item.text} /></div>{/if}
@@ -86,27 +86,27 @@
   <SwarmDecisionKeys {item} />
   {#if variant === 'ask' && !decision}
     <div class="hdc-card-keys" data-chat-ask-skip-row>
-      <Button size="sm" disabled={busy} title={t('cplug.huddle.chat.ask.skip_title')} data-chat-ask-skip onclick={skip}>{t('cplug.huddle.chat.ask.skip')}</Button>
+      <Button size="sm" disabled={busy} title={t('cplug.taskmanager.chat.ask.skip_title')} data-chat-ask-skip onclick={skip}>{t('cplug.taskmanager.chat.ask.skip')}</Button>
     </div>
     {#if skipFailed}<p class="hdc-ask-refusal" role="status" data-chat-refusal>{skipFailed}</p>{/if}
   {/if}
   {#if decision && !decisionKeys(item)}
-    <p class="hdc-card-decision" data-chat-decision={decision}>{t(`cplug.huddle.chat.decided.${decision}`)}</p>
+    <p class="hdc-card-decision" data-chat-decision={decision}>{t(`cplug.taskmanager.chat.decided.${decision}`)}</p>
   {/if}
   {#if decidable}
     <div class="hdc-card-actions">
       {#if noting}
-        <label class="hdc-card-label" for="hdc-note-{item.id}">{t('cplug.huddle.chat.note_label')}</label>
+        <label class="hdc-card-label" for="hdc-note-{item.id}">{t('cplug.taskmanager.chat.note_label')}</label>
         <textarea id="hdc-note-{item.id}" class="oc-field hdc-card-note" rows="2" bind:value={note}
-                  placeholder={t('cplug.huddle.chat.note_placeholder')}></textarea>
+                  placeholder={t('cplug.taskmanager.chat.note_placeholder')}></textarea>
         <div class="hdc-card-keys">
-          <button type="button" class="oc-btn oc-btn--sm" onclick={() => (noting = false)}>{t('cplug.huddle.chat.note_cancel')}</button>
-          <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" disabled={busy || !note.trim()} onclick={() => approve(true)}>{t('cplug.huddle.chat.note_save')}</button>
+          <button type="button" class="oc-btn oc-btn--sm" onclick={() => (noting = false)}>{t('cplug.taskmanager.chat.note_cancel')}</button>
+          <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" disabled={busy || !note.trim()} onclick={() => approve(true)}>{t('cplug.taskmanager.chat.note_save')}</button>
         </div>
       {:else}
         <div class="hdc-card-keys">
-          <button type="button" class="oc-btn oc-btn--sm" disabled={busy} onclick={() => (noting = true)}>{t('cplug.huddle.chat.approve_note')}</button>
-          <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" disabled={busy} onclick={() => approve(false)}>{t('cplug.huddle.chat.approve')}</button>
+          <button type="button" class="oc-btn oc-btn--sm" disabled={busy} onclick={() => (noting = true)}>{t('cplug.taskmanager.chat.approve_note')}</button>
+          <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" disabled={busy} onclick={() => approve(false)}>{t('cplug.taskmanager.chat.approve')}</button>
         </div>
       {/if}
     </div>

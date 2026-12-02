@@ -4,6 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import sys
+
 import pytest
 
 from src.plugins.host import sidecar_spec
@@ -62,6 +64,7 @@ def test_an_unrestricted_claim_under_another_key_is_refused(tmp_path):
     assert unpinned.trust_refusal == "untrusted_publisher"
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="pins the macOS sandbox-exec argv; the Linux sandbox (bwrap or unshare) is the sandbox item of the native-app PLAN section 9")
 def test_no_field_leaves_the_sandboxed_argv_unchanged(tmp_path):
     spec = sidecar_spec.build_spec(_definition(tmp_path, "catalog", "DEADBEEFDEADBEEF", trust=False), frozenset(), {}, True, PINNED)
     argv = _argv(spec, _layout(tmp_path))

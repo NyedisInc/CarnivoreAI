@@ -20,6 +20,7 @@ from src.plugins.host.identity import LOCAL_PUBLISHER
 from src.plugins.host import developer_mode, registry_store
 from src.plugins.host.plugin_manifest import SidecarManifest, SidecarManifestError, load_sidecar_manifest
 from src.plugins.host.sideload_copy import DEV_SKIP_DIRS, changed_files, copy_tree
+from src.plugins.host.state import STATE_FIELDS
 from src.plugins.host.sideload_errors import SideloadRefused
 from src.plugins.runtime.integrity import SIDECAR_NAME
 from src.plugins.sdk import api_contract, manifest_v2
@@ -35,7 +36,7 @@ API_VERSION_UNSUPPORTED = "api_version_unsupported"
 _lock = threading.RLock()
 _busy = partial(SideloadRefused, "registry_busy", status=503)
 _EMPTY: Mapping[str, Any] = MappingProxyType({})
-_STATE_FIELDS = ("enabled", "grants", "settings", "revision", "digest", "updated_at", "ui_slot_grants", "state_extra", "state_raw")
+_STATE_FIELDS = (*STATE_FIELDS, "state_extra", "state_raw")
 
 
 def wall() -> float:

@@ -65,7 +65,7 @@ def test_token_usage_reads_the_conversation_state(tmp_path):
 
 def test_install_writes_carnivore_command_and_keeps_other_keys(tmp_path):
     home = tmp_path / "agy"
-    home.mkdir()
+    home.mkdir(mode=0o700)
     (home / "settings.json").write_text(json.dumps({"trustedWorkspaces": ["/a"]}))
     assert install.install(tmp_path / "state", home) == "installed"
     data = json.loads((home / "settings.json").read_text())
@@ -76,7 +76,7 @@ def test_install_writes_carnivore_command_and_keeps_other_keys(tmp_path):
 
 def test_install_leaves_the_owners_own_command_and_skips_without_agy(tmp_path):
     home = tmp_path / "agy"
-    home.mkdir()
+    home.mkdir(mode=0o700)
     (home / "settings.json").write_text(json.dumps({"statusLine": {"command": "~/mine.sh"}}))
     assert install.install(tmp_path / "state", home) == "owner_command"
     assert json.loads((home / "settings.json").read_text())["statusLine"]["command"] == "~/mine.sh"
@@ -85,3 +85,20 @@ def test_install_leaves_the_owners_own_command_and_skips_without_agy(tmp_path):
 
 def test_render_flags_a_pending_confirmation():
     assert "needs you" in render({"tool_confirmation_pending": True})
+
+
+def test_install_respects_cloude_agy_home_and_refuses_writes_outside_temp(tmp_path, monkeypatch):
+    import pytest
+    from src.core.test_write_guard import OutsideTempWriteError
+
+    isolated = tmp_path / "isolated-agy"
+    isolated.mkdir(mode=0o700)
+    monkeypatch.setenv("CLOUDE_AGY_HOME", str(isolated))
+    assert install.default_agy_home() == isolated
+    assert install.install(tmp_path / "state") == "installed"
+    assert (isolated / "settings.json").is_file()
+
+    outside = Path.home() / ".gemini" / "antigravity-cli"
+    if outside.is_dir():
+        with pytest.raises(OutsideTempWriteError):
+            install.install(tmp_path / "state-outside", outside)

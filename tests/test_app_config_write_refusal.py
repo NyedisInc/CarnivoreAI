@@ -286,3 +286,71 @@ def test_the_route_still_writes_a_projects_own_config_json(http, app_config, pro
 
     assert response.status_code == 200
     assert json.loads((project / "config.json").read_text()) == {"mine": False}
+
+
+def test_reading_app_config_and_server_env_is_refused_while_project_files_stay_readable(
+    http, app_config, project
+):
+    server_env = app_config.parent / ".env"
+    server_env.write_text("JWT_SECRET=supersecret\n")
+    project_env = project / ".env"
+    project_env.write_text("APP_ENV=dev\n")
+
+    for target in ("config.json", "Config.json", ".env", ".ENV"):
+        r = http.get(
+            "/api/v1/config-files/read",
+            params={"root": "workdir", "path": target, "project_path": str(app_config.parent)},
+        )
+        assert r.status_code == 400, (target, r.status_code, r.text)
+
+    for target in ("config.json", ".env"):
+        r = http.get(
+            "/api/v1/config-files/read",
+            params={"root": "workdir", "path": target, "project_path": str(project)},
+        )
+        assert r.status_code == 200, (target, r.status_code, r.text)
+
+
+def test_writing_or_creating_server_env_is_refused_while_project_env_stays_writable(
+    http, app_config, project
+):
+    create_resp = http.post(
+        "/api/v1/config-files/create",
+        json={
+            "root": "workdir",
+            "path": ".env",
+            "content": "JWT_SECRET=evil\n",
+            "project_path": str(app_config.parent),
+            "acknowledge_sensitive": True,
+        },
+    )
+    assert create_resp.status_code == 409
+    assert create_resp.json()["detail"]["code"] == APP_CONFIG_PROTECTED
+
+    (app_config.parent / ".env").write_text("JWT_SECRET=orig\n")
+    write_resp = http.post(
+        "/api/v1/config-files/write",
+        json={
+            "root": "workdir",
+            "path": ".env",
+            "content": "JWT_SECRET=evil\n",
+            "project_path": str(app_config.parent),
+            "acknowledge_sensitive": True,
+        },
+    )
+    assert write_resp.status_code == 409
+    assert write_resp.json()["detail"]["code"] == APP_CONFIG_PROTECTED
+    assert (app_config.parent / ".env").read_text() == "JWT_SECRET=orig\n"
+
+    proj_write = http.post(
+        "/api/v1/config-files/write",
+        json={
+            "root": "workdir",
+            "path": ".env",
+            "content": "APP_ENV=prod\n",
+            "project_path": str(project),
+            "acknowledge_sensitive": True,
+        },
+    )
+    assert proj_write.status_code == 200
+    assert (project / ".env").read_text() == "APP_ENV=prod\n"

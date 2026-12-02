@@ -39,7 +39,7 @@ import { swarmIsOn } from '../swarm-switch/control.svelte';
 import { emptySectionsHidden } from '../drawer/empty-sections.svelte';
 import { companyTint, projectTint } from './tint';
 import { archivedLast } from '../drawer/archived-rows';
-import { sleepingFolded } from '../drawer/sleep-fold.svelte';
+import { isSleepFoldOpen, sleepingFolded } from '../drawer/sleep-fold.svelte';
 import { averagePackStats } from './pack-stats';
 import { leaderIndex, leaderRoster, projectNameOf, watchLeaders } from './leaders-source.svelte';
 import { memberOf } from '../swarm-membership/member-face';
@@ -95,6 +95,7 @@ export interface SectionPlan {
     rows: RowPlan[];
     sleepingRows?: RowPlan[];
     allAsleep?: boolean;
+    sleepFoldManaged?: boolean;
     spawned: SpawnedPlan | null;
     children?: SectionPlan[];
     groups?: SectionPlan[];
@@ -235,7 +236,7 @@ function rowPlan(ctx: Ctx, r: SidebarRow, band: string, subtitle?: string | null
     }
     if (plan.type === 'session' && plan.led) plan.member = memberOf(r as unknown as Record<string, unknown>, leaderRoster());
     const worker = plan.type === 'session' && plan.body && ctx.leaders.workerRank ? ctx.leaders.workerRank(r) : null;
-    if (worker && plan.type === 'session' && plan.body) plan.body.rankTag = t(`cplug.huddle.swarm.rank.${worker}`);
+    if (worker && plan.type === 'session' && plan.body) plan.body.rankTag = t(`cplug.taskmanager.swarm.rank.${worker}`);
     return plan;
 }
 
@@ -248,12 +249,19 @@ interface SectionOpts {
     movedTo?: string;
     delegate?: 'on' | 'leftover';
     excludeNames?: ReadonlySet<string>;
+    hasSubtree?: boolean;
 }
 
 function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts): SectionPlan {
     const { L } = ctx;
     const PH = L.projectHeader!;
-    const collapsed = ctx.isFolded(key);
+    const visible = o.excludeNames && o.excludeNames.size ? rows.filter((r) => !o.excludeNames!.has(r.name)) : rows;
+    const kids = o.isProject && ctx.leaders.spawned ? visible.filter((r) => ctx.leaders.spawned!(r)) : [];
+    const direct = kids.length ? visible.filter((r) => !ctx.leaders.spawned!(r)) : visible;
+    const isAsleep = (r: SidebarRow): boolean => Boolean(r.asleep || r.status === 'asleep');
+    const allAsleep = Boolean(o.isProject && visible.length > 0 && visible.every(isAsleep));
+    const sleepFoldManaged = allAsleep && !o.hasSubtree && sleepingFolded() && !ctx.query && !activeCountFilter();
+    const collapsed = sleepFoldManaged ? !isSleepFoldOpen(key) : ctx.isFolded(key);
     const label = (typeof o.labelOverride === 'string' && o.labelOverride)
         ? o.labelOverride
         : labelFor(key);
@@ -288,10 +296,6 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
     }
     const fxHtml = L.groupColour?.groupFxHtml ? L.groupColour.groupFxHtml(key, label) : '';
     if (fxHtml) heading.fxHtml = fxHtml;
-    const visible = o.excludeNames && o.excludeNames.size ? rows.filter((r) => !o.excludeNames!.has(r.name)) : rows;
-    const kids = o.isProject && ctx.leaders.spawned ? visible.filter((r) => ctx.leaders.spawned!(r)) : [];
-    const direct = kids.length ? visible.filter((r) => !ctx.leaders.spawned!(r)) : visible;
-    const isAsleep = (r: SidebarRow): boolean => Boolean(r.asleep || r.status === 'asleep');
     const liveCount = visible.filter((r) => !isAsleep(r) && !r.closed && !r.archived).length;
     if (o.isProject) {
         heading.projectCount = visible.length;
@@ -301,11 +305,12 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
     }
     const ordered = archivedLast(orderBand(key, direct));
     const drawn = o.isProject ? projectLeaderFirst(ordered, ctx.leaders) : ordered;
+    const hasAwake = drawn.some((r) => !isAsleep(r));
     const canFoldSleep = !collapsed && sleepingFolded() && !ctx.query && !activeCountFilter()
+        && (!o.isProject || hasAwake)
         && key !== BAND_TERMINALS && key !== BAND_BROWSERS && key !== BAND_FILES && key !== LAYOUTS_KEY;
     const liveDrawn = canFoldSleep ? drawn.filter((r) => !isAsleep(r)) : drawn;
     const sleepDrawn = canFoldSleep ? drawn.filter((r) => isAsleep(r)) : [];
-    const allAsleep = Boolean(o.isProject && visible.length > 0 && visible.every(isAsleep));
     const toPlan = (r: SidebarRow) => rowPlan(ctx, r, key, o.subtitleFor ? o.subtitleFor(r) : undefined);
     return {
         type: 'section',
@@ -313,6 +318,7 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
         colourAttrs: parseAttrs(L.groupColour ? L.groupColour.attrsFor(key) : ''),
         ...(o.isProject && projectTint(key) ? { blockColor: projectTint(key) } : {}),
         ...(allAsleep ? { allAsleep: true } : {}),
+        ...(sleepFoldManaged ? { sleepFoldManaged: true } : {}),
         collapsed,
         count: rows.length,
         bodyId,
@@ -464,7 +470,7 @@ function projectSections(
     const moved = (b: ProjectBucket): string | null => (b.isProject && movedTo ? movedTo(b.key.slice(BAND_PROJECT_PREFIX.length)) : null);
     const archived = (b: ProjectBucket): boolean => !!(b.isProject && isArchived && isArchived(b.key.slice(BAND_PROJECT_PREFIX.length)));
     const inactive = (b: ProjectBucket): boolean => b.isProject && (archived(b) || b.rows.length === 0);
-    const buildProject = (b: ProjectBucket, scopeRows: SidebarRow[], inheritedExclude?: ReadonlySet<string>): { section: SectionPlan; exclude?: ReadonlySet<string> } => {
+    const buildProject = (b: ProjectBucket, scopeRows: SidebarRow[], inheritedExclude?: ReadonlySet<string>, hasChildren = false): { section: SectionPlan; exclude?: ReadonlySet<string> } => {
         const own = nest ? nestedGroupsFor(ctx, b.key, scopeRows, nest, true) : { sections: [], claimed: new Set<string>() };
         const exclude = mergeExclude(inheritedExclude, own.claimed);
         const s = sectionPlan(ctx, b.key, b.rows, {
@@ -472,6 +478,7 @@ function projectSections(
             ...(moved(b) !== null ? { movedTo: moved(b) as string } : {}),
             ...(b.isProject && delegate && delegate(b.key.slice(BAND_PROJECT_PREFIX.length)) ? { delegate: delegate(b.key.slice(BAND_PROJECT_PREFIX.length))! } : {}),
             excludeNames: exclude,
+            hasSubtree: hasChildren || own.sections.length > 0,
         });
         if (!s.collapsed && own.sections.length) s.groups = own.sections;
         return { section: s, exclude };
@@ -488,7 +495,7 @@ function projectSections(
         return n.children.length ? own.concat(...n.children.map(subtreeRows)) : own;
     };
     const toSection = (n: TreeNode<ProjectBucket>, nested: boolean, inheritedExclude?: ReadonlySet<string>): SectionPlan => {
-        const { section: s, exclude } = buildProject(n.item, subtreeRows(n), inheritedExclude);
+        const { section: s, exclude } = buildProject(n.item, subtreeRows(n), inheritedExclude, n.children.length > 0);
         if (nested) s.nested = true;
         if (n.children.length && !s.collapsed) s.children = n.children.map((k) => toSection(k, true, exclude));
         return s;

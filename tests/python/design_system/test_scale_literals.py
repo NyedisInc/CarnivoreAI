@@ -38,7 +38,6 @@ RADIUS_LITERALS_KNOWN: dict[str, int] = {
     "web/src/lib/catalog/CatalogCard.svelte": 1,
     "web/src/lib/catalog/CatalogDetail.svelte": 1,
     "web/src/lib/catalog/CatalogRows.svelte": 1,
-    "web/src/lib/catalog/CatalogScreen.svelte": 1,
     "web/src/lib/catalog/CompatBadges.svelte": 1,
     "web/src/lib/catalog/ConfirmSheet.svelte": 1,
     "web/src/lib/catalog/ConsentInstructions.svelte": 1,

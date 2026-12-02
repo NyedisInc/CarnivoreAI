@@ -94,6 +94,13 @@ OUTCOME_LABELS = {
 }
 
 
+def _data_root() -> Path:
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support"
+    raw = os.environ.get("XDG_DATA_HOME", "")
+    return Path(raw) if raw and os.path.isabs(raw) else Path.home() / ".local" / "share"
+
+
 def resolve_state_dir(override: str | None) -> Path:
     if override:
         return Path(override).expanduser()
@@ -103,7 +110,7 @@ def resolve_state_dir(override: str | None) -> Path:
         if env_value:
             return Path(env_value).expanduser()
 
-    base = Path.home() / "Library" / "Application Support"
+    base = _data_root()
     current = base / "Carnivore"
     legacy = base / "CloudeCode"
     if not current.is_dir() and legacy.is_dir():

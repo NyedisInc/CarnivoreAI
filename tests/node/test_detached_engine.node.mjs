@@ -213,7 +213,7 @@ t('wiring: server-manager spawns through spawnDetachedEngine with no pipe, keeps
   assert.match(manager, /getHost\(\)\.spawnEngine\(\{/);
   assert.match(fs.readFileSync(path.join(macDir, 'engine-host', 'spawn.js'), 'utf8'), /spawnDetachedEngine\(options\)/);
   assert.doesNotMatch(manager, /stdio: \['ignore', 'pipe', 'pipe'\]/);
-  assert.match(manager, /env\.CARNIVORE_LOG_FILE = this\.logFile/);
+  assert.match(fs.readFileSync(path.join(macDir, 'engine', 'spawn-env.js'), 'utf8'), /env\.CARNIVORE_LOG_FILE = manager\.logFile/);
   assert.match(fs.readFileSync(path.join(macDir, 'engine', 'detached-spawn.js'), 'utf8'), /detached: true/);
   assert.match(main, /if \(serverManager\) serverManager\.beginQuit\(\);/, 'beginQuit must run on every quit, not only when the engine stops');
   assert.match(main, /plan\.stopEngine && serverManager/);

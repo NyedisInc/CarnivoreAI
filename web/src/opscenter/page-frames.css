@@ -16,7 +16,7 @@
   }
 
   .oc-titlebar--find {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, var(--oc-frame-find-w)) auto;
   }
 
   .oc-titlebar--find .oc-titlebar__sub {
@@ -26,23 +26,17 @@
 
   .oc-titlebar__find {
     grid-column: 3;
-    width: var(--oc-frame-find-w);
     min-width: 0;
   }
 
   .oc-titlebar--find .oc-titlebar__actions {
     grid-column: 4;
+    min-width: min-content;
   }
 
   .oc-titlebar__find .oc-page__search {
     flex: 1 1 auto;
     max-width: none;
-  }
-
-  @media (max-width: 1023px) {
-    .oc-titlebar--find {
-      grid-template-columns: auto minmax(0, 1fr) auto minmax(0, auto);
-    }
   }
 
   .oc-page__frame {

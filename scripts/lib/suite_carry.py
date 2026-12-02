@@ -20,6 +20,7 @@ from scripts.lib import suite_rerun  # noqa: E402
 GREEN = "last-green-ledger.tsv"
 RED = "last-red-ledger.jsonl"
 NARROW_PREFIXES = ("docs/", "features/changes/", "features/catalog/", "features/capture/", "features/media/")
+NARROW_EXCLUDED_PREFIXES = ("docs/user-guide/",)
 NARROW_EXACT = {"features/index.json", "features/schema.json", "FEATURES.md"}
 DOC_CHECKS = ("tests/plugin_api", "tests/test_docs_index.py", "tests/test_features_catalog.py")
 
@@ -36,10 +37,14 @@ def git(repo: Path, *args: str) -> str:
 
 
 def is_narrow(path: str) -> bool:
+    if path.startswith(NARROW_EXCLUDED_PREFIXES):
+        return False
     name = path.rsplit("/", 1)[-1]
     if path.startswith("tests/") and name.startswith("test_") and name.endswith(".py"):
         return True
-    return path.startswith(NARROW_PREFIXES) or path in NARROW_EXACT or path.endswith(".md")
+    if "/" not in path and path.endswith(".md"):
+        return True
+    return path.startswith(NARROW_PREFIXES) or path in NARROW_EXACT
 
 
 def read_green(out: Path) -> list[dict]:
@@ -115,7 +120,7 @@ def build_targets(repo: Path, sha: str, anchor: dict, with_selection: bool) -> t
     targets = list(anchor["ids"]) + tests
     if with_selection:
         targets += client_selection(repo, sha, paths)
-        if any(p.startswith(("docs/", "features/")) for p in paths):
+        if any(p.startswith(("docs/", "features/")) or ("/" not in p and p.endswith(".md")) for p in paths):
             targets += [t for t in DOC_CHECKS if exists_at(repo, sha, t)]
     return list(dict.fromkeys(targets)), paths
 

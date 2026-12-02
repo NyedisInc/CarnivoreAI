@@ -18,7 +18,7 @@ import { setDrawerEnv } from '../drawer/env';
 import { setViewClassSource } from '../drawer/view-class';
 import { init, PREFERENCE_FIELD } from '../drawer/stats-visibility.svelte';
 import { setLocale } from '../i18n/index.svelte';
-import { applyDrawerTab, DRAWER_LIST_ID, DRAWER_SEARCH_ID, DRAWER_STATS_ID } from '../drawer-tabs/drawer-tabs';
+import { applyDrawerTab, DRAWER_LIST_ID, DRAWER_SEARCH_ID, DRAWER_STATS_ID, DRAWER_WAITING_ID } from '../drawer-tabs/drawer-tabs';
 import { BUILTIN_TABS } from '../dynamic-tabs/builtin';
 import { CORE_MANIFESTS } from '../../opscenter/widgets/core-manifests';
 import { SidebarWidgetRegistry } from './registry';
@@ -101,7 +101,7 @@ test('the rail layout mounts into the drawer\'s containers, the controls in the 
   expect(applyRailDom()).toBe(true);
   const report = mountSidebarLayout(RAIL_LAYOUT, coreRegistry());
   await settle();
-  expect(report.mounted).toEqual([`${SIDEBAR_STATS_WIDGET}.bar`, `${SESSION_LIST_WIDGET}.search`, `${SESSION_LIST_WIDGET}.controls`]);
+  expect(report.mounted).toEqual([`${SIDEBAR_STATS_WIDGET}.bar`, `${SESSION_LIST_WIDGET}.search`, `${SESSION_LIST_WIDGET}.waiting`, `${SESSION_LIST_WIDGET}.controls`]);
   expect(document.querySelector(`#${SIDEBAR_TOPBAR_CONTROLS_ID} [data-action="density"]`)).not.toBeNull();
   expect(report.painted).toEqual([`${SESSION_LIST_WIDGET}.tree`]);
   expect(report.missing).toEqual([]);
@@ -110,7 +110,7 @@ test('the rail layout mounts into the drawer\'s containers, the controls in the 
   expect(document.querySelector(`#${DRAWER_STATS_ID} .dst-row`)).toBeNull();
   expect(document.getElementById(DRAWER_STATS_ID)?.nextElementSibling?.id).toBe(REGION_ID);
   const order = [...document.querySelectorAll('.session-sidebar-scroll > [id]')].map((el) => el.id);
-  expect(order).toEqual([DRAWER_SEARCH_ID, DRAWER_LIST_ID]);
+  expect(order).toEqual([DRAWER_SEARCH_ID, DRAWER_WAITING_ID, DRAWER_LIST_ID]);
 });
 
 test('stats shows when sidebar_show_stats is on, and the menu tab still hides the list widget and the stats', async () => {

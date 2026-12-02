@@ -11,6 +11,7 @@
     import Sparkline from '../../../opscenter/ui/Sparkline.svelte';
     import type { ColumnSpec } from '../../../opscenter/engine/types';
     import { errorText } from '../panel-kit/error-text';
+    import { groupCount, headline } from './tool-counts';
     import { fetchToolSwitches, resetToolUsage, setToolSwitches, DEPRECATED_GROUP, type Fetcher, type ToolGroup, type ToolSwitch, type ToolSwitches } from './api';
 
     interface Props {
@@ -75,6 +76,11 @@
         : t(held.usage?.since ? 'settings.mcp_tools.since' : 'settings.mcp_tools.since_never',
             { time: held.usage?.since ? new Date(held.usage.since).toLocaleString() : '', count: String(totalCalls) }));
 
+    const totalsLine = $derived(!held ? '' : (() => {
+        const top = headline(held);
+        return t('settings.mcp_tools.totals', { on: String(top.on), total: String(top.registered), tokens: top.tokens.toLocaleString('en-US') });
+    })());
+
     async function load(): Promise<void> {
         try {
             held = await fetchToolSwitches(fetcher);
@@ -133,6 +139,7 @@
 {/snippet}
 
 <div class="mt" data-mcp-tools="panel">
+    {#if totalsLine}<div class="mt__bar"><span class="oc-rc-line" role="status" data-mcp-tools="totals">{totalsLine}</span></div>{/if}
     <div class="mt__bar mt__bar--split">
         <span class="oc-rc-line" data-mcp-tools="summary">{summary}</span>
         <span class="mt__bar">
@@ -150,9 +157,9 @@
     {#if held}
         {#each shownGroups as entry (entry.group.group)}
             {@const group = entry.group}
-            {@const on = group.tools.filter((tool) => tool.enabled).length}
+            {@const count = groupCount(group)}
             <section data-mcp-tools-group={group.group}>
-                <Fold label={group.group} count={t('settings.mcp_tools.group_count', { on: String(on), total: String(group.tools.length) })}
+                <Fold label={group.group} count={t('settings.mcp_tools.group_count', { on: String(count.on), total: String(count.total) })}
                     bind:open={() => isOpen(group.group), (next) => (folded[group.group] = !next)}>
                     {#snippet actions()}
                         <Button size="sm" disabled={busy || entry.tools.every((tool) => tool.enabled)}

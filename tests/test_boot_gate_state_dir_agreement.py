@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from tests.helpers.platform_home import data_root_under
 import pytest
 
 os.environ.setdefault(
@@ -71,7 +72,7 @@ def _settings_for(
         kwargs["CLOUDE_STATE_DIR"] = str(named)
     else:
         home = tmp_path / "home"
-        (home / "Library" / "Application Support" / "Carnivore").mkdir(
+        (data_root_under(home) / "Carnivore").mkdir(
             parents=True
         )
         monkeypatch.setattr(Path, "home", lambda: home)

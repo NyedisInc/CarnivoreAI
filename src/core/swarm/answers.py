@@ -110,6 +110,8 @@ async def answer(view: Any, caller: AgentCaller, args: Dict[str, Any]) -> Dict[s
 def _apply_pass(conn: sqlite3.Connection, agent: Dict[str, Any], question_id: int) -> None:
     with transaction(conn):
         hop = _hop_of(conn, agent, question_id)
+        if hop is None:
+            raise QuestionRefused("that question is already escalated to the owner and cannot be passed further")
         conn.execute("UPDATE swarm_question_hops SET outcome = 'passed', at = ? WHERE id = ?", (utc_now(), hop["id"]))
 
 

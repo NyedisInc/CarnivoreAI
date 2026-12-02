@@ -24,7 +24,7 @@ def compile_cron(expression: str, now: float) -> CronSchedule:
     previous = next_epoch(schedule, now)
     if previous is None:
         raise AutomationInvalid("never_fires", "no fire inside the search window")
-    horizon = now + FLOOR_DAYS * 86400
+    horizon = previous + FLOOR_DAYS * 86400
     for _ in range(FLOOR_FIRES):
         following = next_epoch(schedule, previous)
         if following is None or following > horizon:

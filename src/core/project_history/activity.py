@@ -4,17 +4,17 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, List, Mapping, Optional, Sequence
 
+from src.core.session_kind import UNLISTED_KINDS
 from src.core.project_history.classify import STATE_ASLEEP, STATE_RUNNING, parse_stamp, row_state
 
 ACTIVITY_DAYS = 14
 
 _INSTANT_COLUMNS = ("created_at", "last_work_at", "last_seen_running_at")
 
-KIND_AUTOMATED = "automated"
 
 
 def is_automated(row: Mapping[str, Any]) -> bool:
-    return row.get("kind") == KIND_AUTOMATED
+    return row.get("kind") in UNLISTED_KINDS
 
 
 def activity_days(rows: Sequence[Mapping[str, Any]], now: Optional[datetime] = None) -> List[int]:

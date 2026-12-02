@@ -30,7 +30,7 @@ write = ["agent_writes", "notify"]
 routes = true
 storage = true
 topics = ["boards", "drafts", "visitors"]
-tabs = ["reviewboard"]
+tabs = ["reviewboard", "reviewboard-boards"]
 page_section = "review"
 page_section_label_key = "cplug.reviewboard.page_section"
 page_section_icon = "eye"
@@ -103,7 +103,10 @@ style_guide = [
   "web/src/cplugs/reviewboard/BoardFrame.svelte",
   "web/src/cplugs/reviewboard/BoardPicker.svelte",
   "web/src/cplugs/reviewboard/BoardScreen.svelte",
+  "web/src/cplugs/reviewboard/BoardsGroup.svelte",
+  "web/src/cplugs/reviewboard/BoardsRow.svelte",
   "web/src/cplugs/reviewboard/ClosedReviews.svelte",
+  "web/src/cplugs/reviewboard/HeaderSend.svelte",
   "web/src/cplugs/reviewboard/HistoryBar.svelte",
   "web/src/cplugs/reviewboard/InlineLayer.svelte",
   "web/src/cplugs/reviewboard/LiveBar.svelte",
@@ -112,25 +115,27 @@ style_guide = [
   "web/src/cplugs/reviewboard/PayloadNotices.svelte",
   "web/src/cplugs/reviewboard/PromptRow.svelte",
   "web/src/cplugs/reviewboard/RelinkPicker.svelte",
+  "web/src/cplugs/reviewboard/ReviewBoardsBody.svelte",
   "web/src/cplugs/reviewboard/RoundView.svelte",
+  "web/src/cplugs/reviewboard/SendStatus.svelte",
   "web/src/cplugs/reviewboard/ThemePicker.svelte",
   "web/src/cplugs/reviewboard/Tray.svelte",
   "web/src/cplugs/reviewboard/VisitorAnswers.svelte",
   "web/src/cplugs/reviewboard/VisitorToggle.svelte",
   "web/src/cplugs/reviewboard/board.css",
   "web/src/cplugs/reviewboard/header.css",
-  "web/src/cplugs/reviewboard/tray.css",
   "web/src/cplugs/reviewboard/public/ShareLinkKey.svelte",
   "web/src/cplugs/reviewboard/public/ShareLinkModal.svelte",
   "web/src/cplugs/reviewboard/public/VisitorsKey.svelte",
   "web/src/cplugs/reviewboard/public/VisitorsModal.svelte",
+  "web/src/cplugs/reviewboard/public/share-link.css",
   "web/src/cplugs/reviewboard/public/visitor-page/PublicBoard.svelte",
   "web/src/cplugs/reviewboard/public/visitor-page/VisitorForm.svelte",
   "web/src/cplugs/reviewboard/public/visitor-page/VisitorKeys.svelte",
   "web/src/cplugs/reviewboard/public/visitor-page/VisitorRevisions.svelte",
   "web/src/cplugs/reviewboard/public/visitor-page/public.css",
-  "web/src/cplugs/reviewboard/public/share-link.css",
   "web/src/cplugs/reviewboard/public/visitors.css",
+  "web/src/cplugs/reviewboard/tray.css",
 ]
 contributions = ["projects.panel", "board.header_key", "page.row_action"]
 

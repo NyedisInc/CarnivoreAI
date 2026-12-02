@@ -190,7 +190,7 @@ async def test_respawn_creates_no_new_sessions_row_and_no_lineage(
 
 
 @pytest.mark.asyncio
-async def test_respawn_route_returns_the_three_outcomes_verbatim(tmp_path):
+async def test_respawn_route_returns_the_three_outcomes_verbatim(tmp_path, request):
     from fastapi import FastAPI
     from httpx import ASGITransport, AsyncClient
 
@@ -199,6 +199,8 @@ async def test_respawn_route_returns_the_three_outcomes_verbatim(tmp_path):
     from tests.socket_guard import TEST_SOCKET_NAME
 
     socket = TEST_SOCKET_NAME
+    request.addfinalizer(lambda: subprocess.run(
+        ["tmux", "-L", socket, "kill-server"], capture_output=True, check=False))
     _tmux(socket, "new-session", "-d", "-s", "keeper", "-x", "80", "-y", "24")
     _tmux(socket, "set-option", "-wg", "remain-on-exit", "on")
 

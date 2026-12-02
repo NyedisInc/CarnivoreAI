@@ -17,9 +17,10 @@
         onChange: (next: string) => void;
         ariaLabel?: string;
         id?: string;
+        framed?: boolean;
     }
 
-    const { label, value, options, onChange, ariaLabel, id }: Props = $props();
+    const { label, value, options, onChange, ariaLabel, id, framed = false }: Props = $props();
 
     const optionGroups = $derived(
         options.reduce<{ group: string | undefined; items: FacetOption[] }[]>((runs, option) => {
@@ -31,7 +32,7 @@
     );
 </script>
 
-<label class="oc-facet oc-focus-host">
+<label class={['oc-facet', 'oc-focus-host', framed && 'oc-facet--framed']}>
     <span class="oc-facet__key">{label}</span>
     <select
         class="oc-facet__select"

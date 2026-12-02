@@ -241,11 +241,21 @@ async def deal(app_state: Any, card_id: Optional[int], args: Mapping[str, Any], 
     misfit = await body.run_db(lambda c: fit.misfit(c, card, target)) if dealer_row is not None and not reason else None
     if misfit:
         raise CardRefused("not_fit", misfit)
-    grants = (await capacity.grants_by_scope()) if target.get("state") == "asleep" else {}
-    slot = await body.run_db(lambda c: deliver.slot_refusal(c, target, card.get("project_id"), grants))
-    dealt = (await _act(app_state, "deal", card_id, {"agent_id": target["id"], "slot_ok": slot is None, "commit": bool(args.get("commit")),
-                                                 "reason": reason},
-                        by, skip=skip))["card"]
+    if target.get("state") == "asleep":
+        from src.core.swarm import spawn as swarm_spawn
+
+        async with swarm_spawn.ADMISSION_LOCK:
+            target = await _target(target["id"], dealer_row)
+            grants = (await capacity.grants_by_scope()) if target.get("state") == "asleep" else {}
+            slot = await body.run_db(lambda c: deliver.slot_refusal(c, target, card.get("project_id"), grants))
+            dealt = (await _act(app_state, "deal", card_id, {"agent_id": target["id"], "slot_ok": slot is None, "commit": bool(args.get("commit")),
+                                                             "reason": reason},
+                                by, skip=skip))["card"]
+    else:
+        slot = await body.run_db(lambda c: deliver.slot_refusal(c, target, card.get("project_id"), {}))
+        dealt = (await _act(app_state, "deal", card_id, {"agent_id": target["id"], "slot_ok": slot is None, "commit": bool(args.get("commit")),
+                                                         "reason": reason},
+                            by, skip=skip))["card"]
     await dealer.answered(dealt, dealer_row)
     return dealt
 

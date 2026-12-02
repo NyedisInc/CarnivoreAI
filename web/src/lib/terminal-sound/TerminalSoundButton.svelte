@@ -3,6 +3,7 @@
     import { Button, Select } from '../base';
     import AnchoredPopup from '../dialog-frame/AnchoredPopup.svelte';
     import { authFetch } from '../../opscenter/api/auth.svelte';
+    import { failureReason } from '../errors/failure-reason';
     import { t } from '../i18n/index.svelte';
     import { playSound, playable } from '../notifications/sound-player';
 
@@ -15,22 +16,36 @@
     let anchorEl: HTMLElement | null = $state(null);
     let popoverEl: HTMLElement | null = $state(null);
     let doc = $state<Doc | null>(null);
+    let loadError = $state('');
+    let saveError = $state('');
 
     const url = (name: string): string => `/notifications/session-sounds?name=${encodeURIComponent(name)}`;
 
     async function load(): Promise<void> {
         if (!sessionName) return;
-        try { doc = await authFetch<Doc>(url(sessionName)); } catch { doc = null; }
+        loadError = '';
+        saveError = '';
+        try {
+            doc = await authFetch<Doc>(url(sessionName));
+        } catch (error) {
+            doc = null;
+            loadError = failureReason(error) || t('opscenter.value.read_failed');
+        }
     }
 
-    async function choose(typeId: string, value: string): Promise<void> {
+    async function choose(typeId: string, value: string, selectEl: HTMLSelectElement): Promise<void> {
         if (!sessionName) return;
+        const prev = doc?.types[typeId]?.override ?? GLOBAL;
+        saveError = '';
         try {
             doc = await authFetch<Doc>('/notifications/session-sounds', {
                 method: 'PUT', body: JSON.stringify({ name: sessionName, type_id: typeId, sound: value === GLOBAL ? null : value }),
             });
             playSound(value === GLOBAL ? doc.types[typeId]?.global ?? '' : value);
-        } catch {  }
+        } catch (error) {
+            selectEl.value = prev;
+            saveError = t('item_settings.error.save', { reason: failureReason(error) || t('terminal.background.save_failed') });
+        }
     }
 
     function position(): void {
@@ -57,13 +72,19 @@
         placement="manual" onPlace={position} initialFocus="none" escape="document" outside="capture" onClose={close}>
         <div class="tsnd" data-tsnd>
             <div class="tsnd__title">{t('terminal.sound.title')}</div>
-            {#if doc}
+            {#if loadError}
+                <p class="tsnd__error" role="alert" data-tsnd-error>{loadError}</p>
+                <div class="tsnd__retry">
+                    <Button size="sm" onclick={() => void load()}>{t('item_settings.retry')}</Button>
+                </div>
+            {:else if doc}
+                {#if saveError}<p class="tsnd__error" role="alert" data-tsnd-error>{saveError}</p>{/if}
                 {#each Object.entries(doc.types) as [typeId, row] (typeId)}
                     <div class="tsnd__row" data-tsnd-type={typeId}>
                         <span class="tsnd__lab">{t(`notify.type.${typeId}.label`)}</span>
                         <Select size="sm" aria-label={t(`notify.type.${typeId}.label`)} value={row.override ?? GLOBAL}
                             options={[{ value: GLOBAL, label: t('terminal.sound.global') }, ...doc.sounds.map((s) => ({ value: s, label: t(`notify.inspector.sound.${s}`) }))]}
-                            onchange={(e) => void choose(typeId, (e.currentTarget as HTMLSelectElement).value)} />
+                            onchange={(e) => { const el = e.currentTarget as HTMLSelectElement; void choose(typeId, el.value, el); }} />
                         <Button size="sm" data-tsnd-play disabled={!playable(row.override ?? row.global)}
                             onclick={() => playSound(row.override ?? row.global)}>{t('notify.inspector.play')}</Button>
                     </div>
@@ -93,5 +114,7 @@
         }
         .tsnd__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--oc-space-2); }
         .tsnd__lab { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-text-secondary); font-size: var(--oc-fs-hint); }
+        .tsnd__error { margin: 0; color: var(--oc-coral); font-size: var(--oc-fs-hint); }
+        .tsnd__retry { display: flex; justify-content: flex-start; }
   }
 </style>

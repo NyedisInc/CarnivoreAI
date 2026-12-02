@@ -11,6 +11,7 @@ import structlog
 from fastapi import Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials
+from starlette.requests import HTTPConnection
 
 from src.api.auth import require_auth, security
 from src.core.computers import direction
@@ -178,9 +179,9 @@ async def enforce_direction(path: str, grant: Grant) -> None:
         raise refusal
 
 
-async def owner_check(request: Request, credentials: Optional[HTTPAuthorizationCredentials]) -> None:
+async def owner_check(request: HTTPConnection, credentials: Optional[HTTPAuthorizationCredentials]) -> None:
     check: Any = request.app.dependency_overrides.get(require_auth, require_auth)
-    result = check(credentials) if check is require_auth else check()
+    result = check(credentials=credentials, request=request) if check is require_auth else check()
     if hasattr(result, "__await__"):
         await result
 

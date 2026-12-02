@@ -39,7 +39,7 @@ class AnswerWriter:
             f"SELECT {MSG_COLS} FROM work_messages WHERE id = ? AND kind = 'question' "
             "AND item_id IN (SELECT id FROM work_items WHERE deleted = 0)", (message_id,)).fetchone() if isinstance(message_id, int) else None
         if row is None:
-            raise TaskManagerNotFound(f"no huddle question {message_id}")
+            raise TaskManagerNotFound(f"no Task Manager question {message_id}")
         return row
 
     @staticmethod

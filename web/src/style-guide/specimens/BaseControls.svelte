@@ -21,11 +21,12 @@
   let density = $state('default');
   let topN = $state<number | null>(5);
   let ratio = $state<number | null>(0.2);
+  let shelved = $state(false);
 </script>
 
 <div class="sg-bc">
   <div class="sg-bc__group">
-    <span class="sg-bc__label">icon button: framed, pressed toggle, disabled; quiet, open; close; float; 24 and 32 squares</span>
+    <span class="sg-bc__label">icon button: framed, pressed toggle, disabled; quiet, open; close; float; pin toggle (off, on); 24 and 32 squares</span>
     <div class="sg-row">
       <IconButton label="move up" icon="chevron-up" />
       <IconButton label="pin" icon="pin" pressed={pressed} onclick={() => (pressed = !pressed)} />
@@ -34,6 +35,7 @@
       <IconButton label="filters (open)" icon="settings" variant="quiet" aria-expanded="true" />
       <IconButton label="close" icon="close" variant="close" />
       <IconButton label="open in a window" icon="external" variant="float" />
+      <IconButton label="shelved" icon={shelved ? 'eye-off' : 'eye'} variant="pin" pressed={shelved} onclick={() => (shelved = !shelved)} />
       <IconButton label="pin" tooltip="pin this to the top (p)" icon="pin" />
       <IconButton label="add" icon="plus" style="--oc-ibtn-size: var(--oc-control-h-sm)" />
       <IconButton label="add" icon="plus" style="--oc-ibtn-size: var(--oc-control-h)" />

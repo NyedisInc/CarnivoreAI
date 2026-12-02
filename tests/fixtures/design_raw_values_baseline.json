@@ -338,12 +338,9 @@
    "tracking": 2
   },
   "web/src/lib/catalog/CatalogScreen.svelte": {
-   "border-width": 2,
-   "fallback": 2,
-   "font": 2,
-   "radius": 1,
-   "spacing": 5,
-   "weight": 1
+   "border-width": 1,
+   "font": 1,
+   "spacing": 1
   },
   "web/src/lib/catalog/CatalogToolbar.svelte": {
    "spacing": 2
@@ -1184,7 +1181,7 @@
    "fallback": 18,
    "font": 1,
    "line-height": 1,
-   "spacing": 33,
+   "spacing": 31,
    "weight": 1
   },
   "web/src/lib/project-colors/ProjectColorPopover.svelte": {
@@ -1742,13 +1739,12 @@
   },
   "web/src/lib/widgets-page/widgets-page.css": {
    "border-width": 5,
-   "color": 1,
    "duration": 1,
-   "fallback": 27,
+   "fallback": 16,
    "font": 2,
    "line-height": 10,
    "spacing": 2,
-   "tracking": 2,
+   "tracking": 1,
    "weight": 8,
    "z-index": 2
   },
@@ -2581,18 +2577,18 @@
   }
  },
  "totals": {
-  "border-width": 578,
-  "color": 5,
+  "border-width": 577,
+  "color": 4,
   "color-def": 60,
   "duration": 119,
-  "fallback": 657,
-  "font": 449,
+  "fallback": 644,
+  "font": 448,
   "inline": 0,
   "line-height": 389,
-  "radius": 132,
-  "spacing": 1372,
-  "tracking": 330,
-  "weight": 224,
+  "radius": 131,
+  "spacing": 1366,
+  "tracking": 329,
+  "weight": 223,
   "z-index": 89
  }
 }

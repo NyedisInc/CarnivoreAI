@@ -60,6 +60,7 @@ from src.core.timers.tally import TimerTallyCache
 
 logger = structlog.get_logger()
 PROCESS_SNAPSHOT_MAX_AGE_SECONDS = 10.0
+AGY_PRUNE_INTERVAL_SECONDS = 60.0
 
 
 class AttentionEvidenceReader:
@@ -89,6 +90,7 @@ class AttentionEvidenceReader:
         self._snapshot: ProcessSnapshot = UNREADABLE
         self._snapshot_signature: tuple = ()
         self._snapshot_taken_at: float = 0.0
+        self._last_agy_prune_at: float = 0.0
         self._fresh_next: bool = False
         self._subagents = SubagentTallyCache()
         self._timers = TimerTallyCache()
@@ -474,6 +476,7 @@ class AttentionEvidenceReader:
     def _process_snapshot(self, now: datetime) -> ProcessSnapshot:
         from src.core.claude_resume_argv import SHARED_TABLE_MAX_AGE_SECONDS, list_process_table
 
+        prune_pids: Optional[set] = None
         with self._lock:
             if self._parents_at != now:
                 signature = self._process_signature()
@@ -492,9 +495,26 @@ class AttentionEvidenceReader:
                         commands={row.pid: row.command for row in rows},
                     )
                     self._snapshot_signature = signature
-                    self._snapshot_taken_at = time.monotonic()
+                    now_mono = time.monotonic()
+                    self._snapshot_taken_at = now_mono
+                    if (
+                        self._snapshot is not UNREADABLE
+                        and now_mono - self._last_agy_prune_at >= AGY_PRUNE_INTERVAL_SECONDS
+                    ):
+                        self._last_agy_prune_at = now_mono
+                        prune_pids = set(self._snapshot.parents.keys())
                 self._parents_at = now
-            return self._snapshot
+            snap = self._snapshot
+        if prune_pids:
+            try:
+                from pathlib import Path
+                from src.config import settings
+                from src.core.agy import state as agy_state
+
+                agy_state.prune(Path(settings.get_state_dir()), prune_pids)
+            except Exception:  # noqa: BLE001
+                pass
+        return snap
 
     def _process_signature(self) -> tuple:
         pane_pids = frozenset(

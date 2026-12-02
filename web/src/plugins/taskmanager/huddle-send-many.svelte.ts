@@ -41,21 +41,21 @@ export function waitingToSend(selected: string, lists: readonly Pick<TaskManager
 }
 
 export function listName(key: string, lists: readonly Pick<TaskManagerListRow, 'key' | 'name'>[]): string {
-  return lists.find((row) => row.key === key)?.name || t('cplug.huddle.list.shared');
+  return lists.find((row) => row.key === key)?.name || t('cplug.taskmanager.list.shared');
 }
 
 function refusedWords(result: SendResult): string {
-  const key = `cplug.huddle.refused.${result.code ?? ''}`;
+  const key = `cplug.taskmanager.refused.${result.code ?? ''}`;
   const text = t(key);
-  return text === key ? (result.reason || result.code || t('cplug.huddle.refused.failed')) : text;
+  return text === key ? (result.reason || result.code || t('cplug.taskmanager.refused.failed')) : text;
 }
 
 export function sendNotice(results: readonly SendResult[], lists: readonly Pick<TaskManagerListRow, 'key' | 'name'>[]): string {
   const parts: string[] = [];
   const asked = results.filter((r) => r.status === 'no_session').map((r) => listName(r.list, lists));
-  if (asked.length) parts.push(t('cplug.huddle.send.ask_names', { names: asked.join(', ') }));
+  if (asked.length) parts.push(t('cplug.taskmanager.send.ask_names', { names: asked.join(', ') }));
   const asleep = results.filter((r) => r.status === 'refused' && r.code === WAKE_FAILED).map((r) => listName(r.list, lists));
-  if (asleep.length) parts.push(t('cplug.huddle.send.wake_failed', { names: asleep.join(', ') }));
+  if (asleep.length) parts.push(t('cplug.taskmanager.send.wake_failed', { names: asleep.join(', ') }));
   return parts.join(' ');
 }
 
@@ -76,7 +76,7 @@ export async function sendLists(all: readonly string[], options: { queue?: boole
   huddle.notice = '';
   sendPicks.reopen = null;
   if (!all.length) {
-    huddle.notice = t('cplug.huddle.send.nothing');
+    huddle.notice = t('cplug.taskmanager.send.nothing');
     return false;
   }
   const stopped = all.filter((k) => sendPicks.picks[k] === STOP);
@@ -107,7 +107,7 @@ async function postSend(keys: readonly string[], queue: boolean, targets: Record
     return Array.isArray(body?.results) ? body.results : [];
   } catch (error) {
     const code = error instanceof ApiError ? refusalCode(error.payload) : null;
-    huddle.notice = t('cplug.huddle.send.not_sent', {
+    huddle.notice = t('cplug.taskmanager.send.not_sent', {
       name: keys.map((k) => listName(k, huddle.lists)).join(', '),
       reason: refusedWords({ list: '', status: 'refused', code: code ?? undefined, reason: error instanceof Error ? error.message : '' }),
     });
@@ -136,7 +136,7 @@ export async function flushQueued(keys: readonly string[]): Promise<boolean> {
     return results.every((r) => r.status === 'sent' || r.status === 'nothing');
   } catch (error) {
     const code = error instanceof ApiError ? refusalCode(error.payload) : null;
-    huddle.notice = t('cplug.huddle.send.not_sent', {
+    huddle.notice = t('cplug.taskmanager.send.not_sent', {
       name: keys.map((k) => listName(k, huddle.lists)).join(', '),
       reason: refusedWords({ list: '', status: 'refused', code: code ?? undefined, reason: error instanceof Error ? error.message : '' }),
     });
@@ -145,20 +145,20 @@ export async function flushQueued(keys: readonly string[]): Promise<boolean> {
 }
 
 function stopNotice(stopped: readonly string[]): string {
-  return stopped.length ? t('cplug.huddle.send.stopped', { name: stopped.map((k) => listName(k, huddle.lists)).join(', ') }) : '';
+  return stopped.length ? t('cplug.taskmanager.send.stopped', { name: stopped.map((k) => listName(k, huddle.lists)).join(', ') }) : '';
 }
 
 function startWords(failure: StartFailure): string {
-  return t(`cplug.huddle.send.start_${failure}`);
+  return t(`cplug.taskmanager.send.start_${failure}`);
 }
 
 export async function startAndSend(list: string): Promise<{ ok: boolean; notice: string }> {
   const name = listName(list, huddle.lists);
   const start = await startSessionFor(list);
-  if (!start.session) return { ok: false, notice: t('cplug.huddle.send.start_failed', { name, reason: startWords(start.failure ?? 'create_failed') }) };
+  if (!start.session) return { ok: false, notice: t('cplug.taskmanager.send.start_failed', { name, reason: startWords(start.failure ?? 'create_failed') }) };
   pickFor(list, start.session);
   if (!(await waitUntilReady(list, start.session))) {
-    return { ok: false, notice: t('cplug.huddle.send.start_failed', { name, reason: startWords('not_ready') }) };
+    return { ok: false, notice: t('cplug.taskmanager.send.start_failed', { name, reason: startWords('not_ready') }) };
   }
   try {
     const body = await authFetch<{ results?: SendResult[] } | null>('/cplugs/huddle/send', {
@@ -167,12 +167,12 @@ export async function startAndSend(list: string): Promise<{ ok: boolean; notice:
     const result = body?.results?.[0];
     if (result?.status === 'sent' && result.target === start.session) {
       await refreshLists();
-      return { ok: true, notice: t('cplug.huddle.send.started', { name }) };
+      return { ok: true, notice: t('cplug.taskmanager.send.started', { name }) };
     }
     return { ok: false, notice: sendNotice(result ? [result] : [], huddle.lists) };
   } catch (error) {
     console.warn('huddle: could not tell the new session', error);
-    return { ok: false, notice: t('cplug.huddle.send.start_failed', { name, reason: startWords('not_ready') }) };
+    return { ok: false, notice: t('cplug.taskmanager.send.start_failed', { name, reason: startWords('not_ready') }) };
   }
 }
 

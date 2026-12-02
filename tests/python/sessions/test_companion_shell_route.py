@@ -247,3 +247,31 @@ async def test_the_mcp_tool_session_shell_open_runs_end_to_end(world, monkeypatc
     assert not answer.get("isError"), answer
     shell = json.loads(answer["content"][0]["text"])
     assert shell["state"] == "created" and shell["agent_session_id"] == AGENT_ID
+
+
+def test_registered_shell_filters_remote_backend_even_with_local_ses_id():
+    from pathlib import Path
+    from types import SimpleNamespace
+    from src.core.hosts.remote_backend import make_remote_backend
+    from src.core.tmux_backend import TmuxBackend
+
+    remote_backend = make_remote_backend(
+        SimpleNamespace(socket="far", host_key="studio"), "ses_remote_ssh", Path("/far"), session_name="carnivore_sh-1"
+    )
+    local_backend = TmuxBackend.for_external(session_name="carnivore_sh-1", working_dir=Path("/tmp"))
+
+    class FakeRegistry:
+        def __init__(self, backends):
+            self._backends = backends
+
+        def registered_ids_for_tmux_name(self, name):
+            return list(self._backends)
+
+        def get_backend(self, sid):
+            return self._backends.get(sid)
+
+    mgr_remote_only = SimpleNamespace(_registry=FakeRegistry({"ses_remote_ssh": remote_backend}))
+    assert ensure._registered_shell(mgr_remote_only, "carnivore_sh-1") is None
+
+    mgr_mixed = SimpleNamespace(_registry=FakeRegistry({"ses_remote_ssh": remote_backend, "ses_local": local_backend}))
+    assert ensure._registered_shell(mgr_mixed, "carnivore_sh-1") == "ses_local"

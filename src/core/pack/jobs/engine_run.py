@@ -30,6 +30,7 @@ INSTALL_STATES = ("queued", "running", "done", "failed")
 MESH_REFUSALS = {"mesh_power_refused"}
 COLLECT_WAIT_S, COLLECT_RETRY_S = 20 * 3600, 60.0
 POLL_FAST_S, POLL_SLOW_S, POLL_FAST_FOR_S = engine_agent.POLL_FAST_S, engine_agent.POLL_SLOW_S, engine_agent.POLL_FAST_FOR_S
+MAX_OVERHEAD_SAMPLE_S = 60.0
 
 
 class Lost(Exception):
@@ -270,9 +271,10 @@ class RunMixin:
                 start_s = max(0.0, (t_run - t_st) if t_run is not None else 0.0)
                 run_s = max(0.0, t_col - (t_run if t_run is not None else t_st))
                 tail_s = max(0.0, t_dn - t_col)
-                overhead_s = mirror_s + start_s + tail_s
+                raw_overhead_s = (mirror_s + tail_s) if rec.body == "agent" else (mirror_s + start_s + tail_s)
+                overhead_s = min(raw_overhead_s, MAX_OVERHEAD_SAMPLE_S)
                 load_store.record_overhead(self.store, rec.project_uid, peer, overhead_s,
-                                           mirror_s=mirror_s, bundle_bytes=bundle_bytes, now=t_dn)
+                                           mirror_s=min(mirror_s, MAX_OVERHEAD_SAMPLE_S), bundle_bytes=bundle_bytes, now=t_dn)
                 req = request_of(ctx)
                 if rec.body != "agent" and req.command:
                     cmd_shape = precheck_learn.shape(req.command)

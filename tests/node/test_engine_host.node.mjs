@@ -13,6 +13,7 @@ const require = Module.createRequire(path.join(macDir, 'x.js'));
 const host = (f) => require(path.join(macDir, 'engine-host', f));
 
 const queue = [];
+/** Queue one named case; they run in order at the end. */
 function t(name, fn) { queue.push([name, fn]); }
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'engine-host-'));
 

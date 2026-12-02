@@ -87,7 +87,7 @@ def test_family_hidden_says_why_only_while_the_family_is_off(cfg) -> None:
         return next(t for g in mcp_tool_routes.tools_answer()["groups"] for t in g["tools"] if t["name"] == name)
 
     assert row("swarm_roster")["family_hidden"] is False and row("swarm_roster")["hidden_because"] == ""
-    assert row("task_manager_add")["family_hidden"] is True and "huddle" in row("task_manager_add")["hidden_because"]
+    assert row("task_manager_add")["family_hidden"] is True and "task manager" in row("task_manager_add")["hidden_because"]
     cfg.agent_huddle_tools = True
     assert row("task_manager_add")["family_hidden"] is False and row("task_manager_add")["hidden_because"] == ""
 

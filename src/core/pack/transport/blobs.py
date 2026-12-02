@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
@@ -26,6 +27,19 @@ BLOB_PATH = "/federation/pack/blobs"
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$")
 _SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 Request = Callable[..., Awaitable[Tuple[int, Any]]]
+
+_ROOT_LOCKS_GUARD = threading.Lock()
+_ROOT_LOCKS: Dict[str, threading.RLock] = {}
+
+
+def _lock_for(directory: Path) -> threading.RLock:
+    key = os.path.realpath(str(directory))
+    with _ROOT_LOCKS_GUARD:
+        lock = _ROOT_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _ROOT_LOCKS[key] = lock
+        return lock
 
 
 class BlobError(Exception):
@@ -51,6 +65,7 @@ class Inbox:
         self.directory, self._clock = Path(directory), clock
         self._max_blob, self._max_peer, self._max_total = max_blob_bytes, max_peer_bytes, max_total_bytes
         self._stale, self._purge_sealed = stale_seconds, purge_sealed
+        self._lock = _lock_for(self.directory)
 
     def _part(self, blob_id: str) -> Path:
         return self.directory / f"{blob_id}.part"
@@ -78,73 +93,79 @@ class Inbox:
         return {"received": part.stat().st_size if part.is_file() else 0, "sealed": False}
 
     def _held(self, peer: Optional[str] = None) -> int:
-        total = 0
-        for f in self.directory.glob("*.*"):
-            if f.suffix not in (".part", ".blob"):
-                continue
-            if peer is not None:
-                owner = f.with_suffix(".peer")
-                if not owner.is_file() or owner.read_text() != peer:
+        with self._lock:
+            total = 0
+            for f in self.directory.glob("*.*"):
+                if f.suffix not in (".part", ".blob"):
                     continue
-            total += f.stat().st_size
-        return total
+                try:
+                    if peer is not None:
+                        owner = f.with_suffix(".peer")
+                        if not owner.is_file() or owner.read_text() != peer:
+                            continue
+                    total += f.stat().st_size
+                except FileNotFoundError:
+                    continue
+            return total
 
     def put(self, blob_id: str, offset: int, data: bytes, chunk_sha256: str, peer: str = "", *, strict_owner: bool = False) -> int:
         if not valid_id(blob_id):
             raise BlobError("bad_blob_id", 400)
-        if strict_owner and self._foreign(blob_id, peer):
-            raise BlobError("blob_not_yours", 403)
         if len(data) > CHUNK_BYTES:
             raise BlobError("chunk_too_large", 413)
         if not _SHA_RE.match(chunk_sha256 or "") or hashlib.sha256(data).hexdigest() != chunk_sha256:
             raise BlobError("bad_chunk_hash", 422)
-        if self._sealed(blob_id).is_file():
-            raise BlobError("blob_sealed", 409)
-        self._ensure()
-        part = self._part(blob_id)
-        have = part.stat().st_size if part.is_file() else 0
-        if offset != have:
-            raise BlobError("offset_mismatch", 409, received=have)
-        if have + len(data) > (MAX_BLOB_BYTES if self._max_blob is None else self._max_blob):
-            raise BlobError("blob_too_large", 413)
-        if peer:
-            if self._held(peer) + len(data) > (MAX_PEER_INBOX_BYTES if self._max_peer is None else self._max_peer):
-                raise BlobError("inbox_quota_peer", 507)
-        if self._held() + len(data) > (MAX_TOTAL_INBOX_BYTES if self._max_total is None else self._max_total):
-            raise BlobError("inbox_quota_total", 507)
-        if peer and offset == 0:
-            self._part(blob_id).with_suffix(".peer").write_text(peer)
-        fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        try:
-            os.write(fd, data)
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        return have + len(data)
+        with self._lock:
+            if strict_owner and self._foreign(blob_id, peer):
+                raise BlobError("blob_not_yours", 403)
+            if self._sealed(blob_id).is_file():
+                raise BlobError("blob_sealed", 409)
+            self._ensure()
+            part = self._part(blob_id)
+            have = part.stat().st_size if part.is_file() else 0
+            if offset != have:
+                raise BlobError("offset_mismatch", 409, received=have)
+            if have + len(data) > (MAX_BLOB_BYTES if self._max_blob is None else self._max_blob):
+                raise BlobError("blob_too_large", 413)
+            if peer:
+                if self._held(peer) + len(data) > (MAX_PEER_INBOX_BYTES if self._max_peer is None else self._max_peer):
+                    raise BlobError("inbox_quota_peer", 507)
+            if self._held() + len(data) > (MAX_TOTAL_INBOX_BYTES if self._max_total is None else self._max_total):
+                raise BlobError("inbox_quota_total", 507)
+            if peer and offset == 0:
+                self._part(blob_id).with_suffix(".peer").write_text(peer)
+            fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            try:
+                os.write(fd, data)
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            return have + len(data)
 
     def seal(self, blob_id: str, size: int, sha256: str, kind: str, *, peer: str = "", strict_owner: bool = False) -> Path:
         if not valid_id(blob_id):
             raise BlobError("bad_blob_id", 400)
-        if strict_owner and self._foreign(blob_id, peer):
-            raise BlobError("blob_not_yours", 403)
         if kind not in KINDS or not _SHA_RE.match(sha256 or ""):
             raise BlobError("bad_kind", 422)
-        sealed, part = self._sealed(blob_id), self._part(blob_id)
-        if sealed.is_file():
-            if sealed.stat().st_size == size and _file_sha256(sealed) == sha256:
-                return sealed
-            raise BlobError("blob_sealed", 409)
-        if not part.is_file():
-            raise BlobError("unknown_blob", 404)
-        have = part.stat().st_size
-        if have != size:
-            raise BlobError("size_mismatch", 409, received=have)
-        if _file_sha256(part) != sha256:
-            part.unlink(missing_ok=True)
-            raise BlobError("hash_mismatch", 422)
-        os.replace(part, sealed)
-        os.chmod(sealed, 0o600)
-        return sealed
+        with self._lock:
+            if strict_owner and self._foreign(blob_id, peer):
+                raise BlobError("blob_not_yours", 403)
+            sealed, part = self._sealed(blob_id), self._part(blob_id)
+            if sealed.is_file():
+                if sealed.stat().st_size == size and _file_sha256(sealed) == sha256:
+                    return sealed
+                raise BlobError("blob_sealed", 409)
+            if not part.is_file():
+                raise BlobError("unknown_blob", 404)
+            have = part.stat().st_size
+            if have != size:
+                raise BlobError("size_mismatch", 409, received=have)
+            if _file_sha256(part) != sha256:
+                part.unlink(missing_ok=True)
+                raise BlobError("hash_mismatch", 422)
+            os.replace(part, sealed)
+            os.chmod(sealed, 0o600)
+            return sealed
 
     def sealed_path(self, blob_id: str, *, peer: str) -> Path:
         if not valid_id(blob_id):
@@ -168,25 +189,27 @@ class Inbox:
 
     def remove(self, blob_id: str) -> None:
         if valid_id(blob_id):
-            self._part(blob_id).unlink(missing_ok=True)
-            self._sealed(blob_id).unlink(missing_ok=True)
-            self._part(blob_id).with_suffix(".peer").unlink(missing_ok=True)
+            with self._lock:
+                self._part(blob_id).unlink(missing_ok=True)
+                self._sealed(blob_id).unlink(missing_ok=True)
+                self._part(blob_id).with_suffix(".peer").unlink(missing_ok=True)
 
     def purge_stale(self) -> List[str]:
         gone: List[str] = []
-        if not self.directory.is_dir():
-            return gone
-        limit = STALE_SECONDS if self._stale is None else self._stale
-        for part in self.directory.glob("*.part" if not self._purge_sealed else "*.*"):
-            if part.suffix not in (".part", ".blob"):
-                continue
-            try:
-                if self._clock() - part.stat().st_mtime > limit:
-                    part.unlink(missing_ok=True)
-                    part.with_suffix(".peer").unlink(missing_ok=True)
-                    gone.append(part.stem)
-            except FileNotFoundError:
-                continue
+        with self._lock:
+            if not self.directory.is_dir():
+                return gone
+            limit = STALE_SECONDS if self._stale is None else self._stale
+            for part in self.directory.glob("*.part" if not self._purge_sealed else "*.*"):
+                if part.suffix not in (".part", ".blob"):
+                    continue
+                try:
+                    if self._clock() - part.stat().st_mtime > limit:
+                        part.unlink(missing_ok=True)
+                        part.with_suffix(".peer").unlink(missing_ok=True)
+                        gone.append(part.stem)
+                except FileNotFoundError:
+                    continue
         return gone
 
 

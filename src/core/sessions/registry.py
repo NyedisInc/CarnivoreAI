@@ -157,10 +157,12 @@ class SessionRegistry:
     def registered_ids_for_tmux_name(
         self, name: str, also: Optional[str] = None
     ) -> List[str]:
+        from src.core.hosts.identity import is_remote_backend
+
         found = [
             sid
             for sid, backend in self.backends.items()
-            if backend.tmux_session == name
+            if getattr(backend, "tmux_session", None) == name and not is_remote_backend(backend)
         ]
         if also and also in self.backends and also not in found:
             found.append(also)

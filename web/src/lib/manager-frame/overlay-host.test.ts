@@ -74,3 +74,28 @@ test('a second open reuses the mounted page and still settles synchronously', ()
 
     host.unmount();
 });
+
+test('a legacy reset while the lazy chunk loads does not cancel the deep link that is still the address', async () => {
+    let release: (mod: { default: typeof Fixture }) => void = () => {};
+    const lazy = { load: () => new Promise<{ default: typeof Fixture }>((resolve) => { release = resolve; }) };
+    const host = createOverlayHost(CONTAINER_ID, lazy as never, '#settings');
+    window.location.hash = '#settings';
+
+    expect(host.open()).toBe(true);
+    host.close();
+    release({ default: Fixture });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.getElementById(CONTAINER_ID)!.querySelector('.fixture-page')).not.toBeNull();
+
+    host.unmount();
+    let release2: (mod: { default: typeof Fixture }) => void = () => {};
+    const lazy2 = { load: () => new Promise<{ default: typeof Fixture }>((resolve) => { release2 = resolve; }) };
+    const host2 = createOverlayHost(CONTAINER_ID, lazy2 as never, '#settings');
+    host2.open();
+    window.location.hash = '#elsewhere';
+    expect(host2.close()).toBe(true);
+    release2({ default: Fixture });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.getElementById(CONTAINER_ID)!.querySelector('.fixture-page')).toBeNull();
+    window.location.hash = '';
+});

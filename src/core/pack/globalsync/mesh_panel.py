@@ -180,6 +180,16 @@ def _plan_list(list_id: str, cur_all: List[str], prev: List[List[Any]], rec: Map
     return puts, kept
 
 
+def _active_shape_chunks_key(key: str, rows: doc_mod.Rows) -> Optional[str]:
+    if not key.startswith("ly:") or not key.endswith(":shape"):
+        return None
+    uid = key.split(":", 2)[1]
+    meta_key = f"ly:{uid}:shape_chunks"
+    if meta_key in rows and rows[meta_key][0] is not None:
+        return meta_key
+    return None
+
+
 def observe(
     ctx: Ctx,
     seen: Seen,
@@ -191,10 +201,19 @@ def observe(
 ) -> Set[str]:
     items: List[Tuple[str, Any, Optional[hlc.Stamp]]] = []
     s_hash: Dict[str, str] = {}
+    clear_chunks: Dict[str, str] = {}
+    refused: Set[str] = set()
     for key, value in scalars.items():
         h = doc_mod.value_hash(value)
-        if seen.scalars.get(key) == h or not panel_kind.valid(key, value):
+        if seen.scalars.get(key) == h:
             continue
+        if not panel_kind.valid(key, value):
+            refused.add(key)
+            continue
+        meta_to_clear = _active_shape_chunks_key(key, rows)
+        if meta_to_clear is not None:
+            items.append((meta_to_clear, None, None))
+            clear_chunks[meta_to_clear] = key
         if (key not in seen.scalars and key.startswith("p:") and key.split(":")[1] in shadow) or (key in rows and rows[key][0] == value):
             seen.scalars[key] = h
             continue
@@ -233,12 +252,14 @@ def observe(
             items.extend((f"l:{list_id}:{i}", {"pos": pos}, None) for i, pos in puts.items())
     _put(ctx, items, _member_keys(ctx, [k for k, _v, _s2 in items], rows))
     fresh = ctx.store.kind_rows(ctx.lst, KIND) if items else rows
-    refused: Set[str] = set()
     for key, h in s_hash.items():
         if _confirmed(fresh, key, scalars[key]):
             seen.scalars[key] = h
         else:
             refused.add(key)
+    for meta_key, shape_key in clear_chunks.items():
+        if not _confirmed(fresh, meta_key, None):
+            refused.add(shape_key)
     for key in [k for k in seen.scalars if k not in scalars]:
         del seen.scalars[key]
     _s2, fresh_l = doc_mod.split_rows(fresh)
@@ -450,6 +471,8 @@ def attach(app_state: Any, open_db: Callable[[], Any], settings: Callable[[], Ma
                 applied["digest"] = f"{ctx.store.kind_digest(lst, KIND)}:{_local_projects_fingerprint(conn)}"
                 _post, p_scalars, _p_lists = _flatten(conn, ctx, arrangement, fresh, seen)
                 seen.scalars.update({k: doc_mod.value_hash(v) for k, v in p_scalars.items() if panel_kind.valid(k, v) and k not in held and k != "a:sections"})
+                for k in [k for k in seen.scalars if k not in p_scalars and k not in held and k != "a:sections"]:
+                    del seen.scalars[k]
                 return report, arrangement
 
             def after_commit(conn: sqlite3.Connection, committed: Any, iid: str) -> None:

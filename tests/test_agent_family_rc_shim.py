@@ -15,13 +15,17 @@ os.environ.setdefault("JWT_SECRET", "testjwtnotreal")
 # ruff: noqa: E402
 import pytest
 
+from tests.helpers.zsh_launch_shell import zsh_launch_shell  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("zsh_launch_shell")
+
 from src.config import AgentsConfig
 from src.config.agent_command import agent_command
 from src.core.agent_families import (
     AGENT_FAMILIES,
     get_family,
 )
-from src.core.shell_init import RC_SOURCE
+from src.core.launch_profiles.launch_shell import rc_source
 
 TOOL_FAMILIES = ("claude", "codex", "hermes", "openclaw", "local")
 
@@ -51,13 +55,13 @@ def _launch(name, tmp_path):
 @pytest.mark.parametrize("name", TOOL_FAMILIES)
 def test_the_standard_wrapper_is_rendered_rc_sourced(name, tmp_path):
     rendered = _launch(name, tmp_path)
-    assert RC_SOURCE in rendered, rendered
+    assert rc_source() in rendered, rendered
     assert rendered.startswith("zsh -c ")
 
 
 def test_the_shell_standard_wrapper_does_not_source_the_rc(tmp_path):
     rendered = _launch("shell", tmp_path)
-    assert RC_SOURCE not in rendered, rendered
+    assert rc_source() not in rendered, rendered
 
 
 def test_every_family_declares_the_column_deliberately():

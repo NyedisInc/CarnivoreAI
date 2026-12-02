@@ -107,7 +107,7 @@ function createTrayMenu(deps) {
     rebindAfterPair: deps.rebindAfterPair, rebindDeps: deps.rebindDeps, offerTakeOwnership: deps.offerTakeOwnership,
     reportStartFailure: deps.reportStartFailure, showAbout: deps.showAbout, qrWindow: deps.qrWindow,
     getTray: () => tray, refresh, stopStatsPolling: deps.stopStatsPolling, portDeps, t: (k, p) => t(k, p),
-    setQuitIntent: deps.setQuitIntent, openInTerminal: deps.openInTerminal,
+    setQuitIntent: deps.setQuitIntent, requestQuit: deps.requestQuit, openInTerminal: deps.openInTerminal,
   });
 
   const ledIcons = electron.nativeImage && deps.nativeTheme
@@ -132,6 +132,7 @@ function createTrayMenu(deps) {
       if (!listing.rows || !listing.reachable) return null;
       return !listing.rows.some((r) => r && (r.activity_status === 'working' || r.activity_status === 'working_subagent'));
     },
+    /* waiting on the owner */
     longestWaiting: () => longestWaiting(data.parts().listing.rows, led),
     onHealth: (health) => data.onHealth(health),
     bannersPosting: () => banners.posting(),

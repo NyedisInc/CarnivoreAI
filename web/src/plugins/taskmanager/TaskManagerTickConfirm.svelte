@@ -5,7 +5,7 @@
   import { rowTitle } from './huddle-density';
 
   const item = $derived(tickConfirm.item);
-  const stem = $derived(tickConfirm.mode === 'delete' ? 'cplug.huddle.delete_confirm' : tickConfirm.mode === 'checks' ? 'cplug.huddle.checks_confirm' : 'cplug.huddle.tick_confirm');
+  const stem = $derived(tickConfirm.mode === 'delete' ? 'cplug.taskmanager.delete_confirm' : tickConfirm.mode === 'checks' ? 'cplug.taskmanager.checks_confirm' : 'cplug.taskmanager.tick_confirm');
   let confirmBtn = $state<HTMLElement | null>(null);
 
   $effect(() => {
@@ -32,7 +32,7 @@
       <p class="htc-ask" data-task-manager-checks-ask={tickConfirm.mode === 'checks' ? '' : undefined}>{t(`${stem}.ask`, { count: uncheckedCount(item) })}</p>
     </div>
     <footer class="htc-foot">
-      <button type="button" class="modal-btn modal-btn-secondary" data-task-manager-tick-cancel onclick={closeTickConfirm}>{t('cplug.huddle.row.note_cancel')}</button>
+      <button type="button" class="modal-btn modal-btn-secondary" data-task-manager-tick-cancel onclick={closeTickConfirm}>{t('cplug.taskmanager.row.note_cancel')}</button>
       <button type="button" class={tickConfirm.mode === 'delete' ? 'modal-btn modal-btn-danger' : 'modal-btn modal-btn-confirm'} bind:this={confirmBtn}
               data-task-manager-tick-confirm-yes onclick={() => void confirmTick()}>{t(`${stem}.submit`)}</button>
     </footer>

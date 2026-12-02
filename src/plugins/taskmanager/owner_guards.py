@@ -1,24 +1,22 @@
 
 from __future__ import annotations
 
-import re
 import sqlite3
 from contextlib import closing
-from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, NamedTuple, Optional
+from typing import Any, Dict, List, Mapping, NamedTuple, Optional, Tuple
 
-from src.plugins.taskmanager import actor_log, answers, board, fork as forks, kinds, lane, lineage, review, review_lock, rules
+from src.plugins.sdk import task_manager_seams as seams
+from src.plugins.taskmanager import actor_log, answers, board, fork as forks, kinds, lane, lineage, review, review_lock, rules, write_guards
 from src.plugins.taskmanager.cards import flow, state_log
 from src.plugins.taskmanager.rules import CLAUDE, JOE, QUESTION, TaskManagerInvalid
 
-HANDOFF_ROOT: Path = Path.home() / ".handoff"
-_PENDING = re.compile(r"\.handoff/pending/([A-Za-z0-9][A-Za-z0-9_.-]*?)\.sh\b")
-_ONE_LINER = re.compile(r"\.handoff/handoff(?:\s+(?:show|--plain))?\s+([A-Za-z0-9][A-Za-z0-9_.-]*)")
 _AGENT_OWN_SQL = "author = 'claude' AND COALESCE(author_key, '') NOT IN (?, ?, ?) AND COALESCE(category, '') = ''"
 _SYSTEM_KEYS = (rules.CARNIVORE_KEY, rules.SWARM_KEY, rules.NUDGE_KEY)
 WITHDRAWN = "review withdrawn"
 STORED_AS_ANSWER_TO = "stored_as_answer_to"
 GUARD_NOTE = "owner_guard"
+NOT_READY = "not ready for review (review means ready to be closed): "
+REFUSED = "refused: "
 FILES_ONLY_QUOTE = "(the owner's attached files)"
 
 
@@ -86,38 +84,7 @@ def plan_reply(store: Any, item_id: int, kind: Optional[str], notify: bool, *, q
                      {STORED_AS_ANSWER_TO: message_id, GUARD_NOTE: note})
 
 
-def handoff_result(name: str, root: Optional[Path] = None) -> Path:
-    return (root if root is not None else HANDOFF_ROOT) / "log" / f"{_stem(name)}.result"
-
-
-def handoff_script(name: str, root: Optional[Path] = None) -> Path:
-    return (root if root is not None else HANDOFF_ROOT) / "pending" / f"{_stem(name)}.sh"
-
-
-def _stem(name: str) -> str:
-    return name[:-3] if name.endswith(".sh") else name
-
-
-def pending_handoffs(texts: Iterable[str], root: Optional[Path] = None) -> List[str]:
-    base = root if root is not None else HANDOFF_ROOT
-    if not base.is_dir():
-        return []
-    named = set()
-    for text in texts:
-        for found in (*_PENDING.findall(text or ""), *_ONE_LINER.findall(text or "")):
-            named.add(_stem(found.rstrip(".")))
-    return sorted(name for name in named if name and handoff_script(name, base).is_file() and not handoff_result(name, base).exists())
-
-
-def _review_texts(row: Mapping[str, Any]) -> List[str]:
-    return [str(row[name] or "") for name in ("text", *review.FIELDS)]
-
-
-def _handoff_reason(queued: List[str]) -> str:
-    return f"the handoff {', '.join(queued)} has not been run yet (no .result in ~/.handoff/log)"
-
-
-def review_blockers(conn: sqlite3.Connection, row: Mapping[str, Any]) -> List[str]:
+def review_blockers(conn: sqlite3.Connection, row: Mapping[str, Any], *, op: str = seams.UPDATE, written: Tuple[str, ...] = ()) -> List[str]:
     item_id = int(row["id"])
     reasons: List[str] = []
     owner = unanswered_owner_message(conn, item_id)
@@ -130,10 +97,7 @@ def review_blockers(conn: sqlite3.Connection, row: Mapping[str, Any]) -> List[st
     stuck = review_lock.review_subtasks(conn, item_id)
     if stuck:
         reasons.append(review_lock.subtasks_sentence(stuck, "in review or done") + " (finish each and set it to review)")
-    thread = [r["text"] for r in conn.execute("SELECT text FROM work_messages WHERE item_id = ?", (item_id,)).fetchall()]
-    queued = pending_handoffs([*_review_texts(row), *thread])
-    if queued:
-        reasons.append(_handoff_reason(queued))
+    reasons.extend(write_guards.reasons(conn, row, op=op, state_after=rules.REVIEW, written=written, texts=write_guards.item_texts(row)))
     return reasons
 
 
@@ -141,25 +105,32 @@ def _exempt(row: Mapping[str, Any], actor: str, act: Optional[Any], decided: Opt
     return actor != CLAUDE or act is not None or decided is not None or row["lane"] == lane.SWARM or bool(row["swarm_ref"])
 
 
-def _refuse(reasons: List[str], stuck: Optional[List[Dict[str, Any]]] = None) -> None:
+def _refuse(reasons: List[str], stuck: Optional[List[Dict[str, Any]]] = None, *, opening: str = NOT_READY) -> None:
     if not reasons:
         return
-    message = "not ready for review (review means ready to be closed): " + "; ".join(reasons)
+    message = opening + "; ".join(reasons)
     if stuck:
         raise review_lock.locked(stuck, [], message)
     raise TaskManagerInvalid(message)
 
 
-def check_review(conn: sqlite3.Connection, row: Mapping[str, Any], new_state: Optional[str], actor: str, *,
-                 act: Optional[Any] = None, decided: Optional[Any] = None, review_fields: Optional[Mapping[str, Any]] = None) -> None:
-    if new_state != rules.REVIEW or _exempt(row, actor, act, decided):
+def _written(row: Mapping[str, Any], incoming: Mapping[str, Any]) -> Tuple[str, ...]:
+    return tuple(str(v or "") for k, v in incoming.items() if v != row[k])
+
+
+def check_write(conn: sqlite3.Connection, row: Mapping[str, Any], new_state: Optional[str], actor: str, *, op: str = seams.UPDATE,
+                act: Optional[Any] = None, decided: Optional[Any] = None, review_fields: Optional[Mapping[str, Any]] = None) -> None:
+    if _exempt(row, actor, act, decided):
         return
     incoming = {k: v for k, v in (review_fields or {}).items() if k in review.FIELDS}
-    if row["state"] == rules.REVIEW:
-        queued = pending_handoffs([str(v or "") for k, v in incoming.items() if v != row[k]])
-        _refuse([_handoff_reason(queued)] if queued else [])
+    written = _written(row, incoming)
+    if new_state == rules.REVIEW and row["state"] != rules.REVIEW:
+        _refuse(review_blockers(conn, {**{k: row[k] for k in row.keys()}, **incoming}, op=op, written=written),
+                review_lock.review_subtasks(conn, int(row["id"])))
         return
-    _refuse(review_blockers(conn, {**{k: row[k] for k in row.keys()}, **incoming}), review_lock.review_subtasks(conn, int(row["id"])))
+    texts = write_guards.item_texts({**{k: row[k] for k in row.keys()}, **incoming})
+    found = write_guards.reasons(conn, row, op=op, state_after=new_state, written=written, texts=texts)
+    _refuse(found, opening=NOT_READY if new_state == rules.REVIEW else REFUSED)
 
 
 def check_fork_parent(conn: sqlite3.Connection, parent: sqlite3.Row, new_state: Optional[str], actor: str, *,
@@ -167,8 +138,10 @@ def check_fork_parent(conn: sqlite3.Connection, parent: sqlite3.Row, new_state: 
     if _exempt(parent, actor, None, decided):
         return
     if new_state == rules.REVIEW:
-        _refuse(review_blockers(conn, parent), review_lock.review_subtasks(conn, int(parent["id"])))
-    elif new_state is None:
+        _refuse(review_blockers(conn, parent, op=seams.FORK), review_lock.review_subtasks(conn, int(parent["id"])))
+        return
+    _refuse(write_guards.reasons(conn, parent, op=seams.FORK, state_after=new_state), opening=REFUSED)
+    if new_state is None:
         withdraw_review(conn, parent, seq=seq, now=now, why="the agent forked an open task")
 
 
@@ -185,9 +158,11 @@ def after_agent_post(conn: sqlite3.Connection, row: Mapping[str, Any], kind: str
         return False
     if kind == QUESTION:
         return withdraw_review(conn, row, seq=seq, now=now, why="the agent asked a question")
-    queued = pending_handoffs([text])
-    return bool(queued) and withdraw_review(conn, row, seq=seq, now=now, why=f"the handoff {', '.join(queued)} is queued")
+    if row["lane"] == lane.SWARM or row["swarm_ref"]:
+        return False
+    found = write_guards.reasons(conn, row, op=seams.REPLY, state_after=row["state"], written=(text,))
+    return bool(found) and withdraw_review(conn, row, seq=seq, now=now, why="; ".join(found))
 
 
-__all__ = ["GUARD_NOTE", "HANDOFF_ROOT", "ReplyPlan", "STORED_AS_ANSWER_TO", "WITHDRAWN", "after_agent_post", "check_fork_parent", "check_review", "handoff_result",
-           "handoff_script", "pending_handoffs", "plan_reply", "review_blockers", "unanswered_owner_message", "withdraw_review"]
+__all__ = ["GUARD_NOTE", "NOT_READY", "REFUSED", "ReplyPlan", "STORED_AS_ANSWER_TO", "WITHDRAWN", "after_agent_post", "check_fork_parent", "check_write",
+           "plan_reply", "review_blockers", "unanswered_owner_message", "withdraw_review"]

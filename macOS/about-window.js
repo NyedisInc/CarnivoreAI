@@ -23,8 +23,14 @@ function showAboutDialog({ app, BrowserWindow, shell }) {
   });
 
   aboutWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      shell.openExternal(url);
+    }
     return { action: 'deny' };
+  });
+
+  aboutWindow.webContents.on('will-navigate', (event) => {
+    event.preventDefault();
   });
 
   const iconPath = app.isPackaged

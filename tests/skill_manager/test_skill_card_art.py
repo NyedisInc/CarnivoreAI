@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import os
 import io
 import json
 from concurrent.futures import ThreadPoolExecutor
@@ -63,6 +64,7 @@ def locations(world):
     return [loc for g in world.client.get(f"{API}/skills").json()["skills"] for loc in g["locations"]]
 
 
+@pytest.mark.skipif(not os.path.isfile("/usr/bin/sips"), reason="card art is cropped and encoded with macOS sips (src/core/media/image_ops.py); the Linux raster twin is a port item, not built yet")
 def test_card_art_off_then_on_once_secret_never_sent_and_auth(art):
     assert all(loc["card_art"] is None for loc in locations(art)) and art.prompts == []
     art.on = True
@@ -116,6 +118,7 @@ def test_empty_and_link_replies_are_counted_and_not_repaid(art, monkeypatch):
     assert len(calls) <= once
 
 
+@pytest.mark.skipif(not os.path.isfile("/usr/bin/sips"), reason="card art is cropped and encoded with macOS sips (src/core/media/image_ops.py); the Linux raster twin is a port item, not built yet")
 def test_route_removed_after_the_enabled_check_makes_no_call(art):
     calls = []
 
@@ -185,6 +188,7 @@ def test_prompt_per_kind_carries_its_style_never_a_title_and_bulk_route_needs_au
     assert client.get(f"{API}/skills/card-art-bulk").status_code in (401, 403)
 
 
+@pytest.mark.skipif(not os.path.isfile("/usr/bin/sips"), reason="card art is cropped and encoded with macOS sips (src/core/media/image_ops.py); the Linux raster twin is a port item, not built yet")
 def test_boot_backfill_queues_art_from_an_older_style_version_only(art, monkeypatch):
     import asyncio
 
@@ -206,6 +210,7 @@ def test_boot_backfill_queues_art_from_an_older_style_version_only(art, monkeypa
     assert asyncio.run(skill_card_art_backfill.queue_missing(app)) == 0
 
 
+@pytest.mark.skipif(not os.path.isfile("/usr/bin/sips"), reason="card art is cropped and encoded with macOS sips (src/core/media/image_ops.py); the Linux raster twin is a port item, not built yet")
 def test_card_art_asks_for_16_9_and_stores_exactly_16_9(art, monkeypatch):
     from src.core.skill_manager import card_art_style
 

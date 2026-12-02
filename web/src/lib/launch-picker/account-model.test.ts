@@ -31,4 +31,24 @@ describe('launch picker accounts by provider (#2794)', () => {
         expect(view.selected_id).toBe('r');
         expect(view.options).toHaveLength(1);
     });
+    it('antigravity (agy) profiles apply and narrow to antigravity accounts instead of claude', () => {
+        const allThree: RestartAccounts = {
+            options: [
+                ...both.options,
+                { id: 'agy-main', name: 'user@example.com', provider: 'antigravity' },
+            ],
+            selected_id: 'work',
+            selected_by_provider: { ...both.selected_by_provider, antigravity: 'agy-main' },
+        };
+        expect(appliesTo({ harness: 'agy', followsActive: true } as PickerRow, allThree)).toBe(true);
+        expect(appliesTo({ harness: 'antigravity', followsActive: true } as PickerRow, allThree)).toBe(true);
+        expect(appliesTo({ harness: 'custom', icon: 'logo-antigravity', followsActive: true } as PickerRow, allThree)).toBe(true);
+        expect(appliesTo({ harness: '', data: { family: 'agy' }, followsActive: true } as unknown as PickerRow, allThree)).toBe(true);
+        const agyView = viewFor({ harness: 'agy' } as PickerRow, allThree)!;
+        expect(agyView.options.map((o) => o.id)).toEqual(['agy-main']);
+        expect(agyView.selected_id).toBe('agy-main');
+        const restartAgy = viewFor({ harness: '', data: { family: 'agy' } } as unknown as PickerRow, allThree)!;
+        expect(restartAgy.options.map((o) => o.id)).toEqual(['agy-main']);
+        expect(restartAgy.selected_id).toBe('agy-main');
+    });
 });

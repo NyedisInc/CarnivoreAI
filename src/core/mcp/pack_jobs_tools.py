@@ -14,7 +14,7 @@ from src.core.cross_session_search import strip_ansi
 from src.core.mcp import beast_mode, call_budget, pending, wait_tools, write_tools
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError, _local_infos, _ok
-from src.core.pack.jobs import boot, precheck
+from src.core.pack.jobs import boot, precheck, precheck_learn
 from src.core.pack.jobs.agent_account import HOW_WORDS
 from src.core.pack.jobs.agent_types import AGENT_NAME_PATTERN, TASK_MAX
 from src.core.pack.jobs.engine_agent import AgentRequest
@@ -259,6 +259,22 @@ def _card(args: dict, request: Any, rec: JobRecord) -> Dict[str, Any]:
     return {"command": request.command, **shown}
 
 
+_SINGLE_COMMAND_HERE_MARKERS = (
+    "pinned to this computer",
+    "outside the project",
+    "local-only",
+    "live tmux",
+    "too short",
+)
+
+
+def _should_note_here(request: Any, rec: JobRecord) -> bool:
+    if getattr(request, "needs", None):
+        return False
+    reason = (rec.reason or "").lower()
+    return not any(marker in reason for marker in _SINGLE_COMMAND_HERE_MARKERS)
+
+
 async def delegate(manager: Any, caller: AgentCaller, args: dict) -> dict:
     deadline = _now() + min(CALL_BUDGET_S, call_budget.current())
     if (args.get("command") is None) == (args.get("task") is None):
@@ -282,7 +298,10 @@ async def delegate(manager: Any, caller: AgentCaller, args: dict) -> dict:
     precheck.MEMORY.note_delegated(caller.tmux_name)
     if rec.state in (JobState.HERE, JobState.REFUSED):
         if rec.state == JobState.HERE:
-            precheck.MEMORY.note_here(caller.tmux_name)
+            shape = precheck.AGENT_SHAPE if isinstance(request, AgentRequest) else (precheck_learn.shape(request.command) or "command")
+            precheck.MEMORY.note_here(caller.tmux_name, shape)
+            if _should_note_here(request, rec):
+                precheck.MEMORY.note_here(caller.tmux_name)
         return _ok(agent_result(rec))
     if rec.state == JobState.WAITING_APPROVAL:
         stored = request_of(load_ctx(rec))

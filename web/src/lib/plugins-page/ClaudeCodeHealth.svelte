@@ -16,7 +16,7 @@
 
 {#if rows.length}
     <section class="plp-region" aria-label={t('plugins.page.catalog.health.label')} data-claude-code-health>
-        <h3 class="pl-label">{t('plugins.page.catalog.health.label')}</h3>
+        <h3 class="oc-label">{t('plugins.page.catalog.health.label')}</h3>
         {#each rows as row (row.id)}
             <PluginHealthLine {row} label={row.id} canAct={canAct(row)} onAct={() => onAct(row)} {t} />
         {/each}

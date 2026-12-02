@@ -3,7 +3,7 @@ import DrawerMenu from './DrawerMenu.svelte';
 import DrawerQuestions from './DrawerQuestions.svelte';
 import { approvals } from '../approvals/approvals.svelte';
 import { badgeCount } from '../approvals/approvals-model';
-import { DRAWER_LIST_ID, DRAWER_SEARCH_ID, DRAWER_STATS_ID, QUESTIONS_TAB } from './drawer-tabs';
+import { DRAWER_LIST_ID, DRAWER_SEARCH_ID, DRAWER_STATS_ID, DRAWER_WAITING_ID, QUESTIONS_TAB } from './drawer-tabs';
 
 function waiting(): number | null {
   return badgeCount(approvals.items.length);
@@ -26,7 +26,7 @@ export const agentsTab: DynamicTabDef = {
   order: 20,
   persist: true,
   widgetArea: 'full',
-  body: { containers: [DRAWER_LIST_ID, DRAWER_SEARCH_ID, DRAWER_STATS_ID] },
+  body: { containers: [DRAWER_LIST_ID, DRAWER_SEARCH_ID, DRAWER_WAITING_ID, DRAWER_STATS_ID] },
 };
 
 export const questionsTab: DynamicTabDef = {

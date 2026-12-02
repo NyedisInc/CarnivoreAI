@@ -14,7 +14,7 @@ const t: Translate = (key, params) => en.t(key, params);
 const ROWS: CplugRow[] = [
     { id: 'publicboard', name_key: 'cplug.publicboard.name', version: '1.0.0', tier: 'builtin', enabled: false, state: 'disabled', revision: 1 },
     { id: 'tmdevtools', name_key: 'cplug.tmdevtools.name', version: '1.0.0', tier: 'dev', enabled: false, state: 'disabled', revision: 1 },
-    { id: 'taskmanager', name_key: 'cplug.huddle.name', version: '1.0.0', tier: 'builtin', enabled: true, state: 'active', revision: 1, settings_schema: { version: 1, fields: { a: { kind: 'number', labelKey: 'x', default: 1 } } } },
+    { id: 'taskmanager', name_key: 'cplug.taskmanager.name', version: '1.0.0', tier: 'builtin', enabled: true, state: 'active', revision: 1, settings_schema: { version: 1, fields: { a: { kind: 'number', labelKey: 'x', default: 1 } } } },
     { id: 'acme', name: 'acme clock', version: '1.0.0', tier: 'catalog', runtime: 'sidecar', publisher: 'acme', enabled: true, state: 'active', revision: 1 },
 ];
 

@@ -10,7 +10,7 @@ const SwarmTitleActions = lazyComponent(() => import('./swarm/SwarmTitleActions.
 
 export const taskManagerTab: DynamicTabDef = {
   id: TASK_MANAGER_TAB,
-  labelKey: 'cplug.huddle.tab',
+  labelKey: 'cplug.taskmanager.tab',
   icon: 'swarm',
   order: 35,
   persist: false,
@@ -21,5 +21,5 @@ export const taskManagerTab: DynamicTabDef = {
   popout: true,
   popoutMulti: true,
   popoutParams: () => ({ [LIST_PARAM]: huddle.selected }),
-  body: { component: HuddleBody, titleKey: 'cplug.huddle.title', titleActions: SwarmTitleActions },
+  body: { component: HuddleBody, titleKey: 'cplug.taskmanager.title', titleActions: SwarmTitleActions },
 };

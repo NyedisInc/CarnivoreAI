@@ -165,9 +165,14 @@ async def test_the_full_dns01_flow_publishes_the_rfc_value_and_clears_it():
 
 @pytest.mark.asyncio
 async def test_a_bad_nonce_is_retried_once():
-    ca = FakeCa()
+    ca, dns = FakeCa(), FakeDns()
     ca.bad_nonce_once = True
-    await make_client(ca, FakeDns()).obtain(HOST, acme.new_ec_key())
+    key = acme.new_ec_key()
+    pem = await make_client(ca, dns).obtain(HOST, key)
+    assert ca.bad_nonce_once is False
+    cert = x509.load_pem_x509_certificate(pem.encode())
+    assert cert.public_key().public_numbers() == key.public_key().public_numbers()
+    assert ca.orders == 1 and not dns.live
 
 
 @pytest.mark.asyncio

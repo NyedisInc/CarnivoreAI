@@ -27,7 +27,7 @@ def _edge_event(e: Dict[str, Any], cls: Optional[str], lanes: Dict[str, Dict[str
         what = "chat", [_agent(f), " posted to ", _agent(t), ": ", quote]
         acts = [{"a": "comments", "task": f"#{item}" if item is not None else None}]
     elif kind == "owner_reply":
-        what = "chat", [_agent(f), " answered ", _agent(t), " on the huddle: ", quote.replace("answers to 1 question", "1 question")]
+        what = "chat", [_agent(f), " answered ", _agent(t), " on the task manager: ", quote.replace("answers to 1 question", "1 question")]
         acts = [{"a": "comments", "task": f"#{item}" if item is not None else None}]
     elif cls == "delegate":
         what = "delegate", [_agent(f), " delegated to ", _agent(t), ": ", quote]

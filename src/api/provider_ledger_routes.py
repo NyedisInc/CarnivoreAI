@@ -21,6 +21,7 @@ from src.core.provider_ledger import accounts_store, managed_profiles, poller, p
 from src.core.provider_ledger.total import compute_total
 from src.api.enrollment_gate import is_local_request
 from src.core.provider_ledger.login_command import login_env_for, login_profile_dir
+from src.core.provider_ledger import login_kind
 from src.core.provider_ledger.login_guard import live_login_session
 from src.core.agy import accounts as agy_accounts
 from src.core.account_switch import agy_rotate, auto_switch, ledger_hook, pane_account, profile_setup, shared_links, store
@@ -366,6 +367,8 @@ async def start_provider_account_login(
         label=f"log in: {account.name}",
         extra_env=login_env_for(account, profile_dir),
     )
+
+    await asyncio.to_thread(login_kind.stamp_login_session, manager, session.id)
 
     manager._sidecars.set_pending_login(session.id, account_id, device_auth)
 

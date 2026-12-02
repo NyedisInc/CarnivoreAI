@@ -4,6 +4,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { dataRoot } = require('./platform-dirs');
+const { ensureDirMode } = require('./engine/fs-perms');
 const {
   MENUBAR_STATE_DIR_NAME,
   LEGACY_MENUBAR_STATE_DIR_NAMES,
@@ -11,9 +13,15 @@ const {
 
 const OPT_OUT_ENV_VAR = 'CARNIVORE_KEEP_LEGACY_USERDATA';
 
-function relocateUserData(appModule) {
-  const supportDir = path.join(os.homedir(), 'Library', 'Application Support');
+function relocateUserData(appModule, platform = process.platform) {
+  const supportDir = dataRoot(platform);
   const newDir = path.join(supportDir, MENUBAR_STATE_DIR_NAME);
+
+  if (platform === 'linux') {
+    ensureDirMode(newDir, undefined, { log: (m) => console.warn(m) });
+    appModule.setPath('userData', newDir);
+    return { migrated: false, usingLegacyPath: false, dir: newDir };
+  }
   const legacyDir = path.join(supportDir, LEGACY_MENUBAR_STATE_DIR_NAMES[0]);
 
   if (process.env[OPT_OUT_ENV_VAR]) {

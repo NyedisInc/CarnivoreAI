@@ -19,6 +19,7 @@ def org(world, tmp_path, monkeypatch):
     monkeypatch.setattr(type(settings), "get_working_dir", lambda self: base, raising=True)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(landing_check, "system_temp_roots", lambda: [])
+    monkeypatch.setattr(landing_check, "SCRATCH_NAMES", landing_check.SCRATCH_NAMES - {"tmp"})
     return base / "Org"
 
 

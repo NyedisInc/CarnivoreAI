@@ -20,7 +20,7 @@
 
 {#if trigger}
   {#if repeat}
-    <Button size="sm" data-task-manager-schedule-pause={item.id} onclick={(event: MouseEvent) => { event.stopPropagation(); void togglePause(); }}>{t(trigger.paused ? 'cplug.huddle.schedule.resume' : 'cplug.huddle.schedule.pause')}</Button>
+    <Button size="sm" data-task-manager-schedule-pause={item.id} onclick={(event: MouseEvent) => { event.stopPropagation(); void togglePause(); }}>{t(trigger.paused ? 'cplug.taskmanager.schedule.resume' : 'cplug.taskmanager.schedule.pause')}</Button>
   {/if}
-  <Button size="sm" data-task-manager-schedule-cancel={item.id} onclick={(event: MouseEvent) => { event.stopPropagation(); void stopSchedule(); }}>{t(repeat ? 'cplug.huddle.schedule.stop' : 'cplug.huddle.schedule.cancel')}</Button>
+  <Button size="sm" data-task-manager-schedule-cancel={item.id} onclick={(event: MouseEvent) => { event.stopPropagation(); void stopSchedule(); }}>{t(repeat ? 'cplug.taskmanager.schedule.stop' : 'cplug.taskmanager.schedule.cancel')}</Button>
 {/if}

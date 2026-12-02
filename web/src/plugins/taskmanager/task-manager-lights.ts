@@ -3,9 +3,9 @@ import type { HuddleItem } from './huddle-model';
 export type TaskManagerStripeSignal = 'attention' | 'unread' | 'info' | null;
 
 export const SIGNAL_LABEL: Readonly<Record<'attention' | 'unread' | 'info', string>> = Object.freeze({
-  attention: 'cplug.huddle.row.attention',
-  unread: 'cplug.huddle.row.unread',
-  info: 'cplug.huddle.row.info',
+  attention: 'cplug.taskmanager.row.attention',
+  unread: 'cplug.taskmanager.row.unread',
+  info: 'cplug.taskmanager.row.info',
 });
 
 export const ATTENTION_STRIPE = 'var(--oc-cyan)';

@@ -24,9 +24,9 @@
 <form class="hdg" onsubmit={(event) => { event.preventDefault(); void make(); }}>
   <!-- svelte-ignore a11y_autofocus -->
   <input class="oc-field hdg-input" use:baseField type="text" maxlength="80" bind:value={draft} autofocus onkeydown={onKey}
-         placeholder={t('cplug.huddle.group.name_placeholder')} aria-label={t('cplug.huddle.group.name_placeholder')} data-task-manager-group-name />
-  <button type="button" class="oc-btn oc-btn--sm oc-btn--ghost" onclick={onClose} data-task-manager-group-cancel>{t('cplug.huddle.group.cancel')}</button>
-  <button type="submit" class="oc-btn oc-btn--sm" disabled={!draft.trim()} data-task-manager-group-create>{t('cplug.huddle.group.create')}</button>
+         placeholder={t('cplug.taskmanager.group.name_placeholder')} aria-label={t('cplug.taskmanager.group.name_placeholder')} data-task-manager-group-name />
+  <button type="button" class="oc-btn oc-btn--sm oc-btn--ghost" onclick={onClose} data-task-manager-group-cancel>{t('cplug.taskmanager.group.cancel')}</button>
+  <button type="submit" class="oc-btn oc-btn--sm" disabled={!draft.trim()} data-task-manager-group-create>{t('cplug.taskmanager.group.create')}</button>
 </form>
 
 <style>

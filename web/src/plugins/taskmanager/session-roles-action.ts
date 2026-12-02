@@ -32,7 +32,7 @@ const lead: Contribution<'session-card-action'> = {
   payload: {
     localOnly: true,
     requiresSessionUuid: true,
-    label: (row) => t(sessionLeads(row.sessionUuid ?? '', row.projectId) ? 'cplug.huddle.role.lead_off' : 'cplug.huddle.role.lead_on'),
+    label: (row) => t(sessionLeads(row.sessionUuid ?? '', row.projectId) ? 'cplug.taskmanager.role.lead_off' : 'cplug.taskmanager.role.lead_on'),
     hidden: leadHidden,
     async run(row, context): Promise<void> {
       const uuid = row.sessionUuid;

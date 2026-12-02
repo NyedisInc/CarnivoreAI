@@ -8,13 +8,13 @@ from typing import Iterable, Optional
 
 import structlog
 
+from src.config import platform_dirs
 from src.core.safe_io.readonly_db import READONLY_TIMEOUT_QUICK_S, connect_readonly
 from src.core.db_rename.legacy import readable_db_path
 from src.core.product_identity import LEGACY_STATE_DIR_NAMES, STATE_DIR_NAME
 
 logger = structlog.get_logger(__name__)
 
-APP_SUPPORT = Path("~/Library/Application Support")
 
 NAMES_SQL = (
     "SELECT s.tmux_name, s.tmux_created_epoch, s.tmux_socket, s.title, s.claude_title, p.display_name "
@@ -35,7 +35,7 @@ def offline_state_dir(override: Optional[str]) -> Optional[Path]:
         path = Path(override).expanduser()
         return path if path.is_dir() else None
     for name in (STATE_DIR_NAME, *LEGACY_STATE_DIR_NAMES):
-        path = APP_SUPPORT.expanduser() / name
+        path = platform_dirs.data_root() / name
         if path.is_dir():
             return path
     return None

@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import re
 import secrets
 import sqlite3
 from contextlib import closing
@@ -15,7 +14,7 @@ from typing import Any, Dict, List, Mapping, Optional
 import structlog
 from pydantic import BaseModel
 
-from src.plugins.taskmanager import rules, wait_checks
+from src.plugins.taskmanager import owner_identity, rules, wait_checks
 from src.plugins.taskmanager.rules import TaskManagerInvalid, TaskManagerUseFireAt
 
 logger = structlog.get_logger()
@@ -33,11 +32,12 @@ MAX_RECENT_PARKS = 2
 COUNTED = ("ended", "expired", "escalated")
 ESCALATION_BACKSTOP_S = 24 * 3600
 CHECK_BACKOFF_FIRST_S, CHECK_BACKOFF_MAX_S = 60.0, 1800.0
-_OWNER_WORDS = re.compile(r"\b(joe|owner|ccsliinc|the user|the human)\b", re.IGNORECASE)
 
 ACTIVE, ESCALATED = "active", "escalated"
 LIVE = (ACTIVE, ESCALATED)
 EXPIRED, CLEARED, FAILED, SETTLED = "expired", "cleared", "failed", "settled"
+SKIPPED = "skipped"
+REOPENABLE = (CLEARED, FAILED, SKIPPED, EXPIRED)
 SELECT_COL = ("(SELECT json_object('waiting_on', w.waiting_on, 'kind', w.kind, 'set_at', w.set_at, 'expect_by', w.expect_by, 'deadline', w.deadline, "
               "'extended', w.extended, 'extend_reason', w.extend_reason, 'check_kind', w.check_kind, 'check_result', w.check_result, "
               "'status', w.status, 'legacy', w.legacy) FROM work_item_waits w WHERE w.item_id = work_items.id AND w.legacy = 0 AND w.status IN ('active', 'escalated') "
@@ -107,7 +107,7 @@ def refuse_known_time(value: object) -> None:
 
 
 def names_owner(text: str) -> bool:
-    return _OWNER_WORDS.search(text) is not None
+    return owner_identity.names_owner(text)
 
 
 def clean_spec(args: Mapping[str, Any], now: float, *, extending: bool = False) -> WaitSpec:
@@ -259,8 +259,9 @@ class WaitStore:
 
     def reopen(self, wait_id: int, retry_at: float) -> bool:
         with closing(self._store._connect(True)) as conn, conn:
-            cur = conn.execute("UPDATE work_item_waits SET status = 'active', ended_at = NULL, ended_note = '', deadline = ? WHERE id = ? AND status IN ('cleared', 'failed', 'expired')",
-                               (retry_at, wait_id))
+            marks = ", ".join("?" for _ in REOPENABLE)
+            cur = conn.execute(f"UPDATE work_item_waits SET status = 'active', ended_at = NULL, ended_note = '', deadline = ? WHERE id = ? AND status IN ({marks})",
+                               (retry_at, wait_id, *REOPENABLE))
             return cur.rowcount == 1
 
     def due_expiries(self, now: float) -> List[Dict[str, Any]]:

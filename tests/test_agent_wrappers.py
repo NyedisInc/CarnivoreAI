@@ -7,6 +7,10 @@ import tempfile
 from pathlib import Path
 
 import pytest
+
+from tests.helpers.zsh_launch_shell import zsh_launch_shell  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("zsh_launch_shell")
 from pydantic import ValidationError
 
 os.environ.setdefault("DEFAULT_WORKING_DIR", tempfile.mkdtemp(prefix="cc_wrap_wd_"))
@@ -88,7 +92,7 @@ def test_render_source_only_mode_no_model(tmp_path):
     w = AgentWrapper(id="claude", label="claude", script="claude --dangerously-skip-permissions")
     cmd = render_wrapper_invocation(w, tmp_path)
     assert cmd.startswith("zsh -c ")
-    assert "source ~/.zshrc" in cmd
+    assert ". ~/.zshrc" in cmd
     script_file = tmp_path / "claude.zsh"
     assert script_file.exists()
     assert script_file.read_text() == "claude --dangerously-skip-permissions"
@@ -105,7 +109,7 @@ def test_render_source_only_mode_with_model_forwards_as_positional(tmp_path):
 def test_render_entry_mode_calls_named_function(tmp_path):
     w = AgentWrapper(id="cld", label="cld", script="cld() ( echo hi )", entry="cld")
     cmd = render_wrapper_invocation(w, tmp_path)
-    assert cmd.count('"$@"') == 2
+    assert cmd.count('"$@"') == 1
     assert "cld" in cmd
 
 
@@ -256,7 +260,7 @@ def test_reserved_types_unaffected_by_wrappers(tmp_path):
             ],
         }
     }
-    from src.core.shell_init import RC_SOURCE
+    from src.core.launch_profiles.launch_shell import rc_source
 
     s = _settings_with_config(tmp_path, config_data)
     for family, wid in (("codex", "codex-default"), ("hermes", "hermes-default"),
@@ -265,7 +269,7 @@ def test_reserved_types_unaffected_by_wrappers(tmp_path):
         standard = {"codex": 'codex "$@"', "shell": 'exec "${SHELL:-/bin/sh}" -i "$@"'}
         assert (standard[family] if family in standard else f"{wid}.zsh") in command, family
         assert "never read" not in command
-        assert (RC_SOURCE in command) is (family != "shell"), family
+        assert (rc_source() in command) is (family != "shell"), family
     assert s.get_agent_command("codex").endswith("_ --no-alt-screen")
 
 

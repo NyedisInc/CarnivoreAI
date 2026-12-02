@@ -1,6 +1,7 @@
 /* with a plain */
 import { bootStep } from './lib/boot-step';
 import { installScreenFlags } from './lib/page-flags/page-flags';
+import { installResizeLineHover } from './lib/resize-line/resize-line';
 import './plugins/host/early-kinds';
 import './app.css';
 import './opscenter/app.css';
@@ -195,6 +196,7 @@ import {
 import { mountAppAlerts } from './lib/app-alerts/mount-alerts.svelte';
 import { startApprovals } from './lib/approvals/approvals.svelte';
 import { openApprovalFor, wireAskOpeners } from './lib/approvals/mount-approvals.svelte';
+import { installPluginApprovalDoors } from './lib/plugins-page/approval-flow-doors';
 import { startMenuCommands } from './lib/desktop-menu/browser-actions';
 import { runCplugCardAction, startCplugs } from './plugins/host/readers';
 import {
@@ -643,6 +645,7 @@ mountTerminalSearch();
 mountSessionNotes();
 mountAppAlerts();
 startApprovals();
+installPluginApprovalDoors();
 wireAskOpeners();
 startMenuCommands();
 startCplugs();
@@ -655,6 +658,7 @@ installRefusalHandler();
 
 mountDrawerTabs();
 bootStep('installScreenFlags', installScreenFlags);
+bootStep('installResizeLineHover', () => { installResizeLineHover(); });
 bootStep('initMenuPageShell', initMenuPageShell);
 bootStep('initHomeInMain', initHomeInMain);
 bootStep('initHomeBootRestore', () => {

@@ -48,13 +48,13 @@
   };
 
   function words(row: (typeof rows)[number], value: string): string {
-    if (row === 'upper_ranks_permissions') return t(`cplug.huddle.swarm.settings.upper.${value}`);
+    if (row === 'upper_ranks_permissions') return t(`cplug.taskmanager.swarm.settings.upper.${value}`);
     if (row === 'character_pack') {
-      if (value === FOLLOW_THEME) return t('cplug.huddle.swarm.settings.pack_theme');
-      const named = t(`cplug.huddle.swarm.settings.pack.${value}`);
+      if (value === FOLLOW_THEME) return t('cplug.taskmanager.swarm.settings.pack_theme');
+      const named = t(`cplug.taskmanager.swarm.settings.pack.${value}`);
       return named.startsWith('cplug.') ? value : named;
     }
-    return t(`cplug.huddle.swarm.settings.${row === 'page_default_view' ? 'view' : 'density'}.${value}`);
+    return t(`cplug.taskmanager.swarm.settings.${row === 'page_default_view' ? 'view' : 'density'}.${value}`);
   }
 
   async function save(change: SwarmSettingsChange): Promise<void> {
@@ -77,9 +77,9 @@
   const sampleColor = (rank: LookRank) => colorOfMember(SAMPLE[rank], wheel, swarmLook.color_mode === 'random' ? byRandom : byProject);
   const animationOf = (state: CharacterState): string => swarmLook.animations[state] ?? STATES[state].animation;
   function animationWords(animation: string): string {
-    if (animation === NO_ANIMATION) return t('cplug.huddle.swarm.settings.look.still');
+    if (animation === NO_ANIMATION) return t('cplug.taskmanager.swarm.settings.look.still');
     const owner = ALL_STATES.find((s) => STATES[s].animation === animation)!;
-    return t(`cplug.huddle.swarm.state.${owner}`);
+    return t(`cplug.taskmanager.swarm.state.${owner}`);
   }
 </script>
 
@@ -87,8 +87,8 @@
   {#each rows as row (row)}
     <div class="pkg-set-row" data-swarm-setting={row}>
       <div class="pkg-set-text">
-        <label class="pkg-set-label" for={`swarm-setting-${row}`}>{t(`cplug.huddle.swarm.settings.${row}`)}</label>
-        <p class="pkg-set-hint">{t(`cplug.huddle.swarm.settings.${row}_help`)}</p>
+        <label class="pkg-set-label" for={`swarm-setting-${row}`}>{t(`cplug.taskmanager.swarm.settings.${row}`)}</label>
+        <p class="pkg-set-hint">{t(`cplug.taskmanager.swarm.settings.${row}_help`)}</p>
       </div>
       <select id={`swarm-setting-${row}`} class="oc-field pkg-set-control" disabled={busy} value={swarmSettings[row]}
               onchange={(event) => void choose(row, (event.currentTarget as HTMLSelectElement).value)}>
@@ -100,8 +100,8 @@
   {/each}
   <div class="pkg-set-row" data-swarm-setting="closeout_window_minutes">
     <div class="pkg-set-text">
-      <label class="pkg-set-label" for="swarm-setting-closeout_window_minutes">{t('cplug.huddle.swarm.settings.closeout_window_minutes')}</label>
-      <p class="pkg-set-hint">{t('cplug.huddle.swarm.settings.closeout_window_minutes_help')}</p>
+      <label class="pkg-set-label" for="swarm-setting-closeout_window_minutes">{t('cplug.taskmanager.swarm.settings.closeout_window_minutes')}</label>
+      <p class="pkg-set-hint">{t('cplug.taskmanager.swarm.settings.closeout_window_minutes_help')}</p>
     </div>
     <input id="swarm-setting-closeout_window_minutes" class="oc-field pkg-set-control" type="number" inputmode="numeric"
            min={CLOSEOUT_MIN} max={CLOSEOUT_MAX} step="1" disabled={busy} value={swarmSettings.closeout_window_minutes}
@@ -110,48 +110,48 @@
   {#each OPTIONAL_LIMITS as limit (limit.key)}
     <div class="pkg-set-row" data-swarm-setting={limit.key}>
       <div class="pkg-set-text">
-        <label class="pkg-set-label" for={`swarm-setting-${limit.key}`}>{t(`cplug.huddle.swarm.settings.${limit.key}`)}</label>
-        <p class="pkg-set-hint">{t(`cplug.huddle.swarm.settings.${limit.key}_help`)}</p>
+        <label class="pkg-set-label" for={`swarm-setting-${limit.key}`}>{t(`cplug.taskmanager.swarm.settings.${limit.key}`)}</label>
+        <p class="pkg-set-hint">{t(`cplug.taskmanager.swarm.settings.${limit.key}_help`)}</p>
       </div>
       <input id={`swarm-setting-${limit.key}`} class="oc-field pkg-set-control" type="number" inputmode="decimal" min={limit.min}
              max={limit.max} step={limit.step} disabled={busy} value={swarmSettings[limit.key] ?? ''}
-             placeholder={t(`cplug.huddle.swarm.settings.${limit.key}_unset`)}
+             placeholder={t(`cplug.taskmanager.swarm.settings.${limit.key}_unset`)}
              onchange={(event) => void chooseLimit(limit, event.currentTarget as HTMLInputElement)} />
     </div>
   {/each}
   <section class="pkg-look" data-swarm-look aria-labelledby="swarm-look-title">
-    <h3 class="pkg-look-title" id="swarm-look-title">{t('cplug.huddle.swarm.settings.look.title')}</h3>
+    <h3 class="pkg-look-title" id="swarm-look-title">{t('cplug.taskmanager.swarm.settings.look.title')}</h3>
     <div class="pkg-set-row" data-swarm-setting="color_mode">
       <div class="pkg-set-text">
-        <label class="pkg-set-label" for="swarm-setting-color_mode">{t('cplug.huddle.swarm.settings.look.color_mode')}</label>
-        <p class="pkg-set-hint">{t('cplug.huddle.swarm.settings.look.color_mode_help')}</p>
+        <label class="pkg-set-label" for="swarm-setting-color_mode">{t('cplug.taskmanager.swarm.settings.look.color_mode')}</label>
+        <p class="pkg-set-hint">{t('cplug.taskmanager.swarm.settings.look.color_mode_help')}</p>
       </div>
       <select id="swarm-setting-color_mode" class="oc-field pkg-set-control" disabled={busy} value={swarmLook.color_mode}
               onchange={(event) => void save({ color_mode: (event.currentTarget as HTMLSelectElement).value as (typeof COLOR_MODES)[number] })}>
-        {#each COLOR_MODES as mode (mode)}<option value={mode}>{t(`cplug.huddle.swarm.settings.look.mode.${mode}`)}</option>{/each}
+        {#each COLOR_MODES as mode (mode)}<option value={mode}>{t(`cplug.taskmanager.swarm.settings.look.mode.${mode}`)}</option>{/each}
       </select>
     </div>
     {#each LOOK_RANKS as rank (rank)}
       <div class="pkg-set-row" data-swarm-setting={`shape-${rank}`}>
         <span class="pkg-look-figure" data-swarm-look-preview={rank}>
           <Character state="idle" size={32} shape={HOME_SHAPES[swarmLook.shapes[rank]]} color={sampleColor(rank)}
-                     label={t(`cplug.huddle.swarm.settings.look.rank.${rank}`)} />
+                     label={t(`cplug.taskmanager.swarm.settings.look.rank.${rank}`)} />
         </span>
         <div class="pkg-set-text">
-          <label class="pkg-set-label" for={`swarm-setting-shape-${rank}`}>{t(`cplug.huddle.swarm.settings.look.rank.${rank}`)}</label>
+          <label class="pkg-set-label" for={`swarm-setting-shape-${rank}`}>{t(`cplug.taskmanager.swarm.settings.look.rank.${rank}`)}</label>
         </div>
         <select id={`swarm-setting-shape-${rank}`} class="oc-field pkg-set-control" disabled={busy} value={swarmLook.shapes[rank]}
                 onchange={(event) => void save({ shapes: { [rank]: (event.currentTarget as HTMLSelectElement).value } as SwarmSettingsChange['shapes'] })}>
-          {#each SHAPE_NAMES as shape (shape)}<option value={shape}>{t(`cplug.huddle.swarm.settings.look.shape.${shape}`)}</option>{/each}
+          {#each SHAPE_NAMES as shape (shape)}<option value={shape}>{t(`cplug.taskmanager.swarm.settings.look.shape.${shape}`)}</option>{/each}
         </select>
       </div>
     {/each}
-    <p class="pkg-set-hint pkg-look-note">{t('cplug.huddle.swarm.settings.look.animations_help')}</p>
+    <p class="pkg-set-hint pkg-look-note">{t('cplug.taskmanager.swarm.settings.look.animations_help')}</p>
     {#each ALL_STATES as state (state)}
       <div class="pkg-set-row" data-swarm-setting={`animation-${state}`}>
         <span class="pkg-look-figure" data-swarm-look-preview={state}><Character {state} size={24} seed="look" /></span>
         <div class="pkg-set-text">
-          <label class="pkg-set-label" for={`swarm-setting-animation-${state}`}>{t(`cplug.huddle.swarm.state.${state}`)}</label>
+          <label class="pkg-set-label" for={`swarm-setting-animation-${state}`}>{t(`cplug.taskmanager.swarm.state.${state}`)}</label>
         </div>
         <select id={`swarm-setting-animation-${state}`} class="oc-field pkg-set-control" disabled={busy} value={animationOf(state)}
                 onchange={(event) => void save({ animations: { [state]: (event.currentTarget as HTMLSelectElement).value } })}>
@@ -164,23 +164,23 @@
     
     <div class="pkg-set-row" data-swarm-setting="naming_family">
       <div class="pkg-set-text">
-        <span class="pkg-set-label" id="swarm-setting-naming_family">{t('cplug.huddle.swarm.settings.naming_family')}</span>
-        <p class="pkg-set-hint">{t('cplug.huddle.swarm.settings.naming_family_help')}</p>
+        <span class="pkg-set-label" id="swarm-setting-naming_family">{t('cplug.taskmanager.swarm.settings.naming_family')}</span>
+        <p class="pkg-set-hint">{t('cplug.taskmanager.swarm.settings.naming_family_help')}</p>
       </div>
       <Check label="" bare role="switch" checked={swarmSettings.naming_family} disabled={busy}
-             ariaLabel={t('cplug.huddle.swarm.settings.naming_family')} onToggle={(next) => void save({ naming_family: next })} />
+             ariaLabel={t('cplug.taskmanager.swarm.settings.naming_family')} onToggle={(next) => void save({ naming_family: next })} />
     </div>
     
     <div class="pkg-set-row" data-swarm-setting="chat_card_bodies">
       <div class="pkg-set-text">
-        <span class="pkg-set-label" id="swarm-setting-chat_card_bodies">{t('cplug.huddle.swarm.settings.chat_card_bodies')}</span>
-        <p class="pkg-set-hint">{t('cplug.huddle.swarm.settings.chat_card_bodies_help')}</p>
+        <span class="pkg-set-label" id="swarm-setting-chat_card_bodies">{t('cplug.taskmanager.swarm.settings.chat_card_bodies')}</span>
+        <p class="pkg-set-hint">{t('cplug.taskmanager.swarm.settings.chat_card_bodies_help')}</p>
       </div>
       <Check label="" bare role="switch" checked={swarmSettings.chat_card_bodies} disabled={busy}
-             ariaLabel={t('cplug.huddle.swarm.settings.chat_card_bodies')} onToggle={(next) => void save({ chat_card_bodies: next })} />
+             ariaLabel={t('cplug.taskmanager.swarm.settings.chat_card_bodies')} onToggle={(next) => void save({ chat_card_bodies: next })} />
     </div>
   </section>
-  {#if failed}<p class="pkg-set-error" role="alert" data-swarm-settings-failed>{t('cplug.huddle.swarm.settings.failed')}</p>{/if}
+  {#if failed}<p class="pkg-set-error" role="alert" data-swarm-settings-failed>{t('cplug.taskmanager.swarm.settings.failed')}</p>{/if}
 </div>
 
 <style>

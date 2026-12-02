@@ -121,8 +121,23 @@ def _redaction_gate() -> asyncio.Semaphore:
     return gate
 
 
+def _response_detail(response: Any) -> Any:
+    raw = getattr(response, "body", b"") or b""
+    text = raw.decode("utf-8", "replace").strip() if isinstance(raw, (bytes, bytearray)) else str(raw).strip()
+    if not text:
+        return f"HTTP {response.status_code}"
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return text
+    if isinstance(parsed, dict):
+        return parsed.get("detail", parsed) if set(parsed) == {"detail"} else parsed
+    return parsed
+
+
 async def _answer(spec: RouteTool, call: Call) -> dict:
     from fastapi import HTTPException
+    from starlette.responses import Response
 
     from src.core.mcp import read_tools
     from src.core.mcp.write_tools import _detail
@@ -138,6 +153,8 @@ async def _answer(spec: RouteTool, call: Call) -> dict:
         raise ToolError(_detail(exc, safe)) from exc
     except ValueError as exc:
         raise ToolError(f"{spec.name}: invalid arguments: {safe(' '.join(str(exc).split()))[:300]}") from exc
+    if isinstance(answer, Response) and answer.status_code >= 400:
+        raise ToolError(_detail(HTTPException(status_code=answer.status_code, detail=_response_detail(answer)), safe))
     encoded = jsonable_encoder(answer)
     if spec.redact:
         async with _redaction_gate():

@@ -133,3 +133,53 @@ async def test_agy_session_resolves_to_captured_antigravity_account(monkeypatch)
     await _settle()
     sal.mark_session_account(state, [row])
     assert row.account_id == "agy-alice-example-com"
+
+
+@pytest.mark.asyncio
+async def test_agy_session_falls_back_to_pid_state_before_conversation_binds(monkeypatch):
+    from src.config import settings as app_settings
+    from src.config.provider_accounts import ProviderAccount
+    from src.core import claude_resume_argv
+    from src.core.agy import identity as agy_identity, state as agy_state
+    from src.core.attention import agy_conversation
+    from src.core.provider_ledger import accounts_store
+
+    monkeypatch.setattr(
+        accounts_store,
+        "list_accounts",
+        lambda _p: [ProviderAccount(id="agy-alice-example-com", name="alice", provider="antigravity")],
+    )
+    monkeypatch.setattr(agy_identity, "info_is_agy", lambda info, _p=None: getattr(info, "agent_type", None) == "antigravity")
+    monkeypatch.setattr(agy_state, "state_for_conversation", lambda _sd, _cid: None)
+    monkeypatch.setattr(
+        claude_resume_argv,
+        "list_process_table",
+        lambda max_age=5.0: [
+            SimpleNamespace(pid=200, ppid=1, command="-zsh"),
+            SimpleNamespace(pid=201, ppid=200, command="agy"),
+        ],
+    )
+    monkeypatch.setattr(agy_conversation, "agy_pid_under", lambda pane_pid, _parents, _cmds: 201 if pane_pid == 200 else None)
+    monkeypatch.setattr(agy_state, "read_state", lambda _sd, pid: {"email": "alice@example.com"} if pid == 201 else None)
+    monkeypatch.setattr(type(app_settings), "get_launch_profiles", lambda _self: [])
+
+    state = SimpleNamespace(
+        session_manager=SimpleNamespace(
+            tmux_socket_name=lambda: "cloude",
+            claude_uuid_for_tmux_name=lambda _name: None,
+        )
+    )
+    row = SimpleNamespace(
+        tmux_session="carnivore_agy_fresh",
+        agent_family="custom",
+        agent_type="antigravity",
+        claude_session_uuid=None,
+        activity_status="working",
+        host_key="local",
+        account_id=None,
+        session=SimpleNamespace(tmux_created_epoch=12, pty_pid=200),
+    )
+    sal.mark_session_account(state, [row])
+    await _settle()
+    sal.mark_session_account(state, [row])
+    assert row.account_id == "agy-alice-example-com"

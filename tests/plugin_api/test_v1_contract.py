@@ -294,7 +294,7 @@ def event_problems(text: str) -> List[str]:
 
 
 def mcp_tool_problems(text: str) -> List[str]:
-    from src.core.mcp import beast_mode, deprecated_tools, tools
+    from src.core.mcp import beast_mode, deprecated_tools, restored_tools, tools
 
     rows = _rows(text, "5.1")
     coded = {n for n in tools._TOOLS if PLUGIN_TOOL.match(n)}
@@ -307,7 +307,7 @@ def mcp_tool_problems(text: str) -> List[str]:
         if name not in coded:
             continue
         write = name in tools.WRITE_TOOLS
-        checks = ((row["Kind"], READ_WRITE[write], "kind"), (row["Default"], ON_OFF[name not in deprecated_tools.DEPRECATED], "default"),
+        checks = ((row["Kind"], READ_WRITE[write], "kind"), (row["Default"], ON_OFF[name not in deprecated_tools.DEPRECATED | restored_tools.RESTORED_OFF], "default"),
                   (cp.first_ticked(row["Route"]), specs.get(name, cp.NONE_CELL), "route"))
         problems += [f"{name}: the doc's {what} is {doc}, the code's is {code}" for doc, code, what in checks if doc != code]
         if write and name not in beast_mode.ALWAYS_WAITS:

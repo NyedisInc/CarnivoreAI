@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Module from 'node:module';
 import { EventEmitter } from 'node:events';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -19,7 +19,8 @@ const CANARY = 'CANARY-TOTP-7f3a91c2d4e5';
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'r117-'));
 const modeOf = (p) => (fs.statSync(p).mode & 0o777).toString(8);
 const keyT = (k, p) => (p ? `${k} ${JSON.stringify(p)}` : k);
-const listZip = (zip) => execFileSync('/usr/bin/unzip', ['-Z1', zip], { encoding: 'utf8' }).split('\n').filter(Boolean);
+const NO_UNZIP = spawnSync('unzip', ['-v'], { stdio: 'ignore' }).error ? 'unzip is not installed' : false;
+const listZip = (zip) => execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).split('\n').filter(Boolean);
 
 function fakeState() {
   const state = tmp();
@@ -52,10 +53,10 @@ async function runExport({ text = '{"schema":2,"ok":true}', cancel = false, over
   return { calls, out, s };
 }
 
-test('1 zip: passes unzip -t, holds only allow-listed names, refuses .env, .db, auth.json and dumps', () => {
+test('1 zip: passes unzip -t, holds only allow-listed names, refuses .env, .db, auth.json and dumps', { skip: NO_UNZIP }, () => {
   const dir = tmp(); const zip = path.join(dir, 'a.zip');
   fs.writeFileSync(zip, buildZip([{ name: 'diagnostics.json', data: Buffer.from('{"a":1}') }, { name: 'README.txt', data: Buffer.from('hi'.repeat(500)) }]));
-  execFileSync('/usr/bin/unzip', ['-t', zip]);
+  execFileSync('unzip', ['-t', zip]);
   assert.deepEqual(listZip(zip), ['diagnostics.json', 'README.txt']);
   for (const bad of ['.env', 'x.db', 'auth.json', 'x.dmp', '../diagnostics.json', 'sub/diagnostics.json']) {
     assert.throws(() => buildZip([{ name: bad, data: Buffer.from('x') }]), /not allowed/, bad);
@@ -63,18 +64,18 @@ test('1 zip: passes unzip -t, holds only allow-listed names, refuses .env, .db, 
   assert.deepEqual([...ZIP_ENTRY_NAMES].sort(), ['README.txt', 'crash-dumps.txt', 'crash-events.log', 'diagnostics.json']);
 });
 
-test('2 canary: no secret byte or secret file name enters the zip; the dump is listed by name only', async () => {
+test('2 canary: no secret byte or secret file name enters the zip; the dump is listed by name only', { skip: NO_UNZIP }, async () => {
   const s0 = await runExport();
   const names = listZip(s0.out);
   assert.deepEqual(names.sort(), ['README.txt', 'crash-dumps.txt', 'crash-events.log', 'diagnostics.json']);
   const raw = fs.readFileSync(s0.out);
   assert.ok(!raw.includes(CANARY), 'canary bytes in the raw zip');
-  for (const n of names) assert.ok(!execFileSync('/usr/bin/unzip', ['-p', s0.out, n]).includes(CANARY), n);
+  for (const n of names) assert.ok(!execFileSync('unzip', ['-p', s0.out, n]).includes(CANARY), n);
   for (const bad of ['.env', 'carnivore.db', 'auth.json', 'hook-token', 'x.dmp']) assert.ok(!names.includes(bad), bad);
-  const dumps = execFileSync('/usr/bin/unzip', ['-p', s0.out, 'crash-dumps.txt'], { encoding: 'utf8' });
+  const dumps = execFileSync('unzip', ['-p', s0.out, 'crash-dumps.txt'], { encoding: 'utf8' });
   assert.match(dumps, /x\.dmp/);
   assert.ok(!dumps.includes(os.homedir()) || !os.homedir().startsWith('/Users'), 'home is written as ~');
-  assert.equal(execFileSync('/usr/bin/unzip', ['-p', s0.out, 'diagnostics.json'], { encoding: 'utf8' }), '{"schema":2,"ok":true}');
+  assert.equal(execFileSync('unzip', ['-p', s0.out, 'diagnostics.json'], { encoding: 'utf8' }), '{"schema":2,"ok":true}');
   assert.equal(modeOf(s0.out), '600');
   assert.equal(s0.calls.shown.length, 1, 'Show in Finder button');
   assert.equal(path.basename(s0.calls.saveOpts.defaultPath).match(/^carnivore-diagnostics-\d{8}-\d{6}\.zip$/)?.length, 1);

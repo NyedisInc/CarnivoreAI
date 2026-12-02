@@ -10,6 +10,7 @@ from typing import Any, Dict, List
 import pytest
 from fastapi import HTTPException
 
+from src.core import transcript_import_paths
 from src.core.session_move import apply as ma
 from src.core.session_project_binding import resolve_project_binding
 from src.core.session_transcript_presence import CONVERSATION_PRESENT, conversation_presence
@@ -130,6 +131,7 @@ def test_a_live_pane_with_the_confirmation_passes_the_permission_forward(world: 
 
 
 def test_a_new_folder_is_created_and_becomes_the_session_s_project(world: dict, monkeypatch) -> None:
+    monkeypatch.setattr(transcript_import_paths, "SCRATCH_PREFIXES", ("/nonexistent-scratch-root",))
     target = world["temp_root"] / "fresh-app"
     answer = _run(world, FakeManager(), monkeypatch, project=False, new_folder=str(target))
     assert target.is_dir() and (target / "notes.md").exists()

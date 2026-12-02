@@ -41,7 +41,7 @@ export function createChatStore(agentId: number): ChatStore {
     } catch (error) {
       if (!stopped) {
         state.status = 'error';
-        console.warn('cplug.huddle.chat: the conversation could not be read', error);
+        console.warn('cplug.taskmanager.chat: the conversation could not be read', error);
       }
     } finally {
       reading = false;

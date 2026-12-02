@@ -102,6 +102,7 @@ body.session-sidebar-pinned .session-sidebar-panel {
 }
 
 .session-sidebar-search,
+.session-sidebar-waiting,
 .session-sidebar-stats {
     flex-shrink: 0;
 }
@@ -134,6 +135,7 @@ body.session-sidebar-pinned .session-sidebar-panel {
 /* the filter box */
 .session-sidebar-list[hidden],
 .session-sidebar-search[hidden],
+.session-sidebar-waiting[hidden],
 .session-sidebar-stats[hidden] {
     display: none;
 }

@@ -30,6 +30,7 @@ ACTIVE_SUBAGENT_SECONDS = 3600.0
 MAX_ITEMS = 200
 LOCAL_PRICING_SHARE = 0.5
 UNTETHERED_STATES = ("", "not tethered")
+_NON_BUDGET_HOLD_PREFIXES = ("rollout:",)
 _TS_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 
 
@@ -200,7 +201,7 @@ async def poll_once(client: ArgentClient, tenant: str, sessions: List[LiveSessio
     for row_id, (_session, declared) in watched.items():
         for item in active_items(declared, now):
             members.setdefault(item, set()).add(row_id)
-    held_before = {h["item_id"]: h for h in holds.snapshot()}
+    held_before = {h["item_id"]: h for h in holds.snapshot() if not h["item_id"].startswith(_NON_BUDGET_HOLD_PREFIXES)}
     items = sorted(set(members) | set(held_before))[:MAX_ITEMS]
     cost_sessions = await _get(client, "/v1/my/cost", {"by": "session"})
     cost_items = await _get(client, "/v1/my/cost", {"by": "work_item"})

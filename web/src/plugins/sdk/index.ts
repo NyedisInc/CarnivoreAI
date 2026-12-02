@@ -60,6 +60,8 @@ export function workingOnText(row: object): string {
 export { currentProjectId } from '../../lib/sessions/current-project';
 export { projectColorOf } from '../../lib/project-colors/store.svelte';
 export { projectColorVar } from '../../lib/project-colors/palette';
+export { projectIdOfKey, projectNameOfKey } from './project-lookup';
+export { openPages } from '../../lib/browser/pages.svelte';
 export { activeProject, followActiveProject, publishActiveProject } from '../../lib/sessions/active-project.svelte';
 export type { DynamicTabDef } from '../../lib/dynamic-tabs/types';
 export type { RailItem } from '../../opscenter/shell/rail-items';

@@ -14,7 +14,7 @@
   {#each rows as row (row.id)}
     <div class="hdfa-row" data-task-manager-form-answer={row.id} data-state={row.state}>
       {#if row.prompt}<dt class="hdfa-prompt">{row.prompt}</dt>{/if}
-      <dd class="hdfa-words">{row.state === 'answered' ? row.words : t(`cplug.huddle.ask.${row.state}`)}</dd>
+      <dd class="hdfa-words">{row.state === 'answered' ? row.words : t(`cplug.taskmanager.ask.${row.state}`)}</dd>
       {#if row.note}<dd class="hdfa-note">{row.note}</dd>{/if}
     </div>
   {/each}

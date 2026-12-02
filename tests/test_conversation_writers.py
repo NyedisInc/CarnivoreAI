@@ -26,7 +26,7 @@ def test_ps_local_time_matches_a_utc_record():
 
 def test_a_different_start_second_is_a_recycled_pid():
     epoch = 1790193342
-    local = time.strftime("%a %b %d %H:%M:%S %Y", time.localtime(epoch + 1))
+    local = time.strftime("%a %b %d %H:%M:%S %Y", time.localtime(epoch + 1 + int(cw.LSTART_SLACK_SECONDS)))
     utc = time.strftime("%a %b %d %H:%M:%S %Y", time.gmtime(epoch))
     assert not cw.same_process_start(local, utc)
     assert not cw.same_process_start("", utc)

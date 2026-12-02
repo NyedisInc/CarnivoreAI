@@ -1,0 +1,74 @@
+
+.plp-perm {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        'tick title tags'
+        'tick id id'
+        'tick reason reason';
+    align-items: start;
+    column-gap: 0;
+    row-gap: var(--oc-space-1);
+    padding: var(--oc-space-2) var(--oc-space-3);
+}
+
+.plp-perm__tick {
+    grid-area: tick;
+    display: flex;
+    align-items: center;
+    min-height: 1lh;
+    margin-inline-end: var(--oc-space-2);
+}
+
+.plp-perm__title {
+    grid-area: title;
+    color: var(--oc-text-primary);
+    overflow-wrap: anywhere;
+}
+
+.plp-perm__tags {
+    grid-area: tags;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--oc-space-1);
+    justify-content: flex-end;
+    margin-inline-start: var(--oc-space-2);
+}
+
+.plp-perm__id,
+.plp-perm__reason {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--oc-text-dim);
+    font-family: inherit;
+    font-size: var(--oc-fs-micro);
+}
+
+.plp-perm__id {
+    grid-area: id;
+    color: var(--oc-text-muted);
+}
+
+.plp-perm__reason {
+    grid-area: reason;
+}
+
+@container plp-panel (max-width: 32rem) {
+    .plp-perm {
+        grid-template-areas:
+            'tick title'
+            'tick tags'
+            'tick id'
+            'tick reason';
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .plp-perm__tags {
+        justify-content: flex-start;
+        margin-inline-start: 0;
+    }
+}
+
+.plp-check-all {
+    padding: var(--oc-space-1) var(--oc-space-3);
+}

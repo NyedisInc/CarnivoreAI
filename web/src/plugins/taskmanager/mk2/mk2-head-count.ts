@@ -11,7 +11,7 @@ export function headCountOf(tasks: readonly Task[]): number {
 }
 
 export function headCountText(count: number): string {
-  return count > 0 ? t('cplug.huddle.tm.n_unread', { n: count }) : '';
+  return count > 0 ? t('cplug.taskmanager.tm.n_unread', { n: count }) : '';
 }
 
 export function allEntriesOf(groups: readonly TaskManagerGroup[] | null): ReturnType<typeof entriesOf> | null {
@@ -52,5 +52,5 @@ export function headCountsOf(entries: ReturnType<typeof entriesOf>): HeadCounts 
 }
 
 export function needsYouText(count: number): string {
-  return count > 0 ? t('cplug.huddle.tm.n_needs_you', { n: count }) : '';
+  return count > 0 ? t('cplug.taskmanager.tm.n_needs_you', { n: count }) : '';
 }

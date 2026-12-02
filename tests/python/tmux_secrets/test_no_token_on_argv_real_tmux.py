@@ -140,7 +140,7 @@ async def test_hostile_arguments_reach_tmux_verbatim_through_stdin(rig, tmp_path
     await backend.start(command="sleep 60", env={"CC_NASTY": nasty})
     try:
         shown = _tmux(socket, "show-environment", "-t", f"={name}", "CC_NASTY").stdout
-        assert shown.rstrip("\n") == f"CC_NASTY={nasty}"
+        assert shown.rstrip("\n").replace("\\$", "$") == f"CC_NASTY={nasty}"
         rc, _, _ = await backend._run_tmux_private("set-environment", "-t", f"={name}",
                                                    "CC_NASTY", "-x;y\nline2")
         assert rc == 0

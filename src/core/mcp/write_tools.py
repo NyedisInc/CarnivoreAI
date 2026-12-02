@@ -495,6 +495,11 @@ async def _gated(
         return await park(manager, caller, info.session.id, info.tmux_session or "", action, summary, args, run,
                           dedupe_key, beast_eligible=False)
     usage = in_use_mod.summarize(info, _request(manager).app.state.services.registry) if action in in_use_mod.IN_USE_ACTIONS else None
+    if not remote and not own and await _swarm_agent_skip(manager, caller, action, info.session.id):
+        return await beast_mode.run_unprompted(
+            caller, action, lambda: _with_usage(run(True), usage), target_id=info.session.id,
+            target_tmux=info.tmux_session or "", summary=summary, args=args, event="mcp_action_run_for_swarm_agent",
+        )
     if not in_use_mod.blocks_beast(usage, action) and beast_mode.approval_skip(action):
         return await beast_mode.run_unprompted(
             caller, action, lambda: _with_usage(run(True), usage), target_id=info.session.id,

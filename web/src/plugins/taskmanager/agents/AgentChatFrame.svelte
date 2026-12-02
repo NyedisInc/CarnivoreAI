@@ -25,8 +25,8 @@
     let { id, tab = $bindable(), t = appT, store, onOpenedTerminal, onBarDown, menu = [], actions, lead }: Props = $props();
 
     const tabsList: { id: AgentDrawerTab; label: string }[] = $derived([
-        { id: 'chat', label: t('cplug.huddle.swarm.drawer.tab_chat') },
-        { id: 'tasks', label: t('cplug.huddle.swarm.drawer.tab_tasks') },
+        { id: 'chat', label: t('cplug.taskmanager.swarm.drawer.tab_chat') },
+        { id: 'tasks', label: t('cplug.taskmanager.swarm.drawer.tab_tasks') },
     ]);
 
     const chat = $derived(createChatStore(id));

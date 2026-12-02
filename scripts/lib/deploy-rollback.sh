@@ -46,7 +46,7 @@ restart_previous_app() {
 
 arm_rollback_if_swapped() {
   local now
-  now=$(stat -f %i "$APP/Contents" 2>/dev/null) || now=""
+  now=$(stat -c %i "$APP/Contents" 2>/dev/null || stat -f %i "$APP/Contents" 2>/dev/null) || now=""
   if [ -n "$APP_CONTENTS_INODE" ] && [ -n "$now" ] && [ "$now" != "$APP_CONTENTS_INODE" ] && [ -d "$STAGED_APP/Contents" ]; then
     log "$APP/Contents is no longer the one recorded before the swap: the previous app comes back by rollback, not by restart"
     OLD_CONTENTS="$STAGED_APP/Contents"

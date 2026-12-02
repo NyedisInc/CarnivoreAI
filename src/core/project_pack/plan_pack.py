@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Sequence
 
 from src.core.companion_shell.rows import companion_labels, shell_label
+from src.config import platform_dirs
 from src.core.db_models import SESSION_LIFECYCLE_STOPPED
 from src.core.project_move.paths import is_within, prefix_params, prefix_where
 from src.core.project_move.plan import LOCAL_HOST, PaneListing
@@ -32,7 +33,7 @@ def forbidden_reason(root: str, env: PackEnv) -> str:
     protected += [os.path.realpath(Path(__file__).resolve().parents[3])]
     if env.state_dir:
         protected.append(os.path.realpath(env.state_dir))
-    protected += [os.path.realpath(os.path.join(home, "Library", "Application Support", n)) for n in APP_SUPPORT_NAMES]
+    protected += [os.path.realpath(os.path.join(str(platform_dirs.data_root()), n)) for n in APP_SUPPORT_NAMES]
     protected += [os.path.realpath(p) for p in env.transcript_roots()]
     for path in protected:
         if is_within(path, root) or is_within(root, path):

@@ -24,7 +24,7 @@
   }
 
   const provider = $derived(
-    account.provider === 'claude' || account.provider === 'codex'
+    account.provider === 'claude' || account.provider === 'codex' || account.provider === 'antigravity'
       ? t(`ledger.editor.provider_${account.provider}`)
       : account.provider,
   );

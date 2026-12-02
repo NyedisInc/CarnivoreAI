@@ -22,7 +22,7 @@
   const left = $derived(ask.progress.requiredLeft);
   const alone = $derived(ask.questions.some((q) => !!q.command));
   const submitLabel = $derived(
-    ask.submitting ? t('cplug.huddle.ask.sending') : ask.uploading ? t('cplug.huddle.files.uploading') : left > 0 ? t('cplug.huddle.ask.required_left', { n: left }) : t('cplug.huddle.ask.submit'),
+    ask.submitting ? t('cplug.taskmanager.ask.sending') : ask.uploading ? t('cplug.taskmanager.files.uploading') : left > 0 ? t('cplug.taskmanager.ask.required_left', { n: left }) : t('cplug.taskmanager.ask.submit'),
   );
 
   onMount(() => {
@@ -81,19 +81,19 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="hdq" data-ask-form={messageId} data-ask-mode={mode} bind:this={root} aria-label={t('cplug.huddle.ask.label')} onkeydown={onKeydown}>
+<section class="hdq" data-ask-form={messageId} data-ask-mode={mode} bind:this={root} aria-label={t('cplug.taskmanager.ask.label')} onkeydown={onKeydown}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="hdq-strip" data-ask-strip title={ask.answered ? undefined : t('cplug.huddle.ask.answer_hint')} onclick={stripClick}>
-    <span class="hdq-label">{t('cplug.huddle.ask.label')}</span>
+  <div class="hdq-strip" data-ask-strip title={ask.answered ? undefined : t('cplug.taskmanager.ask.answer_hint')} onclick={stripClick}>
+    <span class="hdq-label">{t('cplug.taskmanager.ask.label')}</span>
     {#if name}<span class="hdq-name" data-ask-name use:truncatedTip={mdPlain(name)}><TaskManagerMarkdown text={name} inline /></span>{/if}
     
-    <button type="button" class="oc-ibtn oc-ibtn--bare oc-ibtn--close hdq-close" data-ask-close aria-label={t('cplug.huddle.ask.close')} title={t('cplug.huddle.ask.close')}
+    <button type="button" class="oc-ibtn oc-ibtn--bare oc-ibtn--close hdq-close" data-ask-close aria-label={t('cplug.taskmanager.ask.close')} title={t('cplug.taskmanager.ask.close')}
             onclick={(event) => { event.stopPropagation(); onClose(); }}><Icon name="close" size={14} /></button>
   </div>
   {#if ask.loading}
-    <div class="hdq-hint">{t('cplug.huddle.ask.loading')}</div>
+    <div class="hdq-hint">{t('cplug.taskmanager.ask.loading')}</div>
   {:else if ask.missing || !ask.read}
-    <div class="hdq-hint" data-ask-missing>{t('cplug.huddle.ask.gone')}</div>
+    <div class="hdq-hint" data-ask-missing>{t('cplug.taskmanager.ask.gone')}</div>
   {:else}
     <div class="hdq-questions">
       {#if ask.read.ask.context}<div class="hdq-context"><TaskManagerMarkdown text={ask.read.ask.context} /></div>{/if}
@@ -104,13 +104,13 @@
       
       {#if !alone && (!ask.answered || ask.savedExtra)}
         <div class="hdq-q" data-ask-extra={messageId}>
-          <label class="hdq-prompt" for={`hdq-extra-${messageId}`}>{t('cplug.huddle.ask.extra_label')}</label>
+          <label class="hdq-prompt" for={`hdq-extra-${messageId}`}>{t('cplug.taskmanager.ask.extra_label')}</label>
           {#if ask.answered}
             <div class="hdq-answer" data-ask-extra-answer><TaskManagerMarkdown text={ask.savedExtra} /></div>
           {:else}
             <AskPasteZone box={ask.attachments(EXTRA_KEY)} id={EXTRA_KEY}>
               <textarea class="hdq-input" use:baseField id={`hdq-extra-${messageId}`} rows="3" maxlength="4000" value={ask.extra} data-ask-extra-field
-                        placeholder={t('cplug.huddle.ask.extra_placeholder')} oninput={(event) => ask.setExtra(event.currentTarget.value)}></textarea>
+                        placeholder={t('cplug.taskmanager.ask.extra_placeholder')} oninput={(event) => ask.setExtra(event.currentTarget.value)}></textarea>
             </AskPasteZone>
           {/if}
         </div>
@@ -118,12 +118,12 @@
     </div>
     <div class="hdq-foot">
       {#if ask.answered}
-        <span class="hdq-note">{t('cplug.huddle.ask.answered_note')}</span>
+        <span class="hdq-note">{t('cplug.taskmanager.ask.answered_note')}</span>
       {:else}
-        <Button data-ask-take-all disabled={ask.canTakeAll === 0} aria-label={t('cplug.huddle.ask.take_all')} title={t('cplug.huddle.ask.take_all')}
+        <Button data-ask-take-all disabled={ask.canTakeAll === 0} aria-label={t('cplug.taskmanager.ask.take_all')} title={t('cplug.taskmanager.ask.take_all')}
                 onclick={() => ask.takeAll()}><Icon name="check-bold" size={16} /></Button>
         {#if ask.read && !ask.answered}
-          <span class="hdq-count" aria-live="polite" data-ask-progress>{ask.progress.done} / {ask.progress.total}{#if left > 0} &middot; <em>{t('cplug.huddle.ask.required_n', { n: left })}</em>{/if}</span>
+          <span class="hdq-count" aria-live="polite" data-ask-progress>{ask.progress.done} / {ask.progress.total}{#if left > 0} &middot; <em>{t('cplug.taskmanager.ask.required_n', { n: left })}</em>{/if}</span>
         {/if}
         {#if ask.error}<span class="hdq-note hdq-note--error" role="alert" data-ask-error>{ask.error}</span>{/if}
         <span class="hdq-foot-end">

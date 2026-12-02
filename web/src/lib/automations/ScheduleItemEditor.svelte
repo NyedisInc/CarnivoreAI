@@ -17,11 +17,11 @@
   const { schedule, busy, onSave, onCancel }: Props = $props();
 
   const PICK_KEY: Record<RepeatKind, string> = {
-    none: 'cplug.huddle.schedule.repeat_none',
-    daily: 'cplug.huddle.schedule.repeat_daily_pick',
-    weekly: 'cplug.huddle.schedule.repeat_weekly_pick',
-    hours: 'cplug.huddle.schedule.repeat_hours_pick',
-    monthly: 'cplug.huddle.schedule.repeat_monthly_pick',
+    none: 'cplug.taskmanager.schedule.repeat_none',
+    daily: 'cplug.taskmanager.schedule.repeat_daily_pick',
+    weekly: 'cplug.taskmanager.schedule.repeat_weekly_pick',
+    hours: 'cplug.taskmanager.schedule.repeat_hours_pick',
+    monthly: 'cplug.taskmanager.schedule.repeat_monthly_pick',
   };
   const DAYS = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, name: new Date(2026, 9, 5 + day).toLocaleDateString(undefined, { weekday: 'short' }).toLowerCase() }));
 
@@ -40,25 +40,25 @@
 
 <div class="auto-sched__panel" data-sched="editor">
   <div class="auto-sched__field">
-    <Field label={t('cplug.huddle.schedule.editor_when')} type="datetime-local" bind:value={draft.when} aria-label={t('cplug.huddle.schedule.picker')} data-sched="when" />
+    <Field label={t('cplug.taskmanager.schedule.editor_when')} type="datetime-local" bind:value={draft.when} aria-label={t('cplug.taskmanager.schedule.picker')} data-sched="when" />
   </div>
   <div class="auto-sched__field">
-    <span class="oc-label">{t('cplug.huddle.schedule.repeat')}</span>
+    <span class="oc-label">{t('cplug.taskmanager.schedule.repeat')}</span>
     <div class="auto-sched__repeat">
-      <Select value={draft.plan.kind} aria-label={t('cplug.huddle.schedule.repeat')} data-sched="kind"
+      <Select value={draft.plan.kind} aria-label={t('cplug.taskmanager.schedule.repeat')} data-sched="kind"
         options={REPEAT_KINDS.map((kind) => ({ value: kind, label: t(PICK_KEY[kind]) }))}
         onchange={(event) => pickKind(event.currentTarget.value as RepeatKind)} />
       {#if draft.plan.kind === 'hours'}
         <NumberField min={1} max={MAX_HOURS} bind:value={draft.plan.hours}
-          aria-label={t('cplug.huddle.schedule.hours')} data-sched="hours" />
+          aria-label={t('cplug.taskmanager.schedule.hours')} data-sched="hours" />
       {/if}
       {#if draft.plan.kind === 'monthly'}
         <NumberField min={1} max={31} bind:value={draft.plan.monthday}
-          aria-label={t('cplug.huddle.schedule.repeat_monthly_pick')} data-sched="monthday" />
+          aria-label={t('cplug.taskmanager.schedule.repeat_monthly_pick')} data-sched="monthday" />
       {/if}
     </div>
     {#if draft.plan.kind === 'weekly'}
-      <div class="auto-sched__repeat" role="group" aria-label={t('cplug.huddle.schedule.days')}>
+      <div class="auto-sched__repeat" role="group" aria-label={t('cplug.taskmanager.schedule.days')}>
         {#each DAYS as one (one.day)}
           <Button size="sm" aria-pressed={draft.plan.days.includes(one.day)}
             data-sched-day={one.day} onclick={() => toggleDay(one.day)}>{one.name}</Button>

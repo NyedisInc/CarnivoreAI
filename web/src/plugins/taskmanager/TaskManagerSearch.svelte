@@ -25,15 +25,15 @@
   }
 </script>
 
-<button type="button" class="hds-key" aria-pressed={shown} aria-label={t('cplug.huddle.search.key')} title={t('cplug.huddle.search.key')}
+<button type="button" class="hds-key" aria-pressed={shown} aria-label={t('cplug.taskmanager.search.key')} title={t('cplug.taskmanager.search.key')}
         data-task-manager-search-key onclick={toggle}><Icon name="search" size={12} strokeWidth={1.75} /></button>
 {#if viewFilterActive()}
-  <button type="button" class="hds-key hds-key--clear" aria-label={t('cplug.huddle.search.clear')} title={t('cplug.huddle.search.clear')}
+  <button type="button" class="hds-key hds-key--clear" aria-label={t('cplug.taskmanager.search.clear')} title={t('cplug.taskmanager.search.clear')}
           data-task-manager-filter-clear onclick={() => { open = false; clearViewFilter(); }}><Icon name="close" size={12} strokeWidth={1.75} /></button>
 {/if}
 {#if shown}
   <input bind:this={field} class="oc-field hds-field" use:baseField={'sm'} type="search" autocomplete="off" spellcheck="false" value={viewFilter.query}
-         placeholder={t('cplug.huddle.search.placeholder')} aria-label={t('cplug.huddle.search.placeholder')} data-task-manager-search
+         placeholder={t('cplug.taskmanager.search.placeholder')} aria-label={t('cplug.taskmanager.search.placeholder')} data-task-manager-search
          oninput={(event) => setViewQuery((event.currentTarget as HTMLInputElement).value)} onkeydown={onKey} />
 {/if}
 

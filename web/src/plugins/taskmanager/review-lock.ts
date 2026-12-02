@@ -29,12 +29,12 @@ export function lockFromPayload(payload: unknown): TickLock | null {
 export function lockReason(lock: TickLock, say: (key: string, args?: Record<string, unknown>) => string): string {
   const parts: string[] = [];
   if (lock.subtasks.length) {
-    const names = lock.subtasks.map((s) => say('cplug.huddle.lock.subtask', { title: s.title, state: s.state })).join(', ');
-    parts.push(say('cplug.huddle.lock.subtasks', { count: lock.subtasks.length, names }));
+    const names = lock.subtasks.map((s) => say('cplug.taskmanager.lock.subtask', { title: s.title, state: s.state })).join(', ');
+    parts.push(say('cplug.taskmanager.lock.subtasks', { count: lock.subtasks.length, names }));
   }
   if (lock.blockers.length) {
-    const names = lock.blockers.map((b) => (b.kind === HOLD_KIND ? say('cplug.huddle.lock.hold') : b.text || b.kind)).join(', ');
-    parts.push(say('cplug.huddle.lock.blockers', { names }));
+    const names = lock.blockers.map((b) => (b.kind === HOLD_KIND ? say('cplug.taskmanager.lock.hold') : b.text || b.kind)).join(', ');
+    parts.push(say('cplug.taskmanager.lock.blockers', { names }));
   }
-  return say(`cplug.huddle.refused.${LOCKED_CODE}`, { reason: parts.join('; ') });
+  return say(`cplug.taskmanager.refused.${LOCKED_CODE}`, { reason: parts.join('; ') });
 }

@@ -43,6 +43,7 @@ function analyzeListingRows(list, led) {
   return { count, projects, waiting, questions };
 }
 
+/* waiting on the owner */
 function buildDockMenuTemplate({ rows: list, led, t, openApp, openApproval, sessionLink, projects: preProjects, waiting: preWaiting }) {
   const items = [{ id: 'new', label: t('menubar.new_session'), click: () => openApp('') }];
   const projects = preProjects || recentProjects(list);

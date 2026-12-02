@@ -63,7 +63,7 @@
     if (!groups.length) return [];
     const shown = new Set(sections.flatMap((entry) => entry.subs.map((sub) => sub.area)));
     return [...groups].sort((a, b) => a.position - b.position || a.id - b.id).map((g) => ({ id: g.id as number | null, name: g.name }))
-      .concat([{ id: null, name: t('cplug.huddle.group.none') }]).filter((a) => !shown.has(a.id));
+      .concat([{ id: null, name: t('cplug.taskmanager.group.none') }]).filter((a) => !shown.has(a.id));
   });
 
   const sectionBadges = (entry: (typeof sections)[number]) =>
@@ -180,7 +180,7 @@
           {@const line = lineAt(section.key, sub.area)}
           {#if entry.headed}
             {@const fold = statusSubFoldKey(sub.area, section.key, list)}
-            {@const label = t('cplug.huddle.section.of_area', { name, area: sub.name ?? t('cplug.huddle.group.none') })}
+            {@const label = t('cplug.taskmanager.section.of_area', { name, area: sub.name ?? t('cplug.taskmanager.group.none') })}
             <TaskManagerSubHead {fold} status={section.key} name={label} folded={sub.folded} count={sub.items.length}
                            marks={sub.folded ? waitingMarks(sub.items, ['question']) : []} kinds={subKinds}
                            dropArea={drag ? String(sub.area ?? 'none') : undefined}
@@ -200,7 +200,7 @@
         {#if section.key === 'done' && (hasMoreDone(list) || doneLoading(list))}
           <li class="hss-more">
             <button type="button" class="oc-btn oc-btn--sm oc-btn--ghost" data-task-manager-done-more={list} disabled={doneLoading(list)} onclick={() => void loadMoreDone(list)}>
-              {doneLoading(list) ? t('cplug.huddle.done.loading') : t('cplug.huddle.done.more', { count: doneLeft(list) })}
+              {doneLoading(list) ? t('cplug.taskmanager.done.loading') : t('cplug.taskmanager.done.more', { count: doneLeft(list) })}
             </button>
           </li>
         {/if}
@@ -215,7 +215,7 @@
       {@render addSchedule()}
       <TaskManagerTail scope="schedule-{list}" />
     </div>
-    <p class="hss-none" data-task-manager-schedule-none={list}>{t('cplug.huddle.schedule.none')}</p>
+    <p class="hss-none" data-task-manager-schedule-none={list}>{t('cplug.taskmanager.schedule.none')}</p>
   {/if}
   {#if !drag}
     {#each emptyGroups as group (group.id)}<TaskManagerEmptyGroup {group} />{/each}
@@ -231,8 +231,8 @@
 </div>
 
 {#snippet addSchedule()}
-  <button type="button" class="oc-ibtn oc-ibtn--bare hss-add" data-task-manager-schedule-add={list} aria-label={t('cplug.huddle.schedule.add')}
-          title={t('cplug.huddle.schedule.add')} onclick={() => openScheduleEditor(list)}>
+  <button type="button" class="oc-ibtn oc-ibtn--bare hss-add" data-task-manager-schedule-add={list} aria-label={t('cplug.taskmanager.schedule.add')}
+          title={t('cplug.taskmanager.schedule.add')} onclick={() => openScheduleEditor(list)}>
     <Icon name="plus" size={12} />
   </button>
 {/snippet}

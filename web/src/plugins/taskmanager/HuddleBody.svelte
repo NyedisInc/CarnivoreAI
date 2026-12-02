@@ -73,7 +73,7 @@
   let confirmRemove = $state(false);
   let root = $state<HTMLElement | null>(null);
   /* hide empty groups */
-  const emptyWords = $derived(t(taskManagerPrefs.showEmptyGroups ? 'cplug.huddle.empty_groups.hide' : 'cplug.huddle.empty_groups.show'));
+  const emptyWords = $derived(t(taskManagerPrefs.showEmptyGroups ? 'cplug.taskmanager.empty_groups.hide' : 'cplug.taskmanager.empty_groups.show'));
   let naming = $state(false);
 
   const agentList = $derived(agent === null ? null : (swarmRoster.agents.find((a) => a.id === agent)?.thread_key ?? `agent:${agent}`));
@@ -174,8 +174,8 @@
 
   const groupTarget = $derived(aggregate ? huddle.addTarget : viewList);
   const completed = $derived(allGroups.reduce((n, g) => n + Math.max(completedCount(g.items), doneCount(g.list)), 0));
-  const removeWords = $derived(t('cplug.huddle.completed.button', { count: completed }));
-  const removeAsk = $derived(t(aggregate ? 'cplug.huddle.completed.confirm_all' : 'cplug.huddle.completed.confirm', { count: completed }));
+  const removeWords = $derived(t('cplug.taskmanager.completed.button', { count: completed }));
+  const removeAsk = $derived(t(aggregate ? 'cplug.taskmanager.completed.confirm_all' : 'cplug.taskmanager.completed.confirm', { count: completed }));
   const options = $derived<TaskManagerListRow[]>([
     { key: AGGREGATE, name: null, project_id: null, items: 0, open: 0, review: 0,
       questions: waitingQuestions(huddle.lists) ?? 0, claude_seq: 0, unread: unreadTotal(huddle.lists) ?? 0 },
@@ -292,7 +292,7 @@
   }
 
   function nameOf(row: TaskManagerListRow): string {
-    if (row.key === AGGREGATE) return t('cplug.huddle.list.all');
+    if (row.key === AGGREGATE) return t('cplug.taskmanager.list.all');
     return groupName(row.key, row.name);
   }
 
@@ -314,7 +314,7 @@
      onpointerdowncapture={touched} onkeydowncapture={(event) => { touched(); ownerKey(event); }} onpointerupcapture={ownerActed}>
   {#if pinnedList === null && !swarmOn}
   <div class="hd-bar">
-    <label class="hd-pick-label" for="task-list-pick">{t('cplug.huddle.list.label')}</label>
+    <label class="hd-pick-label" for="task-list-pick">{t('cplug.taskmanager.list.label')}</label>
     <select id="task-list-pick" class="oc-field hd-pick" value={huddle.selected} data-huddle-pick
             onchange={(event) => void pickList((event.currentTarget as HTMLSelectElement).value)}>
       {#each options as row (row.key)}
@@ -375,7 +375,7 @@
   {:else}
     {#if !byArea && bodyOptions.scheduleBlocks}<TaskManagerStatusSections list={viewList} items={[]} bare />{/if}
     <p class="hd-empty" data-task-manager-empty>{!listRead && huddle.status !== 'error'
-      ? t('cplug.huddle.loading') : filtering ? t('cplug.huddle.search.none') : completed > 0 && taskManagerPrefs.hideCompleted ? t('cplug.huddle.completed.all_hidden') : t('cplug.huddle.empty')}</p>
+      ? t('cplug.taskmanager.loading') : filtering ? t('cplug.taskmanager.search.none') : completed > 0 && taskManagerPrefs.hideCompleted ? t('cplug.taskmanager.completed.all_hidden') : t('cplug.taskmanager.empty')}</p>
   {/if}
 
   
@@ -387,9 +387,9 @@
       {:else if confirmRemove && completed > 0 && bodyOptions.completedKeys}
         <span class="hd-done-ask" role="status" title={removeAsk} data-task-manager-remove-ask>{removeAsk}</span>
         <button type="button" class="oc-ibtn oc-ibtn--bare hd-key" onclick={() => (confirmRemove = false)} data-task-manager-remove-cancel
-                aria-label={t('cplug.huddle.completed.cancel')} title={t('cplug.huddle.completed.cancel')}>{@render face('close')}</button>
+                aria-label={t('cplug.taskmanager.completed.cancel')} title={t('cplug.taskmanager.completed.cancel')}>{@render face('close')}</button>
         <button type="button" class="oc-ibtn oc-ibtn--bare hd-key hd-key--danger" onclick={() => void confirmRemoveCompleted()} data-task-manager-remove-confirm
-                aria-label={t('cplug.huddle.completed.remove')} title={t('cplug.huddle.completed.remove')}>{@render face('sweep')}</button>
+                aria-label={t('cplug.taskmanager.completed.remove')} title={t('cplug.taskmanager.completed.remove')}>{@render face('sweep')}</button>
       {:else}
         {#if completed > 0 && bodyOptions.completedKeys}
           <button type="button" class="oc-ibtn oc-ibtn--bare hd-key hd-key--count" data-task-manager-remove-completed
@@ -397,8 +397,8 @@
                   onclick={() => (confirmRemove = true)}>{@render face('trash')}{completed}</button>
         {/if}
         {#if byArea}
-          <button type="button" class="oc-ibtn oc-ibtn--bare hd-key" data-task-manager-new-group aria-label={t('cplug.huddle.group.new')}
-                  title={t('cplug.huddle.group.new_title')} onclick={startGroup}>{@render face('folder-plus')}</button>
+          <button type="button" class="oc-ibtn oc-ibtn--bare hd-key" data-task-manager-new-group aria-label={t('cplug.taskmanager.group.new')}
+                  title={t('cplug.taskmanager.group.new_title')} onclick={startGroup}>{@render face('folder-plus')}</button>
           <button type="button" class="oc-ibtn oc-ibtn--bare hd-key" data-task-manager-show-empty-groups aria-pressed={taskManagerPrefs.showEmptyGroups}
                   aria-label={emptyWords} title={emptyWords}
                   onclick={() => void setShowEmptyGroups(!taskManagerPrefs.showEmptyGroups)}>{@render face(taskManagerPrefs.showEmptyGroups ? 'folder-eye' : 'folder-eye-off')}</button>
@@ -408,7 +408,7 @@
     <span class="hd-foot-right">
       {#if bodyOptions.completedKeys}
         <button type="button" class="oc-ibtn oc-ibtn--bare hd-key" data-task-manager-hide-completed="on" aria-pressed={taskManagerPrefs.hideCompleted}
-                aria-label={t('cplug.huddle.completed.hide')} title={t(taskManagerPrefs.hideCompleted ? 'cplug.huddle.completed.shown_title' : 'cplug.huddle.completed.hide_title')}
+                aria-label={t('cplug.taskmanager.completed.hide')} title={t(taskManagerPrefs.hideCompleted ? 'cplug.taskmanager.completed.shown_title' : 'cplug.taskmanager.completed.hide_title')}
                 onclick={() => void setHideCompleted(!taskManagerPrefs.hideCompleted)}>{@render face(taskManagerPrefs.hideCompleted ? 'eye-check-off' : 'eye-check')}</button>
       {/if}
       {#if !bodyOptions.sendInAddRow}<TaskManagerSend />{/if}
@@ -420,26 +420,26 @@
     {#if row.files.attached.chips.length}<div class="hd-add-files" data-task-manager-add-files><TaskManagerChips chips={row.files.attached.chips} onRemove={row.files.attached.remove} /></div>{/if}
     <div class="hd-add-row" class:hd-add--multi={row.multiline}>
       {#if pinnedList === null || pinnedAll}
-      <select class="oc-field hd-add-target" use:baseField={'sm'} bind:value={huddle.addTarget} aria-label={t('cplug.huddle.add.target')}
-              title={t('cplug.huddle.add.target')} data-task-manager-add-target>
+      <select class="oc-field hd-add-target" use:baseField={'sm'} bind:value={huddle.addTarget} aria-label={t('cplug.taskmanager.add.target')}
+              title={t('cplug.taskmanager.add.target')} data-task-manager-add-target>
         {#each row.targets as target (target.key)}<option value={target.key}>{groupName(target.key, target.name)}</option>{/each}
       </select>
       {/if}
       {#if row.multiline}
         <textarea class="oc-field hd-add-input" use:baseField={'sm'} rows={MULTILINE_ROWS} bind:value={row.draft} maxlength="40000" onkeydown={row.onAreaKey} onpaste={row.files.onPaste}
-                  placeholder={row.placeholder} title={t('cplug.huddle.add.multi_keys_title')} aria-label={row.placeholder} data-task-manager-add></textarea>
+                  placeholder={row.placeholder} title={t('cplug.taskmanager.add.multi_keys_title')} aria-label={row.placeholder} data-task-manager-add></textarea>
       {:else}
         <input class="oc-field hd-add-input" use:baseField={'sm'} type="text" bind:value={row.draft} maxlength="2000" onkeydown={row.onLineKey} onpaste={row.files.onPaste}
-               placeholder={row.placeholder} title={t('cplug.huddle.add.keys_title')} aria-label={row.placeholder} data-task-manager-add />
+               placeholder={row.placeholder} title={t('cplug.taskmanager.add.keys_title')} aria-label={row.placeholder} data-task-manager-add />
       {/if}
       <button type="button" class="oc-ibtn oc-ibtn--bare hd-multi" aria-pressed={row.multiline} data-task-manager-multiline
-              aria-label={t(row.multiline ? 'cplug.huddle.add.single' : 'cplug.huddle.add.multi')}
-              title={t(row.multiline ? 'cplug.huddle.add.single' : 'cplug.huddle.add.multi')} onclick={row.toggleMultiline}><Icon name="hamburger" size={12} /></button>
+              aria-label={t(row.multiline ? 'cplug.taskmanager.add.single' : 'cplug.taskmanager.add.multi')}
+              title={t(row.multiline ? 'cplug.taskmanager.add.single' : 'cplug.taskmanager.add.multi')} onclick={row.toggleMultiline}><Icon name="hamburger" size={12} /></button>
       {#if bodyOptions.sendInAddRow}
         <TaskManagerSend compose={{ text: row.draft, add: row.add, blocked: row.files.staging }} />
       {:else}
         <button type="submit" class="oc-btn oc-btn--sm" class:oc-btn--confirm={row.look !== 'idle'} onclick={(event) => { event.preventDefault(); void row.add(); }} data-task-manager-submit-look={row.look}
-                disabled={row.look === 'idle' || row.adding || row.files.staging}>{t(row.look === 'sent' ? 'cplug.huddle.submit.sent' : 'cplug.huddle.add.button')}</button>
+                disabled={row.look === 'idle' || row.adding || row.files.staging}>{t(row.look === 'sent' ? 'cplug.taskmanager.submit.sent' : 'cplug.taskmanager.add.button')}</button>
       {/if}
     </div>
   </form>

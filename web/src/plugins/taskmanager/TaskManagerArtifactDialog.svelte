@@ -8,21 +8,21 @@
 </script>
 
 {#if artifactDialog.open}
-  <ModalShell look="titlerow" fill width={WIDTH} height={HEIGHT} title={t('cplug.huddle.artifact.dialog', { title: artifactDialog.title })}
-              label={artifactDialog.title} closeLabel={t('cplug.huddle.artifact.close')} onCancel={closeArtifact} data-task-manager-artifact-dialog>
+  <ModalShell look="titlerow" fill width={WIDTH} height={HEIGHT} title={t('cplug.taskmanager.artifact.dialog', { title: artifactDialog.title })}
+              label={artifactDialog.title} closeLabel={t('cplug.taskmanager.artifact.close')} onCancel={closeArtifact} data-task-manager-artifact-dialog>
     {#snippet headExtra()}
       {#if artifactDialog.url}
         <a class="modal-btn modal-btn-secondary hda-dlg-popout" href={artifactDialog.url} target="_blank" rel="noopener noreferrer"
-           data-task-manager-artifact-popout>{t('cplug.huddle.artifact.pop_out')}</a>
+           data-task-manager-artifact-popout>{t('cplug.taskmanager.artifact.pop_out')}</a>
       {/if}
     {/snippet}
     {#if artifactDialog.url}
       <iframe class="hda-dlg-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" src={artifactDialog.url}
               title={artifactDialog.title} data-task-manager-artifact-frame></iframe>
     {:else if artifactDialog.failed}
-      <p class="hda-dlg-note" data-task-manager-artifact-failed>{t('cplug.huddle.artifact.failed')}</p>
+      <p class="hda-dlg-note" data-task-manager-artifact-failed>{t('cplug.taskmanager.artifact.failed')}</p>
     {:else}
-      <p class="hda-dlg-note">{t('cplug.huddle.artifact.loading')}</p>
+      <p class="hda-dlg-note">{t('cplug.taskmanager.artifact.loading')}</p>
     {/if}
   </ModalShell>
 {/if}

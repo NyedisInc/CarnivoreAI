@@ -295,3 +295,28 @@ def test_a_slow_run_older_than_a_day_no_longer_flags_its_shape_and_the_old_flags
         ddl.migrate(conn)
         ddl.migrate(conn)
         assert [r[0] for r in conn.execute("SELECT shape FROM command_runs WHERE shape IN ('a','b')")] == ["b"]
+
+
+def test_a_delegate_here_lets_the_next_identical_call_through_even_with_needs_and_never_loops(monkeypatch, tmp_path):
+    eng, mem = _Engine(JobStore(tmp_path)), precheck.Memory()
+    _marked(monkeypatch)
+    shape = precheck_learn.shape("pytest -q") or "command"
+    for _ in range(3):
+        mem.note_delegated("s")
+        assert precheck.decide(eng, "s", "pytest -q", "/w", memory=mem).decision in ("block", "run")
+        mem.note_here("s", shape)
+        assert precheck.decide(eng, "s", "pytest -q", "/w", memory=mem).decision == "run"
+        mem = precheck.Memory()
+    mem.note_delegated("s")
+    assert precheck.decide_agent(eng, "s", "/w", memory=mem).decision == "block"
+    mem.note_delegated("s")
+    mem.note_here("s", precheck.AGENT_SHAPE)
+    assert precheck.decide_agent(eng, "s", "/w", memory=mem).decision == "run"
+    assert precheck.decide(eng, "s", "pytest -q", "/w", memory=mem).decision == "block"
+
+
+def test_every_other_computer_full_means_here_and_never_a_block(monkeypatch, tmp_path):
+    _marked(monkeypatch, "here")
+    eng = _Engine(JobStore(tmp_path))
+    assert precheck.decide(eng, "s", "npm run build", "/w", memory=precheck.Memory()).decision == "run"
+    assert precheck.decide_agent(eng, "s", "/w", memory=precheck.Memory()).decision == "run"

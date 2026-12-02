@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.core import product_identity
+from src.config import platform_dirs
 from src.core.product_identity import env_value
 
 USER_THEMES_DIR_ENV_VAR = "CLOUDE_USER_THEMES_DIR"
@@ -17,7 +18,7 @@ def user_themes_dir() -> Path:
     if raw and raw.strip():
         return Path(raw).expanduser()
     user_data = product_identity.resolve_named(
-        Path.home() / "Library" / "Application Support",
+        platform_dirs.data_root(),
         product_identity.MENUBAR_STATE_DIR_NAME,
         product_identity.LEGACY_MENUBAR_STATE_DIR_NAMES,
     ).path

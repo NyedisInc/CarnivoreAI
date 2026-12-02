@@ -97,12 +97,13 @@ class ApiKeyStore:
     def _connect(self) -> sqlite3.Connection:
         path = Path(self._path_of())
         ino = self._ensure_file(path)
+        empty = path.stat().st_size == 0
         conn = sqlite3.connect(path, timeout=10.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA synchronous=NORMAL")
         key = (str(path.resolve()), ino)
         with _INIT_LOCK:
-            needs_init = key not in _INITIALIZED_DBS
+            needs_init = empty or key not in _INITIALIZED_DBS
         if needs_init:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(_SCHEMA)

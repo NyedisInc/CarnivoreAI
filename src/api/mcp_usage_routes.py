@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import Any, Dict, Literal
+from typing import Annotated, Any, Dict, Literal
 
 import structlog
 from fastapi import APIRouter, Depends, Query
@@ -30,7 +30,7 @@ def _answer(days: int, scope: str = "pack") -> Dict[str, Any]:
 @router.get("/mcp-usage")
 async def get_mcp_usage(
     days: int = Query(report.DEFAULT_DAYS, ge=1, le=report.MAX_DAYS),
-    scope: Literal["local", "pack"] = Query("pack"),
+    scope: Annotated[Literal["local", "pack"], Query()] = "pack",
 ) -> Dict[str, Any]:
     """Calls per registered tool over the last ``days`` UTC days, by caller kind and outcome.
 

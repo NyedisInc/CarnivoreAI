@@ -11,7 +11,7 @@ from typing import Iterator, Optional, Tuple
 from relay.auth import LINK_TUNNEL_POP_AUDIENCE, b64url, pop_message
 from relay.phonelink import frames
 from relay.phonelink.endpoint import LINK_SUBPROTOCOL
-from relay.phonelink.tunnel import LinkLimits, LinkRegistry
+from relay.phonelink.tunnel import LinkLimits, LinkRegistry, Tunnel
 from tests.relay_v2_support import Device, Issuer, _payload
 from tests.test_relay_sockets import build_settings, relay
 
@@ -87,8 +87,11 @@ class Mac:
     def __init__(self, session) -> None:
         self.session = session
         self._pool = ThreadPoolExecutor(max_workers=1)
+        self._stashed: list = []
 
     def frame(self, timeout: float = TIMEOUT) -> Tuple[int, int, bytes]:
+        if self._stashed:
+            return self._stashed.pop(0)
         future = self._pool.submit(self.session.receive_bytes)
         try:
             return frames.unpack(future.result(timeout))
@@ -102,8 +105,13 @@ class Mac:
         kind, sid, payload = self.frame()
         assert kind == frames.OPEN, f"expected OPEN, got {kind}"
         opened = json.loads(payload)
-        kind2, sid2, first = self.frame()
-        assert (kind2, sid2) == (frames.DATA, sid)
+        aside: list = []
+        while True:
+            kind2, sid2, first = self.frame()
+            if (kind2, sid2) == (frames.DATA, sid):
+                break
+            aside.append((kind2, sid2, first))
+        self._stashed = aside + self._stashed
         return sid, opened, first
 
 
@@ -143,10 +151,27 @@ def wait_online(client, device: Device, timeout: float = TIMEOUT) -> None:
     raise AssertionError("the tunnel never registered")
 
 
+def _settle_after_close(session, live: Tunnel, timeout: float = TIMEOUT) -> None:
+    session.close(1000)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if client_gone(live):
+            return
+        time.sleep(0.005)
+
+
+def client_gone(live: Tunnel) -> bool:
+    return not live.streams and not live._runs
+
+
 @contextmanager
 def tunnel(client, device: Device, issuer: Issuer, **token_claims) -> Iterator[Mac]:
     token = issuer.token(device, **token_claims)
     with client.websocket_connect("/v1/link/tunnel", headers=link_headers(device, token),
                                   subprotocols=[LINK_SUBPROTOCOL]) as session:
         wait_online(client, device)
-        yield Mac(session)
+        live = client.app.state.link.online(device.device_id)
+        try:
+            yield Mac(session)
+        finally:
+            _settle_after_close(session, live)

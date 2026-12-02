@@ -12,7 +12,7 @@ async def _usage(call: ra.Call) -> Any:
     days = call.args.get("days", report.DEFAULT_DAYS)
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= report.MAX_DAYS:
         raise ToolError(f"days must be a whole number from 1 to {report.MAX_DAYS}")
-    answer = await call.route(days=days)
+    answer = await call.route(days=days, scope="pack")
     rows = answer.get("tools") if isinstance(answer, dict) else None
     if isinstance(rows, list):
         answer = {**answer, "tools": [r for r in rows if not (isinstance(r, dict) and r.get("registered") and not r.get("total"))]}

@@ -258,3 +258,26 @@ def test_filing_gives_each_item_its_perceived_ask(manager):
     assert ok, filed
     items = [store.item(i["item_id"]) for i in filed["items"]]
     assert [i["perceived_ask"] for i in items] == ["the owner wants a dark theme, later", None]
+
+
+def test_cross_project_inbox_import_forwards_flag_to_update_and_ask(manager, monkeypatch):
+    monkeypatch.setattr(service, "project_names", lambda ctx: {"12": "carnivore", "7": "blog"})
+    store = tool_store(manager)
+    entry = InboxStore(store).add("7", "backlog dark mode. now fix login. ask about db")
+    ok, filed = call(manager, "task_manager_entry_import", {
+        "inbox_id": entry["id"],
+        "cross_project": True,
+        "items": [
+            {"title": "Dark mode", "text": "add dark mode", "state": "todo"},
+            {"title": "Login bug", "text": "fix the login bug", "state": "working"},
+            {"title": "Pick db", "text": "choose a db", "state": "question",
+             "ask": {"context": "needs choice", "questions": [{"id": "db", "type": "single", "prompt": "which?", "options": ["sqlite", "pg"]}]}},
+        ],
+    })
+    assert ok, filed
+    assert [i["state"] for i in filed["items"]] == ["todo", "working", "question"]
+    items = [store.item(i["item_id"]) for i in filed["items"]]
+    assert items[0]["state"] == "todo"
+    assert items[1]["status"] == "working"
+    assert items[2]["status"] == "question"
+    assert all(i["list"] == "7" for i in items)

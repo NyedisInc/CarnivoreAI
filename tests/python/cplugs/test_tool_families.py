@@ -78,7 +78,7 @@ def test_a_remote_body_runs_a_task_manager_tool_at_its_home() -> None:
 
 def test_the_agent_huddle_switch_hides_a_task_manager_tool() -> None:
     off = AgentToolSwitches(huddle=False, swarm=True)
-    assert "huddle tools off" in hidden_reason(PANE, TOOL, off)
+    assert "task manager tools off" in hidden_reason(PANE, TOOL, off)
     assert hidden_reason(PANE, TOOL, AgentToolSwitches(huddle=True, swarm=False)) == ""
     assert hidden_reason(None, TOOL, off) == ""
     assert TASK_MANAGER_PREFIX in tool_families.BY_KEY["huddle"].prefixes

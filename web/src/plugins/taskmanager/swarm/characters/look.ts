@@ -58,5 +58,5 @@ export function ribbonsFor(state: CharacterState, bodyIndex: number, subs: reado
 }
 
 export function stateLabelKey(state: CharacterState): string {
-  return `cplug.huddle.swarm.state.${state}`;
+  return `cplug.taskmanager.swarm.state.${state}`;
 }

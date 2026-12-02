@@ -1,14 +1,13 @@
 
-<script lang="ts" module>
-    let sideSeq = 0;
-    const FIND_INPUT = ['.oc-titlebar__find', '.oc-titlebar__omni'].map((home) => `${home} input`).join(',');
-    const PICK_TARGETS = ['a', 'button', '[role="menuitem"]', '[role="option"]', '[role="tab"]', '[role="treeitem"]'].join(',');
-</script>
-
 <script lang="ts">
-    import { tick, type Snippet } from 'svelte';
+    import type { Snippet } from 'svelte';
     import type { PageFrame } from './page-frame';
-    import { isInset } from './page-inset';
+    import { insetHost, isInset } from './page-inset';
+    import { provideFrameHost } from './frame-host.svelte';
+    import { SideSheet } from './page-side-sheet.svelte';
+    import { carryFindFocus } from './page-find-focus.svelte';
+    import HostedPage from './HostedPage.svelte';
+    import PageSub from './PageSub.svelte';
     import { viewport } from '../engine/viewport.svelte';
     import { watchScrollAway } from './scroll-away';
     import { watchFrameStickyTop } from '../../../../client/js/frame-sticky-top.js';
@@ -29,6 +28,7 @@
         label?: string;
         count?: string;
         onClose?: () => void;
+        onBack?: () => void;
         closeLabel?: string;
         embedded?: boolean;
         ariaLabel?: string;
@@ -78,6 +78,7 @@
         label,
         count,
         onClose,
+        onBack,
         closeLabel = 'close',
         embedded = false,
         ariaLabel,
@@ -121,11 +122,27 @@
     }: Props = $props();
 
     const inset = isInset();
+    const hostedBy = insetHost();
+    const host = hostedBy ? undefined : provideFrameHost();
+    const rowTabs = $derived(tabs ?? host?.tabs);
+    const rowBar = $derived(bar ?? host?.bar);
+    const rowNotes = $derived(notes ?? host?.notes);
+    const claimedBar = $derived(!bar && !!host?.bar);
+    const rowShape = $derived(claimedBar && host?.barShape ? host.barShape : { toolRow, toolAlign });
+    const rowDetail = $derived(detail ? { body: detail, title: detailTitle, actions: detailActions, fill: detailFill, onClose: onDetailClose, accent: detailAccent } : host?.detail);
+    $effect(() => {
+        if (!import.meta.env.DEV || !host) return;
+        if (tabs && host.tabs) console.warn('page-tabs-hidden-by-own-tabs', title);
+        if (bar && host.bar) console.warn('page-bar-hidden-by-own-bar', title);
+        if (notes && host.notes) console.warn('page-notes-hidden-by-own-notes', title);
+        if (detail && host.detail) console.warn('page-detail-hidden-by-own-detail', title);
+    });
     const hasSub = $derived(!!sub || !!label || !!count);
     const hasActions = $derived(!!actions);
-    const showBack = $derived(!!onClose && !inset && !embedded && viewport.narrow);
+    const showBack = $derived((!!onClose || !!onBack) && !inset && !embedded && viewport.narrow);
     function goBack(): void {
-        if (openMenuPages().length) void closeMenuPageGuarded();
+        if (onBack) onBack();
+        else if (openMenuPages().length) void closeMenuPageGuarded();
         else onClose?.();
     }
     const selfScroll = $derived(frame === 'canvas' || scroll === 'self');
@@ -133,56 +150,11 @@
     const headerFind = $derived(findUsable && !viewport.narrow);
     const omniSearch = $derived(search ?? (viewport.narrow && findUsable ? find : undefined));
     $effect(() => {
-        if (import.meta.env.DEV && find && inset) console.warn('page-find-on-inset', title);
+        if (import.meta.env.DEV && find && inset && !hostedBy) console.warn('page-find-on-inset', title);
     });
-    // the page frame
-    let findHadFocus = false;
-    $effect.pre(() => {
-        void viewport.narrow;
-        findHadFocus = !!root?.querySelector('.oc-titlebar__find, .oc-titlebar__omni')?.contains(document.activeElement);
-    });
-    $effect(() => {
-        void viewport.narrow;
-        if (!findHadFocus) return;
-        findHadFocus = false;
-        void tick().then(() => root?.querySelector<HTMLInputElement>(FIND_INPUT)?.focus());
-    });
+    carryFindFocus(() => root);
     const showPicker = $derived(frame === 'nav' && !!side && !pair);
-    let sideOpen = $state(false);
-    const sideId = `oc-page-side-${++sideSeq}`;
-    let pickerEl = $state<HTMLElement | null>(null);
-    let sideEl = $state<HTMLElement | null>(null);
-    let scrollBeforeSheet: number | null = null;
-    function closeSide(restore = true): void {
-        if (!sideOpen) return;
-        sideOpen = false;
-        if (restore && root && scrollBeforeSheet !== null) root.scrollTop = scrollBeforeSheet;
-        scrollBeforeSheet = null;
-        if (restore) void tick().then(() => pickerEl?.focus());
-    }
-    function toggleSide(): void {
-        if (sideOpen) {
-            closeSide();
-            return;
-        }
-        sideOpen = true;
-        if (!root || root.scrollTop <= 0) return;
-        scrollBeforeSheet = root.scrollTop;
-        void tick().then(() => sideEl?.scrollIntoView?.({ block: 'start' }));
-    }
-    function frameKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'Escape' || !sideOpen) return;
-        event.stopPropagation();
-        closeSide();
-    }
-    function escapeOnFrame(node: HTMLElement): () => void {
-        node.addEventListener('keydown', frameKeydown);
-        return () => node.removeEventListener('keydown', frameKeydown);
-    }
-    function sidePicked(event: MouseEvent): void {
-        const target = event.target as HTMLElement;
-        if (target.closest(PICK_TARGETS) && !target.closest('button[aria-expanded]')) closeSide(false);
-    }
+    const sheet = new SideSheet(() => root);
     const isMenuPage = $derived(!!root && MENU_PAGES.some((p) => p.containerId === root?.parentElement?.id));
     const drawer = $derived(!inset && !embedded && !viewport.narrow && menuPageState.surface && isMenuPage);
     const pairDrawers = $derived(pair && !pairPart && frame === 'nav' && !inset && !embedded && !viewport.narrow && menuPageState.surface);
@@ -213,21 +185,12 @@
     }
 </script>
 
-{#snippet subContent()}
-    {#if sub}
-        {@render sub()}
-    {:else}
-        {#if label}<span class="oc-label">{label}</span>{/if}
-        {#if count}<span class="oc-titlebar__count">{count}</span>{/if}
-    {/if}
-{/snippet}
-
-{#snippet actionsContent()}
-    {#if actions}{@render actions()}{/if}
-{/snippet}
-
-{#if pairDrawers}
-    <Self {title} {icon} {label} {count} {onClose} {closeLabel} {ariaLabel} class={extra} {onkeydown} {sub} {actions} {controls} {find} {search} {backIcon} {omnibar}
+{#if hostedBy}
+    <HostedPage host={hostedBy} {title} class={extra} bind:root {onkeydown} {tabs} {bar} {toolRow} {toolAlign} {notes} {sub} {label} {count} {actions} {find} {stack}
+        {detail} {detailTitle} {detailActions} {detailFill} {detailAccent} {onDetailClose} selfScroll={selfScroll} dropped={{ side, foot, controls, pair, search, omniGap, omnibar: omnibar === 'kit' }}
+        {children} {...rest} />
+{:else if pairDrawers}
+    <Self {title} {icon} {label} {count} {onClose} {onBack} {closeLabel} {ariaLabel} class={extra} {onkeydown} {sub} {actions} {controls} {find} {search} {backIcon} {omnibar}
         frame="nav" {scroll} {side} {sideLabel} pair pairPart="list" bind:root bind:titleEl {...rest} />
     {#if pairOpen}
         <Self title={pairTitle ?? title} class={extra} {onkeydown} onDrawerClose={onPairClose} {tabs} {bar} {toolRow} {toolAlign} {omniGap} {notes} {foot} {children}
@@ -275,22 +238,22 @@
                 </div>
             {:else}
                 <h1 class="oc-titlebar__title" tabindex="-1" bind:this={titleEl}>{#if icon}<span class="oc-titlebar__icon"><Icon name={icon} size={14} /></span>{/if}{title}</h1>
-                <span class="oc-titlebar__sub">{@render subContent()}</span>
+                <span class="oc-titlebar__sub"><PageSub {sub} {label} {count} /></span>
             {/if}
             {#if headerFind && find}<div class="oc-titlebar__find" role="search" data-frame-region="find">{@render find()}</div>{/if}
             {#if controls}<div class="oc-titlebar__controls">{@render controls()}</div>{/if}
-            {#if hasActions}<div class="oc-titlebar__actions">{@render actionsContent()}</div>{/if}
+            {#if hasActions}<div class="oc-titlebar__actions">{@render actions?.()}</div>{/if}
         </header>
     {/if}
 
     {#if frame === 'nav'}
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         
-        <div class="oc-page__frame" class:oc-page__frame--detail={!!detail} data-frame-region="frame" data-scroll={selfScroll ? 'self' : 'frame'} data-pair={pair ? '' : undefined} {@attach escapeOnFrame}>
+        <div class="oc-page__frame" class:oc-page__frame--detail={!!rowDetail} data-frame-region="frame" data-scroll={selfScroll ? 'self' : 'frame'} data-pair={pair ? '' : undefined} {@attach sheet.escape}>
             {#if side}
                 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                <aside id={sideId} class="oc-page__side" data-frame-region="side" data-open={sideOpen ? '' : undefined} aria-label={ariaLabel ?? title} onclick={sidePicked} bind:this={sideEl}>
-                    <div class="oc-page__sheet-head"><IconButton label={t('opscenter.page.side_close')} icon="close" variant="close" onclick={() => closeSide()} /></div>
+                <aside id={sheet.id} class="oc-page__side" data-frame-region="side" data-open={sheet.open ? '' : undefined} aria-label={ariaLabel ?? title} onclick={sheet.picked} bind:this={sheet.el}>
+                    <div class="oc-page__sheet-head"><IconButton label={t('opscenter.page.side_close')} icon="close" variant="close" onclick={() => sheet.close()} /></div>
                     {@render side()}
                 </aside>
             {/if}
@@ -322,24 +285,25 @@
 
 
 {#snippet rows()}
-    {#if tabs || bar || showPicker || (inset && (hasSub || hasActions))}
+    {#if rowTabs || rowBar || showPicker || (inset && (hasSub || hasActions))}
         <div class="oc-page__away" bind:this={rowsEl}>
-        {#if tabs}
-            <div class="oc-page__tabs" data-frame-region="tabs" data-btn-density="frame">{@render tabs()}</div>
+        {#if rowTabs}
+            <div class="oc-page__tabs" data-frame-region="tabs" data-btn-density="frame" {@attach !tabs && host ? host.keys('tabs') : undefined}>{@render rowTabs()}</div>
         {/if}
 
-        {#if bar || showPicker || (inset && (hasSub || hasActions))}
-            <div class="oc-page__bar" class:oc-page__bar--picker={showPicker && !bar} data-frame-region="tools" data-tool-row={toolRow} data-tool-align={toolAlign === 'center' ? 'center' : undefined} data-btn-density="frame">
+        {#if rowBar || showPicker || (inset && (hasSub || hasActions))}
+            <div class="oc-page__bar" class:oc-page__bar--picker={showPicker && !rowBar} data-frame-region="tools" data-tool-row={rowShape.toolRow} data-tool-align={rowShape.toolAlign === 'center' ? 'center' : undefined} data-btn-density="frame"
+                data-hosted={claimedBar ? '' : undefined} {@attach claimedBar && host ? host.keys('bar') : undefined}>
                 {#if showPicker}
                     <span class="oc-page__picker">
-                        <Button bind:element={pickerEl} variant="secondary" aria-controls={sideId} aria-expanded={sideOpen} onclick={toggleSide}>{sideLabel ?? title}</Button>
+                        <Button bind:element={sheet.picker} variant="secondary" aria-controls={sheet.id} aria-expanded={sheet.open} onclick={sheet.toggle}>{sideLabel ?? title}</Button>
                     </span>
                 {/if}
-                {#if bar}{@render bar()}{/if}
+                {#if rowBar}{@render rowBar()}{/if}
                 {#if inset && (hasSub || hasActions)}
                     <div class="oc-page__inset-end">
-                        {#if hasSub}<span class="oc-titlebar__sub">{@render subContent()}</span>{/if}
-                        {#if hasActions}<div class="oc-titlebar__actions">{@render actionsContent()}</div>{/if}
+                        {#if hasSub}<span class="oc-titlebar__sub"><PageSub {sub} {label} {count} /></span>{/if}
+                        {#if hasActions}<div class="oc-titlebar__actions">{@render actions?.()}</div>{/if}
                     </div>
                 {/if}
             </div>
@@ -349,14 +313,14 @@
 {/snippet}
 
 {#snippet notesRow()}
-    {#if notes}
-        <div class="oc-page__notes" data-frame-region="notes">{@render notes()}</div>
+    {#if rowNotes}
+        <div class="oc-page__notes" data-frame-region="notes" {@attach !notes && host ? host.keys('notes') : undefined}>{@render rowNotes()}</div>
     {/if}
 {/snippet}
 
 
 {#snippet body()}
-        <div class="oc-page__body" class:oc-page__body--detail={frame === 'column' && !!detail} data-scroll={selfScroll ? 'self' : 'frame'} data-frame-region="body">
+        <div class="oc-page__body" class:oc-page__body--detail={frame === 'column' && !!rowDetail} data-scroll={selfScroll ? 'self' : 'frame'} data-frame-region="body">
             {#if selfScroll}
                 <div class="oc-page__fill">{@render children?.()}</div>
             {:else}
@@ -368,14 +332,15 @@
 
 
 {#snippet detailRegion()}
-    {#if detail}
-        <aside class="oc-page__detail oc-page__detail--frame" class:oc-page__detail--fill={detailFill} data-frame-region="detail" aria-label={detailTitle ?? title} {@attach detailFocus()}>
+    {#if rowDetail}
+        <aside class="oc-page__detail oc-page__detail--frame" class:oc-page__detail--fill={rowDetail.fill} data-frame-region="detail" aria-label={rowDetail.title ?? title}
+            {@attach detailFocus()} {@attach !detail && host ? host.keys('detail') : undefined}>
             <div class="oc-page__detail-head" data-btn-density="frame">
-                <h2 class="oc-page__detail-title" tabindex="-1" data-detail-focus data-tone={detailAccent ? 'accent' : undefined}>{detailTitle ?? ''}</h2>
-                {#if detailActions}<div class="oc-page__detail-actions">{@render detailActions()}</div>{/if}
-                {#if onDetailClose}<IconButton label={t('opscenter.page.detail_close')} icon="close" variant="close" onclick={onDetailClose} />{/if}
+                <h2 class="oc-page__detail-title" tabindex="-1" data-detail-focus data-tone={rowDetail.accent ? 'accent' : undefined}>{rowDetail.title ?? ''}</h2>
+                {#if rowDetail.actions}<div class="oc-page__detail-actions">{@render rowDetail.actions()}</div>{/if}
+                {#if rowDetail.onClose}<IconButton label={t('opscenter.page.detail_close')} icon="close" variant="close" onclick={rowDetail.onClose} />{/if}
             </div>
-            <div class="oc-page__detail-body">{@render detail()}</div>
+            <div class="oc-page__detail-body">{@render rowDetail.body()}</div>
         </aside>
     {/if}
 {/snippet}

@@ -25,25 +25,25 @@ export function nodeMenuTree(agent: PanelAgent, act: NodeMenuActions): MenuNode[
   const chosen = agent.color_chosen ? (agent.color_slot ?? null) : null;
   const bg = agent.tile_bg ?? null;
   const own = agent.shape && (SHAPE_NAMES as readonly string[]).includes(agent.shape) ? agent.shape : null;
-  const slotLabel = (n: number) => t('cplug.huddle.swarm.node_menu.slot', { n });
+  const slotLabel = (n: number) => t('cplug.taskmanager.swarm.node_menu.slot', { n });
   return [
-    { id: 'rename', label: t('cplug.huddle.swarm.node_menu.rename'), run: () => act.rename() },
+    { id: 'rename', label: t('cplug.taskmanager.swarm.node_menu.rename'), run: () => act.rename() },
     {
-      id: 'color', label: t('cplug.huddle.swarm.node_menu.color'), children: [
-        { id: 'color-auto', label: t('cplug.huddle.swarm.node_menu.auto'), checked: chosen === null, run: () => act.patch({ color_slot: null }) },
+      id: 'color', label: t('cplug.taskmanager.swarm.node_menu.color'), children: [
+        { id: 'color-auto', label: t('cplug.taskmanager.swarm.node_menu.auto'), checked: chosen === null, run: () => act.patch({ color_slot: null }) },
         ...SLOTS.map((n) => ({ id: `color-${n}`, label: slotLabel(n), checked: chosen === n, aggregateLightHtml: swatchHtml(seriesVar(n)), run: () => act.patch({ color_slot: n }) })),
       ],
     },
     {
-      id: 'background', label: t('cplug.huddle.swarm.node_menu.background'), children: [
-        { id: 'background-none', label: t('cplug.huddle.swarm.node_menu.none'), checked: bg === null, run: () => act.patch({ tile_bg: null }) },
+      id: 'background', label: t('cplug.taskmanager.swarm.node_menu.background'), children: [
+        { id: 'background-none', label: t('cplug.taskmanager.swarm.node_menu.none'), checked: bg === null, run: () => act.patch({ tile_bg: null }) },
         ...SLOTS.map((n) => ({ id: `background-${n}`, label: slotLabel(n), checked: bg === n, aggregateLightHtml: swatchHtml(tileCss(n) ?? ''), run: () => act.patch({ tile_bg: n }) })),
       ],
     },
     {
-      id: 'shape', label: t('cplug.huddle.swarm.node_menu.shape'), children: [
-        { id: 'shape-default', label: t('cplug.huddle.swarm.node_menu.tier_default'), checked: own === null, run: () => act.patch({ shape: null }) },
-        ...SHAPE_NAMES.map((name) => ({ id: `shape-${name}`, label: t(`cplug.huddle.swarm.settings.look.shape.${name}`), checked: own === name, run: () => act.patch({ shape: name }) })),
+      id: 'shape', label: t('cplug.taskmanager.swarm.node_menu.shape'), children: [
+        { id: 'shape-default', label: t('cplug.taskmanager.swarm.node_menu.tier_default'), checked: own === null, run: () => act.patch({ shape: null }) },
+        ...SHAPE_NAMES.map((name) => ({ id: `shape-${name}`, label: t(`cplug.taskmanager.swarm.settings.look.shape.${name}`), checked: own === name, run: () => act.patch({ shape: name }) })),
       ],
     },
   ];

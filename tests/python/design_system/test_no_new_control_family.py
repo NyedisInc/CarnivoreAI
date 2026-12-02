@@ -37,7 +37,7 @@ KNOWN_FIELD_FAMILIES = frozenset({
 KNOWN_TAB_FAMILIES = frozenset({
     "ak-tabs", "ap-pn-tabs", "ap-tab", "ap-tabs", "ccp-tab", "ccp-tabs", "d-tabs", "had-tab", "had-tabs", "lcb__tabs",
     "oc-page__tabs", "oc-tab", "oc-tabs", "oc-task__tabs", "pk-tab", "plp-tabs", "ps-phone-tabs", "scc-tabs",
-    "sg-page-tabs", "sk-tabs", "st-tabs", "wik__tabs",
+    "sg-page-tabs", "sk-tabs", "st-tabs",
 })
 KNOWN_CARD_FAMILIES = frozenset({
     "ap-card", "card", "cat-packs__card", "catalog-card", "d-card", "dash-card", "flw-card", "hdc-card", "hdf-card",

@@ -45,7 +45,7 @@
 <div class="hdt" data-task-manager-thread={item.id}>
   {#if conversation && (item.thread.length > 0 || (firstBubble && item.text))}
     <div class="hdt-box" bind:this={box} onscroll={trackPinned} data-task-manager-thread-box={item.id} data-task-manager-thread-newest={newest ?? undefined}>
-      <ol class="hdt-list" aria-label={t('cplug.huddle.thread.label')}>
+      <ol class="hdt-list" aria-label={t('cplug.taskmanager.thread.label')}>
         {#if firstBubble && item.text}
           
           <TaskManagerBubble kind={firstBy === 'claude' ? 'claude' : 'owner'} tag="li" layout="thread" author={firstBy}

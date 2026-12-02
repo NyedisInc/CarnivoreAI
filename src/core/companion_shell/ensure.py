@@ -18,7 +18,7 @@ from src.core.companion_shell.ddl import COMPANION_OF_COLUMN
 from src.core.db import connect, db_path_for
 from src.core.db_models import SESSION_LIFECYCLE_STOPPED
 from src.core.hosts.ddl import LOCAL_HOST_KEY
-from src.core.hosts.identity import REMOTE_ID_PREFIX
+from src.core.hosts.identity import REMOTE_ID_PREFIX, is_remote_backend
 from src.models import CompanionShell, CreateSessionRequest
 
 logger = structlog.get_logger()
@@ -125,7 +125,11 @@ async def resolve_agent(app: Any, agent_id: str) -> _Agent:
 
 
 def _registered_shell(manager: Any, name: str) -> Optional[str]:
-    ids = [sid for sid in manager._registry.registered_ids_for_tmux_name(name) if not sid.startswith(REMOTE_ID_PREFIX)]
+    registry = manager._registry
+    ids = [
+        sid for sid in registry.registered_ids_for_tmux_name(name)
+        if not sid.startswith(REMOTE_ID_PREFIX) and not is_remote_backend(registry.get_backend(sid))
+    ]
     return ids[0] if ids else None
 
 

@@ -24,6 +24,6 @@
 {/snippet}
 {#if box}<AskPasteZone {box} id={question.id}>{@render field()}</AskPasteZone>{:else}{@render field()}{/if}
 {#if suggestion && text !== suggestion}
-  <div class="hdq-why"><span class="hdq-rec">{t('cplug.huddle.ask.rec')}</span> <TaskManagerMarkdown text={question.recommend?.reason ?? ''} inline />
-    <Button size="sm" data-ask-suggest={question.id} onclick={() => onChange({ text: suggestion })}>{t('cplug.huddle.ask.use_suggestion')}</Button></div>
+  <div class="hdq-why"><span class="hdq-rec">{t('cplug.taskmanager.ask.rec')}</span> <TaskManagerMarkdown text={question.recommend?.reason ?? ''} inline />
+    <Button size="sm" data-ask-suggest={question.id} onclick={() => onChange({ text: suggestion })}>{t('cplug.taskmanager.ask.use_suggestion')}</Button></div>
 {/if}

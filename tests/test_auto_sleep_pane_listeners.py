@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import sys
+
 import pytest
 
 from src.core.auto_sleep import pane_listeners
@@ -34,6 +36,7 @@ def test_parse_refuses_a_process_line_that_is_not_a_pid():
         parse_lsof_pids("pabc\n")
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="the kernel read is libproc, macOS only; its Linux twin (/proc/net) is not on the native-app plan")
 def test_a_process_holding_a_listen_socket_is_seen_by_the_kernel_read_and_a_closed_one_is_not():
     import os
     import socket

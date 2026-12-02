@@ -2,6 +2,7 @@
 
 const nodeFs = require('node:fs');
 const path = require('node:path');
+const { cacheRoot } = require('../platform-dirs');
 const crypto = require('node:crypto');
 const os = require('node:os');
 
@@ -51,9 +52,13 @@ function resolvePayload(resourcesPath, processArch = process.arch, fsImpl = node
 
 const USER_TOOL_DIRS = ['/opt/homebrew/bin', '/usr/local/bin'];
 
+function userToolDirs(platform = process.platform, home = os.homedir()) {
+  return platform === 'linux' ? [path.join(home, '.local', 'bin'), '/usr/local/bin'] : USER_TOOL_DIRS;
+}
+
 function enginePath(payload, options = {}) {
   const parts = [payload.binDir, options.shellBinDir]
-    .concat(String(options.inheritedPath || '').split(':'), USER_TOOL_DIRS, ['/usr/bin', '/bin'], SYSTEM_SBIN.split(':'));
+    .concat(String(options.inheritedPath || '').split(':'), userToolDirs(options.platform, options.home), ['/usr/bin', '/bin'], SYSTEM_SBIN.split(':'));
   const seen = new Set();
   return parts.filter((dir) => dir && !seen.has(dir) && seen.add(dir)).join(':');
 }
@@ -83,7 +88,7 @@ function sha256Of(file) {
 }
 
 function defaultPycacheDir() {
-  return path.join(os.homedir(), 'Library', 'Caches', 'Carnivore', 'pycache');
+  return path.join(cacheRoot(), 'Carnivore', 'pycache');
 }
 
 function pycacheEnv(cacheDir = defaultPycacheDir(), fsImpl = nodeFs) {
@@ -112,4 +117,4 @@ function payloadEngineEnv(payload, inherited, shellBinDir, stageDir, cacheDir) {
   return env;
 }
 
-module.exports = { payloadEngineEnv, payloadArch, payloadRoot, TREE_ARCHES, resolvePayload, enginePath, applyPayloadEnv, stageTmux, SYSTEM_SBIN, pycacheEnv, defaultPycacheDir };
+module.exports = { payloadEngineEnv, payloadArch, payloadRoot, TREE_ARCHES, resolvePayload, enginePath, applyPayloadEnv, stageTmux, SYSTEM_SBIN, pycacheEnv, defaultPycacheDir, userToolDirs };

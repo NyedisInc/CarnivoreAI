@@ -30,7 +30,7 @@ POLL_S = 3.0
 BACKOFF = 1.5
 MAX_BACKOFF_FACTOR = 10
 BOOT_GRACE_S = 60.0
-EXPIRED_TOAST_TITLE = "huddle: a held send did not go out"
+EXPIRED_TOAST_TITLE = "task manager: a held send did not go out"
 
 Deliver = Callable[[], Awaitable[Dict[str, Any]]]
 
@@ -152,7 +152,7 @@ async def _watch(ctx: CplugContext, entry: Hold, deliver: Deliver) -> None:
             return
         attempts += 1
         try:
-            await deliver()
+            result = await deliver()
         except HTTPException as exc:
             code = refusal_code(exc)
             if code in BUSY_CODES or (code in GONE_CODES and entry.grace_until is not None and time.time() < entry.grace_until):
@@ -160,18 +160,32 @@ async def _watch(ctx: CplugContext, entry: Hold, deliver: Deliver) -> None:
                 continue
             entry.task = None
             logger.info("task_manager_held_send_failed", list=entry.list, target=entry.target, code=code, attempts=attempts)
-            record(ctx, entry.list, entry.target, entry.label, exc)
+            if _holds.get(entry.list) is entry:
+                record(ctx, entry.list, entry.target, entry.label, exc)
             return
-        _drop_sent(ctx, entry)
-        logger.info("task_manager_held_send_sent", list=entry.list, target=entry.target, attempts=attempts)
-        _push(ctx)
+        except Exception as exc:  # noqa: BLE001
+            entry.task = None
+            logger.warning("task_manager_held_send_failed", list=entry.list, target=entry.target,
+                           code=type(exc).__name__, error=str(exc)[:200], attempts=attempts)
+            if _drop_sent(ctx, entry):
+                _push(ctx)
+            return
+        reheld = result == HELD or _holds.get(entry.list) not in (entry, None)
+        dropped = _drop_sent(ctx, entry)
+        if not reheld:
+            logger.info("task_manager_held_send_sent", list=entry.list, target=entry.target, attempts=attempts)
+            if dropped:
+                _push(ctx)
         return
 
 
-def _drop_sent(ctx: CplugContext, entry: Hold) -> None:
+def _drop_sent(ctx: CplugContext, entry: Hold) -> bool:
+    if _holds.get(entry.list) is not entry:
+        return False
     _holds.pop(entry.list, None)
     if entry.params is not None:
         _unstore_row(ctx, entry.list)
+    return True
 
 
 def _expire(ctx: CplugContext, entry: Hold, attempts: int = 0) -> None:

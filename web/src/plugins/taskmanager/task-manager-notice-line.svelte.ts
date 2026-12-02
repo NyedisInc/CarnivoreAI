@@ -16,7 +16,7 @@ export function noticeClickable(): boolean {
 
 export function noticeKey(): NoticeKey {
   if (sendPicks.reopen?.length) return { 'data-task-manager-notice-pick': '', onclick: reopenPick };
-  return { 'data-task-manager-notice-dismiss': '', title: t('cplug.huddle.ask.refused.dismiss'), onclick: clearAnswerRefusal };
+  return { 'data-task-manager-notice-dismiss': '', title: t('cplug.taskmanager.ask.refused.dismiss'), onclick: clearAnswerRefusal };
 }
 
 export const settleNotice: Attachment = (_node) => {

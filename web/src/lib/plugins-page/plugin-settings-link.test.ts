@@ -42,10 +42,10 @@ describe('the settings rule', () => {
 
     test('the deep link round trips, and the older swarm fragments mean huddle settings', () => {
         expect(pluginSettingsHash('flow')).toBe('#plugins/flow/settings');
-        expect(pluginLinkOf('#plugins/flow/settings')).toEqual({ cplugId: 'flow', settings: true });
-        expect(pluginLinkOf('#plugins/flow')).toEqual({ cplugId: 'flow', settings: false });
-        expect(pluginLinkOf('#swarm-settings')).toEqual({ cplugId: 'taskmanager', settings: true });
-        expect(pluginLinkOf('#interactive-todo')).toEqual({ cplugId: 'taskmanager', settings: true });
+        expect(pluginLinkOf('#plugins/flow/settings')).toEqual({ cplugId: 'flow', settings: true, review: false });
+        expect(pluginLinkOf('#plugins/flow')).toEqual({ cplugId: 'flow', settings: false, review: false });
+        expect(pluginLinkOf('#swarm-settings')).toEqual({ cplugId: 'taskmanager', settings: true, review: false });
+        expect(pluginLinkOf('#interactive-todo')).toEqual({ cplugId: 'taskmanager', settings: true, review: false });
         expect(pluginLinkOf('#plugins')).toBeNull();
         expect(pluginLinkOf('#settings/plugins')).toBeNull();
     });
@@ -157,4 +157,8 @@ describe('the panels that moved out of Settings', () => {
             vi.unstubAllGlobals();
         }
     });
+});
+
+test('the permissions segment asks for the review box, not the settings section (#3401)', () => {
+    expect(pluginLinkOf('#plugins/flow/permissions')).toEqual({ cplugId: 'flow', settings: false, review: true });
 });

@@ -112,8 +112,8 @@ export function taskOf(entry: Entry, extra: { closure?: Closure | null; steps?: 
     age: last ? (clock ? ageWords(last.created_at, clock.nowSec, clock.zone) : messageTime(last.created_at)) : '',
     unread: item.unread === true, scheduled: item.status === 'scheduled' || undefined, messages, shared: resources, review, schedule: scheduleOf(item), note: item.note, parent: item.forked_from ?? undefined,
     blocker: state === 'waiting' && wait ? {
-      summary: wait.waiting_on, reason: wait.waiting_on || t('cplug.huddle.tm.not_recorded'), owner: wait.kind || t('cplug.huddle.tm.not_recorded'),
-      condition: wait.check_kind ? t(`cplug.huddle.wait.check_kind.${wait.check_kind}`) : t('cplug.huddle.tm.not_recorded'), source: waitSource(messages),
+      summary: wait.waiting_on, reason: wait.waiting_on || t('cplug.taskmanager.tm.not_recorded'), owner: wait.kind || t('cplug.taskmanager.tm.not_recorded'),
+      condition: wait.check_kind ? t(`cplug.taskmanager.wait.check_kind.${wait.check_kind}`) : t('cplug.taskmanager.tm.not_recorded'), source: waitSource(messages),
     } : undefined,
     workPlan: steps && steps.tasks.length ? {
       phase: steps.tasks.find((s) => s.status === 'in_progress')?.active_form ?? '', source: item.tagged_by || DEFAULT_AGENT, updated: '',
@@ -121,7 +121,7 @@ export function taskOf(entry: Entry, extra: { closure?: Closure | null; steps?: 
     } : undefined,
     githubIssue: issue ? { url: item.github_issue!, repo: issue[1]!, number: Number(issue[2]), title: '' } : undefined,
     outcome: closure?.outcome, closedAt: closedAt ?? undefined,
-    closedLabel: closure ? (closedAt ? (clock ? closedWords(closedAt, clock.nowSec, clock.zone) : messageTime(closedAt)) : t('cplug.huddle.tm.closure_time_unknown')) : undefined,
+    closedLabel: closure ? (closedAt ? (clock ? closedWords(closedAt, clock.nowSec, clock.zone) : messageTime(closedAt)) : t('cplug.taskmanager.tm.closure_time_unknown')) : undefined,
     closedBy: closure ? closerText({ closedBy: closure.closed_by ?? undefined }) : undefined,
     list: entry.list, asks: state === 'question' ? openQuestions(item) : [], item, canUndo: closure?.can_undo, closure: closure ?? undefined,
   };

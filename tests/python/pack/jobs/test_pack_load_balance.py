@@ -255,6 +255,69 @@ def test_p47_p16_sizing_break_even_and_active_fleet_balancing() -> None:
     assert ans_ram.decision == "here"
 
 
+def test_overhead_cap_pegged_breakeven_and_note_here_guard(tmp_path) -> None:
+    from src.core.mcp import pack_jobs_tools
+    from src.core.pack.jobs import engine_run
+
+    assert place._breakeven_ok(60.0, 129.0, self_can_fit=False) is True
+    assert place._breakeven_ok(30.0, 129.0, self_can_fit=False) is True
+    assert place._breakeven_ok(5.0, 129.0, self_can_fit=False) is False
+
+    store = JobStore(tmp_path)
+    rec = JobRecord(
+        id="job_agent_1", project_uid=UID, peer_install_id="peer-a", peer_label="host-a",
+        state=JobState.DONE, body="agent", created_at=NOW, ended_at=NOW + 200.0,
+    )
+    store.create_job(rec)
+    with store._tx() as conn:
+        conn.execute("DELETE FROM job_events WHERE job_id=?", ("job_agent_1",))
+        conn.executemany(
+            "INSERT INTO job_events (job_id, at, state, note) VALUES (?,?,?,?)",
+            [
+                ("job_agent_1", NOW, "mirroring", "bundle sent (24000 B)"),
+                ("job_agent_1", NOW + 12.0, "starting", "started"),
+                ("job_agent_1", NOW + 132.0, "running", "running"),
+                ("job_agent_1", NOW + 195.0, "collecting", "done"),
+                ("job_agent_1", NOW + 200.0, "done", "landed"),
+            ],
+        )
+    fake_eng = SimpleNamespace(store=store)
+    engine_run.RunMixin._record_job_metrics(fake_eng, "job_agent_1", {"command": None, "task": "review", "kind": "agent", "folder": "/w"}, "peer-a")
+    ov = load_store.peer_overheads(store, UID, now=NOW + 210.0)
+    assert ov["peer-a"] == pytest.approx(17.0)
+
+    rec_spike = JobRecord(
+        id="job_cmd_spike", project_uid=UID, peer_install_id="peer-b", peer_label="cyderes",
+        state=JobState.DONE, body="command", created_at=NOW, ended_at=NOW + 250.0,
+    )
+    store.create_job(rec_spike)
+    with store._tx() as conn:
+        conn.execute("DELETE FROM job_events WHERE job_id=?", ("job_cmd_spike",))
+        conn.executemany(
+            "INSERT INTO job_events (job_id, at, state, note) VALUES (?,?,?,?)",
+            [
+                ("job_cmd_spike", NOW, "mirroring", "bundle sent (50000 B)"),
+                ("job_cmd_spike", NOW + 148.0, "starting", "started"),
+                ("job_cmd_spike", NOW + 150.0, "running", "running"),
+                ("job_cmd_spike", NOW + 245.0, "collecting", "done"),
+                ("job_cmd_spike", NOW + 250.0, "done", "landed"),
+            ],
+        )
+    engine_run.RunMixin._record_job_metrics(fake_eng, "job_cmd_spike", {"command": "pytest -q", "kind": "suite", "folder": "/w"}, "peer-b")
+    ov_b = load_store.peer_overheads(store, UID, now=NOW + 260.0)
+    assert ov_b["peer-b"] == pytest.approx(engine_run.MAX_OVERHEAD_SAMPLE_S)
+
+    here_room = JobRecord(id="h1", project_uid=UID, state=JobState.HERE, reason="this computer has room: nostromo: 5 cores")
+    here_short = JobRecord(id="h2", project_uid=UID, state=JobState.HERE, reason="command is too short (3 s) to justify remote transfer")
+    here_pin = JobRecord(id="h3", project_uid=UID, state=JobState.HERE, reason="pinned to this computer: nostromo")
+    here_local = JobRecord(id="h4", project_uid=UID, state=JobState.HERE, reason="command accesses paths outside the project folder")
+    assert pack_jobs_tools._should_note_here(SimpleNamespace(needs=[]), here_room) is True
+    assert pack_jobs_tools._should_note_here(SimpleNamespace(needs=["mem_gb>=32"]), here_room) is False
+    assert pack_jobs_tools._should_note_here(SimpleNamespace(needs=[]), here_short) is False
+    assert pack_jobs_tools._should_note_here(SimpleNamespace(needs=[]), here_pin) is False
+    assert pack_jobs_tools._should_note_here(SimpleNamespace(needs=[]), here_local) is False
+
+
 def test_q6_runner_uses_zsh_no_nomatch() -> None:
     assert 'zsh) "$RUN_SHELL" -l -o no_nomatch' in runner._RUN_SH
 

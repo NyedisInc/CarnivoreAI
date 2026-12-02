@@ -16,7 +16,15 @@ OUTF="$(mktemp)"
     cd "$GUI" && "$GUI/venv/bin/python3" -m pytest -q -p no:cacheprovider -m mac_gui_session -rs tests
 ) > "$OUTF" 2>&1
 RC=$?
-{ echo "--- local half (mac_gui_session) at $SHA, exit $RC"; tail -15 "$OUTF"; } | tee -a "$LOG"
 SUMMARY="$(tail -1 "$OUTF")"
+VERDICT=1
+if [ "$RC" -eq 0 ] && printf '%s' "$SUMMARY" | grep -q ' passed' && ! printf '%s' "$SUMMARY" | grep -qE 'skipped|failed|error'; then
+    VERDICT=0
+fi
+{
+    echo "--- local half (mac_gui_session) at $SHA, exit $VERDICT"
+    tail -15 "$OUTF"
+    echo "--- local half end (mac_gui_session) at $SHA, verdict $VERDICT"
+} | tee -a "$LOG"
 rm -f "$OUTF"
-[ "$RC" -eq 0 ] && printf '%s' "$SUMMARY" | grep -q ' passed' && ! printf '%s' "$SUMMARY" | grep -q 'skipped' || exit 1
+exit "$VERDICT"

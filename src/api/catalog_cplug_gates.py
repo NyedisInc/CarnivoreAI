@@ -11,7 +11,7 @@ import structlog
 from src.api.catalog_install_support import refuse_409
 from src.api.catalog_views import warning_reasons_for_version
 from src.core.catalog.first_party_listing import pinned_key_id
-from src.plugins.host import identity, install_gates, runtime
+from src.plugins.host import identity, install_gates, runtime, update_consent
 from src.plugins.host import state as owner_state
 from src.plugins.host.install_gates import CplugFacts, CplugGateRefusal
 from src.plugins.host.secret_store import SecretError, SecretStore
@@ -199,7 +199,16 @@ async def resume_after_failed_update(request: Any, row: Any) -> None:
         logger.warning("cplug_resume_after_failed_update_failed", cplug=d.id, error_type=type(exc).__name__)
 
 
-def strip_grant_after_update(request: Any, row: Any) -> bool:
+def held_before_update(request: Any, row: Any) -> Optional[update_consent.HeldSet]:
+    d = runtime.find(_item_name(row.item_id))
+    if not isinstance(d, SidecarDefinition):
+        return None
+    state_dir = request.app.state.services.settings_reader.state_dir()
+    st = owner_state.get(state_dir, d.manifest)
+    return update_consent.held_set(d, st)
+
+
+def strip_grant_after_update(request: Any, row: Any, held: Optional[update_consent.HeldSet] = None) -> bool:
     reload_and_push(request)
     state_dir = request.app.state.services.settings_reader.state_dir()
     d = runtime.find(_item_name(row.item_id))
@@ -221,7 +230,8 @@ def strip_grant_after_update(request: Any, row: Any) -> bool:
         state_dir,
         d.manifest,
         None,
-        lambda cur: replace(cur, grants=(), ui_slot_grants=(), digest=""),
+        lambda cur: replace(cur, grants=(), ui_slot_grants=(), digest="",
+                            prior_consent=held.as_wire() if held is not None else cur.prior_consent),
     )
     from src.core import resource_push  # noqa: PLC0415
 

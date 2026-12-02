@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+import sys
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -53,6 +54,7 @@ class _Link:
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "NOW", datetime.now(timezone.utc))
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("CARNIVORE_ACCOUNTS_DIR", str(tmp_path / "accounts"))
     monkeypatch.setattr(store, "PATH", lambda: tmp_path / "sync.db")

@@ -44,6 +44,7 @@ export interface CardView {
   phone_sent_at: number | null;
   summary: string;
   queued: boolean;
+  /* owner archived it */
   archived_at: number | null;
   auto_promote: boolean;
   owner_note: string;

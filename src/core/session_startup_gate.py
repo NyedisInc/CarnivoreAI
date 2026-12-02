@@ -38,6 +38,7 @@ SCREEN_LOGIN_METHOD: str = "login_method"
 SCREEN_DEV_CHANNELS: str = "dev_channels"
 SCREEN_CHROME: str = "chrome_extension"
 SCREEN_EFFORT_NUDGE: str = "effort_nudge"
+SCREEN_CODEX_UPDATE: str = "codex_update"
 SCREEN_UNRECOGNIZED: str = "unrecognized"
 
 SHARED_FOOTER_MARKER: str = "Enter to confirm · Esc to cancel"
@@ -61,6 +62,8 @@ STARTUP_SCREEN_MARKERS: tuple[tuple[str, Marker], ...] = (
     (SCREEN_CHROME, re.compile(r"Claude\s+in\s+Chrome\s+extension\s+detected")),
     (SCREEN_EFFORT_NUDGE, re.compile(r"change\s+this\s+any\s+time\s+with\s+/effort")),
     (SCREEN_EFFORT_NUDGE, re.compile(r"estimated\s+cost\s+of\s+\S+\s+\(the\s+default\)")),
+    (SCREEN_CODEX_UPDATE, re.compile(r"Update\s+available\s*[·•]\s*\S+\s*(?:→|->)\s*\S+\s+Release\s+notes:")),
+    (SCREEN_CODEX_UPDATE, re.compile(r"Update\s+now\s+\(runs\s+`[^`]+`\)\s+\d\.\s+Skip\b")),
     (SCREEN_TRUST, SHARED_FOOTER_MARKER),
 )
 

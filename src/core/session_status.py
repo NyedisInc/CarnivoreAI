@@ -50,7 +50,7 @@ def derive_read_state(state: Optional[str], *, unread: bool) -> Optional[str]:
 
 
 KNOWN_SHELL_COMMANDS: frozenset[str] = frozenset(
-    {"zsh", "bash", "sh", "dash", "ksh", "fish", "tcsh", "csh"}
+    {"zsh", "bash", "sh", "dash", "ksh", "ksh93", "mksh", "ash", "fish", "tcsh", "csh"}
 )
 
 

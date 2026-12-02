@@ -8,6 +8,7 @@ CHALLENGE = ("this was parked on {what} and was due to clear by {by}. it has not
              "extend_reason and a new expect_by; a second extension is refused), or ask the owner with task_manager_ask.")
 CLEARED = "cleared: {what}"
 FAILED = "wait failed: {reason}"
+SKIPPED = "skipped, closed without running: {what}"
 ESCALATION = "stuck on {what} past two deadlines (it was due {by})."
 STUCK_PROMPT = "this task waited on {what} since {since}. what now?"
 NO_REASON = "no reason given"
@@ -27,6 +28,10 @@ def cleared(what: str) -> str:
 
 def failed(reason: str) -> str:
     return FAILED.format(reason=reason or NO_REASON)
+
+
+def skipped(what: str) -> str:
+    return SKIPPED.format(what=what or NO_REASON)
 
 
 def escalation(what: str, expect_by: float) -> str:

@@ -105,6 +105,19 @@ def test_a_declared_file_is_served_with_the_exact_view_policy_and_a_fixed_type(c
     assert client.get(base + "art/logo.svg", headers={"sec-fetch-dest": "iframe"}).status_code == 404
 
 
+def test_every_html_view_page_carries_the_hosts_input_shim_served_from_the_views_own_path(client, owner_jwt, world):  # noqa: F811
+    """#3396: Esc and the wheel cross the sandbox through the host's shim; it must be on the page, fetchable under the view's CSP, and ONLY Esc is sent up."""
+    base, index = ticket(client, owner_jwt)
+    page = client.get(index)
+    assert b'<script src="carnivore-frame.js"></script>' in page.content
+    shim = client.get(base + "carnivore-frame.js")
+    assert shim.status_code == 200 and shim.headers["content-type"].startswith("text/javascript")
+    assert shim.headers["content-security-policy"] == page.headers["content-security-policy"]
+    assert "ui.escape" in shim.text and "'scroll'" in shim.text
+    assert shim.text.count("postMessage(") == 1
+    assert client.get(base.replace("/view/walk/", "/view/walk/bad") + "carnivore-frame.js").status_code == 404
+
+
 def test_the_apps_own_csp_is_byte_identical_and_the_view_route_does_not_leak_its_policy(client, owner_jwt, world):  # noqa: F811
     assert client.get("/api/v1/cplugs", headers=bearer(owner_jwt)).headers["content-security-policy"] == APP_CSP
     assert client.get("/api/v1/cplugs").headers["content-security-policy"] == APP_CSP
@@ -212,3 +225,16 @@ def test_cplug_owner_tool_refuses_peer_token_with_403_peer_forbidden(client, wor
     )
     assert resp.status_code == 403
     assert resp.json()["detail"]["code"] == "peer_forbidden"
+
+
+def test_a_view_that_links_the_frame_css_itself_still_gets_the_input_shim_once():
+    """RED WHEN: a page that already links carnivore-frame.css (as the plugin guide's views do) is served without the shim (#3396: Esc and the wheel were dead)."""
+    from src.plugins.host.sidecar_view import _inject_frame_css
+
+    linked = b'<!doctype html><html><head><link rel="stylesheet" href="carnivore-frame.css"><link rel="stylesheet" href="v.css"></head><body></body></html>'
+    out = _inject_frame_css(linked)
+    assert out.count(b'<script src="carnivore-frame.js"></script>') == 1
+    assert out.count(b"carnivore-frame.css") == 1
+    assert _inject_frame_css(out) == out
+    bare = _inject_frame_css(b"<html><head></head><body></body></html>")
+    assert bare.count(b"carnivore-frame.css") == 1 and bare.count(b'<script src="carnivore-frame.js"></script>') == 1

@@ -29,7 +29,7 @@ const MCP: CplugRow = {
     },
 };
 const SWARM: CplugRow = {
-    id: 'huddle', name_key: 'cplug.huddle.name', version: '1.0.0', tier: 'builtin', enabled: true, state: 'active', storage_bytes: 2_500_000,
+    id: 'huddle', name_key: 'cplug.taskmanager.name', version: '1.0.0', tier: 'builtin', enabled: true, state: 'active', storage_bytes: 2_500_000,
     surfaces: { tabs: ['huddle'], mcp_tools: ['a', 'b', 'c'], topics: ['x'] },
     permissions: { app: ['sessions.read', 'sessions.message'] }, grants: { app: ['sessions.read', 'sessions.message'] }, needs: [],
     risks: { 'sessions.read': 'low', 'sessions.message': 'high' },
@@ -157,17 +157,17 @@ describe('the reason strip', () => {
         expect(strip.textContent).not.toContain('it asks for');
     });
 
-    test('a plugin waiting for a grant names what is not granted, and review opens the permissions tab', async () => {
+    test('a plugin waiting for a grant counts what is not granted, and review opens the permissions tab', async () => {
         const waiting: CplugRow = { ...SWARM, state: 'needs_approval', grants: { app: ['sessions.read'] }, needs: ['sessions.message'] };
         const root = await openPane([waiting], 'huddle');
         const strip = root.querySelector<HTMLElement>('[data-plugin-reason="grant"]')!;
-        expect(strip.textContent).toContain('it asks for send a line to a session, not granted yet');
+        expect(strip.textContent).toContain('permissions not granted yet: 1, listed on the permissions tab');
         expect(selected(root)).toBe('overview');
         strip.querySelector<HTMLButtonElement>('[data-plugin-review]')!.click();
         await settle();
         expect(selected(root)).toBe('permissions');
         expect(tabs(root)[2]!.querySelector('.oc-ptab__dot')).not.toBeNull();
-        expect(root.querySelector('[data-perm-row="sessions.message"]')?.classList.contains('plp-row--missing')).toBe(true);
+        expect(root.querySelector('[data-perm-row="sessions.message"]')?.hasAttribute('data-perm-missing')).toBe(true);
         expect(root.querySelector('[data-perm-row="sessions.read"] [data-perm-granted="true"]')).not.toBeNull();
     });
 });
@@ -332,7 +332,7 @@ describe('an off plugin that needs the owner\'s consent (#2572)', () => {
         await openPermissions(root);
         root.querySelector<HTMLInputElement>('[data-perm-tick="flow.read"]')!.click();
         await settle();
-        root.querySelector<HTMLButtonElement>('[data-cplug-grant]')!.click();
+        root.querySelector<HTMLButtonElement>('[data-cplug-grant]')!.click(); // the sheet is read again
         await settle();
         expect(reads.mock.calls.length).toBeGreaterThan(1);
         expect(root.querySelector<HTMLInputElement>('[data-perm-tick="flow.read"]')!.checked).toBe(false);

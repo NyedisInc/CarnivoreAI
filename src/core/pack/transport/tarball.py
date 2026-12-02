@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unicodedata
@@ -47,7 +48,10 @@ def make_tarball(root: str, dest: str, *, extra_excludes: Sequence[str] = (), me
         raise TarballError("not_a_folder", "the project folder is not there")
     argv = ["tar", "-C", root, "-cf", "-"]
     for name in (*EXCLUDE_ANYWHERE, *EXCLUDE_TOP, *extra_excludes):
-        argv += ["--exclude", name]
+        if sys.platform != "darwin" and name.startswith("^"):
+            argv += ["--anchored", "--exclude", name[1:], "--no-anchored"]
+        else:
+            argv += ["--exclude", name]
     listing = None
     if members is None:
         argv.append(".")

@@ -11,6 +11,6 @@
 </script>
 
 {#if item.unread || left !== null}
-  <Button size="sm" onclick={() => pressMarkRead(item)} title={t(left === null ? 'cplug.huddle.thread.mark_read_title' : 'opscenter.cell.task_manager_mk2.mark_read_undo_title')}
-          data-task-manager-mark-read={item.id} data-mk2-mark-read-left={left ?? undefined}>{left === null ? t('cplug.huddle.thread.mark_read') : t('opscenter.cell.task_manager_mk2.mark_read_undo', { n: left })}</Button>
+  <Button size="sm" onclick={() => pressMarkRead(item)} title={t(left === null ? 'cplug.taskmanager.thread.mark_read_title' : 'opscenter.cell.task_manager_mk2.mark_read_undo_title')}
+          data-task-manager-mark-read={item.id} data-mk2-mark-read-left={left ?? undefined}>{left === null ? t('cplug.taskmanager.thread.mark_read') : t('opscenter.cell.task_manager_mk2.mark_read_undo', { n: left })}</Button>
 {/if}

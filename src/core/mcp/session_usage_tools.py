@@ -12,7 +12,7 @@ async def _usage(call: ra.Call) -> Any:
     days = call.args.get("days", rollup.DEFAULT_DAYS)
     if isinstance(days, bool) or not isinstance(days, int) or not rollup.MIN_DAYS <= days <= rollup.MAX_DAYS:
         raise ToolError(f"days must be a whole number from {rollup.MIN_DAYS} to {rollup.MAX_DAYS}")
-    return await call.route(days=days)
+    return await call.route(days=days, scope="pack")
 
 
 SPECS = (

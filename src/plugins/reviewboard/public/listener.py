@@ -95,7 +95,7 @@ def build_config(app: Any, spec: ListenerSpec) -> uvicorn.Config:
     return uvicorn.Config(
         app, host=spec.host, port=spec.port, http=deadline_protocol(spec), ws="none", lifespan="off",
         interface="asgi3", proxy_headers=False, server_header=False, access_log=False, log_level="warning", log_config=None,
-        limit_concurrency=spec.max_concurrency, timeout_keep_alive=KEEP_ALIVE_SECONDS, h11_max_incomplete_event_size=spec.max_head_bytes)
+        limit_concurrency=spec.max_concurrency, timeout_keep_alive=KEEP_ALIVE_SECONDS, h11_max_incomplete_event_size=spec.max_head_bytes * 4)
 
 
 class PublicListener:

@@ -23,7 +23,7 @@ CHECK_TIMEOUT_S = 15.0
 REOPEN_RETRY_S = 300.0
 
 RUN_ERRORS = (OSError, RuntimeError, ValueError, LookupError, AttributeError, subprocess.SubprocessError, HTTPException)
-EXPIRED_DETAIL, CLEARED_DETAIL, FAILED_DETAIL = "wait_expired", "wait_cleared", "wait_failed"
+EXPIRED_DETAIL, CLEARED_DETAIL, FAILED_DETAIL, SKIPPED_DETAIL = "wait_expired", "wait_cleared", "wait_failed", "wait_skipped"
 CHILDREN_DONE_DETAIL = "children_done"
 CHILDREN_DONE_WHAT = "its forked tasks are done"
 

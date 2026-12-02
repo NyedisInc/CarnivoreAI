@@ -76,11 +76,17 @@ class InboundVerifier:
             ts, nonce, given = int(headers.get("x-timestamp", "")), headers.get("x-nonce", ""), headers.get("x-signature", "")
         except ValueError as exc:
             raise WebhookRefused("bad_signature") from exc
+        if (
+            not nonce
+            or len(nonce) > 64
+            or any(c in ".:" or ord(c) < 0x21 or ord(c) > 0x7E for c in nonce)
+        ):
+            raise WebhookRefused("bad_signature")
         try:
             matches = hmac.compare_digest(sign(secret, ts, nonce, body).encode("ascii"), given.encode("ascii", "strict"))
         except UnicodeEncodeError as exc:
             raise WebhookRefused("bad_signature") from exc
-        if not nonce or len(nonce) > 64 or not matches:
+        if not matches:
             raise WebhookRefused("bad_signature")
         if now - ts > MAX_SKEW_SECONDS or ts - now > MAX_FUTURE_SECONDS:
             raise WebhookRefused("stale")
@@ -89,7 +95,8 @@ class InboundVerifier:
         if ts + MAX_SKEW_SECONDS <= self._forgot:
             raise WebhookRefused("stale")
         self._purge(now)
-        key = f"{hook}:{nonce}"
+        secret_tag = hashlib.sha256(bytes(secret)).hexdigest()[:32]
+        key = f"{secret_tag}:{nonce}"
         if key in self._nonces:
             raise WebhookRefused("replay")
         self._check_room(hook)

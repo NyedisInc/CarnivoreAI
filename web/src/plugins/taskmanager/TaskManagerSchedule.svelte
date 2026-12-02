@@ -11,7 +11,7 @@
   const trigger = $derived(item.start_trigger ?? null);
   const repeat = $derived(trigger?.repeat ?? null);
   const phase = $derived(dueState(item));
-  const words = $derived({ today: t('cplug.huddle.schedule.today'), tomorrow: t('cplug.huddle.schedule.tomorrow') });
+  const words = $derived({ today: t('cplug.taskmanager.schedule.today'), tomorrow: t('cplug.taskmanager.schedule.tomorrow') });
   const shown = $derived(trigger ? dueLabel(trigger.fire_at, new Date(), words) : '');
   const repeatText = $derived(repeat ? repeatLabel(repeat, t) : '');
 
@@ -19,15 +19,15 @@
 
 {#if trigger}
 <div class="tkm-sched" data-task-manager-schedule={item.id} data-due-state={phase ?? undefined}>
-  <span class="tkm-sched-label">{t('cplug.huddle.schedule.label')}</span>
+  <span class="tkm-sched-label">{t('cplug.taskmanager.schedule.label')}</span>
   <span class="tkm-sched-line">
     {#if repeat}<span class="tkm-sched-repeat-icon" data-task-manager-schedule-repeat={item.id}><Icon name="cycle" size={11} /></span>{/if}
     <button type="button" class="tkm-sched-show" data-task-manager-schedule-edit={item.id}
-            onclick={() => openScheduleEditor(item.list, item)}>{repeat ? `${repeatText}${trigger.paused ? '' : `, ${t('cplug.huddle.schedule.next', { time: shown })}`}` : shown}</button>
+            onclick={() => openScheduleEditor(item.list, item)}>{repeat ? `${repeatText}${trigger.paused ? '' : `, ${t('cplug.taskmanager.schedule.next', { time: shown })}`}` : shown}</button>
     <TaskManagerScheduleKeys {item} />
   </span>
-  {#if phase === 'paused'}<span class="tkm-sched-note" data-task-manager-schedule-paused={item.id}>{t('cplug.huddle.schedule.paused_note')}</span>{/if}
-  {#if phase === 'fired'}<span class="tkm-sched-note" data-task-manager-schedule-sent={item.id}>{t('cplug.huddle.schedule.sent')}</span>{/if}
+  {#if phase === 'paused'}<span class="tkm-sched-note" data-task-manager-schedule-paused={item.id}>{t('cplug.taskmanager.schedule.paused_note')}</span>{/if}
+  {#if phase === 'fired'}<span class="tkm-sched-note" data-task-manager-schedule-sent={item.id}>{t('cplug.taskmanager.schedule.sent')}</span>{/if}
   {#if phase === 'failed' && trigger.last_error}<span class="tkm-sched-note tkm-sched-note--failed" data-task-manager-schedule-error={item.id}>{trigger.last_error}</span>{/if}
 </div>
 {/if}

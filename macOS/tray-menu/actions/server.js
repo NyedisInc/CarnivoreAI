@@ -1,11 +1,14 @@
 
 'use strict';
 
+const childProcess = require('child_process');
 const path = require('path');
 const terminalLauncher = require('../../terminal-launcher');
+const { customLaunch, runCustom } = require('../../open-in-terminal');
+const confirm = require('../../terminal-confirm');
 const { openWindowAfterStart } = require('./open-after-start');
 
-function openInConfiguredEditor(ctx, filePath) {
+async function openInConfiguredEditor(ctx, filePath) {
   let editor = null;
   try {
     const parsed = JSON.parse(ctx.fs.readFileSync(ctx.serverManager.getConfigPath(), 'utf8'));
@@ -21,21 +24,49 @@ function openInConfiguredEditor(ctx, filePath) {
     buttons: ['OK'],
   };
   if (!editor) {
-    ctx.shell.openPath(filePath).then((err) => {
-      if (err) ctx.dialog.showErrorBox('Carnivore: could not open config', `macOS could not open ${filePath}: ${err}`);
-      else ctx.dialog.showMessageBox(note);
-    });
+    const err = await ctx.shell.openPath(filePath);
+    if (err) ctx.dialog.showErrorBox('Carnivore: could not open config', `macOS could not open ${filePath}: ${err}`);
+    else ctx.dialog.showMessageBox(note);
     return;
   }
-  ctx.exec(`${editor} ${JSON.stringify(filePath)}`, (err) => {
-    if (err) {
-      ctx.dialog.showErrorBox('Carnivore: editor would not launch',
-        `The configured editor could not open the file.\n\nCommand: ${editor}\nFile: ${filePath}\n\n${err.message}\n\n`
-        + 'Change "default editor" on the settings screen, or clear it to use the system default.');
-      return;
-    }
-    ctx.dialog.showMessageBox(note);
-  });
+  const launch = customLaunch(editor, [filePath]);
+  if (!launch.ok) {
+    ctx.dialog.showErrorBox('Carnivore: editor would not launch',
+      `The configured editor could not open the file.\n\nCommand: ${editor}\nFile: ${filePath}\n\n${launch.error}\n\n`
+      + 'Change "default editor" on the settings screen, or clear it to use the system default.');
+    return;
+  }
+  const t = typeof ctx.t === 'function' ? ctx.t : (k) => k;
+  const dir = typeof ctx.dataDir === 'function'
+    ? ctx.dataDir()
+    : (ctx.app && typeof ctx.app.getPath === 'function' ? ctx.app.getPath('userData') : null);
+  const argv = [launch.file, ...launch.args];
+  let approved = false;
+  if (dir) {
+    approved = await confirm.confirmCustom({
+      argv, hashParts: [launch.file, ...launch.args.slice(0, -1)], dir,
+      dialog: ctx.dialog, t, fs: ctx.fs, file: confirm.EDITOR_CONFIRMED_FILE,
+      titleKey: 'menubar.editor.confirm_title', bodyKey: 'menubar.editor.confirm_body',
+    });
+  } else {
+    const title = t('menubar.editor.confirm_title');
+    const answer = await ctx.dialog.showMessageBox({
+      type: 'warning', title, message: title,
+      detail: `${t('menubar.editor.confirm_body')}\n\n${argv.map((part) => JSON.stringify(part)).join('\n')}`,
+      buttons: [t('menubar.terminal.confirm_run'), t('menubar.terminal.confirm_cancel')],
+      defaultId: 1, cancelId: 1, noLink: true,
+    });
+    approved = Boolean(answer && answer.response === 0);
+  }
+  if (!approved) return;
+  const ran = await runCustom(launch.file, launch.args, { spawn: ctx.spawn || childProcess.spawn });
+  if (!ran.opened) {
+    ctx.dialog.showErrorBox('Carnivore: editor would not launch',
+      `The configured editor could not open the file.\n\nCommand: ${editor}\nFile: ${filePath}\n\n${ran.error || ''}\n\n`
+      + 'Change "default editor" on the settings screen, or clear it to use the system default.');
+    return;
+  }
+  ctx.dialog.showMessageBox(note);
 }
 
 function tailServerLog(ctx) {

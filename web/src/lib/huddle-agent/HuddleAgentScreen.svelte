@@ -48,8 +48,8 @@
 
 {#if open}
     <ManagerFrame
-        title={agentName || t('cplug.huddle.agents.page_title')}
-        label={t('cplug.huddle.agents.page_label')}
+        title={agentName || t('cplug.taskmanager.agents.page_title')}
+        label={t('cplug.taskmanager.agents.page_label')}
         items={[]}
         status={{ kind: 'ready' }}
         query=""

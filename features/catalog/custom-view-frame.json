@@ -17,11 +17,13 @@
     "Install a plugin that declares a view and turn it on with third-party plugins enabled.",
     "Its overlay view appears; clicks outside its declared rectangles go to the app underneath.",
     "Turn the plugin or the master switch off and the frame is removed.",
-    "A view that declares the panel surface can also open as a tab of a terminal group: plus menu, widget, plugins, then the plugin's name."
+    "A view that declares the panel surface can also open as a tab of a terminal group: plus menu, widget, plugins, then the plugin's name.",
+    "A plugin view can show a short status and up to two icon toggles in the host's frame bar, after the third-party mark; in the sidebar slide-out the bar drops the repeated plugin name."
   ],
   "id": "custom-view-frame",
   "issues": [
-    2063
+    2063,
+    3450
   ],
   "keywords": [
     "plugins",
@@ -40,7 +42,7 @@
     "web/src/lib/cplug-ui/OverlayRoot.svelte",
     "web/src/lib/cplug-ui/bridge.ts"
   ],
-  "updated": "2026-10-22",
+  "updated": "2026-12-01",
   "where": [
     "Anywhere on screen for an overlay view, under popovers and above the page, outside the terminal grid."
   ]

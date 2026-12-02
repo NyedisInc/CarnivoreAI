@@ -95,6 +95,7 @@ export type ToolSwitch = {
     readonly sub?: string;
     readonly family?: string;
     readonly alias_of?: string;
+    readonly tokens?: number;
     /* could not be read */
     readonly calls: number | null;
     readonly daily: readonly number[] | null;
@@ -102,16 +103,24 @@ export type ToolSwitch = {
 
 export const DEPRECATED_GROUP = 'deprecated';
 
-export interface ToolGroup { readonly group: string; readonly tools: readonly ToolSwitch[] }
+export interface ToolGroup {
+    readonly group: string;
+    readonly on?: number;
+    readonly total?: number;
+    readonly tools: readonly ToolSwitch[];
+}
+
+export interface ToolTotals { readonly registered: number; readonly on: number; readonly tokens: number; readonly tokens_approximate: boolean }
 
 export interface ToolSwitches {
     readonly groups: readonly ToolGroup[];
+    readonly totals?: ToolTotals;
     readonly usage: { readonly since: string | null; readonly days: readonly string[] } | null;
 }
 
 function shaped(body: Partial<ToolSwitches> | undefined): ToolSwitches {
     if (!Array.isArray(body?.groups)) throw new Error('unexpected mcp tools response');
-    return { groups: body.groups, usage: body.usage ?? null };
+    return { groups: body.groups, totals: body.totals, usage: body.usage ?? null };
 }
 
 export async function fetchToolSwitches(fetcher: Fetcher = authFetch): Promise<ToolSwitches> {

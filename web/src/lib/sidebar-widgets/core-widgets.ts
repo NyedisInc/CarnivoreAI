@@ -2,6 +2,7 @@
 import DrawerSearch from '../drawer-tabs/DrawerSearch.svelte';
 import DrawerStatsGate from '../drawer-tabs/DrawerStatsGate.svelte';
 import SidebarControls from './SidebarControls.svelte';
+import WaitingRow from '../sidebar-waiting/WaitingRow.svelte';
 import { QUESTIONS_TAB } from '../drawer-tabs/drawer-tabs';
 import { approvals, questionPending } from '../approvals/approvals.svelte';
 import { badgeCount } from '../approvals/approvals-model';
@@ -18,6 +19,7 @@ export const sessionListWidget: SidebarWidget = {
   order: 20,
   parts: {
     search: { component: DrawerSearch },
+    waiting: { component: WaitingRow },
     controls: { component: SidebarControls },
     tree: { paintedBy: 'drawer-list' },
   },

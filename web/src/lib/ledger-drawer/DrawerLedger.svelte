@@ -149,7 +149,9 @@
   );
 
   function providerName(provider: string): string {
-    return provider === 'claude' || provider === 'codex' ? t(`ledger.editor.provider_${provider}`) : provider;
+    return provider === 'claude' || provider === 'codex' || provider === 'antigravity'
+      ? t(`ledger.editor.provider_${provider}`)
+      : provider;
   }
 
   function nameOf(account: AccountUsage): string {

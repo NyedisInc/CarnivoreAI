@@ -7,7 +7,7 @@ import { openScheduleEditor } from './task-manager-schedule-editor.svelte';
 import { openFork } from './task-manager-fork.svelte';
 
 export function listName(listKey: string, name: string | null): string {
-  if (listKey === ALL_LIST) return t('cplug.huddle.list.shared');
+  if (listKey === ALL_LIST) return t('cplug.taskmanager.list.shared');
   if (name) return name;
   const fallback = listFallback(listKey);
   return t(fallback.key, { id: fallback.id });
@@ -32,16 +32,16 @@ function moveBranch(item: HuddleItem): MenuNode {
     }));
     return groups.length === 0 ? [choose(row)] : [{ id: `move-list:${row.key}`, label: listName(row.key, row.name), children: [choose(row), ...entries] }];
   });
-  return { id: 'move-to', label: t('cplug.huddle.move.title'), children };
+  return { id: 'move-to', label: t('cplug.taskmanager.move.title'), children };
 }
 
 export function taskRowMenu(item: HuddleItem): PluginMenu {
   const parked = item.state === 'todo';
   const nodes: MenuNode[] = [];
   if (moveTargets(huddle.lists, item.list).length > 0 || groupsOf(item.list).length > 0) nodes.push(moveBranch(item));
-  nodes.push({ id: 'back-burner', label: t(parked ? 'cplug.huddle.move.take_off_back_burner' : 'cplug.huddle.move.back_burner'), run: () => void setBackBurner(item, !parked) });
-  if (!isApproved(item.state)) nodes.push({ id: 'schedule', label: t('cplug.huddle.move.schedule'), run: () => openScheduleEditor(item.list, item) });
-  nodes.push({ id: 'fork', label: t('cplug.huddle.move.fork'), run: () => openFork(item) });
-  nodes.push({ id: 'title', label: t('cplug.huddle.move.title_edit'), run: () => requestEdit('title', item.id) });
-  return { label: t('cplug.huddle.move.title'), nodes };
+  nodes.push({ id: 'back-burner', label: t(parked ? 'cplug.taskmanager.move.take_off_back_burner' : 'cplug.taskmanager.move.back_burner'), run: () => void setBackBurner(item, !parked) });
+  if (!isApproved(item.state)) nodes.push({ id: 'schedule', label: t('cplug.taskmanager.move.schedule'), run: () => openScheduleEditor(item.list, item) });
+  nodes.push({ id: 'fork', label: t('cplug.taskmanager.move.fork'), run: () => openFork(item) });
+  nodes.push({ id: 'title', label: t('cplug.taskmanager.move.title_edit'), run: () => requestEdit('title', item.id) });
+  return { label: t('cplug.taskmanager.move.title'), nodes };
 }

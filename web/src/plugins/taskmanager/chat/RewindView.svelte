@@ -21,18 +21,18 @@
 
 <section class="hdw" data-chat-rewind>
   <header class="hdw-bar">
-    <span class="hdw-label">{t('cplug.huddle.chat.rewind.title')}</span>
+    <span class="hdw-label">{t('cplug.taskmanager.chat.rewind.title')}</span>
     <span class="hdw-spacer"></span>
-    <button type="button" class="oc-btn oc-btn--sm" onclick={onClose}>{t('cplug.huddle.chat.rewind.close')}</button>
+    <button type="button" class="oc-btn oc-btn--sm" onclick={onClose}>{t('cplug.taskmanager.chat.rewind.close')}</button>
   </header>
   {#if block}<p class="hdw-note">{t(block)}</p>{/if}
   {#if failed}<p class="hdw-fail" role="status">{failed}</p>{/if}
   {#if loading}
-    <p class="hdw-note">{t('cplug.huddle.chat.loading')}</p>
+    <p class="hdw-note">{t('cplug.taskmanager.chat.loading')}</p>
   {:else}
-    <h4 class="hdw-head">{t('cplug.huddle.chat.rewind.checkpoints')}</h4>
+    <h4 class="hdw-head">{t('cplug.taskmanager.chat.rewind.checkpoints')}</h4>
     {#if commits.length === 0}
-      <p class="hdw-note">{reason ?? t('cplug.huddle.chat.rewind.no_checkpoints')}</p>
+      <p class="hdw-note">{reason ?? t('cplug.taskmanager.chat.rewind.no_checkpoints')}</p>
     {:else}
       <ul class="hdw-list">
         {#each commits as commit (commit.sha)}
@@ -45,19 +45,19 @@
             </span>
             <button type="button" class="oc-btn oc-btn--sm" disabled={!!why || !!busy} title={why ? t(why) : ''}
                     onclick={() => onRewind(commit.sha)}>
-              {t('cplug.huddle.chat.rewind.to_here')}
+              {t('cplug.taskmanager.chat.rewind.to_here')}
             </button>
           </li>
         {/each}
       </ul>
     {/if}
-    <h4 class="hdw-head">{t('cplug.huddle.chat.rewind.conversations')}</h4>
+    <h4 class="hdw-head">{t('cplug.taskmanager.chat.rewind.conversations')}</h4>
     {#if conversations.length === 0}
-      <p class="hdw-note">{t('cplug.huddle.chat.rewind.no_conversations')}</p>
+      <p class="hdw-note">{t('cplug.taskmanager.chat.rewind.no_conversations')}</p>
     {:else}
       <ul class="hdw-list">
         {#each conversations as conv (conv.wake_id)}
-          {@const why = block ?? (conv.transcript_present ? null : 'cplug.huddle.chat.rewind.block_transcript')}
+          {@const why = block ?? (conv.transcript_present ? null : 'cplug.taskmanager.chat.rewind.block_transcript')}
           <li class="hdw-row" data-rewind-conversation={conv.conversation_uuid}>
             <span class="hdw-what">
               <span class="hdw-sha">{short(conv.conversation_uuid)}</span>
@@ -66,7 +66,7 @@
             </span>
             <button type="button" class="oc-btn oc-btn--sm" disabled={!!why || !!busy} title={why ? t(why) : ''}
                     onclick={() => onResume(conv.conversation_uuid)}>
-              {t('cplug.huddle.chat.rewind.resume')}
+              {t('cplug.taskmanager.chat.rewind.resume')}
             </button>
           </li>
         {/each}

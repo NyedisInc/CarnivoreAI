@@ -152,4 +152,34 @@ describe('recommend', () => {
     const advice = only([acct]);
     expect(advice.pick?.long.kind).toBe('monthly');
   });
+
+  test('antigravity prefers a dated gemini window over a tied 0% null-reset bucket', () => {
+    const agy = account(
+      'adoomnyc',
+      [
+        win('3p-5h', 0, null, 18_000),
+        win('3p-weekly', 0, null, 604_800),
+        win('gemini-5h', 0, 4, 18_000),
+        win('gemini-weekly', 0, 120, 604_800),
+      ],
+      { provider: 'antigravity' },
+    );
+    const advice = only([agy]);
+    expect(advice.pick?.account.name).toBe('adoomnyc');
+    expect(advice.pick?.long.kind).toBe('gemini-weekly');
+    expect(advice.pick?.short?.kind).toBe('gemini-5h');
+  });
+
+  test('antigravity kind names classify 5h and 7d even when window_seconds is null', () => {
+    const agy = account(
+      'adoomnyc',
+      [win('gemini-5h', 10.22, null, null), win('gemini-weekly', 19.15, 48, null)],
+      { provider: 'antigravity' },
+    );
+    const advice = only([agy]);
+    expect(advice.pick?.short?.kind).toBe('gemini-5h');
+    expect(advice.pick?.short?.used_pct).toBe(10.22);
+    expect(advice.pick?.long.kind).toBe('gemini-weekly');
+    expect(advice.pick?.long.used_pct).toBe(19.15);
+  });
 });

@@ -370,8 +370,19 @@ class Upstream:
             log("initialize_reply_unreadable")
         self.ready.set()
 
+    @staticmethod
+    def _is_jsonrpc(parsed: Any) -> bool:
+        if isinstance(parsed, dict):
+            return parsed.get("jsonrpc") == "2.0"
+        if isinstance(parsed, list):
+            return bool(parsed) and all(isinstance(item, dict) and item.get("jsonrpc") == "2.0" for item in parsed)
+        return False
+
     def _relay(self, status: int, hdrs: Dict[str, str], data: bytes, batch: List[Any]) -> None:
         if status == 202 or (status == 200 and not data):
+            return
+        if status != 200:
+            self._fail(batch, f"carnivore server answered HTTP {status}")
             return
         text = data.decode("utf-8", "replace")
         chunks = decode_sse(text) if "text/event-stream" in hdrs.get("content-type", "") else [text]
@@ -381,7 +392,7 @@ class Upstream:
                 parsed = json.loads(chunk)
             except ValueError:
                 continue
-            if isinstance(parsed, (dict, list)):
+            if self._is_jsonrpc(parsed):
                 self.emitter.emit(parsed)
                 passed = True
         if not passed:

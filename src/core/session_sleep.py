@@ -280,12 +280,13 @@ async def close_for_sleep(manager: SessionHost, *, name: str, socket: str,
 
 async def _kill_exact(name: str, socket: str, session_id: Optional[str] = None) -> int:
     from src.core.tmux_backend import TmuxBackend
+    from src.core.tmux_listing import kill_session_already_gone
 
     probe = TmuxBackend.for_external(
         session_name=name, working_dir=Path.home(), on_output=None, socket_name=socket
     )
     rc, _out, err = await probe._run_tmux("kill-session", "-t", session_id or f"={name}", check=False)
     text = err.decode("utf-8", errors="replace").strip()
-    if rc != 0 and "can't find session" not in text.lower() and "no server" not in text.lower():
+    if rc != 0 and not kill_session_already_gone(text):
         raise SessionSleepRuntimeError(f"tmux kill-session for {name!r} failed (rc={rc}): {text}")
     return rc

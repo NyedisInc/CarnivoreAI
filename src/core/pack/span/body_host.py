@@ -141,23 +141,33 @@ async def host(request: Any, home_install_id: str, packet: BodyPacket) -> Dict[s
 
     state_dir = app_settings.get_state_dir()
     restr = await asyncio.to_thread(config_state.default().restrictions)
-    restrictions.enforce(restr, restrictions.ACTION_HOST_AGENTS, project_uid=packet.project_uid, live_agents=await asyncio.to_thread(hosted_count))
 
     def read() -> Dict[str, Any]:
         with closing(db.connect(db.db_path_for(state_dir), create=False)) as conn:
-            root = _project_root(conn, packet.project_uid)
+            row = conn.execute(
+                "SELECT p.root, p.pack_state, c.uid AS company_uid FROM projects p "
+                "LEFT JOIN companies c ON c.id = p.company_id WHERE p.uid = ?",
+                (packet.project_uid,),
+            ).fetchone()
+            company_uid = row[2] if row is not None else None
             found = conn.execute("SELECT session_row_id, torn_down_at FROM swarm_remote_bodies WHERE home_install_id = ? AND home_agent_id = ?",
                                  (home_install_id, packet.home_agent_id)).fetchone()
             refusal = body.caps_refusal(conn, {"parent_id": None, "project_id": None, "rank": packet.rank})
-            return {"root": root, "existing": found, "refusal": refusal}
+            return {"row": row, "company_uid": company_uid, "existing": found, "refusal": refusal}
 
     seen = await asyncio.to_thread(read)
     live_row = seen["existing"][0] if seen["existing"] and seen["existing"][1] is None else None
+    count = await asyncio.to_thread(hosted_count)
+    effective_live = max(0, count - 1) if live_row is not None else count
+    restrictions.enforce(restr, restrictions.ACTION_HOST_AGENTS, project_uid=packet.project_uid,
+                         company_uid=seen["company_uid"], live_agents=effective_live)
+    if seen["row"] is None or seen["row"][1] == "moved_away":
+        raise BodyRefused("project_not_here", 409)
     if live_row is None and packet.adopt_session_uuid:
         return await _adopt(request, state_dir, home_install_id, packet)
     if seen["refusal"] and live_row is None:
         raise BodyRefused("host_busy", 503, seen["refusal"])
-    repo = seen["root"]
+    repo = str(seen["row"][0])
     if packet.worktree_branch and live_row is None:
         from src.core.crosstalk.spawn import _worktree
         try:

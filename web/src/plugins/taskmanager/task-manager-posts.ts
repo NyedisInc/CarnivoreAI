@@ -34,16 +34,16 @@ export function postTone(message: Pick<TaskManagerMessage, 'author' | 'kind'>): 
   return POST_KINDS[postKindOf(message) ?? 'info'];
 }
 
-export const QUESTION_BLOCK = Object.freeze({ icon: 'status-question', ...KIND_COLORS.question, labelKey: 'cplug.huddle.question.block' });
+export const QUESTION_BLOCK = Object.freeze({ icon: 'status-question', ...KIND_COLORS.question, labelKey: 'cplug.taskmanager.question.block' });
 
 export const POST_KINDS: Readonly<Record<TaskManagerPostKind, PostKindMeta>> = Object.freeze({
   info: {
     icon: 'status-info', ...KIND_COLORS.info, tint: KIND_COLORS.info.color,
-    countField: 'info_unread', flagField: 'info_unseen', readKey: 'cplug.huddle.info.read', countKey: 'cplug.huddle.info.count',
+    countField: 'info_unread', flagField: 'info_unseen', readKey: 'cplug.taskmanager.info.read', countKey: 'cplug.taskmanager.info.count',
   },
   attention: {
     icon: 'status-look', ...KIND_COLORS.look, tint: KIND_COLORS.look.color,
-    countField: 'attention_unread', flagField: 'attention_unseen', readKey: 'cplug.huddle.look.read', countKey: 'cplug.huddle.look.count',
+    countField: 'attention_unread', flagField: 'attention_unseen', readKey: 'cplug.taskmanager.look.read', countKey: 'cplug.taskmanager.look.count',
   },
 });
 

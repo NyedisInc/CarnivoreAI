@@ -33,7 +33,7 @@ class SwarmAgentSummary(BaseModel):
     repo_dir: str
     effort: str
     harness: str
-    thread_key: str = Field(description="The agent's huddle list key: all, a project id, or agent:<id>")
+    thread_key: str = Field(description="The agent's Task Manager list key: all, a project id, or agent:<id>")
     session_id: Optional[str] = Field(None, description="The body's current ses_ id; null while asleep")
     tmux_session: Optional[str] = Field(None, description="The body's tmux name; null while asleep")
     session_row_id: Optional[int] = Field(None, description="The agent's lifelong sessions row, asleep or awake; the clients' join key")
@@ -83,7 +83,7 @@ class SwarmRoster(BaseModel):
 
     agents: List[SwarmAgentSummary]
     limits: SwarmLimits
-    threads_ready: bool = Field(False, description="The huddle thread port is registered; false means the Swarm is inert (no SysOp, no cards)")
+    threads_ready: bool = Field(False, description="The Task Manager thread port is registered; false means the Swarm is inert (no SysOp, no cards)")
 
 
 class SwarmLookRequest(BaseModel):

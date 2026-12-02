@@ -69,6 +69,38 @@ describe('fromServerShape', () => {
     expect(displayedTabs(back.layout!, back.groups)).toEqual(['terminal:row:4', 'terminal:row:1', 'terminal:row:2']);
     expect(visibleTerminals(back.layout!)).toBe(2);
   });
+
+  test('unresolved terminal:peer component keys are re-keyed so persist.validate keeps the full grid (#3411)', async () => {
+    const { validate } = await import('../engine/persist');
+    const { META } = await import('../engine/meta');
+    const staleA = 'terminal:peer:7a1c0e52-3b94-4d6f-9a28-5e0d4c7b1f36/9b3e6a41-c2d7-4e58-8f10-2a6c5d9e7b03';
+    const staleB = 'terminal:peer:7a1c0e52-3b94-4d6f-9a28-5e0d4c7b1f36/c05d8f72-1e46-4b93-a7d2-6f3b9e1a4c58';
+    const shape = {
+      layout: {
+        v: 6 as const,
+        rows: [
+          { id: 'r1' as const, kind: 'flex' as const, size: 0.5, slots: [{ id: PRIMARY_SLOT, fr: 0.5 }, { id: staleA as never, fr: 0.5, span: 2 }] },
+          { id: 'r2' as const, kind: 'flex' as const, size: 0.5, slots: [{ id: staleB as never, fr: 1 }], reserved: [{ of: staleA as never, at: 1 }] },
+        ],
+        hidden: [],
+        heroCollapsed: false,
+        collapsed: [],
+      },
+      groups: {
+        [PRIMARY_SLOT]: { tabs: ['terminal:row:6', 'terminal:row:332'] },
+        [staleA]: { tabs: ['terminal:row:319', 'terminal:row:5'] },
+        [staleB]: { tabs: [staleB] },
+      },
+    };
+    const drawn = fromServerShape(shape, 6)!;
+    expect(Object.keys(drawn.groups).some((k) => k.startsWith('terminal:peer:'))).toBe(false);
+    expect(drawn.groups['terminal:row:319']?.tabs).toEqual(['terminal:row:319', 'terminal:row:5']);
+    expect(drawn.groups['terminal:c1']).toBeDefined();
+    expect(drawn.layout!.rows[1]!.reserved).toEqual([{ of: 'terminal:row:319', at: 1 }]);
+    const checked = validate(drawn.layout, META, 'terminal', '');
+    expect(checked.refusal).toBeNull();
+    expect(checked.layout!.rows).toHaveLength(2);
+  });
 });
 
 describe('names', () => {

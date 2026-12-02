@@ -36,31 +36,31 @@
 </script>
 
 {#if forkDialog.open && item}
-  <ModalShell look="titlerow" title={t('cplug.huddle.fork.dialog')} onCancel={closeFork} data-task-manager-fork-dialog={item.id}>
+  <ModalShell look="titlerow" title={t('cplug.taskmanager.fork.dialog')} onCancel={closeFork} data-task-manager-fork-dialog={item.id}>
     <div class="hfk-body">
       <label class="hfk-field">
-        <span class="modal-label">{t('cplug.huddle.fork.name')}</span>
+        <span class="modal-label">{t('cplug.taskmanager.fork.name')}</span>
         <input class="oc-field" use:baseField type="text" maxlength="120" bind:value={draft.title} bind:this={first} placeholder={rowTitle(item)}
                data-task-manager-fork-title={item.id} onkeydown={onTitleKeydown} />
       </label>
       <label class="hfk-field">
-        <span class="modal-label">{t('cplug.huddle.fork.fork_state')}</span>
+        <span class="modal-label">{t('cplug.taskmanager.fork.fork_state')}</span>
         <select class="oc-field" bind:value={draft.forkState} data-task-manager-fork-state={item.id}>
           {#each FORK_STATES as state (state)}<option value={state}>{t(stateKey(state))}</option>{/each}
         </select>
       </label>
       <label class="hfk-field">
-        <span class="modal-label">{t('cplug.huddle.fork.parent_state')}</span>
+        <span class="modal-label">{t('cplug.taskmanager.fork.parent_state')}</span>
         <select class="oc-field" bind:value={draft.parentState} data-task-manager-fork-parent-state={item.id}>
-          <option value="">{t('cplug.huddle.fork.unchanged')}</option>
+          <option value="">{t('cplug.taskmanager.fork.unchanged')}</option>
           {#each FORK_STATES as state (state)}<option value={state}>{t(stateKey(state))}</option>{/each}
         </select>
       </label>
     </div>
     {#snippet footer()}
-      <button type="button" class="modal-btn modal-btn-secondary" data-task-manager-fork-close onclick={closeFork}>{t('cplug.huddle.row.note_cancel')}</button>
+      <button type="button" class="modal-btn modal-btn-secondary" data-task-manager-fork-close onclick={closeFork}>{t('cplug.taskmanager.row.note_cancel')}</button>
       <button type="button" class="modal-btn modal-btn-confirm" disabled={busy} data-task-manager-fork-save={item.id}
-              onclick={() => void finish()}>{t('cplug.huddle.fork.submit')}</button>
+              onclick={() => void finish()}>{t('cplug.taskmanager.fork.submit')}</button>
     {/snippet}
   </ModalShell>
 {/if}

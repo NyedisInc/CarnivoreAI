@@ -10,6 +10,8 @@
     let { bandKey, rows }: { bandKey: string; rows: RowPlan[] } = $props();
 
     const open = $derived(isSleepFoldOpen(bandKey));
+    const tipId = $derived(`sleep-fold-tip-${bandKey}`);
+    const tipText = $derived(rows.map((r) => r.name.text).join('\n'));
 </script>
 
 {#if rows.length}
@@ -20,12 +22,18 @@
             data-sleep-fold-toggle={bandKey}
             aria-expanded={open}
             aria-label={t('sidebar.sleep_fold.toggle', { count: rows.length })}
+            data-tooltip={tipText}
+            data-tooltip-rich={tipId}
+            data-tooltip-side="right"
             onclick={() => toggleSleepFoldBand(bandKey)}
         >
             <span class="sb-sleep-fold__moon" aria-hidden="true"><Icon name="moon" size={12} /></span>
             <span class="sb-sleep-fold__count">{t('sidebar.sleep_fold.count', { count: rows.length })}</span>
             <span class="sb-sleep-fold__chev" class:sb-sleep-fold__chev--open={open} aria-hidden="true"><Icon name="chevron-right" size={12} /></span>
         </Button>
+        <div id={tipId} hidden data-sleep-fold-tip>
+            {#each rows as r (r.key)}<span class="sb-sleep-fold__tip-row"><span class="sb-sleep-fold__tip-icon" aria-hidden="true">{@html r.provider.svg}</span><span class="sb-sleep-fold__tip-name">{r.name.text}</span></span>{/each}
+        </div>
         {#if open}
             {#each rows as r (r.key)}<SidebarRow {r} />{/each}
         {/if}
@@ -81,6 +89,22 @@
         }
         .sb-sleep-fold__chev--open {
             transform: rotate(90deg);
+        }
+        :global(.sb-sleep-fold__tip-row) {
+            display: flex;
+            align-items: center;
+            gap: var(--oc-space-1-5);
+            min-width: 0;
+        }
+        :global(.sb-sleep-fold__tip-icon) {
+            display: inline-flex;
+            flex: 0 0 auto;
+            width: 16px;
+            height: 16px;
+        }
+        :global(.sb-sleep-fold__tip-icon svg) {
+            width: 100%;
+            height: 100%;
         }
         @media (prefers-reduced-motion: reduce) {
             .sb-sleep-fold__chev {

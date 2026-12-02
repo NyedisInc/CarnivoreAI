@@ -1,6 +1,6 @@
 
 <script lang="ts" module>
-  export type IconButtonVariant = 'secondary' | 'quiet' | 'close' | 'float' | 'danger' | 'strong';
+  export type IconButtonVariant = 'secondary' | 'quiet' | 'close' | 'float' | 'danger' | 'strong' | 'pin';
 </script>
 
 <script lang="ts">
@@ -25,7 +25,7 @@
   let { label, tooltip, icon, iconSize = 12, iconStroke, variant = 'secondary', pressed, active, element = $bindable(null), children, ...rest }: Props = $props();
 
   const base = $derived(variant === 'secondary' || variant === 'strong' ? 'secondary' : 'quiet');
-  const tone = $derived(variant === 'close' || variant === 'float' || variant === 'danger' || variant === 'strong' ? variant : undefined);
+  const tone = $derived(variant === 'close' || variant === 'float' || variant === 'danger' || variant === 'strong' || variant === 'pin' ? variant : undefined);
 </script>
 
 <Button bind:element {...rest} variant={base} size="icon" aria-label={label} title={tooltip ?? label} aria-pressed={pressed} data-tone={tone} data-active={active ? '' : undefined}>

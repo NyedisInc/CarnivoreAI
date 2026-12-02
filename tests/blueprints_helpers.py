@@ -110,6 +110,12 @@ def patch_settings(monkeypatch, state: Path, config_path: Path, wrappers: list =
     monkeypatch.setattr(type(settings), "load_auth_config", lambda self: fake, raising=True)
 
 
+def codex_home_logged_in(monkeypatch) -> None:
+    from src.core.account_switch import codex_follow
+
+    monkeypatch.setattr(codex_follow, "home_logged_in", lambda home: True)
+
+
 def mount(app: FastAPI, manager: RecordingManager) -> None:
     app.include_router(blueprints_router, prefix="/api/v1")
     app.include_router(layouts_router, prefix="/api/v1")
@@ -127,6 +133,7 @@ def client_for(tmp_path: Path, monkeypatch, *, projects: tuple = (), fail_labels
     config = tmp_path / "config.json"
     config.write_text("{}\n", encoding="utf-8")
     patch_settings(monkeypatch, state, config, wrappers)
+    codex_home_logged_in(monkeypatch)
     if projects:
         register_projects(state, projects)
     frames: List[Dict[str, Any]] = []

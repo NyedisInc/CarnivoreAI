@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -131,18 +132,58 @@ def normalise_lstart(value: str) -> str:
 _CTIME_FORMAT: str = "%a %b %d %H:%M:%S %Y"
 
 
-def same_process_start(ps_lstart: str, proc_start: str) -> bool:
+LSTART_SLACK_SECONDS: float = 1.0 if sys.platform.startswith("linux") else 0.0
+
+
+def _boot_epoch() -> Optional[int]:
+    try:
+        with open("/proc/stat", encoding="ascii") as handle:
+            for line in handle:
+                if line.startswith("btime "):
+                    return int(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def ticks_start_epoch(value: str) -> Optional[int]:
+    text = str(value).strip()
+    if not (sys.platform.startswith("linux") and text.isascii() and text.isdigit()):
+        return None
+    boot = _boot_epoch()
+    if boot is None:
+        return None
+    try:
+        hz = os.sysconf("SC_CLK_TCK")
+    except (ValueError, OSError):
+        return None
+    return boot + int(text) // hz if hz > 0 else None
+
+
+def lstart_parseable(value: str) -> bool:
+    if ticks_start_epoch(value) is not None:
+        return True
+    try:
+        time.strptime(normalise_lstart(value), _CTIME_FORMAT)
+    except ValueError:
+        return False
+    return True
+
+
+def same_process_start(ps_lstart: str, proc_start: str, slack_seconds: Optional[float] = None) -> bool:
     a, b = normalise_lstart(ps_lstart), normalise_lstart(proc_start)
     if not a or not b:
         return False
     if a == b:
         return True
+    ticks_epoch = ticks_start_epoch(b)
     try:
         local_epoch = time.mktime(time.strptime(a, _CTIME_FORMAT))
-        utc_epoch = calendar.timegm(time.strptime(b, _CTIME_FORMAT))
+        utc_epoch = float(ticks_epoch) if ticks_epoch is not None else calendar.timegm(time.strptime(b, _CTIME_FORMAT))
     except (ValueError, OverflowError):
         return False
-    return abs(local_epoch - utc_epoch) < 1.0
+    slack = LSTART_SLACK_SECONDS if slack_seconds is None else slack_seconds
+    return abs(local_epoch - utc_epoch) < 1.0 + slack
 
 
 def read_pid_record(pid: int, record_dir: Optional[Path] = None) -> Optional[dict]:

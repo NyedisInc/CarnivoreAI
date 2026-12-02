@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, List, Optional
 import structlog
 
 from src.config import startup_error_log
+from src.config import platform_dirs
 from src.config.session import SessionConfig
 from src.core.diagnostics import launchd_facts, log_tails, tmux_facts
 from src.core.stream_redactor import redact_whole
@@ -135,7 +136,7 @@ def locate_state_dir() -> Optional[Path]:
 
     if settings.state_dir_override:
         return Path(settings.state_dir_override).expanduser()
-    base = Path.home() / "Library" / "Application Support"
+    base = platform_dirs.data_root()
     for name in (product_identity.STATE_DIR_NAME, *product_identity.LEGACY_STATE_DIR_NAMES):
         if (base / name).is_dir():
             return base / name

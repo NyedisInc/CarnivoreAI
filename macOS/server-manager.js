@@ -385,6 +385,13 @@ class ServerManager {
       return null;
     }
 
+    if (process.platform !== 'darwin') {
+      const { stdout } = await new Promise((resolve) => exec('which cloudflared', (err, out) => resolve({ stdout: out })));
+      if (stdout && stdout.trim()) return 'cloudflared';
+      console.log('cloudflared not present; no pinned download exists for this OS');
+      return null;
+    }
+
     if (!fs.existsSync(path.join(binDir, 'cloudflared'))) {
       try {
         const { stdout } = await new Promise((resolve) => exec('which cloudflared', (err, stdout) => resolve({ stdout })));
@@ -565,25 +572,7 @@ class ServerManager {
     this.startBlockedReason = null;
     this._clearCachedHealth();
 
-    const binDir = path.join(this.baseDir, 'bin');
-    const env = this.engineBaseEnv(binDir, process.env);
-
-    env.HOST = this.getBindHost();
-    console.log(`[spawn] HOST=${env.HOST}`);
-
-    try {
-      env.CLOUDE_APP_VERSION = app.getVersion();
-      console.log(`[spawn] CLOUDE_APP_VERSION=${env.CLOUDE_APP_VERSION}`);
-    } catch (err) {
-      console.warn('[spawn] could not resolve app version:', err.message);
-    }
-
-    if (app.isPackaged) {
-      const bundle = path.resolve(app.getPath('exe'), '..', '..', '..');
-      if (bundle.endsWith('.app')) env.CARNIVORE_LAUNCHER_APP = bundle;
-    }
-
-    env.CARNIVORE_LOG_FILE = this.logFile;
+    const env = require('./engine/spawn-env').engineSpawnEnv(this);
 
     const launched = require('./engine-host').getHost().spawnEngine({
       pythonPath: this.pythonPath, cwd: this.baseDir, env, logFile: this.logFile,

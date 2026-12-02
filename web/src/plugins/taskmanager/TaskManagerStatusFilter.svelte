@@ -24,17 +24,17 @@
 
   function titleOf(chip: { key: TaskManagerSectionKey; count: number; hidden: boolean; needs: boolean }): string {
     const name = t(sectionKey(chip.key));
-    if (chip.needs) return t('cplug.huddle.filter.needs_title', { name, count: chip.count });
-    return t(chip.hidden ? 'cplug.huddle.filter.show_title' : 'cplug.huddle.filter.hide_title', { name, count: chip.count });
+    if (chip.needs) return t('cplug.taskmanager.filter.needs_title', { name, count: chip.count });
+    return t(chip.hidden ? 'cplug.taskmanager.filter.show_title' : 'cplug.taskmanager.filter.hide_title', { name, count: chip.count });
   }
-  const eyeTitle = $derived(t(countBadges.hidden ? 'cplug.huddle.filter.counts_show' : 'cplug.huddle.filter.counts_hide'));
-  const keyTitle = $derived(waiting > 0 ? t('cplug.huddle.filter.key_needs', { count: waiting }) : t(filtered ? 'cplug.huddle.filter.key_active' : 'cplug.huddle.filter.key'));
+  const eyeTitle = $derived(t(countBadges.hidden ? 'cplug.taskmanager.filter.counts_show' : 'cplug.taskmanager.filter.counts_hide'));
+  const keyTitle = $derived(waiting > 0 ? t('cplug.taskmanager.filter.key_needs', { count: waiting }) : t(filtered ? 'cplug.taskmanager.filter.key_active' : 'cplug.taskmanager.filter.key'));
 </script>
 
 {#if chips.length > 0}
 <span class="hdf-end">
 <span class="hdf" bind:this={wrap} data-task-manager-status-filter>
-  <div class="hdf-card popup-focus" role="group" aria-label={t('cplug.huddle.filter.label')} aria-hidden={!open}
+  <div class="hdf-card popup-focus" role="group" aria-label={t('cplug.taskmanager.filter.label')} aria-hidden={!open}
        data-open={open ? 'on' : 'off'} data-task-manager-filter-card>
     {#each chips as chip (chip.key)}
       <button type="button" class="hdf-key" aria-pressed={!chip.hidden} data-task-manager-filter-key={chip.key} tabindex={open ? 0 : -1}

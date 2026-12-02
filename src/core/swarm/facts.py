@@ -242,7 +242,7 @@ async def _post_conflict_card(agent: Dict[str, Any], done: Dict[str, Any], port:
             f"approve to accept theirs: it goes live next to yours. answer to keep mine: {agent['display_name']}'s fact is dropped.")
     try:
         if port is None:
-            raise RuntimeError("the huddle plugin is off")
+            raise RuntimeError("the Task Manager plugin is off")
         await port.post_card(agent["thread_key"], "question", "memory conflict", text, f"{CONFLICT_PREFIX}{fact_id}")
     except Exception as exc:  # noqa: BLE001
         await body.run_db(lambda c: _discard(c, agent, fact_id))

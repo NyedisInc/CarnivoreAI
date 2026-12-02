@@ -35,6 +35,8 @@ describe('the closed read and the join', () => {
         const on = new URLSearchParams(closedQuery(0, true));
         expect(off.get('state')).toBe('closed,unknown');
         expect(on.get('state')).toBe('closed,removed,unknown');
+        expect(off.get('agent')).toBeNull();
+        expect(on.get('agent')).toBeNull();
         expect(off.get('include_automated')).toBe('false');
         expect(on.get('include_automated')).toBe('true');
     });

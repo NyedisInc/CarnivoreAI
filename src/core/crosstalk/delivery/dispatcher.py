@@ -40,6 +40,7 @@ class Dispatcher:
     def __init__(self, app: Any) -> None:
         self.app = app
         self._tasks: dict[str, asyncio.Task] = {}
+        self._pending_wake: set[str] = set()
         self._timer: asyncio.TimerHandle | None = None
         self._expiry_generation = 0
         self._expiry_pause = EXPIRY_RETRY_MIN_S
@@ -205,13 +206,27 @@ class Dispatcher:
             return
         current = self._tasks.get(receiver_key)
         if current and not current.done():
+            self._pending_wake.add(receiver_key)
+            self.schedule_expiry()
             return
+        self._pending_wake.discard(receiver_key)
         task = asyncio.create_task(self._drain(receiver_key))
         self._tasks[receiver_key] = task
         task.add_done_callback(self._task_error)
         self.schedule_expiry()
 
     async def _drain(self, receiver_key: str) -> None:
+        try:
+            while not self._closed:
+                self._pending_wake.discard(receiver_key)
+                await self._drain_once(receiver_key)
+                if receiver_key not in self._pending_wake:
+                    break
+        finally:
+            if self._tasks.get(receiver_key) is asyncio.current_task():
+                self._tasks.pop(receiver_key, None)
+
+    async def _drain_once(self, receiver_key: str) -> None:
         from src.core.crosstalk import directory
         from src.core.mcp.protocol import BatchView
         view = BatchView(self.app.state.session_manager, self.app)

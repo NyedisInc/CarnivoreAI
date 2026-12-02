@@ -15,13 +15,14 @@
     "desktop",
     "lifecycle"
   ],
-  "summary": "Carnivore runs as a regular Mac app in the Dock: closing the window leaves it running, the Dock icon shows how many sessions wait on you, a Dock menu starts new work, and a full menu bar (File, Edit, View, Go, Session, Window, Help) acts on the session in view.",
+  "summary": "Carnivore shows in the Dock only while a window is open: closing the window or pressing Cmd-Q leaves it running from the menu bar icon, whose Quit is the only way out, the Dock icon shows how many sessions wait on you, a Dock menu starts new work, and a full menu bar (File, Edit, View, Go, Session, Window, Help) acts on the session in view.",
   "where": [
     "The Dock icon and its right-click menu while the desktop app runs.",
     "The Mac menu bar at the top of the screen: Carnivore, File, Edit, View, Go, Session, Window, Help."
   ],
   "how_to": [
-    "Click the Dock icon to bring the window back where you left it; closing the window does not quit the app or stop the engine.",
+    "The Dock icon shows only while a Carnivore window is open; closing the last window hides it and the app keeps running from the menu bar icon.",
+    "Cmd-Q and the Dock icon's Quit close the windows and hide the Dock icon; the app, the engine and every tmux session keep running. Only the menu bar icon's Quit (or Quit and Stop Engine) really exits.",
     "Read the red number on the Dock icon: it is how many sessions are waiting on you, the same count as the menu bar icon's Need You row.",
     "Right-click or hold the Dock icon for New Session, Recent Projects and the sessions waiting on you.",
     "Watch the Dock icon hop once when a new question arrives while Carnivore is behind other windows.",

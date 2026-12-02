@@ -31,7 +31,7 @@ MAX_DATETIME = 40
 MAX_COMMAND = 2000
 MAX_COMMAND_LANG = 20
 COMMAND_ALONE = (
-    "a question with a command (the handoff card with its ran it / failed pills) must be the ONLY question in its task_manager_ask, because "
+    "a question with a command (the command card with its ran it / failed pills) must be the ONLY question in its task_manager_ask, because "
     "tapping a pill answers and sends the form at once; ask the other questions in a separate task_manager_ask"
 )
 MAX_LONG = 4000

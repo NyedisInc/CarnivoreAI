@@ -34,12 +34,12 @@
 
 <div class="pkg-ledger" data-swarm-ledger>
   <div class="pkg-head pkg-cols" aria-hidden="true">
-    <span>{t('cplug.huddle.swarm.ledger.col.name')}</span>
-    <span>{t('cplug.huddle.swarm.ledger.col.kind')}</span>
-    <span>{t('cplug.huddle.swarm.ledger.col.status')}</span>
-    <span>{t('cplug.huddle.swarm.ledger.col.job')}</span>
-    <span>{t('cplug.huddle.swarm.ledger.col.effort')}</span>
-    <span>{t('cplug.huddle.swarm.ledger.col.alert')}</span>
+    <span>{t('cplug.taskmanager.swarm.ledger.col.name')}</span>
+    <span>{t('cplug.taskmanager.swarm.ledger.col.kind')}</span>
+    <span>{t('cplug.taskmanager.swarm.ledger.col.status')}</span>
+    <span>{t('cplug.taskmanager.swarm.ledger.col.job')}</span>
+    <span>{t('cplug.taskmanager.swarm.ledger.col.effort')}</span>
+    <span>{t('cplug.taskmanager.swarm.ledger.col.alert')}</span>
   </div>
   <div role="list">
   {#each rows as node (node.item.key)}
@@ -52,14 +52,14 @@
          data-swarm-state={state} data-swarm-active={it.active} style:--pkg-depth={node.depth}>
       {#if node.children.length}
         <button type="button" class="pkg-caret" data-swarm-fold={it.key} aria-expanded={!collapsed.has(it.key)}
-                aria-label={t(collapsed.has(it.key) ? 'cplug.huddle.swarm.ledger.expand' : 'cplug.huddle.swarm.ledger.collapse', { name: it.label })}
+                aria-label={t(collapsed.has(it.key) ? 'cplug.taskmanager.swarm.ledger.expand' : 'cplug.taskmanager.swarm.ledger.collapse', { name: it.label })}
                 onclick={() => fold(it.key)}>{collapsed.has(it.key) ? '+' : '-'}</button>
       {:else}
         <span class="pkg-caret pkg-caret--none" aria-hidden="true"></span>
       {/if}
       <button type="button" class="pkg-main pkg-cols" aria-busy={it.vacant && busy === it.key ? 'true' : undefined}
               data-agent-drawer-opener={it.vacant ? undefined : ''}
-              title={it.vacant ? t('cplug.huddle.swarm.seat.title', { name: it.label }) : undefined}
+              title={it.vacant ? t('cplug.taskmanager.swarm.seat.title', { name: it.label }) : undefined}
               onclick={(e) => onOpen(it.target, e.shiftKey)}>
         <span class="pkg-who">
         <span class="pkg-face">
@@ -76,11 +76,11 @@
           {#if mark}<span class="pkg-prov" title={mark.label}>{#if mark.svg}{@html mark.svg}{:else}{mark.label}{/if}</span>{/if}
         </span>
         </span>
-        <span class="pkg-rank">{t(`cplug.huddle.swarm.rank.${it.ordinary ? 'session' : it.rank}`)}</span>
-        <span class="pkg-state">{it.vacant ? t('cplug.huddle.swarm.seat.vacant') : t(`cplug.huddle.swarm.state.${state}`)}</span>
+        <span class="pkg-rank">{t(`cplug.taskmanager.swarm.rank.${it.ordinary ? 'session' : it.rank}`)}</span>
+        <span class="pkg-state">{it.vacant ? t('cplug.taskmanager.swarm.seat.vacant') : t(`cplug.taskmanager.swarm.state.${state}`)}</span>
         <span class="pkg-job">{agent?.job || (it.row ? workingOnText(it.row) : '')}</span>
         <span class="pkg-effort">{agent?.effort ?? ''}</span>
-        <span class="pkg-alert" data-swarm-alert={rung ?? undefined}>{rung ? t(`cplug.huddle.swarm.state.alert_${rung}`) : ''}</span>
+        <span class="pkg-alert" data-swarm-alert={rung ?? undefined}>{rung ? t(`cplug.taskmanager.swarm.state.alert_${rung}`) : ''}</span>
       </button>
     </div>
   {/each}

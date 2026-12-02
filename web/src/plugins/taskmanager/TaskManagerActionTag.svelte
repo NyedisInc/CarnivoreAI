@@ -5,7 +5,7 @@
   let { action, id }: { action: ReviewAction; id?: number } = $props();
 </script>
 
-<span class="tkm-action" data-task-manager-action={action} data-task-manager-action-item={id}>{t(`cplug.huddle.action.${action}`)}</span>
+<span class="tkm-action" data-task-manager-action={action} data-task-manager-action-item={id}>{t(`cplug.taskmanager.action.${action}`)}</span>
 
 <style>
   @layer components {

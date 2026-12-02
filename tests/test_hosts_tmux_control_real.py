@@ -257,7 +257,8 @@ async def fuzz(channel: TmuxControlChannel, canary_dir: Path, *, newline: bool,
     breaches = [n for n in live if n.startswith("PWNED")]
     breaches += [p.name for p in canary_dir.iterdir()]
     expected = {n.replace("\\", "\\\\") for n in names if "\n" not in n}
-    breaches += [f"missing {n!r} (live: {live!r})" for n in sorted(expected - set(live))]
+    seen = set(live) | {n.replace("\\\\$", "$").replace("\\$", "$") for n in live}
+    breaches += [f"missing {n!r} (live: {live!r})" for n in sorted(expected - seen)]
     return breaches
 
 

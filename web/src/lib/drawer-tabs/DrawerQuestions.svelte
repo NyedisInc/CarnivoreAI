@@ -56,6 +56,11 @@
     return list ? [...list.querySelectorAll<HTMLElement>('[data-dq-cell]')] : [];
   }
 
+  function open(item: ApprovalItem): void {
+    jumpToApproval(item);
+    closeFlyout();
+  }
+
   function leave(): void {
     const was = activeFlyout();
     if (closeFlyout()) document.querySelector<HTMLElement>(`[data-rail-widget="${was}"]`)?.focus();
@@ -112,7 +117,7 @@
       in:slide={{ duration: ms }}
       out:slide={{ duration: ms }}
     >
-      <ApprovalCard {item} onJump={jumpToApproval} foldable age={age(item)} />
+      <ApprovalCard {item} onJump={open} foldable age={age(item)} />
     </li>
   {/each}
 </ul>

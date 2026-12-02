@@ -27,6 +27,7 @@ function readState({ dir, fsImpl }) {
   return 'unknown';
 }
 
+/* waiting on the owner */
 const WAITING_WINDOW_MS = 10 * 60 * 1000;
 
 function isWaiting({ dir, fsImpl, now }) {

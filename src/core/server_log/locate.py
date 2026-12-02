@@ -8,6 +8,7 @@ from typing import Optional, Tuple
 import structlog
 
 from src.core import product_identity
+from src.config import platform_dirs
 
 logger = structlog.get_logger()
 
@@ -20,7 +21,7 @@ LOG_FILE_ENV_SUFFIX = "LOG_FILE"
 
 
 def _menubar_dir(name: str) -> Path:
-    return Path.home() / "Library" / "Application Support" / name / LOG_DIR_NAME
+    return platform_dirs.data_root() / name / LOG_DIR_NAME
 
 
 def menubar_log_files() -> Tuple[Path, ...]:
@@ -29,12 +30,12 @@ def menubar_log_files() -> Tuple[Path, ...]:
 
 
 def allowed_log_files() -> Tuple[Path, ...]:
-    launchd = Path.home() / "Library" / "Logs" / LAUNCHD_LOG_DIR_NAME / LAUNCHD_LOG_FILE_NAME
+    launchd = platform_dirs.log_root() / LAUNCHD_LOG_DIR_NAME / LAUNCHD_LOG_FILE_NAME
     return (*menubar_log_files(), launchd, dev_log_file())
 
 
 def dev_log_file() -> Path:
-    return Path.home().joinpath("Library", "Logs", *DEV_LOG_PARENT_NAMES, LOG_FILE_NAME)
+    return platform_dirs.log_root().joinpath(*DEV_LOG_PARENT_NAMES, LOG_FILE_NAME)
 
 
 def _dev_path_is_clean(path: Path) -> bool:
@@ -71,7 +72,7 @@ def own_log_path() -> Optional[Path]:
 
 def default_log_path() -> Path:
     user_data = product_identity.resolve_named(
-        Path.home() / "Library" / "Application Support",
+        platform_dirs.data_root(),
         product_identity.MENUBAR_STATE_DIR_NAME,
         product_identity.LEGACY_MENUBAR_STATE_DIR_NAMES,
     ).path

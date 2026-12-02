@@ -25,11 +25,11 @@
   }
 </script>
 
-<Card compact title={t('cplug.huddle.board.card', { title: board.title || board.slug, revision: board.revision })} headingLevel={4}
+<Card compact title={t('cplug.taskmanager.board.card', { title: board.title || board.slug, revision: board.revision })} headingLevel={4}
       data-task-manager-board={board.slug} data-task-manager-board-revision={board.revision}>
   {#snippet actions()}
     {#if canOpen}
-      <IconButton label={t('cplug.huddle.board.open', { revision: board.revision })} variant="quiet" data-task-manager-board-open={board.slug} onclick={() => void open()}>
+      <IconButton label={t('cplug.taskmanager.board.open', { revision: board.revision })} variant="quiet" data-task-manager-board-open={board.slug} onclick={() => void open()}>
         <Icon name="external" size={16} />
       </IconButton>
     {/if}
@@ -38,13 +38,13 @@
     <div class="hdbc-text">
       {#if board.summary}<span class="hdbc-line" data-task-manager-board-summary>{board.summary}</span>{/if}
       {#if here.length > 0}
-        <span class="hdbc-line" data-task-manager-board-count>{t('cplug.huddle.board.files', { count: liveCount })}</span>
+        <span class="hdbc-line" data-task-manager-board-count>{t('cplug.taskmanager.board.files', { count: liveCount })}</span>
         <ul class="hdbc-files">
           {#each here as file (file.file_id)}
             <li class="hdbc-file" class:hdbc-file--removed={file.removed} data-task-manager-board-file={file.file_id}>
               <span class="hdbc-name">{file.name}</span>
               <span class="hdbc-type">{t(typeKey(file.name))}</span>
-              {#if file.removed}<Tag tone="neutral">{t('cplug.huddle.board.removed')}</Tag>{/if}
+              {#if file.removed}<Tag tone="neutral">{t('cplug.taskmanager.board.removed')}</Tag>{/if}
             </li>
           {/each}
         </ul>

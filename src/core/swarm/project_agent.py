@@ -152,7 +152,7 @@ async def propose_naming(agent: Dict[str, Any], family: str, persona: str, reaso
         raise TurnOnError(str(exc)) from None
     port = thread_port.get()
     if port is None:
-        raise TurnOnError("the huddle plugin is off, so there is nowhere to post the proposal")
+        raise TurnOnError("the Task Manager plugin is off, so there is nowhere to post the proposal")
     item = await port.post_card(agent["thread_key"], "waiting", "naming family", f"family: {family}\npersona: {persona}\n{reason}\n"
                                 "approve to use it for this project's agents, or answer to ask for another.",
                                 f"{NAMING_PREFIX}{agent['id']}")

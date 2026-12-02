@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
@@ -31,6 +32,10 @@ CREATE_LISTING_UNAVAILABLE = "listing_unavailable"
 CREATE_SESSION_GONE = "session_gone"
 
 CREATE_REFUSED = "refused"
+
+_EPHEMERAL_CONSOLE_NAME = re.compile(r"^(?:console-[0-9a-z]+|home-terminal)$")
+_TMUX_SESSION_PREFIX = re.compile(r"^(?:carnivore_|cloude_)")
+
 
 CREATE_NO_DATASTORE = "no_datastore"
 
@@ -133,8 +138,17 @@ def persist_creation(
 
         binding = bind_remote_project(conn, host_key, str(resolved_dir), now=now)
     else:
+        bare_name = _TMUX_SESSION_PREFIX.sub("", name)
+        is_ephemeral_console = agent_family == "shell" and (
+            (isinstance(project_name, str) and _EPHEMERAL_CONSOLE_NAME.fullmatch(project_name) is not None)
+            or _EPHEMERAL_CONSOLE_NAME.fullmatch(bare_name) is not None
+        )
         binding = resolve_project_binding(
-            conn, resolved_dir, allow_create=True, now=now, display_name=project_name
+            conn,
+            resolved_dir,
+            allow_create=not is_ephemeral_console,
+            now=now,
+            display_name=project_name,
         )
     project_id, attribution = binding.project_id, binding.attribution
 

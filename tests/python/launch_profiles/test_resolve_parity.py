@@ -80,7 +80,8 @@ def _stubs(tmp_path):
     home, bin_dir = tmp_path / "home", tmp_path / "bin"
     home.mkdir()
     bin_dir.mkdir()
-    (home / ".zshrc").write_text("export STUB_RC_LOADED=1\n")
+    for rc in (".zshrc", ".bashrc"):
+        (home / rc).write_text("export STUB_RC_LOADED=1\n")
     body = '#!/bin/sh\nexec "$PYBIN" -c "import json, os, sys; ' \
            "open(os.environ['DUMP'], 'w').write(json.dumps({'argv': sys.argv[1:], 'env': dict(os.environ)}))\" \"$@\"\n"
     for name in ("claude", "codex", "stubsh"):

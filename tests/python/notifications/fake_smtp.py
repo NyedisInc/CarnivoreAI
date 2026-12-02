@@ -44,6 +44,10 @@ class FakeSMTP:
         self.thread.start()
 
     def close(self) -> None:
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         self.sock.close()
 
     def _serve(self) -> None:

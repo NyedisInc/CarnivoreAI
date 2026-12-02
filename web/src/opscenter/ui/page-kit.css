@@ -60,6 +60,38 @@
     pointer-events: none;
   }
 
+  /* the toolbar is drawn */
+  .oc-facet.oc-facet--framed {
+    gap: 0;
+    padding: 0;
+    border-color: var(--oc-line-panel);
+    border-radius: var(--oc-radius-control);
+    background: transparent;
+    overflow: hidden;
+  }
+
+  .oc-facet--framed .oc-facet__key {
+    display: flex;
+    align-self: stretch;
+    align-items: center;
+    margin-right: calc(var(--oc-space-2) + var(--oc-space-0-5));
+    padding: 0 var(--oc-space-2);
+    background: var(--oc-ground-titlerow);
+    box-shadow: inset calc(-1 * var(--oc-border)) 0 0 0 var(--oc-line-panel);
+    font-size: var(--oc-fs-micro);
+    letter-spacing: var(--oc-tracking-label);
+    text-transform: uppercase;
+  }
+
+  .oc-facet--framed .oc-facet__key::after {
+    content: none;
+  }
+
+  .oc-facet--framed .oc-facet__select {
+    field-sizing: content;
+    max-width: none;
+  }
+
   .oc-split {
     display: inline-flex;
     flex: none;

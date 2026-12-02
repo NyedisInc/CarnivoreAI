@@ -211,7 +211,7 @@ async def report_session(client: ArgentClient, tenant_id: str, session: SpendSes
                          clock: Callable[[], float] = time.time) -> int:
     from src.core.perf_hooks import executors as _executors
 
-    since = _since(cursors.get(tenant_id, session.key))
+    since = _since(await asyncio.to_thread(cursors.get, tenant_id, session.key))
     usage = await _executors.run_in(
         _executors.maintenance_executor(),
         read_session_requests,
@@ -247,8 +247,14 @@ async def report_session(client: ArgentClient, tenant_id: str, session: SpendSes
             return sent
         sent += len(batch)
         following = unmetered[start + BATCH] if start + BATCH < len(unmetered) else None
-        cursors.set(tenant_id, session.key, _safe_cursor(batch, following))
-    cursors.set(tenant_id, session.key, rows[-1].timestamp or "")
+        await asyncio.to_thread(cursors.set, tenant_id, session.key, _safe_cursor(batch, following))
+    if state == row_state.PENDING and gateway_from is not None:
+        evaluated = [r for r in rows if _epoch(r.timestamp) < gateway_from]
+        first_skipped = next((r for r in rows if _epoch(r.timestamp) >= gateway_from), None)
+        if evaluated:
+            await asyncio.to_thread(cursors.set, tenant_id, session.key, _safe_cursor(evaluated, first_skipped))
+    else:
+        await asyncio.to_thread(cursors.set, tenant_id, session.key, rows[-1].timestamp or "")
     return sent
 
 

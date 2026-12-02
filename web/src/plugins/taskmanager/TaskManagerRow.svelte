@@ -69,8 +69,8 @@
   const title = $derived(rowTitle(item));
   const plainText = $derived(mdPlain(item.text));
   const due = $derived(dueState(item));
-  const waiting = $derived(waitChip(item, new Date(), { t, due: { today: t('cplug.huddle.schedule.today'), tomorrow: t('cplug.huddle.schedule.tomorrow') } }));
-  const dueText = $derived(item.start_trigger ? dueLabel(item.start_trigger.fire_at, new Date(), { today: t('cplug.huddle.schedule.today'), tomorrow: t('cplug.huddle.schedule.tomorrow') }) : '');
+  const waiting = $derived(waitChip(item, new Date(), { t, due: { today: t('cplug.taskmanager.schedule.today'), tomorrow: t('cplug.taskmanager.schedule.tomorrow') } }));
+  const dueText = $derived(item.start_trigger ? dueLabel(item.start_trigger.fire_at, new Date(), { today: t('cplug.taskmanager.schedule.today'), tomorrow: t('cplug.taskmanager.schedule.tomorrow') }) : '');
   const clip = $derived((wrapped ? taskState === 'compact' : density === 'compact') ? 1 : (wrapped ? taskState === 'detailed' : density === 'full') ? 0 : lines);
   const open = $derived(wrapped ? taskState !== 'compact' : huddle.openId === item.id);
   const toggleProps = $derived({
@@ -144,12 +144,12 @@
   {#if marker}<span class="tkm-marker" title={t(markerKey(marker))} data-task-manager-row-marker={item.id}><TaskManagerMarker id={marker} size={8} label={t(markerKey(marker))} /></span>{/if}
   {#if onGripDown}
     <button type="button" class="tkm-grip" data-task-manager-grip={item.id}
-            aria-label={t('cplug.huddle.row.grip', { text: plainText })} title={t('cplug.huddle.row.grip', { text: plainText })}
+            aria-label={t('cplug.taskmanager.row.grip', { text: plainText })} title={t('cplug.taskmanager.row.grip', { text: plainText })}
             onpointerdown={(event) => onGripDown(event, index)} onkeydown={onGripKey}><Icon name="grip" size={ico.main} strokeWidth={ico.stroke} /></button>
   {:else}
     <span class="tkm-grip-gap" aria-hidden="true"></span>
   {/if}
-  <Check label="" bare checked={isApproved(item.state)} ariaLabel={t('cplug.huddle.row.approve', { text: item.text })}
+  <Check label="" bare checked={isApproved(item.state)} ariaLabel={t('cplug.taskmanager.row.approve', { text: item.text })}
          data-task-manager-check={String(item.id)} onToggle={(next) => void tickItem(item, next)} />
 {/snippet}
 
@@ -160,14 +160,14 @@
       {#if signal}
         <span class="oc-visually-hidden" data-task-manager-signal-label={item.id}>{t(SIGNAL_LABEL[signal])}</span>
       {/if}
-      {#if focused}<span class="oc-visually-hidden" data-task-manager-focus-label>{t('cplug.huddle.focus.label')}</span>{/if}
+      {#if focused}<span class="oc-visually-hidden" data-task-manager-focus-label>{t('cplug.taskmanager.focus.label')}</span>{/if}
       {#if !parts.extras}
         
       {:else if mark}
-        <span class="tkm-by" role="img" aria-label={t('cplug.huddle.row.by_claude_title')} title={t('cplug.huddle.row.by_claude_title')}
+        <span class="tkm-by" role="img" aria-label={t('cplug.taskmanager.row.by_claude_title')} title={t('cplug.taskmanager.row.by_claude_title')}
               data-task-manager-by-claude={mark.key}>{@html mark.svg}</span>
       {:else}
-        <span class="tkm-by" role="img" aria-label={t('cplug.huddle.row.by_joe_title')} title={t('cplug.huddle.row.by_joe_title')}
+        <span class="tkm-by" role="img" aria-label={t('cplug.taskmanager.row.by_joe_title')} title={t('cplug.taskmanager.row.by_joe_title')}
               data-task-manager-by-joe><Icon name="person-bust" size={ico.main} strokeWidth={ico.stroke} /></span>
       {/if}
       {#if open && !wrapped}
@@ -177,7 +177,7 @@
       {/if}
       <span class="oc-visually-hidden" data-task-manager-status-label>{statusLabel}</span>
       {#if needsAction && !(wrapped && isStatusEcho(needsAction))}<TaskManagerActionTag action={needsAction} id={item.id} />{/if}
-      {#if asking && !wrapped}<span class="tkm-asking">{t('cplug.huddle.row.asking')}</span>{/if}
+      {#if asking && !wrapped}<span class="tkm-asking">{t('cplug.taskmanager.row.asking')}</span>{/if}
       
       {#if !open || wrapped}<span class="tkm-text" class:tkm-text--clip={clip === 1} class:tkm-text--clip2={clip === 2} data-fit-clip={clip > 0 ? "" : undefined} data-task-manager-row-title={item.id} use:truncatedTip={mdPlain(title)}><TaskManagerMarkdown text={title} inline /></span>
       {:else if item.title}<span class="tkm-text tkm-text--clip" data-fit-clip data-task-manager-row-title={item.id} use:truncatedTip={mdPlain(item.title ?? "")}><TaskManagerMarkdown text={item.title} inline /></span>{/if}
@@ -193,29 +193,29 @@
         
         <span class="tkm-when">
         <span class="tkm-due" data-task-manager-due={item.id} data-due-state={due} data-task-manager-due-repeat={repeat ? item.id : undefined}
-              title={due === 'failed' ? t('cplug.huddle.schedule.failed', { error: item.start_trigger.last_error ?? '' }) : repeat ? t(due === 'paused' ? 'cplug.huddle.schedule.repeat_paused_title' : 'cplug.huddle.schedule.repeat_row_title', { repeat: repeatLabel(repeat, t), time: dueText }) : t(due === 'fired' ? 'cplug.huddle.schedule.sent_at' : 'cplug.huddle.schedule.row_title', { time: dueText })}><Icon name={repeat ? 'cycle' : 'clock'} size={ico.small} strokeWidth={ico.stroke} />{due === 'paused' ? t('cplug.huddle.schedule.paused') : dueText}</span>
+              title={due === 'failed' ? t('cplug.taskmanager.schedule.failed', { error: item.start_trigger.last_error ?? '' }) : repeat ? t(due === 'paused' ? 'cplug.taskmanager.schedule.repeat_paused_title' : 'cplug.taskmanager.schedule.repeat_row_title', { repeat: repeatLabel(repeat, t), time: dueText }) : t(due === 'fired' ? 'cplug.taskmanager.schedule.sent_at' : 'cplug.taskmanager.schedule.row_title', { time: dueText })}><Icon name={repeat ? 'cycle' : 'clock'} size={ico.small} strokeWidth={ico.stroke} />{due === 'paused' ? t('cplug.taskmanager.schedule.paused') : dueText}</span>
         
         {#if wrapped && !isApproved(item.state)}
-          <Button size="sm" data-task-manager-schedule-edit-row={item.id} aria-label={t('cplug.huddle.schedule.edit')}
-                  onclick={(event: MouseEvent) => { event.stopPropagation(); openScheduleEditor(item.list, item); }}>{t('cplug.huddle.schedule.edit_row')}</Button>
+          <Button size="sm" data-task-manager-schedule-edit-row={item.id} aria-label={t('cplug.taskmanager.schedule.edit')}
+                  onclick={(event: MouseEvent) => { event.stopPropagation(); openScheduleEditor(item.list, item); }}>{t('cplug.taskmanager.schedule.edit_row')}</Button>
         {/if}
         </span>
       {/if}
       {#if !open && parts.extras && waiting}
         <span class="tkm-due" data-task-manager-wait-chip={item.id} data-wait-overdue={waiting.overdue ? 'true' : undefined} data-wait-hold={waiting.hold ? 'true' : undefined}
-              title={t(waiting.hold ? 'cplug.huddle.wait.forks_tip' : 'cplug.huddle.wait.tip')}>{waiting.label}</span>
+              title={t(waiting.hold ? 'cplug.taskmanager.wait.forks_tip' : 'cplug.taskmanager.wait.tip')}>{waiting.label}</span>
       {/if}
-      {#if !open && parts.extras && threadCount(item)}<span class="tkm-count" title={t('cplug.huddle.row.thread', { count: threadCount(item) })}><Icon name="chat" size={ico.small} strokeWidth={ico.stroke} />{threadCount(item)}</span>{/if}
+      {#if !open && parts.extras && threadCount(item)}<span class="tkm-count" title={t('cplug.taskmanager.row.thread', { count: threadCount(item) })}><Icon name="chat" size={ico.small} strokeWidth={ico.stroke} />{threadCount(item)}</span>{/if}
     </span>
 {/snippet}
 
 {#snippet keysChrome()}
     <span class="hdr-keys" data-task-manager-keys={item.id}>
       <button type="button" class="oc-ibtn oc-ibtn--bare tkm-key" data-task-manager-note-open={item.id}
-              aria-label={t(item.note ? 'cplug.huddle.row.note_edit' : 'cplug.huddle.row.note_add')}
-              title={t(item.note ? 'cplug.huddle.row.note_edit' : 'cplug.huddle.row.note_add')} onclick={editNote}><Icon name="docs" size={ico.main} strokeWidth={ico.stroke} /></button>
+              aria-label={t(item.note ? 'cplug.taskmanager.row.note_edit' : 'cplug.taskmanager.row.note_add')}
+              title={t(item.note ? 'cplug.taskmanager.row.note_edit' : 'cplug.taskmanager.row.note_add')} onclick={editNote}><Icon name="docs" size={ico.main} strokeWidth={ico.stroke} /></button>
       <button type="button" class="oc-ibtn oc-ibtn--bare tkm-key tkm-remove" data-task-manager-delete={item.id}
-              aria-label={t('cplug.huddle.row.delete', { text: plainText })}
+              aria-label={t('cplug.taskmanager.row.delete', { text: plainText })}
               onclick={() => askDelete(item)}><Icon name="close" size={ico.small} strokeWidth={ico.stroke} /></button>
     </span>
 {/snippet}
@@ -234,16 +234,16 @@
       <TaskManagerTitleEdit {item} />
       {#if options.scheduleBlocks && !isApproved(item.state)}<TaskManagerSchedule {item} />{/if}
       {#if item.note && !editingNote && !options.tabbedDetail}
-        <p class="tkm-note" data-task-manager-note={item.id}><span class="hdr-label">{t('cplug.huddle.row.note')}</span>{item.note}</p>
+        <p class="tkm-note" data-task-manager-note={item.id}><span class="hdr-label">{t('cplug.taskmanager.row.note')}</span>{item.note}</p>
       {/if}
       {#if editingNote}
         <div class="tkm-note tkm-note-edit">
-          <span class="hdr-label">{t('cplug.huddle.row.note')}</span>
-          <textarea class="oc-field tkm-note-input" use:baseField rows="2" bind:value={noteDraft} placeholder={t('cplug.huddle.row.note_placeholder')}
-                    aria-label={t('cplug.huddle.row.note_placeholder')} data-task-manager-note-input={item.id}></textarea>
+          <span class="hdr-label">{t('cplug.taskmanager.row.note')}</span>
+          <textarea class="oc-field tkm-note-input" use:baseField rows="2" bind:value={noteDraft} placeholder={t('cplug.taskmanager.row.note_placeholder')}
+                    aria-label={t('cplug.taskmanager.row.note_placeholder')} data-task-manager-note-input={item.id}></textarea>
           <div class="tkm-note-actions">
-            <button type="button" class="oc-btn oc-btn--sm" onclick={() => (editingNote = false)}>{t('cplug.huddle.row.note_cancel')}</button>
-            <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" data-task-manager-note-save={item.id} onclick={() => void commitNote()}>{t('cplug.huddle.row.note_save')}</button>
+            <button type="button" class="oc-btn oc-btn--sm" onclick={() => (editingNote = false)}>{t('cplug.taskmanager.row.note_cancel')}</button>
+            <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" data-task-manager-note-save={item.id} onclick={() => void commitNote()}>{t('cplug.taskmanager.row.note_save')}</button>
           </div>
         </div>
       {/if}

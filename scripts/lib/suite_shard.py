@@ -8,12 +8,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-SHARD1_ONLY = (
-    "tests/python/release/test_notices_cover_payload.py",
-    "tests/python/tmux_iopolicy/test_tmux_version_skew.py",
-)
-
-
 def split_files(files: list[str], n: int, serial: list[str], weights: dict[str, float] | None = None,
                 capacity: list[float] | None = None) -> list[list[str]]:
     w = weights or {}
@@ -55,8 +49,7 @@ def plan(shard: str, out: Path, durations: str, serial: list[str], cwd: Path) ->
     weights = json.loads(Path(durations).read_text()) if durations and Path(durations).is_file() else None
     by_file = group_by_file(ids)
     capacity = [float(x) for x in os.environ.get("CLOUDE_SHARD_CAPACITY", "").split(",") if x.strip()]
-    pinned = list(dict.fromkeys([*serial, *SHARD1_ONLY]))
-    mine = split_files(list(by_file), n, pinned, weights, capacity)[i - 1]
+    mine = split_files(list(by_file), n, serial, weights, capacity)[i - 1]
     out.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=cwd, capture_output=True, text=True).stdout.strip()
     (out / "sha.txt").write_text(sha + "\n")

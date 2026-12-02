@@ -86,7 +86,7 @@ describe('settings groups', () => {
 
     test('appearance groups: colors, agent rows, left rail (#2772), status bar, control center, motion; the header shortcuts are gone (Alex (Example-owner), 2026-10-03)', () => {
         expect(groupsIn('appearance')).toEqual([
-            'appearance.colors', 'appearance.sidebar', 'appearance.rail', 'appearance.status_bar', 'appearance.control_center', 'appearance.motion',
+            'appearance.colors', 'appearance.sidebar', 'appearance.bell', 'appearance.rail', 'appearance.status_bar', 'appearance.control_center', 'appearance.motion',
         ]);
         expect(SETTINGS.map((s) => s.id)).not.toContain('header_quicklinks');
         expect(settingsInGroup('appearance.status_bar').map((s) => s.id)).toEqual(['foot_bar_layout', 'foot_bar_items']);

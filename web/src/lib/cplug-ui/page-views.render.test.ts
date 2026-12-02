@@ -70,7 +70,9 @@ describe('the rail key, the slide-out and the page', () => {
             expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
             expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
         }
-        expect(document.querySelector('[data-cplug-name]')?.textContent).toBe('Flow <b>X</b>');
+        expect(flyout().querySelector('[data-cplug-name]'), 'the slide-out repeats no name').toBeNull();
+        expect(flyout().querySelector('[data-cplug-mark]')).not.toBeNull();
+        expect(document.getElementById('plugin-main-view')!.querySelector('[data-cplug-name]')?.textContent).toBe('Flow <b>X</b>');
         expect(document.querySelector('[data-cplug-box] b')).toBeNull();
 
         closeFlyout();

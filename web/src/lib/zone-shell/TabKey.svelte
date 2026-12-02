@@ -252,6 +252,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    /* waiting on the owner */
     .sbr-rail__btn[data-rail-attention='question'] {
       color: var(--oc-yellow-bright);
     }

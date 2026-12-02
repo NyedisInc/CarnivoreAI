@@ -13,7 +13,7 @@
 
   function reason(error: unknown): string {
     const detail = (error as { detail?: unknown })?.detail;
-    return t('cplug.huddle.swarm.node_menu.failed', { reason: typeof detail === 'string' ? detail : String((error as Error)?.message ?? error) });
+    return t('cplug.taskmanager.swarm.node_menu.failed', { reason: typeof detail === 'string' ? detail : String((error as Error)?.message ?? error) });
   }
 
   async function patch(body: LookPatch): Promise<void> {
@@ -46,4 +46,4 @@
   const root = $derived(nodeMenuTree(agent, { rename: () => void rename(), patch: (body) => void patch(body) }));
 </script>
 
-<CascadeMenu {root} {anchor} label={t('cplug.huddle.swarm.node_menu.label', { name: label })} {status} {above} {onClose} />
+<CascadeMenu {root} {anchor} label={t('cplug.taskmanager.swarm.node_menu.label', { name: label })} {status} {above} {onClose} />

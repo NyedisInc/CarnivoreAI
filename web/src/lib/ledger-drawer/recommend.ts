@@ -11,10 +11,14 @@ const WEEK_SECONDS = 7 * 24 * 3600;
 const KIND_SECONDS: Readonly<Record<string, number>> = {
   five_hour: SHORT_MAX_SECONDS,
   primary: SHORT_MAX_SECONDS,
+  'gemini-5h': SHORT_MAX_SECONDS,
+  '3p-5h': SHORT_MAX_SECONDS,
   seven_day: WEEK_SECONDS,
   seven_day_opus: WEEK_SECONDS,
   seven_day_sonnet: WEEK_SECONDS,
   secondary: WEEK_SECONDS,
+  'gemini-weekly': WEEK_SECONDS,
+  '3p-weekly': WEEK_SECONDS,
 };
 const HOUR_MS = 3_600_000;
 
@@ -38,10 +42,11 @@ function measured(window: UsageWindow): boolean {
 }
 
 function tightest(windows: UsageWindow[]): UsageWindow | null {
-  return windows.reduce<UsageWindow | null>(
-    (worst, w) => (worst === null || w.used_pct > worst.used_pct ? w : worst),
-    null,
-  );
+  return windows.reduce<UsageWindow | null>((worst, w) => {
+    if (worst === null) return w;
+    if (w.used_pct !== worst.used_pct) return w.used_pct > worst.used_pct ? w : worst;
+    return worst.resets_at == null && w.resets_at != null ? w : worst;
+  }, null);
 }
 
 export function lengthOf(window: UsageWindow): number | null {

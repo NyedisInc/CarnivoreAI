@@ -77,7 +77,7 @@
         <MinutesControl {t} {inputId} settingId="auto_sleep_minutes" field="idle_minutes" />
     {:else if def.control.kind === 'auto-sleep-unread-minutes'}
         <MinutesControl {t} {inputId} settingId="auto_sleep_unread_minutes" field="unread_idle_minutes" />
-    {:else if def.control.kind === 'config-toggle' || def.control.kind === 'crosstalk-card' || def.control.kind === 'auto-sleep' || def.control.kind === 'auto-sleep-unread' || def.control.kind === 'quiet-watched' || def.control.kind === 'row-lights' || def.control.kind === 'rail-dock-names' || def.control.kind === 'sidebar-section'}
+    {:else if def.control.kind === 'config-toggle' || def.control.kind === 'crosstalk-card' || def.control.kind === 'auto-sleep' || def.control.kind === 'auto-sleep-unread' || def.control.kind === 'quiet-watched' || def.control.kind === 'row-lights' || def.control.kind === 'rail-dock-names' || def.control.kind === 'sidebar-waiting-row' || def.control.kind === 'sidebar-waiting-group' || def.control.kind === 'bell-group' || def.control.kind === 'sidebar-section'}
         <SwitchControl {def} {t} />
     {:else if def.control.kind === 'animations'}
         <MotionPanel {def} {t} />

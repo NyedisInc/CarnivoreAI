@@ -5,7 +5,7 @@
   import type { TaskManagerInboxEntry } from './huddle-model';
 
   const LABELS: Record<TaskManagerInboxEntry['status'], string> = {
-    queued: 'cplug.huddle.inbox.queued', filing: 'cplug.huddle.inbox.filing', stuck: 'cplug.huddle.inbox.stuck',
+    queued: 'cplug.taskmanager.inbox.queued', filing: 'cplug.taskmanager.inbox.filing', stuck: 'cplug.taskmanager.inbox.stuck',
   };
 
   let { entry }: { entry: TaskManagerInboxEntry } = $props();
@@ -27,7 +27,7 @@
   <span class="tkm-inbox-text" data-task-manager-inbox-text={entry.id}>{entry.text}</span>
   {#if entry.status === 'stuck'}
     <button type="button" class="oc-ibtn oc-ibtn--bare tkm-inbox-nudge" data-task-manager-inbox-nudge={entry.id} disabled={sending}
-            title={t('cplug.huddle.inbox.nudge')} aria-label={t('cplug.huddle.inbox.nudge')} onclick={() => void nudge()}><Icon name="send" size={12} strokeWidth={1.75} /></button>
+            title={t('cplug.taskmanager.inbox.nudge')} aria-label={t('cplug.taskmanager.inbox.nudge')} onclick={() => void nudge()}><Icon name="send" size={12} strokeWidth={1.75} /></button>
   {/if}
 </div>
 

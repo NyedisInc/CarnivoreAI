@@ -15,6 +15,8 @@ export interface KeptView {
   total: number;
   unnamed: number;
   macAwake: boolean;
+  macPartial: boolean;
+  macReason: string | null;
 }
 
 export function keptView(state: AutoSleepState, live: readonly SessionInfo[]): KeptView {
@@ -22,7 +24,7 @@ export function keptView(state: AutoSleepState, live: readonly SessionInfo[]): K
   for (const info of live) if (info.tmux_session) byName.set(info.tmux_session, info);
   const rows = state.keep_awake.map((name) => ({ name, info: byName.get(name) ?? null }));
   const total = state.keep_awake_session_uuids.length;
-  return { rows, total, unnamed: Math.max(0, total - rows.length), macAwake: state.mac_awake };
+  return { rows, total, unnamed: Math.max(0, total - rows.length), macAwake: state.mac_awake, macPartial: state.mac_awake_state === 'partial', macReason: state.mac_awake_reason ?? null };
 }
 
 export function titleCount(): number | null {

@@ -15,6 +15,7 @@ from src.core.agent_families import (
 )
 from src.core.agent_last_resort import example_wrapper
 from src.core.safe_file_write import write_private_file
+from src.core.launch_profiles import launch_shell
 from src.core.shell_init import rc_prefixed
 
 WRAPPER_SCRIPT_MODE = 0o600
@@ -214,14 +215,14 @@ def render_script_invocation(
     source_rc: bool = True,
     preamble: str = "",
 ) -> str:
-    inner = f"source {shlex.quote(str(script_path))} \"$@\""
+    inner = launch_shell.source_file(str(script_path))
     if disable_alternate_screen:
         inner = f"{_DISABLE_ALTERNATE_SCREEN}; {inner}"
     if preamble:
         inner = f"{preamble}; {inner}"
     if entry and entry.strip():
         inner += f"; {shlex.quote(entry.strip())} \"$@\""
-    outer = rc_prefixed(inner) if source_rc else f"zsh -c {shlex.quote(inner)}"
+    outer = rc_prefixed(inner) if source_rc else launch_shell.wrap(inner, source_rc=False)
     positional = [model] if model else []
     positional += [a for a in (extra_args or []) if a]
     if positional:

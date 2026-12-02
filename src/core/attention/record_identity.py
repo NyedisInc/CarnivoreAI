@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import threading
 import time
@@ -9,13 +10,13 @@ from typing import Callable, Dict, Iterable, Optional, Tuple
 import structlog
 
 from src.core.machine_stats import libproc_snapshot
-from src.core.conversation_writers import same_process_start
+from src.core.claude_resume_argv import PS_PATH
+from src.core.conversation_writers import lstart_parseable, same_process_start
 
 logger = structlog.get_logger()
 
 REVALIDATE_SECONDS: float = 30.0
 PS_TIMEOUT_SECONDS: float = 2.0
-PS_PATH: str = "/bin/ps"
 
 Pair = Tuple[int, str]
 
@@ -30,7 +31,7 @@ def read_lstarts(pids: Iterable[int]) -> Optional[Dict[int, str]]:
     try:
         done = subprocess.run(
             [PS_PATH, "-o", "pid=,lstart=", "-p", ",".join(str(pid) for pid in wanted)],
-            capture_output=True, timeout=PS_TIMEOUT_SECONDS, check=False, close_fds=False,
+            env={**os.environ, "LC_ALL": "C"}, capture_output=True, timeout=PS_TIMEOUT_SECONDS, check=False, close_fds=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         logger.warning("attention_record_identity_ps_failed", error=str(exc),
@@ -53,7 +54,7 @@ class RecordIdentity:
         self._clock = clock
         self._revalidate = revalidate_seconds
         self._lock = threading.Lock()
-        self._proofs: Dict[Pair, bool] = {}
+        self._proofs: Dict[Pair, Optional[bool]] = {}
         self._checked_at: Optional[float] = None
 
     def refresh(self, pairs: Iterable[Pair]) -> None:
@@ -72,6 +73,11 @@ class RecordIdentity:
                     self._proofs.pop(pair, None)
                 return
             for pid, start in todo:
+                if pid in found and not (lstart_parseable(found[pid]) and lstart_parseable(start)):
+                    self._proofs[(pid, start)] = None
+                    logger.info("attention_record_identity_unparseable", pid=pid,
+                                ps_text=found[pid][:40], proc_start=start[:40])
+                    continue
                 ok = pid in found and same_process_start(found[pid], start)
                 self._proofs[(pid, start)] = ok
                 if not ok:

@@ -40,6 +40,15 @@ t('window close: the last window closing never quits the app on darwin', () => {
   assert.deepEqual(policy.windowCloseDecision({ platform: 'darwin' }), { quitApp: false });
 });
 
+t('window close: on linux the last window closing quits the window app (no invisible process without a tray host, DAR 8)', () => {
+  assert.deepEqual(policy.windowCloseDecision({ platform: 'linux' }), { quitApp: true });
+});
+
+t('quit gate: on linux a plain quit goes through, on darwin it is still held back', () => {
+  assert.deepEqual(policy.quitGateDecision({ realQuit: false, systemQuit: false, platform: 'linux' }), { allowQuit: true, hideApp: false });
+  assert.deepEqual(policy.quitGateDecision({ realQuit: false, systemQuit: false, platform: 'darwin' }), { allowQuit: false, hideApp: true });
+});
+
 const click = (over) => ({ windowOpen: false, serverRunning: false, statusWindowAvailable: false, trayAvailable: false, ...over });
 t('Dock click: the five outcomes', () => {
   assert.equal(policy.dockClickDecision(click({ windowOpen: true, serverRunning: true })), 'raise');

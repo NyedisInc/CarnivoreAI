@@ -1,7 +1,8 @@
 import { sanitizeRects, type Rect } from './hit-regions';
 import { cleanActions, type ViewAction } from './view-actions';
+import { cleanBar, type ViewBar } from './view-bar';
 
-export const VERBS = ['route.call', 'tool.call', 'ui.state', 'overlay.hit_regions', 'ui.share', 'ui.actions', 'ui.menu'] as const;
+export const VERBS = ['route.call', 'tool.call', 'ui.state', 'overlay.hit_regions', 'ui.share', 'ui.actions', 'ui.menu', 'ui.escape', 'ui.bar'] as const;
 export type Verb = (typeof VERBS)[number];
 
 export interface Declared {
@@ -31,7 +32,9 @@ export interface BridgeOptions {
     readonly onHitRegions?: (rects: Rect[]) => void;
     readonly onShare?: (value: unknown, show: boolean) => { ok: true } | { ok: false; error: string };
     readonly onActions?: (actions: ViewAction[]) => { ok: true } | { ok: false; error: string };
+    readonly onBar?: (bar: ViewBar) => { ok: true } | { ok: false; error: string };
     readonly onMenu?: (at: { x: number; y: number } | null) => void;
+    readonly onEscape?: () => void;
     readonly label?: string;
     readonly onReload?: () => void;
     readonly visible?: () => boolean;
@@ -132,6 +135,14 @@ export function createBridge(options: BridgeOptions): { handle: (event: InboundM
                     }
                     return reply(id, options.onActions?.(clean.actions) ?? { ok: false, error: 'unavailable' });
                 }
+                case 'ui.bar': {
+                    const clean = cleanBar(m);
+                    if (!clean.ok) {
+                        console.warn('cplug view bridge: ui.bar refused', { view: options.label, error: clean.error });
+                        return reply(id, clean);
+                    }
+                    return reply(id, options.onBar?.(clean.bar) ?? { ok: false, error: 'unavailable' });
+                }
                 case 'ui.menu': {
                     const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
                     if (m.x === undefined && m.y === undefined) options.onMenu?.(null);
@@ -139,6 +150,9 @@ export function createBridge(options: BridgeOptions): { handle: (event: InboundM
                     else console.warn('cplug view bridge: ui.menu refused', { view: options.label, error: 'invalid_point' });
                     return;
                 }
+                case 'ui.escape':
+                    options.onEscape?.();
+                    return;
                 case 'overlay.hit_regions':
                     options.onHitRegions?.(sanitizeRects(m.rects, options.viewport()));
                     return;

@@ -117,6 +117,8 @@ useRegularActivation();
 applyDevDockIcon({ app, nativeImage });
 installDialogActivation();
 installWindowActivation();
+const dockVisibility = require('./dock-visibility').createDockVisibility({ app, BrowserWindow, log: console.warn });
+dockVisibility.install();
 
 
 let trayMenu = null;
@@ -131,7 +133,7 @@ let autoUpdateInstance = null;
 const autoUpdate = {
   get() {
     if (!autoUpdateInstance) {
-      const { autoUpdater } = require('electron-updater');
+      const { updater: autoUpdater, openRelease } = require('./updater-select').selectUpdater({ app, shell });
       const configPath = () => (serverManager ? serverManager.getConfigPath() : null);
       autoUpdateInstance = autoUpdateModule.createUpdateController({
         updater: autoUpdater,
@@ -140,6 +142,7 @@ const autoUpdate = {
         }),
         getAutoUpdate: () => autoUpdateModule.readAutoUpdate(configPath()),
         isQuiet: () => (trayMenu ? trayMenu.isQuiet() : null),
+        openRelease,
         verifyUpdate: (zipPath) => require('./update-verify').verifyStagedUpdate({ zipPath, currentVersion: app.getVersion(), currentPurpose: readRunningPurpose() }),
         beforeInstall: updateEngine.stopForInstall,
         recoverEngine: updateEngine.restartAfterFailedInstall,
@@ -164,8 +167,9 @@ const autoUpdate = {
   check() { return this.get().check(); },
   applyAutoUpdate() { return this.get().applyAutoUpdate(); },
   isAutoUpdate() { return this.get().isAutoUpdate(); },
+  isNotifyOnly() { return this.get().isNotifyOnly(); },
   install() {
-    if (!this.isAutoUpdate()) updateWindow.open();
+    if (!this.isAutoUpdate() && !this.isNotifyOnly()) updateWindow.open();
     return this.get().install();
   }
 };
@@ -215,13 +219,16 @@ const updateNotice = createUpdateNotice({
   bannersPosting: async () => (trayMenu ? trayMenu.bannersPosting() : false),
 });
 function applyUpdateUx() {
-  const ux = updateUxFor(autoUpdate.getState(), autoUpdate.isAutoUpdate());
+  const ux = updateUxFor(autoUpdate.getState(), autoUpdate.isAutoUpdate(), autoUpdate.isNotifyOnly());
   trayPresence.setIconState(ux.trayIcon);
   updateNotice.onUx(ux);
   updateWindow.update();
 }
 require('./banners/launch').capture(app);
-app.on('before-quit', () => { statusWindow.destroy(); updateWindow.destroy(); appWindow.setQuitting(true); });
+const quitGate = require('./quit-gate').createQuitGate({ app, appWindow, dockVisibility, isSystemQuit: () => systemQuit, setSystemQuit: () => { systemQuit = true; }, setQuitIntent: (intent) => { quitIntent = intent; }, log: console.log,
+  onQuit: () => { statusWindow.destroy(); updateWindow.destroy(); appWindow.setQuitting(true); } });
+app.on('before-quit', quitGate.onBeforeQuit);
+const { quitWithoutNotice, quitAndStopEngine } = quitGate;
 const trayPresence = createTrayPresence({
   Tray, nativeImage, nativeTheme, iconPath: path.join(__dirname, 'assets', 'iconTemplate.png'),
   updateIconPath: path.join(__dirname, 'assets', 'iconUpdate.png'),
@@ -240,20 +247,11 @@ const engineDialogs = createEngineDialogs({ dialog, loadTranslator: loadStrings,
 const engineApi = () => (trayMenu ? trayMenu.api() : null);
 const launchApi = createLaunchApi({ serverManager: { getLocalApiUrl: () => serverManager.getLocalApiUrl(), getCurrentOtp: () => require('./tray-pairing-hold').trayOtp(serverManager) }, member: { isJoined: () => member.isJoined(), tokens: () => member.tokens() }, TrayApiClient, trayApi: engineApi });
 
-function quitWithoutNotice() {
-  systemQuit = true;
-  app.quit();
-}
-
-function quitAndStopEngine() {
-  quitIntent = 'engine';
-  app.quit();
-}
 let launchAgentInstaller = null, loginService = null, freshInstall = false;
 const loginSyncArgs = () => ({ strategy: engineHostModule.getHost().name, userData: app.getPath('userData'), installer: launchAgentInstaller,
   service: loginService, fresh: freshInstall, windowAtLogin: loginItems.readLogin({ installer: launchAgentInstaller, dir: app.getPath('userData') }).window === true });
 const engineHostModule = require('./engine-host');
-const loginServiceFor = () => (engineHostModule.getHost().name === 'launchd-agent' ? loginService : null);
+const loginServiceFor = () => (require('./engine-host/constants').isServiceStrategy(engineHostModule.getHost().name) ? loginService : null);
 const member = createMember({
   ipcMain: require('electron').ipcMain, getServerManager: () => serverManager, appWindow, rebindAfterPair,
   rebindDeps: () => rebindDeps(), getInstaller: () => launchAgentInstaller, launchArgs: () => launchArgs(),
@@ -293,8 +291,10 @@ const BOOTSTRAP_TOOLTIPS = {
 };
 
 function rebindDeps() {
-  return { serverManager, offerTakeOwnership, reportStartFailure, dialog, appWindow, waitForServerHealth, whenGuardClear: windowGuard.whenClear };
+  return { serverManager, offerTakeOwnership, reportStartFailure, dialog, appWindow, waitForServerHealth, whenGuardClear: windowGuard.whenClear, restartEngine: unitRestartEngine() };
 }
+
+const unitRestartEngine = () => require('./engine-host/unit-restart').unitRestartEngine(engineHostModule.getHost(), loginService);
 
 async function waitForServerHealth(timeoutMs = 30000) {
   if (serverManager && serverManager.getState() === 'running' && serverManager.getCachedHealth(1500)) return true;
@@ -318,21 +318,29 @@ app.on('window-all-closed', () => {
 
 app.whenReady().then(async () => {
   console.log('Carnivore starting...');
+  dockVisibility.refresh();
   trayTerminal.sweepAtStartup(); // Open in Terminal
   void require('./app-menu').installApplicationMenu({ app, Menu, shell, appWindow, showAbout: showAboutDialog, quitAndStopEngine,
     waiting: () => (trayMenu ? trayMenu.longestWaiting() : null), loadTranslator: loadStrings, ipcMain: require('electron').ipcMain,
     fromMainPage: (event) => senderAllowed(event, { appWindow }) && appWindow.mainWindow() !== null && event.sender === appWindow.mainWindow().webContents,
     exportDiagnostics: () => { if (trayMenu) trayMenu.runAction({ kind: 'server.export_diagnostics' }); else console.warn('[app-menu] export diagnostics before the tray menu started'); } });
   require('electron').powerMonitor.on('shutdown', () => { systemQuit = true; });
-  require('./power-calm').registerPowerCalm({ powerMonitor: require('electron').powerMonitor, app, appWindow, execFile: require('node:child_process').execFile, log: console.warn });
+  if (process.platform === 'darwin') require('./power-calm').registerPowerCalm({ powerMonitor: require('electron').powerMonitor, app, appWindow, execFile: require('node:child_process').execFile, log: console.warn });
   require('./dev-perf').startDevPerf({ app });
   links.start();
 
   serverManager = new ServerManager();
   serverManager.onStartNote = (note) => loadStrings().then((t) => { if (!serverManager.startWait) return; serverManager.startNoteText = t(note.key, note.params); console.log(`[server] ${serverManager.startNoteText}`); refreshTray(); });
   startAutoUpdate();
-  launchAgentInstaller = new LaunchAgentInstaller();
-  loginService = require('./engine-host/service-control').createServiceControl({ app, execFile: require('child_process').execFile, uid: process.getuid() });
+  if (process.platform === 'darwin') {
+    launchAgentInstaller = new LaunchAgentInstaller();
+    loginService = require('./engine-host/service-control').createServiceControl({ app, execFile: require('child_process').execFile, uid: process.getuid() });
+  } else {
+    const cp = require('child_process');
+    launchAgentInstaller = require('./engine-host/inert-installer').createInertInstaller();
+    loginService = process.platform === 'linux' ? require('./engine-host/service-control-systemd').createSystemdServiceControl({
+      execFile: cp.execFile, execFileSync: cp.execFileSync, getSpec: () => require('./engine/spawn-env').engineUnitSpec(serverManager), home: require('os').homedir(), user: require('os').userInfo().username }) : null;
+  }
   engineHostModule.setHostFromSettings({ env: process.env, userData: app.getPath('userData'), service: loginService, log: console.log });
   require('./engine-host/teardown').installTermHandler({ proc: process, role: 'window', quit: () => app.quit(), onSignal: () => { systemQuit = true; }, log: console.log });
   serverManager.serviceOwnsEngine = () => engineHostModule.getHost().serviceOwnsEngine();
@@ -441,7 +449,7 @@ app.whenReady().then(async () => {
 
   // once per launch
   rebindAfterPair.maybeAutoOpenFirstRun({ serverManager, appWindow, waitForServerHealth, settle: () => rebindAfterPair.settleBeforeFirstWindow(rebindDeps()) });
-  if (!engineHostModule.getHost().serviceOwnsEngine()) rebindAfterPair.startWatch(rebindDeps());
+  if (!engineHostModule.getHost().serviceOwnsEngine() || unitRestartEngine()) rebindAfterPair.startWatch(rebindDeps());
   openWindowForThisLaunch();
 
   if (userDataMigration.migrated || launchAgentMigration.migrated) {
@@ -485,6 +493,7 @@ function startTrayMenu() {
     nativeTheme, statusWindow, tray: trayPresence.facade, serverManager, member, appWindow, launchArgs,
     launchAgentInstaller: require('./engine-host/tray-login').trayLogin({ strategy: engineHostModule.getHost().name, installer: launchAgentInstaller, service: loginService, userData: app.getPath('userData') }), autoUpdate, rebindAfterPair,
     rebindDeps, offerTakeOwnership, reportStartFailure, showAbout: showAboutDialog, qrWindow, openInTerminal,
+    requestQuit: () => quitGate.requestRealQuit(),
     setQuitIntent: (intent) => { if (lifecycle.QUIT_INTENTS.includes(intent)) quitIntent = intent; },
     stopStatsPolling: () => { if (statsUpdateInterval) clearTimeout(statsUpdateInterval); },
     getHealth: () => currentStats,
@@ -648,6 +657,7 @@ async function reportStartFailure(err) {
 app.on(
   'before-quit',
   createQuitHandler({
+    skip: quitGate.isHeld,
     teardown: async () => {
       const plan = lifecycle.quitPlan({
         intent: quitIntent, noticeShown: quitNotice.alreadyShown(),
@@ -661,6 +671,7 @@ app.on(
           serverManager.cancelQuit();
           appWindow.setQuitting(false);
           quitIntent = 'app';
+          quitGate.cancelRealQuit();
           await engineDialogs.showStopFailed(result.error || result.outcome || 'unknown');
           return { cancelQuit: true };
         }

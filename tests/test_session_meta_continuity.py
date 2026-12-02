@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 # ruff: noqa: E402
+from tests.helpers.platform_home import data_root_under, log_root_under, no_xdg  # noqa: F401
 from src.config import settings
 from src.core.session_manager import SessionManager
 from src.models import Session
@@ -117,7 +118,7 @@ def dirs(tmp_path: Path, monkeypatch) -> Tuple[Path, Path]:
     log_dir = tmp_path / "logs"
     log_dir.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    state_dir = tmp_path / "Library" / "Application Support" / "Carnivore"
+    state_dir = data_root_under(tmp_path) / "Carnivore"
     state_dir.mkdir(parents=True)
     monkeypatch.setattr(settings, "log_directory", str(log_dir))
     monkeypatch.setattr(settings, "state_dir_override", None)

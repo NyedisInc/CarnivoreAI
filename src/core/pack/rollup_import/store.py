@@ -93,7 +93,7 @@ def _name(value: Any) -> Optional[str]:
 def _usage_rows(raw: Any) -> Optional[List[tuple]]:
     out = []
     for row in raw if isinstance(raw, list) else [None]:
-        if not (isinstance(row, list) and len(row) == 9 and _text(row[0]) and _text(row[1])
+        if not (isinstance(row, list) and len(row) == 9 and _text(row[0]) and _text(row[1]) is not None
                 and all(_int(v) is not None for i, v in enumerate(row[2:], 2) if i != COST_AT or v is not None)):
             return None
         out.append(tuple(0 if i == COST_AT and v is None else v for i, v in enumerate(row)))
@@ -104,7 +104,7 @@ def _counter_rows(raw: Any) -> Optional[List[tuple]]:
     out = []
     for row in raw if isinstance(raw, list) else [None]:
         if not (isinstance(row, list) and len(row) == 5 and all(_text(v) is not None for v in row[:4]) and _int(row[4]) is not None
-                and row[0] and row[1] and row[2]):
+                and row[2]):
             return None
         out.append(tuple(row))
     return out

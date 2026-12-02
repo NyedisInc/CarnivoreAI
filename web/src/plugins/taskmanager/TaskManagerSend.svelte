@@ -19,8 +19,8 @@
   const queued = $derived(queueSummary(sendQueue.state, view()));
   const fill = $derived(queued ? fillProgress(queued, Date.now(), sendQueue.skewMs) : null);
   const shown = $derived(queued ? queued.count : waiting);
-  const words = $derived(composing ? t('cplug.huddle.send.send') : queued ? t('cplug.huddle.send.queued', { count: queued.count })
-    : waiting > 0 ? t('cplug.huddle.send.waiting', { count: waiting }) : t('cplug.huddle.send.nothing'));
+  const words = $derived(composing ? t('cplug.taskmanager.send.send') : queued ? t('cplug.taskmanager.send.queued', { count: queued.count })
+    : waiting > 0 ? t('cplug.taskmanager.send.waiting', { count: waiting }) : t('cplug.taskmanager.send.nothing'));
   $effect(() => { startSendQueue(); });
   let chosen = $state<Record<string, string>>({});
   const asking = $derived(sendPicks.asking);
@@ -74,9 +74,9 @@
               style:--hdtl-dur="{fill.durationS}s" style:--hdtl-delay="-{fill.elapsedS}s" style:--hdtl-p={fill.fraction}></span>{/key}</span>{/if}<Icon name="send" size={FOOTER_ICON_PX} />{#if shown > 0}<span class="hdtl-count" data-task-manager-send-badge>{shown}</span>{/if}</button>
   {#if asking}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="hdtl-pick" role="dialog" aria-label={t('cplug.huddle.send.ask_title')} tabindex="-1" onkeydown={onKeydown} data-task-manager-send-ask>
-      <p class="hdtl-pick-title">{t('cplug.huddle.send.ask_title')}</p>
-      <p class="hdtl-why">{t('cplug.huddle.send.ask_why')}</p>
+    <div class="hdtl-pick" role="dialog" aria-label={t('cplug.taskmanager.send.ask_title')} tabindex="-1" onkeydown={onKeydown} data-task-manager-send-ask>
+      <p class="hdtl-pick-title">{t('cplug.taskmanager.send.ask_title')}</p>
+      <p class="hdtl-why">{t('cplug.taskmanager.send.ask_why')}</p>
       <ul class="hdtl-asks">
         {#each asking as ask (ask.list)}
           <li class="hdtl-ask" data-task-manager-send-ask-list={ask.list}>
@@ -84,22 +84,22 @@
             {#if ask.items.length}
               <ul class="hdtl-ask-items">
                 {#each ask.items.slice(0, 4) as entry (entry.id)}<li class="hdtl-ask-item"><TaskManagerMarkdown text={entry.text} inline /></li>{/each}
-                {#if ask.items.length > 4}<li class="hdtl-ask-more">{t('cplug.huddle.send.ask_more', { count: ask.items.length - 4 })}</li>{/if}
+                {#if ask.items.length > 4}<li class="hdtl-ask-more">{t('cplug.taskmanager.send.ask_more', { count: ask.items.length - 4 })}</li>{/if}
               </ul>
             {/if}
             {#if !ask.sessions.length}
-              <span class="hdtl-why" data-task-manager-send-ask-none={ask.list}>{t('cplug.huddle.send.none')}</span>
+              <span class="hdtl-why" data-task-manager-send-ask-none={ask.list}>{t('cplug.taskmanager.send.none')}</span>
             {/if}
             <TaskManagerTargetPick list={ask.list} sessions={ask.sessions} value={chosen[ask.list] ?? ''} cls="hdtl-ask-pick"
-                              label={t('cplug.huddle.send.ask_pick', { name: ask.name })} data-task-manager-send-ask-pick={ask.list}
+                              label={t('cplug.taskmanager.send.ask_pick', { name: ask.name })} data-task-manager-send-ask-pick={ask.list}
                               onPick={(v) => { chosen = { ...chosen, [ask.list]: v }; }} />
           </li>
         {/each}
       </ul>
       <div class="hdtl-foot">
-        <button type="button" class="oc-btn oc-btn--sm" onclick={close}>{t('cplug.huddle.send.cancel')}</button>
+        <button type="button" class="oc-btn oc-btn--sm" onclick={close}>{t('cplug.taskmanager.send.cancel')}</button>
         <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" data-task-manager-send-send disabled={!ready.length || busy}
-                onclick={() => void send()}>{t('cplug.huddle.send.send')}</button>
+                onclick={() => void send()}>{t('cplug.taskmanager.send.send')}</button>
       </div>
     </div>
   {/if}

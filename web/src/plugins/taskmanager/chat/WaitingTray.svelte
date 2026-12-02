@@ -42,7 +42,7 @@
       note = '';
       await tray.refresh();
     } catch {
-      failed = t('cplug.huddle.chat.waiting.failed');
+      failed = t('cplug.taskmanager.chat.waiting.failed');
     } finally {
       busy = false;
     }
@@ -55,9 +55,9 @@
       {#if index > 0}<span class="hdc-wait-sep" aria-hidden="true">&gt;</span>{/if}
       {#if index === path.length - 1 && crumbLinks(crumb)}
         <button type="button" class="hdc-wait-crumb hdc-wait-crumb--link" {...buttonAttrs('quiet', 'bare')} data-waiting-open={agent}
-                onclick={() => openAuthorTerminal(crumb.agent_id ?? agent, null)}>{crumbLabel(crumb, t('cplug.huddle.chat.you'))}</button>
+                onclick={() => openAuthorTerminal(crumb.agent_id ?? agent, null)}>{crumbLabel(crumb, t('cplug.taskmanager.chat.you'))}</button>
       {:else}
-        <span class="hdc-wait-crumb">{crumbLabel(crumb, t('cplug.huddle.chat.you'))}</span>
+        <span class="hdc-wait-crumb">{crumbLabel(crumb, t('cplug.taskmanager.chat.you'))}</span>
       {/if}
     {/each}
   </span>
@@ -67,7 +67,7 @@
   {@const kind = kindOf(item)}
   <li class="hdc-wait-row" data-waiting-item={item.id} data-waiting-kind={kind}>
     <div class="hdc-wait-head">
-      <span class="hdc-wait-kind hdc-wait-kind--{toneOf(kind)}">{t(`cplug.huddle.chat.waiting.kind.${kind}`)}</span>
+      <span class="hdc-wait-kind hdc-wait-kind--{toneOf(kind)}">{t(`cplug.taskmanager.chat.waiting.kind.${kind}`)}</span>
       {#if path.length}{@render crumbs(path, item.agent_id)}{/if}
       <span class="hdc-wait-age">{ageOf(item.at)}</span>
     </div>
@@ -80,17 +80,17 @@
       <p class="hdc-wait-ask">{reviewAsk(card.result) || card.title}</p>
       {#if card.title}<p class="hdc-wait-sub">{card.title}</p>{/if}
       {#if noting === card.id}
-        <div class="hdc-wait-note"><Field multiline rows={2} maxlength={4000} bind:value={note} aria-label={t('cplug.huddle.chat.waiting.note_label')} /></div>
+        <div class="hdc-wait-note"><Field multiline rows={2} maxlength={4000} bind:value={note} aria-label={t('cplug.taskmanager.chat.waiting.note_label')} /></div>
       {/if}
       <div class="hdc-wait-keys">
         {#if noting === card.id}
-          <Button size="sm" disabled={busy} onclick={() => { noting = null; note = ''; }}>{t('cplug.huddle.chat.waiting.cancel')}</Button>
+          <Button size="sm" disabled={busy} onclick={() => { noting = null; note = ''; }}>{t('cplug.taskmanager.chat.waiting.cancel')}</Button>
           <Button variant="confirm" size="sm" data-waiting-send-back disabled={busy || !note.trim()}
-                  onclick={() => decide(card.id, card.revision, true)}>{t('cplug.huddle.chat.waiting.send_back')}</Button>
+                  onclick={() => decide(card.id, card.revision, true)}>{t('cplug.taskmanager.chat.waiting.send_back')}</Button>
         {:else}
           <Button variant="confirm" size="sm" data-waiting-accept disabled={busy}
-                  onclick={() => decide(card.id, card.revision, false)}>{t('cplug.huddle.chat.waiting.accept')}</Button>
-          <Button size="sm" disabled={busy} onclick={() => { noting = card.id; note = ''; }}>{t('cplug.huddle.chat.waiting.send_back')}</Button>
+                  onclick={() => decide(card.id, card.revision, false)}>{t('cplug.taskmanager.chat.waiting.accept')}</Button>
+          <Button size="sm" disabled={busy} onclick={() => { noting = card.id; note = ''; }}>{t('cplug.taskmanager.chat.waiting.send_back')}</Button>
         {/if}
       </div>
     {/if}
@@ -100,11 +100,11 @@
 {#if items.length > 0}
   <div class="hdc-wait" class:hdc-wait--open={open} data-waiting-tray data-waiting-count={items.length}>
     <button type="button" class="hdc-wait-strip" {...buttonAttrs('row', 'bare')} aria-expanded={open} data-waiting-toggle onclick={() => (open = !open)}>
-      <span class="hdc-wait-label">{t('cplug.huddle.chat.waiting.title')}</span>
+      <span class="hdc-wait-label">{t('cplug.taskmanager.chat.waiting.title')}</span>
       <span class="hdc-wait-count" data-waiting-total>{items.length}</span>
       <span class="hdc-wait-mix" data-waiting-mix>
-        {#if open && oldest}{t('cplug.huddle.chat.waiting.oldest', { age: ageOf(oldest) })}{:else}
-          {#each mix as part, index (index)}{#if index > 0}<span aria-hidden="true">{' · '}</span>{/if}{#if part.kind}{`${part.count} `}{t(`cplug.huddle.chat.waiting.kind.${part.kind}`)}{:else if part.here}{t('cplug.huddle.chat.waiting.here', { count: part.count })}{:else}{`${part.name} ${part.count}`}{/if}{/each}
+        {#if open && oldest}{t('cplug.taskmanager.chat.waiting.oldest', { age: ageOf(oldest) })}{:else}
+          {#each mix as part, index (index)}{#if index > 0}<span aria-hidden="true">{' · '}</span>{/if}{#if part.kind}{`${part.count} `}{t(`cplug.taskmanager.chat.waiting.kind.${part.kind}`)}{:else if part.here}{t('cplug.taskmanager.chat.waiting.here', { count: part.count })}{:else}{`${part.name} ${part.count}`}{/if}{/each}
         {/if}
       </span>
       <Icon name={open ? 'chevron-down' : 'chevron-up'} size={10} />
@@ -121,7 +121,7 @@
                   {@const mark = crumbIcon(crumb)}
                   {#if index > 0}<span class="hdc-wait-sep" aria-hidden="true">&gt;</span>{/if}
                   {#if mark.set === 'glyph'}<Glyph name={mark.name} size={11} />{:else}<Icon name={mark.name} size={11} />{/if}
-                  <span class="hdc-wait-crumb">{crumbLabel(crumb, t('cplug.huddle.chat.you'))}</span>
+                  <span class="hdc-wait-crumb">{crumbLabel(crumb, t('cplug.taskmanager.chat.you'))}</span>
                 {/each}
                 {#if !own}<span class="hdc-wait-crumb">{agentName}</span>{/if}
                 <span class="hdc-wait-group-count">{group.items.length}</span>

@@ -2,6 +2,7 @@ import { ApiError, authFetch } from '../../opscenter/api/auth.svelte';
 import { subscribe } from '../../opscenter/api/events.svelte';
 import { resourcePush } from '../resource-push/boot';
 import { t } from '../i18n/index.svelte';
+import { runAfterApprove, type AgentActionAnswer } from './after-approve';
 import {
   answerBody, APPROVALS_FRAME, refusalReason, type ApprovalItem, type AskAnswerBody, type DialogChoice,
 } from './approvals-model';
@@ -77,15 +78,20 @@ function explain(error: unknown): string {
   return t('approvals.failed');
 }
 
+type Decided<T> = { readonly ok: true; readonly value: T } | { readonly ok: false };
+
 async function decide(item: ApprovalItem, run: () => Promise<unknown>): Promise<boolean> {
+  return (await decideFor(item, run)).ok;
+}
+
+async function decideFor<T>(item: ApprovalItem, run: () => Promise<T>): Promise<Decided<T>> {
   const key = noticeKey(item);
   approvals.notices = Object.fromEntries(Object.entries(approvals.notices).filter(([k]) => k !== key));
   try {
-    await run();
-    return true;
+    return { ok: true, value: await run() };
   } catch (error) {
     approvals.notices = { ...approvals.notices, [key]: explain(error) };
-    return false;
+    return { ok: false };
   } finally {
     (globalThis as { BootFetchDedupe?: { clear(): void } }).BootFetchDedupe?.clear();
     await refreshApprovals();
@@ -106,9 +112,12 @@ export function answerAll(item: ApprovalItem, answers: AskAnswerBody[]): Promise
   }));
 }
 
-export function decideAgentAction(item: ApprovalItem, approve: boolean, typed?: string): Promise<boolean> {
+/* the code review modal */
+export async function decideAgentAction(item: ApprovalItem, approve: boolean, typed?: string): Promise<boolean> {
   const id = encodeURIComponent(item.id);
   const init: RequestInit = approve && typed !== undefined
     ? { method: 'POST', body: JSON.stringify({ typed }) } : { method: 'POST' };
-  return decide(item, () => authFetch(`/agent-actions/${id}/${approve ? 'approve' : 'deny'}`, init));
+  const decided = await decideFor(item, () => authFetch<AgentActionAnswer | null>(`/agent-actions/${id}/${approve ? 'approve' : 'deny'}`, init));
+  if (decided.ok && approve) runAfterApprove(item, decided.value ?? {});
+  return decided.ok;
 }

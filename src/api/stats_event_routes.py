@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/stats", tags=["stats"], dependencies=[Depends(requir
 @router.get("/event-log", response_model=None)
 async def get_event_log(request: Request, from_: datetime = Query(alias="from"),
                         to: datetime = Query(), kind: str | None = None,
-                        scope: Literal["local", "pack"] = Query("pack"),
+                        scope: Annotated[Literal["local", "pack"], Query()] = "pack",
                         limit: int = Query(100, ge=1, le=200),
                         cursor: int = Query(0, ge=0, le=100000)) -> dict:
     """Return typed events in [from, to), newest first: ids and numbers only, never content."""

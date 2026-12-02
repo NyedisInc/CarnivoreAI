@@ -137,7 +137,8 @@ def test_materialize_rules_and_no_value_in_command_or_logs():
 def test_staged_secret_is_exported_after_the_rc_in_a_real_shell(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    (home / ".zshrc").write_text("export ANTHROPIC_AUTH_TOKEN=from-the-rc\n")
+    for rc in (".zshrc", ".bashrc"):
+        (home / rc).write_text("export ANTHROPIC_AUTH_TOKEN=from-the-rc\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     dump = tmp_path / "dump"
@@ -149,7 +150,7 @@ def test_staged_secret_is_exported_after_the_rc_in_a_real_shell(tmp_path):
            "ANTHROPIC_MODEL": "stale", **dict(plan.env_set), staging_name(0): KEY}
     for name in plan.env_unset:
         env.pop(name, None)
-    subprocess.run(["/bin/zsh", "-c", plan.command], env=env, check=True, timeout=30)
+    subprocess.run(["/bin/sh", "-c", plan.command], env=env, check=True, timeout=30)
     seen = dict(line.split("=", 1) for line in dump.read_text().splitlines() if "=" in line and not line.startswith("ARGV"))
     assert seen["ANTHROPIC_AUTH_TOKEN"] == KEY and staging_name(0) not in seen and "ANTHROPIC_MODEL" not in seen
     assert seen["ANTHROPIC_BASE_URL"] == "https://openrouter.ai/api" and "ARGV --model m-1 --resume u-1" in dump.read_text()

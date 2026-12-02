@@ -41,6 +41,7 @@
     import { CATALOG_ITEM_PREFIX, createCatalogPlugins, type CatalogPluginItem, type CatalogPlugins } from './catalog-plugins.svelte';
     import { readTab, writeTab } from '../../opscenter/ui/tab-memory';
     import { grantCplug, readSheet, sheetStamp, type GrantOptions } from './cplug-grant';
+    import { uiSlotRows } from './approval-flow';
     import { CPLUG_ITEM_PREFIX, createCplugsAdapter, isCplugRow, listActivity, listCplugItems, toCplugItem, type ActivityRow, type CplugItem, type CplugSheet, type CplugUiSlotRow, type CplugsAdapter } from './cplugs-adapter';
     import { PANE_TAB_MEMORY, PANE_TABS, isPaneTab, type PaneTab, type PurgePrice } from './plugin-pane';
     import { hasPluginSettings, pluginLinkOf, type PluginLink } from './plugin-settings-link';
@@ -57,6 +58,8 @@
     import { replaceHashWith, rowsInScope } from './plugin-scope';
     import { SWARM_ITEM_ID, resolveSwarmSelectionTarget, swarmFeatureItem } from './swarm-feature';
     import { startSwarmSwitch, swarmSwitch, toggleSwarm } from '../swarm-switch/control.svelte';
+    import { addLocalToast } from '../toast-surface';
+    import { failureReason } from '../errors/failure-reason';
 
     const { adapter, t: tProp = appT, embedded = false, focusId = null, focusTab = null, onSelect: onPick, onChanged, storeOnly = false, scope, developerMode = false, grant = (id, ticks, options) => grantCplug(id, ticks, t, undefined, undefined, options), loadSheet = readSheet, loadActivity = listActivity, purge, catalog: catalogProp, onInspectLogs }: PluginsScreenProps = $props();
 
@@ -242,12 +245,22 @@
                 return;
             }
             if (sideloads) {
-                void sideloads.setSwitch(true).then(() => loadAll()).catch(() => {});
+                void sideloads.setSwitch(true).then(() => loadAll()).catch((error) => {
+                    addLocalToast({
+                        id: `sideload-switch-error:${Date.now()}`,
+                        session_id: null,
+                        kind: 'SideloadError',
+                        title: t('plugins.page.sideload.failed'),
+                        body: failureReason(error) || null,
+                        local: true,
+                    });
+                });
                 return;
             }
             openGithubSheet();
         },
         openCatalog: () => replaceHashWith('#warez'),
+        update: async (catalogId) => { if (catalog) await page.runAct(`cplug:${catalogId}`, () => catalog.update(catalogId)); },
         leaveSafeMode: async () => { await health?.leaveSafeMode(); },
     };
 
@@ -385,7 +398,7 @@
 
     $effect(() => {
         const item = ctl.items.find((row) => row.id === selectedId) as CplugItem | undefined;
-        if (paneTab !== 'permissions' || !item?.consentRequired || (item.state !== 'disabled' && item.state !== 'needs_approval')) return;
+        if (!item?.consentRequired || !(item.state === 'needs_approval' || (paneTab === 'permissions' && item.state === 'disabled'))) return;
         page.readSheetFor(item.cplugId);
     });
 
@@ -403,6 +416,7 @@
         if (!link) return;
         selectedId = `${CPLUG_ITEM_PREFIX}${link.cplugId}`;
         if (link.settings) paneTab = 'settings';
+        if (link.review) paneTab = 'permissions';
         if (report) tellHost();
     }
 
@@ -429,18 +443,7 @@
     const limits = $derived([t(catalog ? 'plugins.page.limit.catalog' : 'plugins.page.limit.build_time'), t('plugins.page.limit.cplugs'), ...(catalog?.loadError ? [catalog.loadError] : [])]);
 
     function uiSlotsForPane(plugin: CplugItem): readonly CplugUiSlotRow[] {
-        const seen = page.seenSheets[plugin.cplugId]?.ui_slots;
-        if (seen && seen.length > 0) return seen;
-        if (!plugin.uiContribute) return [];
-        const granted = new Set(plugin.grantedUiSlots ?? plugin.uiSlotGrants ?? []);
-        return Object.entries(plugin.uiContribute).map(([slot, entries]) => ({
-            slot,
-            count: Array.isArray(entries) ? entries.length : 1,
-            risk: 'medium',
-            reason: '',
-            granted: granted.has(slot),
-            needs_tick: true,
-        }));
+        return uiSlotRows(plugin, page.seenSheets[plugin.cplugId]);
     }
 
     type OriginKind = 'builtin' | 'app' | 'agent' | 'local_dev';
@@ -488,7 +491,7 @@
     );
 
     export function show(options?: { plugin?: string; settings?: boolean }): void {
-        const link = options?.plugin ? { cplugId: options.plugin, settings: options.settings !== false } : pluginLinkOf(typeof window !== 'undefined' ? window.location.hash : null);
+        const link = options?.plugin ? { cplugId: options.plugin, settings: options.settings !== false, review: false } : pluginLinkOf(typeof window !== 'undefined' ? window.location.hash : null);
         if (!open) {
             opener = captureOpener();
             open = true;
@@ -562,7 +565,7 @@
     {#if hasPluginSettings(plugin)}
         
         <IconButton label={t('plugins.page.settings.open', { name: plugin.name })} variant="quiet" icon="gear" iconSize={14}
-            data-plugin-settings-open={plugin.cplugId} onclick={() => applyLink({ cplugId: plugin.cplugId, settings: true })} />
+            data-plugin-settings-open={plugin.cplugId} onclick={() => applyLink({ cplugId: plugin.cplugId, settings: true, review: false })} />
     {/if}
 {/snippet}
 
@@ -665,6 +668,7 @@
         onConfirmOff={() => actions.confirm()}
         onCancelOff={() => actions.cancel()}
         sheetStamp={page.seenSheets[plugin.cplugId] ? sheetStamp(page.seenSheets[plugin.cplugId]!) : ''}
+        sheet={page.seenSheets[plugin.cplugId]}
         uiSlots={uiSlotsForPane(plugin)}
         onGrant={(ticks, slotTicks) => void actions.grantFromSheet(plugin, ticks, slotTicks)}
         {loadActivity}

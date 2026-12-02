@@ -338,6 +338,12 @@ export const REFUSAL_CODES = new Set([
     'auto_update_global_only',
     'consent_required',
     'scope_not_supported',
+    'root_absent',
+    'root_is_symlink',
+    'root_parent_is_symlink',
+    'no_harness_present',
+    'already_installed',
+    'project_path_invalid',
     // could not be read
     'loadout_manifest_invalid',
     'loadout_member_unknown',

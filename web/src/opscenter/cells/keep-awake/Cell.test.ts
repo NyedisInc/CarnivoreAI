@@ -149,6 +149,15 @@ describe('the keep awake cell', () => {
     expect(mac.textContent).not.toContain('is held awake');
   });
 
+  test('a refused sleep lock shows the partial line with its reason, and a total refusal shows its reason too', async () => {
+    autoSleepReply = state({ keep_awake: ['carnivore_a'], keep_awake_session_uuids: ['u1'], mac_awake: false, mac_awake_state: 'partial', mac_awake_reason: 'run it as the user service' });
+    let mac = (await render()).querySelector('[data-mac-awake]') as HTMLElement;
+    expect(mac.textContent).toContain('held from idle only: run it as the user service');
+    autoSleepReply = state({ keep_awake: ['carnivore_a'], keep_awake_session_uuids: ['u1'], mac_awake: false, mac_awake_state: 'unavailable', mac_awake_reason: 'nothing allowed' });
+    mac = (await render()).querySelector('[data-mac-awake]') as HTMLElement;
+    expect(mac.textContent).toContain('not held awake: nothing allowed');
+  });
+
   test('a kept name the listing does not carry keeps its row, by display name (owned prefix stripped), project not measured', async () => {
     autoSleepReply = state({ keep_awake: ['carnivore_gone'], keep_awake_session_uuids: ['u1', 'u2'], mac_awake: true });
     const target = await render();

@@ -175,8 +175,14 @@ def test_a_testsrv_slot_never_shells_out_to_security_for_a_production_item(monke
         assert relay_keychain.delete_password(service, "i") is False
     assert calls == []
     monkeypatch.delenv(relay_keychain.TEST_SLOT_ENV)
-    monkeypatch.setattr(relay_keychain.subprocess, "run", lambda argv, **kw: calls.append(argv) or type(
-        "R", (), {"returncode": 44, "stdout": "", "stderr": ""})())
+    if sys.platform == "darwin":
+        monkeypatch.setattr(relay_keychain.subprocess, "run", lambda argv, **kw: calls.append(argv) or type(
+            "R", (), {"returncode": 44, "stdout": "", "stderr": ""})())
+    else:
+        from src.core.key_store import file_store, dpapi_store
+        backend = dpapi_store if sys.platform == "win32" else file_store
+        monkeypatch.setattr(backend, "read_state", lambda service, account: calls.append(service) or (
+            relay_keychain.READ_ABSENT, None))
     assert relay_keychain.read_password_state(relay_keychain.FEDERATION_KEY_SERVICE, "i")[0] == relay_keychain.READ_ABSENT
     assert len(calls) == 1
 

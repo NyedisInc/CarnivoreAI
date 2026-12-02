@@ -1,6 +1,7 @@
 
 import type { AccountFeature } from '../carnivore-account/features';
 import { hasDesktopCapability } from './desktop-bridge';
+import type { WaitingGroupId } from '../sidebar-waiting/waiting-groups';
 
 export type SectionId =
     | 'account'
@@ -47,6 +48,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 export type GroupId =
     | 'appearance.colors'
     | 'appearance.sidebar'
+    | 'appearance.bell'
     | 'appearance.rail'
     | 'appearance.status_bar'
     | 'appearance.control_center'
@@ -105,6 +107,9 @@ export type SettingControl =
     | { readonly kind: 'quiet-watched' }
     | { readonly kind: 'row-lights' }
     | { readonly kind: 'rail-dock-names' }
+    | { readonly kind: 'sidebar-waiting-row' }
+    | { readonly kind: 'sidebar-waiting-group'; readonly group: WaitingGroupId }
+    | { readonly kind: 'bell-group'; readonly group: WaitingGroupId }
     | { readonly kind: 'sidebar-section'; readonly section: 'open' | 'sleeping' }
     | { readonly kind: 'toast-mode' }
     | { readonly kind: 'screen-reader' }
@@ -164,6 +169,17 @@ export const SETTINGS: readonly SettingDef[] = [
     { id: 'row_icons', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'row-icons' } },
     { id: 'sidebar_show_open', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'sidebar-section', section: 'open' } },
     { id: 'sidebar_show_sleeping', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'sidebar-section', section: 'sleeping' } },
+    { id: 'sidebar_waiting_row', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'sidebar-waiting-row' } },
+    { id: 'sidebar_waiting_group_approvals', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'sidebar-waiting-group', group: 'approvals' }, parent: 'sidebar_waiting_row' },
+    { id: 'sidebar_waiting_group_waiting', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'sidebar-waiting-group', group: 'waiting' }, parent: 'sidebar_waiting_row' },
+    { id: 'sidebar_waiting_group_task_manager', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'sidebar-waiting-group', group: 'task_manager' }, parent: 'sidebar_waiting_row' },
+    { id: 'sidebar_waiting_group_automations', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'sidebar-waiting-group', group: 'automations' }, parent: 'sidebar_waiting_row' },
+    { id: 'sidebar_waiting_group_alerts', section: 'appearance', group: 'appearance.sidebar', saves: 'instant', control: { kind: 'sidebar-waiting-group', group: 'alerts' }, parent: 'sidebar_waiting_row' },
+    { id: 'bell_group_approvals', section: 'appearance', group: 'appearance.bell', saves: 'instant', control: { kind: 'bell-group', group: 'approvals' } },
+    { id: 'bell_group_waiting', section: 'appearance', group: 'appearance.bell', saves: 'instant', control: { kind: 'bell-group', group: 'waiting' } },
+    { id: 'bell_group_task_manager', section: 'appearance', group: 'appearance.bell', saves: 'instant', control: { kind: 'bell-group', group: 'task_manager' } },
+    { id: 'bell_group_automations', section: 'appearance', group: 'appearance.bell', saves: 'instant', control: { kind: 'bell-group', group: 'automations' } },
+    { id: 'bell_group_alerts', section: 'appearance', group: 'appearance.bell', saves: 'instant', control: { kind: 'bell-group', group: 'alerts' } },
     { id: 'rail_dock_names', section: 'appearance', group: 'appearance.rail', saves: 'instant', control: { kind: 'rail-dock-names' } },
     { id: 'foot_bar_layout', section: 'appearance', group: 'appearance.status_bar', saves: 'instant', control: { kind: 'foot-bar-layout', half: 'collapsed' } },
     { id: 'foot_bar_items', section: 'appearance', group: 'appearance.status_bar', saves: 'instant', control: { kind: 'foot-bar-items' } },
@@ -272,5 +288,5 @@ export function rowDomId(id: string): string {
 
 export function isWideControl(control: SettingControl): boolean {
     if (control.kind === 'stats-collection' && control.part === 'lifecycle') return false;
-    return !['text', 'secret', 'bind', 'theme-picker', 'custom-domain-remove', 'auto-sleep', 'auto-sleep-minutes', 'auto-sleep-unread', 'auto-sleep-unread-minutes', 'config-toggle', 'crosstalk-card', 'row-lights', 'rail-dock-names', 'sidebar-section', 'link'].includes(control.kind);
+    return !['text', 'secret', 'bind', 'theme-picker', 'custom-domain-remove', 'auto-sleep', 'auto-sleep-minutes', 'auto-sleep-unread', 'auto-sleep-unread-minutes', 'config-toggle', 'crosstalk-card', 'row-lights', 'rail-dock-names', 'sidebar-waiting-row', 'sidebar-waiting-group', 'bell-group', 'sidebar-section', 'link'].includes(control.kind);
 }

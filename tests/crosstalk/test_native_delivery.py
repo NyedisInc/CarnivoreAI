@@ -255,7 +255,8 @@ def test_transparent_codex_preserves_alias_fallback_and_full_argv(tmp_path, rc):
     plan = resolve_launch(LaunchRequest(profiles=(profile,), agent_type="codex-thin", app_args=args,
                                         disable_alternate_screen=True, scripts_dir=tmp_path))
     assert plan.script_file is not None
-    tmp_path.joinpath(".zshrc").write_text(rc)
+    for name in (".zshrc", ".bashrc"):
+        tmp_path.joinpath(name).write_text(rc)
     tmp_path.joinpath("codex-thin.zsh").write_text(plan.script_file.content)
     env = {**os.environ, "HOME": str(tmp_path), "OUT": str(tmp_path / "argv")}
     done = subprocess.run(plan.command, shell=True, env=env, capture_output=True, text=True, timeout=10)

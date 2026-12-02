@@ -101,8 +101,19 @@ class AutoSleepState(BaseModel):
             "whether this server currently holds a macOS idle-sleep assertion "
             "(issue #617); true while any session has keep-awake on and the "
             "caffeinate child is running, false otherwise or when caffeinate "
-            "is unavailable on this build"
+            "is unavailable on this build; on Linux true only when sleep itself is blocked (state held)"
         ),
+    )
+    mac_awake_state: str = Field(
+        default="off",
+        description=(
+            "the idle-sleep assertion measured now (issue #3436): held (sleep blocked), partial (idle only, the "
+            "sleep block was refused), unavailable (wanted, nothing held) or off (nobody wants it)"
+        ),
+    )
+    mac_awake_reason: Optional[str] = Field(
+        default=None,
+        description="plain reason when mac_awake_state is partial or unavailable, else null",
     )
 
 

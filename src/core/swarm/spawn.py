@@ -25,6 +25,7 @@ MAX_JOB_CHARS = 300
 MAX_NAME_CHARS = naming_rules.MAX_NAME_CHARS
 MAX_SPAWN_REASON_CHARS = 300
 CONTACT_SOURCE = "swarm"
+ADMISSION_LOCK = asyncio.Lock()
 
 
 class SpawnRefused(ValueError):
@@ -126,7 +127,7 @@ async def _check_card(parent: Dict[str, Any], card_id: Any) -> None:
     try:
         card = await card_port.get().card(card_id)
     except card_port.CardsOff:
-        raise SpawnRefused("the huddle plugin is off, so there are no cards") from None
+        raise SpawnRefused("the Task Manager plugin is off, so there are no cards") from None
     if card is None:
         raise SpawnRefused(f"no card #{card_id}")
     if card["column"] not in ("todo", "in_progress") or card.get("holder"):
@@ -231,14 +232,20 @@ async def _retire(app_state: Any, plan: "SpawnPlan", child: Dict[str, Any]) -> N
     await body.run_db(lambda c: store.tear_down(c, child["id"]))
 
 
-async def _check_floors(parent: Dict[str, Any], profile: Optional[str]) -> None:
+async def _check_floors(parent: Dict[str, Any], profile: Optional[str], *, floors_enabled: bool = True, check_grants: bool = True) -> None:
     from src.core.swarm.cards import capacity, port as card_port
 
     try:
-        _, floors = await capacity.gate_inputs(parent.get("project_id"))
+        grants, floors = await capacity.gate_inputs(parent.get("project_id"))
     except card_port.CardsOff:
         return
-    code = await asyncio.to_thread(capacity.floor_refusal, profile) if floors else None
+    apply_floors = bool(floors and floors_enabled)
+    if check_grants:
+        code = await body.run_db(lambda c: capacity.refusal(c, parent.get("project_id"), grants, floors=apply_floors, profile=profile))
+    elif apply_floors:
+        code = await asyncio.to_thread(capacity.floor_refusal, profile)
+    else:
+        code = None
     if code:
         raise SpawnRefused(f"not spawned: {await asyncio.to_thread(capacity.refusal_text, code, profile)}")
 
@@ -326,31 +333,37 @@ async def _start_child(app_state: Any, plan: SpawnPlan, *, mint_card: bool, orde
         raise SpawnRefused(switch.OFF_MESSAGE)
     parent = plan.parent
     placed = await _place(plan)
-    if plan.target is None:
-        child_to_be = {"parent_id": parent["id"], "project_id": parent.get("project_id"), "rank": plan.request.get("rank")}
-        work = pack_workload.resolve(plan.workload, plan.request.get("task_type")).as_dict()
-        refusal = await body.run_db(lambda c: body.caps_refusal(c, child_to_be, workload=work, machine=not _placed_remote(placed)))
-        if refusal:
-            await body._card(parent, "cannot spawn yet", f"{parent['display_name']} could not start {plan.request['job']}: {refusal}.",
-                             f"spawn_refused:{parent['id']}")
-            raise SpawnRefused(f"not spawned: {refusal}")
-    if mint_card:
-        await _check_floors(parent, profiles.effective_profile(plan.target or {"harness": "claude", **plan.request}))
-    child = plan.target or await create.create_agent(plan.request)
-    if placed is not None:
-        await _record_placement(placed, child)
+    profile = profiles.effective_profile(plan.target or {"harness": "claude", **plan.request})
+    async with ADMISSION_LOCK:
         if plan.target is None:
-            try:
-                child = await _host_on(placed, child)
-            except SpawnRefused:
+            child_to_be = {"parent_id": parent["id"], "project_id": parent.get("project_id"), "rank": plan.request.get("rank")}
+            work = pack_workload.resolve(plan.workload, plan.request.get("task_type")).as_dict()
+            refusal = await body.run_db(lambda c: body.caps_refusal(c, child_to_be, workload=work, machine=not _placed_remote(placed)))
+            if refusal:
+                await body._card(parent, "cannot spawn yet", f"{parent['display_name']} could not start {plan.request['job']}: {refusal}.",
+                                 f"spawn_refused:{parent['id']}")
+                raise SpawnRefused(f"not spawned: {refusal}")
+            need_grant_slot = True
+        else:
+            live_target = await body.run_db(lambda c: store.get_agent(c, plan.target["id"]))
+            need_grant_slot = (live_target or plan.target).get("state") == "asleep"
+        if need_grant_slot or mint_card:
+            await _check_floors(parent, profile, floors_enabled=mint_card, check_grants=need_grant_slot)
+        child = plan.target or await create.create_agent(plan.request)
+        if placed is not None:
+            await _record_placement(placed, child)
+            if plan.target is None:
+                try:
+                    child = await _host_on(placed, child)
+                except SpawnRefused:
+                    await body.run_db(lambda c: store.tear_down(c, child["id"]))
+                    raise
+        try:
+            await body.wake(app_state, child["id"], "spawn", "data", orders=orders)
+        except body.BodyError as exc:
+            if plan.target is None:
                 await body.run_db(lambda c: store.tear_down(c, child["id"]))
-                raise
-    try:
-        await body.wake(app_state, child["id"], "spawn", "data", orders=orders)
-    except body.BodyError as exc:
-        if plan.target is None:
-            await body.run_db(lambda c: store.tear_down(c, child["id"]))
-        raise SpawnRefused(str(exc)) from exc
+            raise SpawnRefused(str(exc)) from exc
     try:
         card_line = await _give_card(app_state, plan, child) if mint_card else ""
     except (SpawnRefused, sqlite3.Error, DatastoreUnreadableError) as exc:

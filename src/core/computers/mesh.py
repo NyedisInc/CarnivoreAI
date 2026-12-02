@@ -104,6 +104,7 @@ class MeshLinks:
         self._again: Set[str] = set()
         self._tasks: Set["asyncio.Task[None]"] = set()
         self._lock = asyncio.Lock()
+        self._reg_locks: Dict[str, asyncio.Lock] = {}
         self._changing = False
         self._tick_task: Optional["asyncio.Task[None]"] = None
         self._stopped = False
@@ -187,34 +188,35 @@ class MeshLinks:
         return new_dialer < old_dialer or new_dialer == old_dialer
 
     async def register(self, s: MeshSession) -> bool:
-        if self._stopped or not self._pinned(s):
-            await s.mux.close(mf.GO_NORMAL if self._stopped else mf.GO_REMOVED)
-            return False
-        old = self._sessions.get(s.peer)
-        if old is not None and not old.mux.closed.is_set():
-            keep_new = self._keep_new(old, s, self._iid, self._clock())
-            await (old if keep_new else s).mux.close(mf.GO_REPLACED)
-            if not keep_new:
-                self._wake(s.peer)
-                return True
+        async with self._reg_locks.setdefault(s.peer, asyncio.Lock()):
             if self._stopped or not self._pinned(s):
                 await s.mux.close(mf.GO_NORMAL if self._stopped else mf.GO_REMOVED)
                 return False
-        self._sessions[s.peer] = s
-        entry = self._lst.entry(s.peer) if isinstance(self._lst, RosterV2) else None
-        if entry is not None:
-            from src.core.federation import mesh_grants
+            old = self._sessions.get(s.peer)
+            if old is not None and not old.mux.closed.is_set():
+                keep_new = self._keep_new(old, s, self._iid, self._clock())
+                await (old if keep_new else s).mux.close(mf.GO_REPLACED)
+                if not keep_new:
+                    self._wake(s.peer)
+                    return True
+                if self._stopped or not self._pinned(s):
+                    await s.mux.close(mf.GO_NORMAL if self._stopped else mf.GO_REMOVED)
+                    return False
+            self._sessions[s.peer] = s
+            entry = self._lst.entry(s.peer) if isinstance(self._lst, RosterV2) else None
+            if entry is not None:
+                from src.core.federation import mesh_grants
 
-            s.extra["grant_id"] = mesh_grants.grant_id_for(self._iid, s.peer, entry.fed_public_key, s.cert_sha)
-            await self._session_hook(s, True)
-        self._wake(s.peer)
-        watcher = asyncio.get_running_loop().create_task(self._on_closed(s), name=f"mesh-closed-{s.peer[:8]}")
-        self._tasks.add(watcher)
-        watcher.add_done_callback(self._tasks.discard)
-        log.info("mesh_link_up", peer=s.peer[:8], dialed_by_me=s.dialed_by_me)
-        self._consider(s.peer, s.peer_summary, 0.0)
-        self._publish()
-        return True
+                s.extra["grant_id"] = mesh_grants.grant_id_for(self._iid, s.peer, entry.fed_public_key, s.cert_sha)
+                await self._session_hook(s, True)
+            self._wake(s.peer)
+            watcher = asyncio.get_running_loop().create_task(self._on_closed(s), name=f"mesh-closed-{s.peer[:8]}")
+            self._tasks.add(watcher)
+            watcher.add_done_callback(self._tasks.discard)
+            log.info("mesh_link_up", peer=s.peer[:8], dialed_by_me=s.dialed_by_me)
+            self._consider(s.peer, s.peer_summary, 0.0)
+            self._publish()
+            return True
 
     async def _session_hook(self, s: MeshSession, up: bool) -> None:
         try:

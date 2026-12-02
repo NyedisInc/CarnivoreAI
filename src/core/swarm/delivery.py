@@ -5,6 +5,7 @@ import asyncio
 import os
 import sqlite3
 import time
+from collections import deque
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -179,10 +180,12 @@ async def post_trust_card(agent: Dict[str, Any], wake_id: int, fingerprint: str)
 RETRY_S = 2.0
 QUEUE_S = 1800.0
 WAKE_PROMPT_S = 300.0
-_BUSY = frozenset({"pane_dialog_open", "paste_not_settled"})
+_BUSY = frozenset({"pane_dialog_open"})
 
 _locks: Dict[int, "asyncio.Lock"] = {}
 _pending: Dict[int, int] = {}
+_queues: Dict[int, deque] = {}
+_drainers: Dict[int, "asyncio.Task[None]"] = {}
 _tasks: set = set()
 _trust_posted: set = set()
 _trust_card_at: Dict[Tuple[int, str], datetime] = {}
@@ -209,7 +212,7 @@ def _lock(agent_id: int) -> "asyncio.Lock":
     return _locks.setdefault(agent_id, asyncio.Lock())
 
 
-def _spawn(coro: Any) -> None:
+def _spawn(coro: Any) -> "asyncio.Task[None]":
     async def guarded() -> None:
         try:
             await coro
@@ -221,6 +224,7 @@ def _spawn(coro: Any) -> None:
     task = asyncio.get_running_loop().create_task(guarded())
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
+    return task
 
 
 async def _dialog(app_state: Any, session_id: str) -> Optional[Any]:
@@ -494,7 +498,7 @@ async def _attempt(app_state: Any, agent_id: int, text: str, source: str, author
     agent = await body.run_db(lambda c: store.get_agent(c, agent_id))
     if agent is None or agent["torn_down_at"] is not None or agent["state"] in ("asleep", "sleeping"):
         return "failed", "asleep"
-    if source == "wake_prompt" and source_ref and await body.run_db(lambda c: kickoff_recorded(c, agent_id, source_ref)):
+    if source == "wake_prompt" and source_ref and source_ref.startswith("wake:") and await body.run_db(lambda c: kickoff_recorded(c, agent_id, source_ref)):
         return "delivered", None
     wake = await body.run_db(lambda c: store.get_open_wake(c, agent_id))
     waking = is_waking(agent, wake)
@@ -529,41 +533,89 @@ async def _attempt(app_state: Any, agent_id: int, text: str, source: str, author
     return "delivered", None
 
 
-async def _retry(app_state: Any, agent_id: int, text: str, source: str, authority: str, source_ref: Optional[str],
-                 owner_message_ref: Optional[str], window_s: float) -> None:
+def _ensure_drainer(agent_id: int) -> None:
+    task = _drainers.get(agent_id)
+    if task is None or task.done():
+        _drainers[agent_id] = _spawn(_drain(agent_id))
+
+
+async def _drain(agent_id: int) -> None:
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + window_s
     try:
-        while loop.time() < deadline:
+        while True:
             await asyncio.sleep(RETRY_S)
-            async with _lock(agent_id):
-                state, code = await _attempt(app_state, agent_id, text, source, authority, source_ref, owner_message_ref)
-            if state == "delivered":
-                return
-            if state == "failed":
-                logger.warning("swarm_delivery_dropped", agent_id=agent_id, source=source, code=code)
-                return
-        logger.info("swarm_delivery_expired", agent_id=agent_id, source=source)
+            while True:
+                async with _lock(agent_id):
+                    queue = _queues.get(agent_id)
+                    if not queue:
+                        _queues.pop(agent_id, None)
+                        _pending.pop(agent_id, None)
+                        if _drainers.get(agent_id) is asyncio.current_task():
+                            _drainers.pop(agent_id, None)
+                        return
+                    now = loop.time()
+                    while queue and now >= queue[0][1]:
+                        expired_args, _ = queue.popleft()
+                        logger.info("swarm_delivery_expired", agent_id=agent_id, source=expired_args[3])
+                    if not queue:
+                        _queues.pop(agent_id, None)
+                        _pending.pop(agent_id, None)
+                        if _drainers.get(agent_id) is asyncio.current_task():
+                            _drainers.pop(agent_id, None)
+                        return
+                    _pending[agent_id] = len(queue)
+                    args, _deadline = queue[0]
+                    state, code = await _attempt(*args)
+                    if state == "delivered":
+                        queue.popleft()
+                        if not queue:
+                            _queues.pop(agent_id, None)
+                            _pending.pop(agent_id, None)
+                            if _drainers.get(agent_id) is asyncio.current_task():
+                                _drainers.pop(agent_id, None)
+                            return
+                        _pending[agent_id] = len(queue)
+                        continue
+                    if state == "failed":
+                        queue.popleft()
+                        logger.warning("swarm_delivery_dropped", agent_id=agent_id, source=args[3], code=code)
+                        if not queue:
+                            _queues.pop(agent_id, None)
+                            _pending.pop(agent_id, None)
+                            if _drainers.get(agent_id) is asyncio.current_task():
+                                _drainers.pop(agent_id, None)
+                            return
+                        _pending[agent_id] = len(queue)
+                        continue
+                    break
+    except asyncio.CancelledError:
+        _queues.pop(agent_id, None)
+        _pending.pop(agent_id, None)
+        raise
     finally:
-        _pending[agent_id] = max(0, _pending.get(agent_id, 1) - 1)
+        if _drainers.get(agent_id) is asyncio.current_task():
+            _drainers.pop(agent_id, None)
 
 
 async def deliver_text(app_state: Any, agent_id: int, text: str, *, source: str, authority: str,
                        source_ref: Optional[str] = None, owner_message_ref: Optional[str] = None,
                        window_s: float = QUEUE_S) -> str:
     args = (app_state, agent_id, text, source, authority, source_ref, owner_message_ref)
-    if not _pending.get(agent_id):
-        async with _lock(agent_id):
+    async with _lock(agent_id):
+        if not _pending.get(agent_id):
             state, code = await _attempt(*args)
-        if state == "delivered":
-            return "delivered"
-        if state == "failed":
-            logger.warning("swarm_delivery_refused", agent_id=agent_id, source=source, code=code)
-            return f"refused:{code}"
-    else:
-        code = AGENT_WAKING if await asyncio.to_thread(waking_for_agent, agent_id) else "pane_dialog_open"
-    _pending[agent_id] = _pending.get(agent_id, 0) + 1
-    _spawn(_retry(*args, window_s))
+            if state == "delivered":
+                return "delivered"
+            if state == "failed":
+                logger.warning("swarm_delivery_refused", agent_id=agent_id, source=source, code=code)
+                return f"refused:{code}"
+        else:
+            code = AGENT_WAKING if await asyncio.to_thread(waking_for_agent, agent_id) else "pane_dialog_open"
+        deadline = asyncio.get_running_loop().time() + window_s
+        queue = _queues.setdefault(agent_id, deque())
+        queue.append((args, deadline))
+        _pending[agent_id] = len(queue)
+        _ensure_drainer(agent_id)
     return "waking" if code == AGENT_WAKING else "held"
 
 

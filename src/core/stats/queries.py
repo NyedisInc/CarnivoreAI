@@ -380,6 +380,28 @@ def _read_span(store: StatsStoreLike, request: QueryRequest, table: str, start: 
     return rows, (found if arm else len(found))
 
 
+def _read_peer_arm(store: StatsStoreLike, request: QueryRequest, table: str,
+                   span_start: int, span_end: int, deadline: float, arm: pack_scope.Arm,
+                   step: int | None) -> tuple[list, set]:
+    aligned = (span_start // arm.grain) * arm.grain if arm.grain > 60 else span_start
+    read_start = aligned if aligned < span_start else span_start
+    more, more_conversations = _read_span(store, request, table, read_start, span_end, deadline, arm)
+    if read_start < span_start and more:
+        boundary = [r for r in more if r["minute_ts"] < span_start]
+        interior = [r for r in more if r["minute_ts"] >= span_start]
+        if boundary:
+            boundary = [
+                r for r in pack_scope.spread_hours(boundary, 60, span_end, source_grain=arm.grain)
+                if r["minute_ts"] >= span_start
+            ]
+        if step and interior:
+            interior = pack_scope.spread_hours(interior, step, span_end, source_grain=arm.grain)
+        return boundary + list(interior), more_conversations
+    if step:
+        more = pack_scope.spread_hours(more, step, span_end, source_grain=arm.grain)
+    return list(more), more_conversations
+
+
 def _pack_query(store: StatsStoreLike, request: QueryRequest, table: str, *,
                 resolution: str | None = None, start: int | None = None,
                 end: int | None = None) -> pack_scope.PackQuery | None:
@@ -447,9 +469,10 @@ def execute(store: StatsStoreLike, request: QueryRequest, deadline: float | None
         else:
             rows, conversation_count = [], set()
             for arm in span_pack.arms:
-                more, more_conversations = _read_span(store, request, table, span_start, span_end, deadline, arm)
-                if arm.source and step:
-                    more = pack_scope.spread_hours(more, step, span_end, source_grain=arm.grain)
+                if arm.source:
+                    more, more_conversations = _read_peer_arm(store, request, table, span_start, span_end, deadline, arm, step)
+                else:
+                    more, more_conversations = _read_span(store, request, table, span_start, span_end, deadline, arm)
                 rows, conversation_count = rows + list(more), conversation_count | more_conversations
             conversation_count = len(conversation_count)
         aggregate = _aggregate_activity if fast_activity else _aggregate

@@ -22,6 +22,7 @@ ROW_CHROME_ACCEPT: str = "chrome_accept"
 ROW_MCP_SERVER: str = "mcp_server"
 ROW_EFFORT_KEEP: str = "effort_keep"
 ROW_CLI_TRUST: str = "cli_trust"
+ROW_CODEX_UPDATE_SKIP: str = "codex_update_skip"
 ROW_CLAUDE_PERMISSION: str = "claude_permission"
 ROW_CODEX_APPROVAL: str = "codex_approval"
 ROW_AGENT_WRITES: str = "agent_writes"
@@ -56,6 +57,7 @@ ROWS: Tuple[RowInfo, ...] = (
     RowInfo(ROW_MCP_SERVER, "mcpServer", KIND_STARTUP, False, True),
     RowInfo(ROW_EFFORT_KEEP, "effortKeep", KIND_STARTUP, False, True),
     RowInfo(ROW_CLI_TRUST, "cliTrust", KIND_STARTUP, False, True),
+    RowInfo(ROW_CODEX_UPDATE_SKIP, "codexUpdateSkip", KIND_STARTUP, True, True),
     RowInfo(ROW_CLAUDE_PERMISSION, "claudePermission", KIND_PROMPT, False, True),
     RowInfo(ROW_CODEX_APPROVAL, "codexApproval", KIND_PROMPT, False, True),
     RowInfo(ROW_AGENT_WRITES, "agentWrites", KIND_WRITES, False, True),

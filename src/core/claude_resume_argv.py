@@ -54,8 +54,8 @@ def read_ps_text(max_age: float = 0.0, timeout: float = PS_TIMEOUT_SECONDS) -> O
         if max_age > 0 and _share_text is not None and time.monotonic() - _share_taken_at < max_age:
             return _share_text
         try:
-            completed = subprocess.run(PS_ARGV, capture_output=True, timeout=timeout,
-                                       check=False, close_fds=False)
+            completed = subprocess.run(PS_ARGV, capture_output=True, timeout=timeout, check=False,
+                                       close_fds=False, env={**os.environ, "LC_ALL": "C"})
         except (OSError, subprocess.TimeoutExpired) as exc:
             logger.warning("process_table_probe_failed", error=str(exc))
             return None

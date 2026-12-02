@@ -6,7 +6,8 @@ import { t } from '../sdk';
   import type { BoardRevision, BoardSidecar } from './board-model';
   import PromptRow from './PromptRow.svelte';
   import { promptWords } from './visitor-lines';
-  import { confirmKey, type Confirm } from './round-confirm';
+  import SendStatus from './SendStatus.svelte';
+  import type { Confirm } from './round-confirm';
   import {
     anchorNoteOf, answerOf, copyGhost, ghostFor, isDraftEmpty, newDraft, pickOption, setAnchorNote, setChecked, setNote, setPromptNote, setText, shownRevision,
     draftCounts, type Draft,
@@ -67,12 +68,7 @@ import { t } from '../sdk';
 <section class="rb-fold" data-tray aria-label={t('cplug.reviewboard.tray.label')}>
   <div class="rb-fold-body">
     <p class="rb-label" data-tray-caption>{editable ? t('cplug.reviewboard.tray.handle', { answered: counts.answered, left, noted: counts.noted }) : t('cplug.reviewboard.tray.older', { id: revision.id })}</p>
-    {#if confirm}
-      <p class="rb-confirm" data-confirm data-delivered={confirm.delivered} data-kept={confirm.kept ? 'true' : undefined} role="status">
-        {t(confirmKey(confirm), { title: confirm.title, item: confirm.item })}
-      </p>
-    {/if}
-    {#if failed}<p class="rb-warn" role="status" data-send-failed>{t('cplug.reviewboard.tray.send_failed')}</p>{/if}
+    <SendStatus {confirm} {failed} />
 
     {#snippet visitorLine(row: VisitorRevisionAnswers, prompt: BoardRevision['prompts'][number])}
       {@const words = promptWords(prompt, row.body, t('cplug.reviewboard.tray.yes'), t('cplug.reviewboard.tray.no'))}

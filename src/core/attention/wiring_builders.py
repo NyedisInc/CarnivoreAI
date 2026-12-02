@@ -22,7 +22,9 @@ from src.core.attention.toast_detail import detail_for
 from src.core.attention.watcher import AttentionWatcher, Observation, WatchTarget
 from src.core.auto_sleep.idle_seed import SeedResult, pick_idle_seed
 from src.core.auto_sleep.idle_seed_paths import resolve_agy_seed, resolve_claude_seed, resolve_codex_seed
+from src.core.approvals import plugin_approvals
 from src.core.approvals.inbox import ApprovalsInbox, DialogProvider
+from src.core.approvals.waiting_sources import WaitingRegistry
 from src.core.approvals.startup_prompt_provider import StartupPromptProvider, journal_writer
 from src.core.hook_event_presentation import hook_event_presentation, question_toast_title
 from src.core.mcp import pending
@@ -195,6 +197,11 @@ def build_inbox(manager: AttentionManager, app_state: Any, get_watcher: Callable
     agent_actions = pending.get_store()
     inbox.register(pending.AgentActionProvider(agent_actions, lambda: manager))
     agent_actions.subscribe(inbox.refresh)
+    waiting = WaitingRegistry(on_change=inbox.refresh)
+    inbox.register(waiting)
+    plugin_approvals.register(waiting, app_state)
+    if app_state is not None:
+        app_state.waiting_sources = waiting
     resource_push.add_topic_listener(resource_push.topics.BEAST_MODE, inbox.refresh)
     if app_state is not None:
         app_state.approvals_inbox = inbox

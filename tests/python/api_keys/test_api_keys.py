@@ -108,3 +108,16 @@ def test_a_symlinked_key_file_is_refused(tmp_path):
     except store_module.ApiKeyStoreError:
         return
     raise AssertionError("a symlinked key file was opened")
+
+
+def test_a_new_file_on_a_reused_inode_gets_its_schema(tmp_path):
+    import os
+
+    path = tmp_path / store_module.DB_NAME
+    path.touch()
+    store_module._INITIALIZED_DBS.add((str(path.resolve()), os.stat(path).st_ino))
+    try:
+        row, secret = store_module.ApiKeyStore(path).create("script")
+        assert secret.startswith(store_module.PREFIX) and row["name"] == "script"
+    finally:
+        store_module._INITIALIZED_DBS.discard((str(path.resolve()), os.stat(path).st_ino))

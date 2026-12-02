@@ -408,6 +408,12 @@ def extract_dialog(text: str, family: Optional[str]) -> Optional[Dialog]:
         nudge = effort_nudge.decode(lines)
         if nudge is not None:
             return nudge
+    if fam == FAMILY_CODEX and "Update available" in (text or ""):
+        from src.core.approvals import codex_update_prompt
+
+        update = codex_update_prompt.decode(text)
+        if update is not None:
+            return update
     foot, tag = _footer_index(lines, fam)
     if foot is None and fam == FAMILY_CLAUDE:
         foot, tag = _footerless_end(lines), "claude"
@@ -471,12 +477,23 @@ def extract_dialog_scrolled(viewport: str, family: Optional[str],
 
 
 REVIEW_QUESTION = "Ready to submit your answers?"
+REVIEW_TITLE = "Review your answers"
 REVIEW_CONFIRM_LABEL = "Submit answers"
+
+
+def review_rows_start(lines: List[str]) -> Optional[int]:
+    title = next((i for i in range(len(lines) - 1, -1, -1) if lines[i].strip() == REVIEW_TITLE), None)
+    if title is None:
+        return None
+    return next((i for i in range(title, len(lines)) if _NUMBERED.match(lines[i])), None)
 
 
 def extract_review(text: str) -> Optional[Dialog]:
     lines = (text or "").splitlines()
     at = next((i for i in range(len(lines) - 1, -1, -1) if lines[i].strip() == REVIEW_QUESTION), None)
+    if at is None:
+        first_row = review_rows_start(lines)
+        at = first_row - 1 if first_row is not None else None
     if at is None:
         return None
     rows, cursor = _parse_rows(lines, at + 1, len(lines))

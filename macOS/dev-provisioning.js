@@ -1,6 +1,7 @@
 
 'use strict';
 
+const { execFile: defaultExecFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -69,9 +70,9 @@ function ensureServerFiles({ baseDir, resourcesPath, isPackaged }) {
   if (!fs.existsSync(srcDir)) throw new Error(`Server source files not found at: ${srcDir}`);
 }
 
-function run(exec, command, failure) {
+function run(execFile, file, args, failure) {
   return new Promise((resolve, reject) => {
-    exec(command, (error) => {
+    execFile(file, args, (error) => {
       if (error) {
         console.error(failure, error);
         reject(error);
@@ -82,7 +83,7 @@ function run(exec, command, failure) {
   });
 }
 
-async function ensureVenv({ baseDir, pythonPath, exec }) {
+async function ensureVenv({ baseDir, pythonPath, execFile = defaultExecFile }) {
   const venvPath = path.join(baseDir, 'venv');
   const requirementsPath = path.join(baseDir, 'requirements.txt');
   const venvPython = path.join(venvPath, 'bin', 'python3');
@@ -92,10 +93,10 @@ async function ensureVenv({ baseDir, pythonPath, exec }) {
     return venvPython;
   }
   console.log('Creating virtual environment...');
-  await run(exec, `"${pythonPath}" -m venv "${venvPath}"`, 'Failed to create venv:');
+  await run(execFile, pythonPath, ['-m', 'venv', venvPath], 'Failed to create venv:');
   if (!fs.existsSync(requirementsPath)) return null;
   console.log('Installing requirements...');
-  await run(exec, `"${venvPython}" -m pip install -r "${requirementsPath}"`, 'Failed to install requirements:');
+  await run(execFile, venvPython, ['-m', 'pip', 'install', '-r', requirementsPath], 'Failed to install requirements:');
   console.log('Venv setup complete');
   return venvPython;
 }

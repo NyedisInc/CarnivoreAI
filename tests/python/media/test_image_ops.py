@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import os
 import io
 import subprocess
 from pathlib import Path
@@ -73,6 +74,7 @@ def test_render_thumbnail_scales_down_and_never_upscales(tmp_path: Path) -> None
     assert Image.open(io.BytesIO(data2)).size == (80, 60)
 
 
+@pytest.mark.skipif(not os.path.isfile("/usr/bin/sips"), reason="16:9 cropping is done with macOS sips (src/core/media/image_ops.py); the Linux raster twin is a port item, not built yet")
 def test_crop_16_9_png_preserves_16_9_and_crops_3_2() -> None:
     already = _make_img("PNG", (160, 90))
     assert crop_16_9_png(already) == already

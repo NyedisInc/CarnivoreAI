@@ -17,7 +17,7 @@
 {#if auth.state === 'signed-out'}
   <p class="ap-notice" role="status">{t('opscenter.popout.signed_out')}</p>
 {:else}
-  <section class="ap" data-popout-agent={agent} aria-label={t('cplug.huddle.swarm.drawer.label')}>
+  <section class="ap" data-popout-agent={agent} aria-label={t('cplug.taskmanager.swarm.drawer.label')}>
     <AgentChatFrame id={agent} bind:tab />
   </section>
 {/if}

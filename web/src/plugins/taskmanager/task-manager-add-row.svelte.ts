@@ -42,7 +42,7 @@ export function createAddRow(pin: () => { pinnedList: string | null; pinnedAll: 
     const row = huddle.lists.find((r) => r.key === key);
     return row ? listLabel(row.key, row.name) : null;
   });
-  const placeholder = $derived(targetName ? t('cplug.huddle.add.placeholder_for', { name: targetName }) : t('cplug.huddle.add.placeholder'));
+  const placeholder = $derived(targetName ? t('cplug.taskmanager.add.placeholder_for', { name: targetName }) : t('cplug.taskmanager.add.placeholder'));
 
   async function add(): Promise<void> {
     if (!entry || adding || files.staging) return;

@@ -37,14 +37,14 @@
   }
 </script>
 
-<ul class="hdf" aria-label={t('cplug.huddle.files.label')} data-task-manager-files={itemId}>
+<ul class="hdf" aria-label={t('cplug.taskmanager.files.label')} data-task-manager-files={itemId}>
   {#each files as file (file.id)}
     <li class="hdf-one" data-task-manager-file={file.id}>
       {#if file.image && urls[file.id]}
-        <button type="button" class="hdf-thumb" {...buttonAttrs('secondary', 'bare')} data-task-manager-file-open={file.id} aria-label={t('cplug.huddle.files.open', { name: file.name })}
+        <button type="button" class="hdf-thumb" {...buttonAttrs('secondary', 'bare')} data-task-manager-file-open={file.id} aria-label={t('cplug.taskmanager.files.open', { name: file.name })}
                 onclick={(event) => void open(file, event.currentTarget)}><img src={urls[file.id]} alt={file.name} draggable="false" /></button>
       {:else}
-        <button type="button" class="hdf-chip" {...buttonAttrs('secondary', 'bare')} data-task-manager-file-save={file.id} aria-label={t('cplug.huddle.files.save', { name: file.name })}
+        <button type="button" class="hdf-chip" {...buttonAttrs('secondary', 'bare')} data-task-manager-file-save={file.id} aria-label={t('cplug.taskmanager.files.save', { name: file.name })}
                 onclick={() => void save(file)}>
           <Icon name={file.image ? 'image' : 'files'} size={12} strokeWidth={1.75} />
           <span class="hdf-name">{file.name}</span>

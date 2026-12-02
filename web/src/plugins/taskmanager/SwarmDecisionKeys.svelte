@@ -19,13 +19,13 @@
     failure = '';
     const ok = yes ? await setApproved(item, true) : await reply(item, t(keys.noText), [], false);
     if (ok) settled = yes ? 'yes' : 'no';
-    else failure = huddle.notice || t('cplug.huddle.refused.failed');
+    else failure = huddle.notice || t('cplug.taskmanager.refused.failed');
     busy = false;
   }
 </script>
 
 {#if keys && (settled || decided)}
-  <p class="hdk-decision" data-chat-decision={settled ?? decided}>{settled ? t((settled === 'yes' ? keys.yes : keys.no) ?? keys.no) : t(`cplug.huddle.chat.decided.${decided}`)}</p>
+  <p class="hdk-decision" data-chat-decision={settled ?? decided}>{settled ? t((settled === 'yes' ? keys.yes : keys.no) ?? keys.no) : t(`cplug.taskmanager.chat.decided.${decided}`)}</p>
 {/if}
 {#if keys && open}
   <div class="hdk-actions" data-chat-receipt>
