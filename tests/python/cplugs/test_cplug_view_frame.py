@@ -35,7 +35,7 @@ CPLUG = {
     "ui": {"routes": ["feed"], "views": VIEWS},
 }
 APP_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; "
-           "font-src 'self' data:; frame-ancestors 'none';")
+           "media-src 'self' blob:; font-src 'self' data:; frame-ancestors 'none';")
 
 
 @pytest.fixture
@@ -94,7 +94,7 @@ def test_a_declared_file_is_served_with_the_exact_view_policy_and_a_fixed_type(c
     own = f"http://testserver{base}"
     assert r.headers["content-security-policy"] == (
         f"default-src 'none'; script-src {own}; style-src {own} 'unsafe-inline'; connect-src 'none'; img-src 'self' data: blob:; "
-        f"font-src {own}; frame-ancestors 'self'; sandbox allow-scripts;")
+        f"media-src 'self' blob:; font-src {own}; frame-ancestors 'self'; sandbox allow-scripts;")
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["cache-control"] == "no-store"
     assert "x-carnivore-own-policy" not in r.headers and r.headers["content-type"] == "text/html; charset=utf-8"
     kinds = {"pet.js": "text/javascript; charset=utf-8", "pet.css": "text/css; charset=utf-8", "art/pet.png": "image/png",

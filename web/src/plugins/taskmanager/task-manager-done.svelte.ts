@@ -1,3 +1,4 @@
+/* from the first */
 import { untrack } from 'svelte';
 import { authFetch } from '../sdk';
 import type { HuddleItem } from './huddle-model';
@@ -20,6 +21,7 @@ export const doneStore = $state<{ pages: Record<string, DonePage> }>({ pages: {}
 
 const holds = new Map<string, number>();
 let binding: DoneBinding = { extraQuery: () => '', repaint: () => undefined };
+/* an older answer */
 const newest = new Map<string, number>();
 let stamp = 0;
 

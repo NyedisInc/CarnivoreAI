@@ -21,11 +21,11 @@ def _owners(values: Set[str], attr: str) -> Dict[str, list]:
 PLAN_GROUPS = {
     "needs_you": ["session.permission", "session.question", "session.plan_approval", "session.attention",
                   "approval.agent_action", "approval.folder_trust"],
-    "sessions": ["session.finished", "session.died", "session.auto_slept", "agent.update_ready", "account.switched",
-                 "app.restore_offer", "session.terminal_notice", "session.agent_stalled"],
+    "sessions": ["session.died", "session.auto_slept", "agent.update_ready", "account.switched",
+                 "app.restore_offer", "session.terminal_notice", "session.agent_stalled", "session.rotate_offer"],
     "messages": ["agent.message", "agent.review", "plugin.notice", "session.skill_tripwire"],
     "swarm": ["swarm.alert", "swarm.flash", "swarm.question_climbed"],
-    "health": ["alert.self_check", "alert.save_pipeline", "alert.account", "alert.phone_link", "alert.plugin", "pack.skills",
+    "health": ["alert.self_check", "alert.codex_notice", "alert.save_pipeline", "alert.account", "alert.phone_link", "alert.plugin", "pack.skills",
                "alert.notifications", "provider.needs_login", "alert.argent_budget_warn", "alert.argent_budget_hold", "alert.other"],
     "security": ["computer.wrong_code", "computer.knock", "computer.link_cert"],
     "automations": ["automation_report", "automation_failed", "automation_notice"],
@@ -35,24 +35,24 @@ PLAN_GROUPS = {
 
 def test_registry_is_the_plan_table() -> None:
     ids = [t.id for t in T.TYPES]
-    assert len(ids) == 41 and len(set(ids)) == 41
+    assert len(ids) == 42 and len(set(ids)) == 42
     assert list(T.FAMILIES) == list(PLAN_GROUPS)
     assert {g: [t.id for t in T.TYPES if t.family == g] for g in T.FAMILIES} == PLAN_GROUPS
     assert T.ALIASES == {"session.posted": "agent.message", "session.limit_rotation": "account.switched"}
+    assert "session.finished" in T.RETIRED_IDS and not T.is_registered("session.finished")
     assert all(T.is_registered(new) and not T.is_registered(old) for old, new in T.ALIASES.items())
     assert T.canonical("session.posted") == "agent.message" and T.canonical("session.died") == "session.died"
 
 
 def test_every_toast_kind_is_a_carrier_and_every_carried_type_names_one() -> None:
-    kinds = {EVENT_STOP, EVENT_PERMISSION_REQUEST, EVENT_NOTIFICATION}
-    assert "Stop" in kinds
+    kinds = {EVENT_PERMISSION_REQUEST, EVENT_NOTIFICATION}
     assert kinds == set(T.TOAST_CARRIER_KINDS)
     carried = {t.match.carrier for t in T.TYPES if t.match.carrier}
     assert carried == kinds
     assert {t.match.carrier for t in T.TYPES} <= kinds | {""}
     group = (ROOT / "client/js/toast-session-group.js").read_text(encoding="utf-8")
     block = group[group.index("const KIND_BUCKET"):group.index("};", group.index("const KIND_BUCKET"))]
-    assert set(re.findall(r"^\s+(\w+):", block, re.M)) == kinds
+    assert kinds <= set(re.findall(r"^\s+(\w+):", block, re.M))
 
 
 def test_every_alert_key_maps_to_exactly_one_type() -> None:
@@ -71,6 +71,7 @@ def test_every_alert_key_maps_to_exactly_one_type() -> None:
     for check in self_k.ALL_CHECKS:
         expected[self_k.ALERT_KEY_PREFIX + check] = "alert.self_check"
     expected["self_check.codex_helpers.0.170.0"] = "alert.self_check"
+    expected["codex_notice.update.0.174.0"] = "alert.codex_notice"
     expected.update({"automation.report.run_1": "automation_report", "automation.failed.run_1": "automation_failed"})
     assert len(expected) >= 12 and "self_check.tmux" in expected
     for key, type_id in expected.items():
@@ -100,13 +101,21 @@ def test_alert_producers_are_the_known_set() -> None:
         "src/core/automations/targets/recipe.py",
         "src/core/backup_health/runner.py",
         "src/core/codex_helpers/alerts.py",
+        "src/core/codex_helpers/update.py",
+        "src/core/launch_profiles/codex_setup.py",
         "src/core/mass_death/notice.py",
         "src/core/messaging/runtime.py",
         "src/core/notifications/destinations/migration.py",
         "src/core/notifications/engine.py",
         "src/core/pack/skills/alerts.py",
+        "src/core/provider_ledger/login_expiry_alert.py",
         "src/core/phone_link/custom_domain/repair.py",
         "src/core/self_check/monitor.py",
+        "src/core/screens/alert.py",
+        "src/core/session_chat/alerts.py",
+        "src/core/sessions/unsent_alert.py",
+        "src/core/swarm/lead_burst.py",
+        "src/core/swarm/lead_raw_input.py",
         "src/plugins/host/capabilities.py",
         "src/plugins/host/catalog_move.py",
     }, found

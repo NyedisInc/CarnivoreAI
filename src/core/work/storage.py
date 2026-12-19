@@ -36,6 +36,9 @@ class WorkStorage(CplugStorage):
     def legacy_folder(self) -> Path:
         return legacy_folder(self._state_dir) if self._state_dir is not None else self.path
 
+    def is_ready(self) -> bool:
+        return ready.is_ready(self.db_path)
+
     def ensure_ready(self) -> None:
         ready.ensure(self.db_path, self.legacy_folder, self._state_dir)
 

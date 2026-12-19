@@ -34,8 +34,10 @@ export type CellId =
   | 'developer'
   | 'session-contents'
   | 'warroom'
+  | 'runs'
   | 'task-manager-mk2'
-  | 'task-manager-mk2-all';
+  | 'task-manager-mk2-all'
+  | 'sessionchat';
 
 export type InstanceKind = 'terminal' | 'browser' | 'analytics' | PluginKind;
 

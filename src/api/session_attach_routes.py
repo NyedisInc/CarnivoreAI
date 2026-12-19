@@ -14,8 +14,13 @@ from src.core.session_ops import close_record
 from src.core.restart_live_gate import nothing_running
 from src.core.swarm import leaders as swarm_leaders
 from src.core.swarm import switch as swarm_switch
+from src.core.backup_health import offload_autorestore
 from src.core.backup_health.offload_guard import OFFLOADED_CODE
+from src.core.session_ops import row_probe
+from starlette.concurrency import run_in_threadpool
+from src.core.launch_profiles import resume_refusal
 from src.core.launch_profiles import create_seam
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.session_respawn import RESPAWN_OFFLOADED
 from src.core.launch_profiles.resolve import LaunchProfileNotFound
 from src.core.launch_profiles.secrets import SecretError
@@ -68,10 +73,11 @@ async def list_attachable_sessions(request: Request):
     Raises:
         HTTPException: 503 when the tmux listing could not be determined.
     """
-    return await asyncio.to_thread(attachable_rows, request.app.state.session_manager)
+    return await asyncio.to_thread(attachable_rows, request.app.state.session_manager,
+                                   getattr(request.app.state, "run_service", None))
 
 
-def attachable_rows(session_manager: Any) -> List[dict]:
+def attachable_rows(session_manager: Any, run_service: Optional[Any] = None) -> List[dict]:
     listing = coerce_listing(session_manager.list_attachable_sessions())
     if not listing.ok:
         logger.warning(
@@ -93,6 +99,8 @@ def attachable_rows(session_manager: Any) -> List[dict]:
     active_names = session_manager.active_tmux_names()
     if active_names:
         sessions = [s for s in sessions if s.get("name") not in active_names]
+    if run_service is not None:
+        sessions = [s for s in sessions if not run_service.index.is_hidden_name(s.get("name"))]
 
     return sessions
 
@@ -248,23 +256,31 @@ async def respawn_session(request: Request, body: RespawnSessionRequest):
     )
 
     confirmed = bool(body.confirm_restart_live) or await nothing_running(session_manager, body.session_name)
-    result = await respawn_or_http(
-        session_manager,
-        body.session_name,
-        agent_type=body.agent_type,
-        live_restart_confirmed=confirmed,
-        account_id=body.account_id,
-        account_pinned=body.account_pinned,
-    )
+    async def respawn() -> Dict[str, Any]:
+        return await respawn_or_http(
+            session_manager,
+            body.session_name,
+            agent_type=body.agent_type,
+            live_restart_confirmed=confirmed,
+            account_id=body.account_id,
+            account_pinned=body.account_pinned,
+        )
+
+    async def conversation_of(first: Dict[str, Any]) -> Optional[str]:
+        read = await run_in_threadpool(row_probe.read_row, str(first.get("session_uuid") or ""))
+        return (read.get("row") or {}).get("claude_session_uuid") if read.get("row_read_ok") else None
+
+    result, auto = await offload_autorestore.respawn_restoring(respawn, conversation_of)
     if body.resume_after_restart and result.get("ok"):
         from src.core.account_switch import resume_after_restart  # noqa: PLC0415
 
         resume_after_restart.schedule(request.app.state, body.session_name)
     if result.get("kind") == RESPAWN_OFFLOADED:
-        result = {**result, "code": OFFLOADED_CODE}
+        result = {**result, "code": OFFLOADED_CODE, "detail": auto.refusal_detail(str(result.get("detail") or ""))}
     return RespawnSessionResponse(**result)
 
 
+@resume_refusal.as_http
 async def respawn_or_http(session_manager: Any, name: str, **kwargs: Any) -> dict:
     try:
         return await session_manager.respawn_session(name, **kwargs)
@@ -273,7 +289,7 @@ async def respawn_or_http(session_manager: Any, name: str, **kwargs: Any) -> dic
     except SecretError as exc:
         logger.warning("respawn_launch_secret_unavailable", name=name, error=str(exc))
         raise api_error(409, "launch_secret_unavailable", exc)
-    except ProjectMovedAway:
+    except (ProjectMovedAway, ResumePrefixNotApproved):
         raise
     except swarm_switch.BodyHeld:
         raise HTTPException(status_code=409, detail=swarm_switch.refusal())

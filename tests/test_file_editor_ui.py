@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from tests.helpers.app_css import read_app_css
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX_HTML = ROOT / "client" / "index.html"
@@ -75,7 +76,7 @@ def test_internal_identifiers_were_deliberately_left_alone():
 
 
 def test_bare_button_reset_still_exists_so_this_guard_is_not_vacuous():
-    css = (CSS_DIR / "styles.css").read_text(encoding="utf-8")
+    css = read_app_css()
     assert not re.search(r"\nbutton \{", css), \
         "a bare `button {` element rule reappeared - it should be scoped, e.g. to .btn-icon"
     assert re.search(r"\n\.btn-icon \{[^}]*width: var\(--control-size\)", css), \
@@ -101,14 +102,14 @@ def test_labelled_button_rules_declare_width_and_height(css_path: Path, selector
 
 
 def test_command_rows_break_long_tokens():
-    css = (CSS_DIR / "styles.css").read_text(encoding="utf-8")
+    css = read_app_css()
     body = _rule_body(css, ".command-name,\n.command-description")
     assert "overflow-wrap: anywhere" in body
     assert "min-width: 0" in body
 
 
 def test_command_list_containers_cannot_exceed_their_parent():
-    css = (CSS_DIR / "styles.css").read_text(encoding="utf-8")
+    css = read_app_css()
     body = _rule_body(css, ".all-commands-list,\n.command-category,\n.command-item")
     assert "min-width: 0" in body
     assert "max-width: 100%" in body

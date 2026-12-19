@@ -16,7 +16,12 @@ from typing import Any, Mapping, Optional
 
 import structlog
 
-from src.core.mcp.events.catalog import canonical_arguments, matches_subscription
+from src.core.mcp.events.catalog import (
+    EVENT_AGENT_MESSAGE,
+    canonical_arguments,
+    matches_subscription,
+)
+from src.core.mcp.caller import TOKEN_ID_PREFIX
 
 logger = structlog.get_logger(__name__)
 
@@ -41,6 +46,16 @@ class EventInputError(ValueError):
 
 class SubscriptionLimitError(ValueError):
     pass
+
+
+class DuplicateSubscriptionError(ValueError):
+
+    def __init__(self, existing: "SubscriptionRecord") -> None:
+        super().__init__(
+            "this client already has a live subscription for this event; "
+            "reuse it or unsubscribe it before subscribing a different callback url"
+        )
+        self.existing = existing
 
 
 @dataclass(frozen=True)
@@ -133,7 +148,8 @@ CREATE TABLE IF NOT EXISTS mcp_event_subscriptions (
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
     expires_at REAL NOT NULL,
-    last_cursor INTEGER
+    last_cursor INTEGER,
+    retired_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_mcp_subs_principal ON mcp_event_subscriptions(principal_id);
 CREATE INDEX IF NOT EXISTS idx_mcp_subs_event ON mcp_event_subscriptions(event_name);
@@ -162,6 +178,45 @@ CREATE TABLE IF NOT EXISTS mcp_event_deliveries (
 );
 CREATE INDEX IF NOT EXISTS idx_mcp_deliveries_updated ON mcp_event_deliveries(updated_at);
 """
+
+
+_ONE_PER_KEY_INDEX = (
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_subs_one_per_key "
+    "ON mcp_event_subscriptions(principal_id, event_name, arguments_json) WHERE retired_at IS NULL"
+)
+
+
+def _retire_duplicate_subscriptions(conn: sqlite3.Connection, now: float) -> list[str]:
+    rows = conn.execute(
+        """SELECT id, principal_id, event_name, arguments_json FROM mcp_event_subscriptions
+           WHERE retired_at IS NULL
+           ORDER BY principal_id, event_name, arguments_json,
+                    (expires_at > ?) DESC, created_at DESC, updated_at DESC, id DESC""",
+        (now,),
+    ).fetchall()
+    seen: set[tuple[str, str, str]] = set()
+    retired: list[str] = []
+    for row in rows:
+        key = (row["principal_id"], row["event_name"], row["arguments_json"])
+        if key in seen:
+            retired.append(row["id"])
+        else:
+            seen.add(key)
+    for sub_id in retired:
+        conn.execute("UPDATE mcp_event_subscriptions SET retired_at = ? WHERE id = ?", (now, sub_id))
+    return retired
+
+
+def _retire_filtered_bridges(conn: sqlite3.Connection, now: float) -> list[str]:
+    rows = conn.execute(
+        """SELECT id FROM mcp_event_subscriptions
+           WHERE retired_at IS NULL AND event_name = ? AND substr(principal_id, 1, ?) = ? AND arguments_json != ?""",
+        (EVENT_AGENT_MESSAGE, len(TOKEN_ID_PREFIX), TOKEN_ID_PREFIX, canonical_arguments({})),
+    ).fetchall()
+    retired = [row["id"] for row in rows]
+    for sub_id in retired:
+        conn.execute("UPDATE mcp_event_subscriptions SET retired_at = ? WHERE id = ?", (now, sub_id))
+    return retired
 
 
 def _row_to_sub(row: sqlite3.Row) -> SubscriptionRecord:
@@ -240,13 +295,25 @@ class SubscriptionStore:
                 conn.execute("ALTER TABLE mcp_event_deliveries ADD COLUMN correlation_id TEXT")
             if "http_status" not in deliv_cols:
                 conn.execute("ALTER TABLE mcp_event_deliveries ADD COLUMN http_status INTEGER")
+            sub_cols = {r["name"] for r in conn.execute("PRAGMA table_info(mcp_event_subscriptions)").fetchall()}
+            if "retired_at" not in sub_cols:
+                conn.execute("ALTER TABLE mcp_event_subscriptions ADD COLUMN retired_at REAL")
+            retired = _retire_duplicate_subscriptions(conn, self._clock())
+            replaced = _retire_filtered_bridges(conn, self._clock())
+            conn.execute(_ONE_PER_KEY_INDEX)
             conn.commit()
+        if retired:
+            logger.warning("mcp_event_subscriptions_retired_duplicates", subscription_ids=retired)
+        if replaced:
+            logger.warning("mcp_event_subscriptions_replaced_by_bridge", subscription_ids=replaced)
         self._enforce_mode_0600()
 
     def prune_expired(self, now: Optional[float] = None) -> int:
         ts = self._clock() if now is None else now
         with self._lock, closing(self._connect()) as conn:
-            cur = conn.execute("DELETE FROM mcp_event_subscriptions WHERE expires_at <= ?", (ts,))
+            cur = conn.execute(
+                "DELETE FROM mcp_event_subscriptions WHERE expires_at <= ? AND retired_at IS NULL", (ts,)
+            )
             removed = cur.rowcount
             cutoff = ts - EVENT_LOG_TTL_S
             conn.execute("DELETE FROM mcp_event_log WHERE occurred_at < ?", (cutoff,))
@@ -288,20 +355,27 @@ class SubscriptionStore:
         expires_at = ts + (ttl_ms / 1000.0)
 
         with self._lock, closing(self._connect()) as conn:
-            conn.execute("DELETE FROM mcp_event_subscriptions WHERE expires_at <= ?", (ts,))
+            conn.execute(
+                "DELETE FROM mcp_event_subscriptions WHERE expires_at <= ? AND retired_at IS NULL", (ts,)
+            )
             existing = conn.execute(
-                "SELECT * FROM mcp_event_subscriptions WHERE id = ?", (sub_id,)
+                "SELECT * FROM mcp_event_subscriptions WHERE id = ? AND retired_at IS NULL", (sub_id,)
             ).fetchone()
             if existing is None:
+                holder = _live_for_key(conn, principal_id, event_name, canon)
+                if holder is not None:
+                    raise DuplicateSubscriptionError(_row_to_sub(holder))
                 mine = conn.execute(
-                    "SELECT COUNT(*) AS c FROM mcp_event_subscriptions WHERE principal_id = ?",
+                    "SELECT COUNT(*) AS c FROM mcp_event_subscriptions WHERE principal_id = ? AND retired_at IS NULL",
                     (principal_id,),
                 ).fetchone()["c"]
                 if mine >= MAX_SUBSCRIPTIONS_PER_PRINCIPAL:
                     raise SubscriptionLimitError(
                         f"at most {MAX_SUBSCRIPTIONS_PER_PRINCIPAL} active subscriptions per client"
                     )
-                total = conn.execute("SELECT COUNT(*) AS c FROM mcp_event_subscriptions").fetchone()["c"]
+                total = conn.execute(
+                    "SELECT COUNT(*) AS c FROM mcp_event_subscriptions WHERE retired_at IS NULL"
+                ).fetchone()["c"]
                 if total >= MAX_SUBSCRIPTIONS_TOTAL:
                     raise SubscriptionLimitError(
                         f"at most {MAX_SUBSCRIPTIONS_TOTAL} active subscriptions on this computer"
@@ -334,15 +408,30 @@ class SubscriptionStore:
     def get(self, subscription_id: str) -> Optional[SubscriptionRecord]:
         with self._lock, closing(self._connect()) as conn:
             row = conn.execute(
-                "SELECT * FROM mcp_event_subscriptions WHERE id = ?", (subscription_id,)
+                "SELECT * FROM mcp_event_subscriptions WHERE id = ? AND retired_at IS NULL", (subscription_id,)
             ).fetchone()
             return _row_to_sub(row) if row else None
+
+    def live_for_key(
+        self, principal_id: str, event_name: str, arguments: Mapping[str, Any], now: Optional[float] = None
+    ) -> Optional[SubscriptionRecord]:
+        ts = self._clock() if now is None else now
+        with self._lock, closing(self._connect()) as conn:
+            row = _live_for_key(conn, principal_id, event_name, canonical_arguments(arguments), ts)
+            return _row_to_sub(row) if row else None
+
+    def list_retired(self) -> list[SubscriptionRecord]:
+        with self._lock, closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT * FROM mcp_event_subscriptions WHERE retired_at IS NOT NULL ORDER BY created_at ASC"
+            ).fetchall()
+            return [_row_to_sub(r) for r in rows]
 
     def list_active(
         self, *, principal_id: Optional[str] = None, event_name: Optional[str] = None, now: Optional[float] = None
     ) -> list[SubscriptionRecord]:
         ts = self._clock() if now is None else now
-        clauses = ["expires_at > ?"]
+        clauses = ["expires_at > ?", "retired_at IS NULL"]
         params: list[Any] = [ts]
         if principal_id is not None:
             clauses.append("principal_id = ?")
@@ -498,6 +587,20 @@ class SubscriptionStore:
                 (subscription_id, event_id),
             ).fetchone()
             return dict(row) if row is not None else None
+
+
+def _live_for_key(
+    conn: sqlite3.Connection, principal_id: str, event_name: str, canon: str, now: Optional[float] = None
+) -> Optional[sqlite3.Row]:
+    sql = (
+        "SELECT * FROM mcp_event_subscriptions WHERE principal_id = ? AND event_name = ? "
+        "AND arguments_json = ? AND retired_at IS NULL"
+    )
+    params: list[Any] = [principal_id, event_name, canon]
+    if now is not None:
+        sql += " AND expires_at > ?"
+        params.append(now)
+    return conn.execute(sql, params).fetchone()
 
 
 _stores: dict[str, SubscriptionStore] = {}

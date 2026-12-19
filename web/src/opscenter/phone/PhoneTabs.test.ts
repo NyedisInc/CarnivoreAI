@@ -9,6 +9,8 @@ import { terminalLayout } from '../engine/layout.svelte';
 import { activeTabFor, resetTabCache, setGroups } from '../engine/tab-groups.svelte';
 import { PRIMARY_SLOT } from '../engine/model';
 import { installPopoverPolyfill } from '../../lib/popover-jsdom-polyfill';
+import { rowMenuBridge } from '../../lib/item-menu/row-bridge';
+import { closeItemMenu } from '../../lib/item-menu/open.svelte';
 
 // layer (issue #860 / #875); jsdom has neither method.
 installPopoverPolyfill();
@@ -62,6 +64,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  closeItemMenu();
   for (const app of apps.splice(0)) await unmount(app);
   terminalLayout.bindSession('');
   resetTabCache();
@@ -70,6 +73,7 @@ afterEach(async () => {
   started.length = 0;
   votes.length = 0;
   navigate.mockReset();
+  vi.unstubAllGlobals();
 });
 
 function draw(component: any, props: Record<string, unknown> = {}): HTMLElement {
@@ -139,17 +143,24 @@ test('the strip is the phone top bar: claw first (opens the drawer), tabs scroll
   claw.click();
   expect(toggle).toHaveBeenCalledTimes(1);
 
+  vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
   const kebab = bar.querySelector('[data-phone-tabs-end] [data-phone-tabs-kebab]') as HTMLElement;
   expect(kebab.querySelector('[data-tool="overflow"]')).not.toBeNull();
-  const rows = (host: ParentNode): Array<[string | null, string]> =>
-    [...host.querySelectorAll('.cell-options [role="menuitem"]')].map((el) => [el.getAttribute('data-tool'), (el.textContent ?? '').trim()]);
-  const phoneRows = rows(kebab);
+  const openMenuNodes = (host: ParentNode): string[] => {
+    closeItemMenu();
+    (host.querySelector('[data-tool="overflow"]') as HTMLButtonElement).click();
+    flushSync();
+    const ids = [...document.querySelectorAll('.acm-menu [role="menuitem"]')].map((el) => el.getAttribute('data-node') ?? '');
+    closeItemMenu();
+    return ids;
+  };
+  const phoneRows = openMenuNodes(kebab);
   const desktop = draw(TerminalActions, { slot: PRIMARY_SLOT, sessionId: 'ses_a', width: 0, agentFamily: 'claude', sessionName: 'cloude_ses_a' });
+  const desktopRows = openMenuNodes(desktop);
   expect(phoneRows.length).toBeGreaterThan(3);
-  expect(phoneRows.slice(0, -2)).toEqual(rows(desktop));
-  expect(phoneRows.slice(-2).map(([tool]) => tool)).toEqual(['app-settings', 'app-logout']);
-  expect(phoneRows.at(-3)?.[0]).toBe('actions');
-  expect(rows(desktop).some(([tool]) => tool === 'app-settings' || tool === 'app-logout')).toBe(false);
+  expect(phoneRows.slice(0, -2)).toEqual(desktopRows);
+  expect(phoneRows.slice(-2)).toEqual(['app-settings', 'app-logout']);
+  expect(desktopRows.some((id) => id === 'app-settings' || id === 'app-logout')).toBe(false);
   delete (globalThis as Record<string, unknown>).SessionSidebar;
 });
 

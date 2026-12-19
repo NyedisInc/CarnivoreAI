@@ -17,6 +17,7 @@ function browserAddress(browser: Pick<BrowserInfo, 'id' | 'url'>): string {
   return /^https?:\/\//i.test(browser.url ?? '') ? browser.url : browserPath(browser.id);
 }
 
+/* the list was read */
 async function openArtifact(id: string, win: Window, listFresh: boolean): Promise<boolean> {
   const desktop = inDesktopApp(win);
   const tab = desktop ? null : win.open('about:blank', '_blank');

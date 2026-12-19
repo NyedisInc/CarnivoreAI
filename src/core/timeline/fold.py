@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from src.core.attention.login_expired import LoginExpired, login_expired_from_record
+from src.core.attention.pending_queue import PendingQueue
 from src.core.attention.toast_facts import extract_toast_facts
 from src.core.attention.transcript_records import (
     BOOKKEEPING_RECORD_TYPES,
@@ -89,11 +91,13 @@ class ConvState:
     newest_assistant: SuffixExtreme = field(default_factory=newest)
     newest_prompt: SuffixExtreme = field(default_factory=newest)
     newest_enqueue: SuffixExtreme = field(default_factory=newest)
+    pending_queue: PendingQueue = field(default_factory=PendingQueue)
     newest_reply: SuffixExtreme = field(default_factory=newest)
     newest_local_command: SuffixExtreme = field(default_factory=newest)
     earliest_main: SuffixExtreme = field(default_factory=earliest)
     prompt_seen: Seen[bool] = field(default_factory=Seen)
     usage_limit_hit: Seen[UsageLimit] = field(default_factory=Seen)
+    login_hit: Seen[LoginExpired] = field(default_factory=Seen)
     blocked: Seen[BlockedCall] = field(default_factory=Seen)
     toast_text: Seen[str] = field(default_factory=Seen)
     toast_call: Seen[ToastCall] = field(default_factory=Seen)
@@ -164,17 +168,17 @@ def _apply_queue(state: ConvState, event: TimelineEvent) -> None:
         queued.clear()
 
 
-def _last_call(record: Mapping[str, Any]) -> Optional[BlockedCall]:
+def _last_call(record: Mapping[str, Any], at: Optional[datetime]) -> Optional[BlockedCall]:
     if record.get("type") != "assistant":
         return None
     blocks = content_blocks(dict(record), "tool_use")
-    return BlockedCall(blocks[-1].get("id"), blocks[-1].get("name")) if blocks else None
+    return BlockedCall(blocks[-1].get("id"), blocks[-1].get("name"), at) if blocks else None
 
 
 def _note_record(state: ConvState, record: Mapping[str, Any], start: int, at: Optional[datetime]) -> None:
     kind = record.get("type")
     if kind not in BOOKKEEPING_RECORD_TYPES:
-        state.blocked.set(_last_call(record), start)
+        state.blocked.set(_last_call(record, at), start)
         state.newest_activity.observe(at, start)
     if record.get("isSidechain") is not True:
         if isinstance(record.get("uuid"), str):
@@ -224,6 +228,7 @@ def _fold_assistant(state: ConvState, record: Dict[str, Any], at: Optional[datet
     state.newest_assistant.observe(at, start)
     if record.get("isSidechain") is not True:
         state.usage_limit_hit.set(usage_limit_from_record(record), start)
+        state.login_hit.set(login_expired_from_record(record), start)
     for block in content_blocks(record, "tool_use"):
         call_id = block.get("id")
         if isinstance(call_id, str) and call_id:
@@ -243,12 +248,12 @@ def _fold_toast(state: ConvState, record: Dict[str, Any], start: int) -> None:
 
 
 def _fold_queue_operation(state: ConvState, record: Mapping[str, Any], at: Optional[datetime], start: int) -> None:
-    content = record.get("content")
-    if record.get("operation") == ENQUEUE_OPERATION and isinstance(content, str) and content.lstrip().startswith(
-        TASK_NOTIFICATION_MARKER
-    ):
-        state.newest_enqueue.observe(at, start)
+    op, content = record.get("operation"), record.get("content")
+    state.pending_queue.apply(op, content, at, start)
+    if isinstance(content, str) and content.lstrip().startswith(TASK_NOTIFICATION_MARKER):
         _retire(state, retired_ids(content), start)
+        if op == ENQUEUE_OPERATION:
+            state.newest_enqueue.observe(at, start)
 
 
 def _fold_attachment(state: ConvState, record: Mapping[str, Any], start: int) -> None:
@@ -322,6 +327,7 @@ def _retain(state: ConvState) -> None:
     state.result_at = {call_id: at for call_id, at in state.result_at.items() if at >= horizon}
     state.main_result_at = {call_id: at for call_id, at in state.main_result_at.items() if at >= horizon}
     state.notified = {task: at for task, at in state.notified.items() if at >= horizon}
+    state.pending_queue.trim(horizon)
 
 
 def fold_record(state: ConvState, record: Any, events: Sequence[TimelineEvent], end_offset: int) -> None:

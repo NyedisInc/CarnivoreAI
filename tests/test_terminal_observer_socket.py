@@ -40,6 +40,9 @@ class _RecordingManager:
     def mark_session_viewed(self, session_id: str) -> None:
         self.viewed.append(session_id)
 
+    def tmux_name_for(self, session_id=None) -> str | None:
+        return f"cloude_{session_id}" if session_id else None
+
     async def send_input(self, text, session_id=None) -> None:
         self.inputs.append(text)
 
@@ -604,8 +607,13 @@ def test_a_primary_is_never_sent_the_observer_grid_frame():
         painted = _drive_primary(ws, seen)
 
     sizes = [frame for frame in seen if frame.get("type") == "terminal_size"]
-    assert [(f.get("cols"), f.get("rows"), f.get("measured")) for f in sizes] == [(143, 41, True)], (
-        f"a primary must get exactly one measured grid frame: {sizes!r}"
+    assert sizes, "a primary must receive the pane's measured grid frame"
+    assert all((f.get("cols"), f.get("rows"), f.get("measured")) == (143, 41, True) for f in sizes), (
+        f"every primary grid frame must be measured at the pane's grid: {sizes!r}"
+    )
+    handshake_sizes = [f for f in sizes if not f.get("paint_follows")]
+    assert [(f.get("cols"), f.get("rows"), f.get("measured")) for f in handshake_sizes] == [(143, 41, True)], (
+        f"a primary must get exactly one handshake measured grid frame: {sizes!r}"
     )
     assert painted is not None, "the primary's own attach never painted"
 

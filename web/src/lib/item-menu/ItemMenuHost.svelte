@@ -15,6 +15,7 @@
         onfocus={() => (open.anchor as HTMLElement).focus?.({ preventScroll: true })}></span>{/if}
     {#if !open.at || marker}
         <CascadeMenu root={open.nodes} anchor={open.at ? marker : (open.anchor as HTMLElement)} label={open.ariaLabel} nestedIn={open.nestedIn}
+            alignEnd={open.alignEnd} headerActions={open.headerActions}
             panelId={ROW_TYPES.has(open.type) ? ROW_MENU_PANEL_ID : undefined} onClose={closeItemMenu} />
     {/if}
 {/each}

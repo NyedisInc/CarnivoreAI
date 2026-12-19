@@ -8,6 +8,8 @@ from src.core.message_model_secrets import (
     DETECTOR_ANTHROPIC_API_KEY,
     DETECTOR_CARNIVORE_API_KEY,
     DETECTOR_CATALOG_BOT_TOKEN,
+    DETECTOR_CMCP_TOKEN,
+    REDACTION_ONLY_DETECTORS,
     DETECTOR_AWS_ACCESS_KEY_ID,
     DETECTOR_AWS_SECRET_ACCESS_KEY,
     DETECTOR_BEARER_TOKEN,
@@ -90,6 +92,7 @@ FAKE_SENDGRID = "SG." + _alnum("sg1", 22) + "." + _alnum("sg2", 43)
 FAKE_SLACK_APP = "xapp-1-" + _alnum("xapp", 30)
 FAKE_CAK = "cak_" + _alnum("cak", 43)
 FAKE_CBT = "cbt_" + _alnum("cbt", 43)
+FAKE_CMCP = "cmcp_" + _alnum("cmcp", 43)
 
 CASES = {
     DETECTOR_STRIPE_KEY: (f"charge with {FAKE_STRIPE} now", ["sk_live_short", "ask_live_" + "x" * 5]),
@@ -105,6 +108,10 @@ CASES = {
     DETECTOR_CATALOG_BOT_TOKEN: (
         f"CARNIVORE_CATALOG_TOKEN={FAKE_CBT}",
         ["cbt_short", "cbt_" + "a" * 43, "CARNIVORE_CATALOG_TOKEN=${CARNIVORE_CATALOG_TOKEN}"],
+    ),
+    DETECTOR_CMCP_TOKEN: (
+        f"MCP_TOKEN={FAKE_CMCP}",
+        ["cmcp_short", "cmcp_" + "a" * 43, "MCP_TOKEN=${MCP_TOKEN}"],
     ),
     DETECTOR_BEARER_TOKEN: (
         f"Authorization: Bearer {FAKE_BEARER}",
@@ -249,6 +256,7 @@ def test_every_declared_detector_has_a_case_or_is_the_generic_one():
     covered = set(CASES) | {
         DETECTOR_HIGH_ENTROPY_ASSIGNMENT,
         "op_service_account_token",
+        *REDACTION_ONLY_DETECTORS,
     }
     assert set(ALL_DETECTORS) <= covered
 

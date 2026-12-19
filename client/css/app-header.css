@@ -1,0 +1,214 @@
+.header {
+    position: sticky;
+    top: 0;
+    z-index: var(--oc-z-popover);
+    background: var(--color-bg-page);
+    padding: var(--header-pad-y) var(--header-pad-x);
+    border-bottom: var(--header-border) solid var(--color-accent);
+}
+
+.header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.header h1 {
+    font-size: 1.3rem;
+    line-height: 1.2;
+    margin: 0;
+    color: var(--color-accent);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.header h1:hover {
+    opacity: 0.8;
+}
+
+#header-title-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.version {
+    font-size: 0.7rem;
+    color: var(--color-fg-faint);
+    font-weight: normal;
+    flex-shrink: 0;
+}
+
+.header-home-spacer {
+    display: none;
+}
+
+.header--home {
+    --home-header-flank-w: calc(var(--control-size) * 2 + 8px);
+}
+
+.header--home:has(.controls--folded) {
+    --home-header-flank-w: var(--control-size);
+}
+
+.header--home .header-home-spacer {
+    display: block;
+    visibility: hidden;
+    flex-shrink: 0;
+    width: var(--home-header-flank-w);
+}
+
+body.home-header-active {
+    --home-subheader-extra: 20px;
+}
+
+@media (max-width: 480px) {
+    body.home-header-active {
+        --home-subheader-extra: 18px;
+    }
+}
+
+/* the home screen */
+.header--home {
+    --home-header-toggle-w: 36px;
+}
+
+.header--home #session-sidebar-toggle:not(.hidden) {
+    order: -1;
+}
+
+.header--home:has(#session-sidebar-toggle:not(.hidden)) .header-home-spacer {
+    width: calc(var(--home-header-flank-w) - var(--home-header-toggle-w));
+}
+
+.header--home #appTitle {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+}
+
+.header--home .controls {
+    flex-shrink: 0;
+}
+
+.home-subheader {
+    margin-top: 4px;
+    text-align: center;
+    color: var(--color-fg-muted);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.header-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2em;
+    height: 1.2em;
+    margin-right: 0.15em;
+    flex-shrink: 0;
+}
+
+.header-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.header-rename-pencil {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 0.5em;
+    cursor: pointer;
+    color: var(--color-fg-muted);
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: color 120ms ease, transform 120ms ease, background 120ms ease;
+    vertical-align: middle;
+}
+
+.header-rename-pencil:hover {
+    color: var(--color-accent);
+    transform: scale(1.15);
+    background: var(--color-accent-bg-soft);
+}
+
+.header-rename-input {
+    background: var(--color-bg-elevated, #1a1a1a);
+    color: var(--color-fg);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    padding: 2px 6px;
+    font: inherit;
+    font-size: 0.9em;
+    margin-left: 4px;
+    min-width: 120px;
+    max-width: 320px;
+}
+
+.header-rename-error {
+    color: var(--color-danger-strong, #e64);
+    font-size: 0.75em;
+    margin-left: 8px;
+}
+
+.running-session-rename-unavailable {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-fg-muted);
+    opacity: 0.4;
+    cursor: not-allowed;
+    border-radius: var(--radius-md);
+    flex-shrink: 0;
+    font-size: 14px;
+}
+
+.running-session-rename {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--color-fg-muted);
+    border-radius: var(--radius-md);
+    flex-shrink: 0;
+    transition: color 120ms ease, transform 120ms ease, background 120ms ease;
+    font-size: 14px;
+}
+
+.running-session-rename:hover {
+    color: var(--color-accent);
+    transform: scale(1.15);
+    background: var(--color-accent-bg-soft);
+}
+
+.controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    /* there is nothing */
+    flex-shrink: 0;
+    overflow: visible;
+}
+

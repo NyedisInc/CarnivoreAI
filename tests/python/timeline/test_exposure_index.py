@@ -56,5 +56,5 @@ def test_a_half_indexed_conversation_says_how_far_and_pages_nothing_it_cannot(ap
     one_turn = len(main.read_bytes()) // 3
     _index(tmp_path / "state", main, upto=one_turn)
     newest = client.get(_url("events")).json()
-    assert newest["indexing"]["pct"] == 33 and newest["end"] is True and newest["next_before"] is None
+    assert newest["indexing"] is None and newest["end"] is True and newest["next_before"] is None
     assert client.get(_url("events"), params={"before_turn": 1}).json()["events"] == []

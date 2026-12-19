@@ -3,6 +3,7 @@ import { openPickerFor } from '../../drawer/group-actions';
 import type { RowMenuCtx } from '../row-context';
 import { rowElementFor, runEnv, say, tr } from './run-env';
 import { clickEnv } from '../../drawer/click-env';
+import { openSessionChat } from '../../../opscenter/cells/terminal-group/open-session-chat';
 
 function anchorFor(ctx: RowMenuCtx): Element | null {
     const rowEl = rowElementFor(ctx);
@@ -63,4 +64,8 @@ export function runSendTo(ctx: RowMenuCtx): void {
     const anchor = anchorFor(ctx);
     if (!anchor) return;
     bridge.openForSession(anchor, { sessionUuid: ctx.sessionUuid, name: ctx.label || ctx.name, projectName: () => projectNameFor(ctx) });
+}
+
+export function runOpenChat(ctx: RowMenuCtx): void {
+    if (ctx.sessionId) openSessionChat(ctx.sessionId, ctx.name);
 }

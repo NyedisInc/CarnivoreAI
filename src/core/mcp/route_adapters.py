@@ -14,6 +14,8 @@ from typing import Any, Awaitable, Callable, Iterable, Mapping, Optional
 from fastapi.encoders import jsonable_encoder
 from starlette.datastructures import QueryParams
 
+from src.core.launch_profiles import resume_refusal
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.mcp import federated, session_target
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError, _ok
@@ -149,8 +151,14 @@ async def _answer(spec: RouteTool, call: Call) -> dict:
         answer = spec.invoke(call)
         if inspect.isawaitable(answer):
             answer = await answer
+    except resume_refusal.ResumePrefixRefused as exc:
+        raise ToolError(resume_refusal.tool_text(exc)) from exc
     except HTTPException as exc:
         raise ToolError(_detail(exc, safe)) from exc
+    except ResumePrefixNotApproved as exc:
+        from src.api import resume_prefix_card  # noqa: PLC0415
+
+        raise ToolError(await resume_prefix_card.tool_refusal(exc)) from exc
     except ValueError as exc:
         raise ToolError(f"{spec.name}: invalid arguments: {safe(' '.join(str(exc).split()))[:300]}") from exc
     if isinstance(answer, Response) and answer.status_code >= 400:

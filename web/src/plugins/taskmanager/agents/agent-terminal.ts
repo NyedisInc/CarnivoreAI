@@ -27,7 +27,7 @@ export async function openAgentTerminal(agentId: number, wake = true): Promise<b
   if (!swarmRoster.agents.some((a) => a.id === agentId)) return false;
   try {
     const target = liveSession(agentId) ?? (wake ? await wakeForTerminal(agentId) : null);
-    return target ? await openSession(target.sessionId, target.name) : false;
+    return target ? await openSession(target.sessionId, target.name, { gesture: true }) : false;
   } catch (error) {
     console.warn('cplug.huddle: the agent terminal could not be opened', error);
     return false;

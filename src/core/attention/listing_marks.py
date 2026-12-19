@@ -28,6 +28,7 @@ def marks_stamp(evidence: Any) -> tuple:
         standing_background_claims(evidence), getattr(evidence, "background_open", None),
         _fields(getattr(evidence, "background_process", None), "state", "count"),
         workflow_active(evidence),
+        tuple((i.kind, i.since, i.ident, i.detail, i.pids) for i in stuck) if (stuck := getattr(evidence, "stuck", None)) is not None else None,
         getattr(getattr(evidence, "transcript", None), "mcp_events", ()),
         (hold.reasons, hold.text) if hold else None, update,
     )

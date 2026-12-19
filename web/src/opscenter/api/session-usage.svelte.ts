@@ -3,6 +3,7 @@ import { authFetch } from './auth.svelte';
 import { resource, type Resource } from './poll.svelte';
 import type { SessionTokenUsage } from './types';
 import { t } from '../../lib/i18n/index.svelte';
+import type { ListingStore } from '../../lib/listing-push/store';
 import { resourcePush } from '../../lib/resource-push/boot';
 import { contextUsedPct } from '../../lib/session-stats/context-gauge';
 import { isRowTail } from '../engine/slot-identity';
@@ -138,33 +139,31 @@ const cache = new Map<string, { resource: Resource<SessionTokenUsage>; refs: num
 const MOVING_STATUSES = new Set(['working', 'working_subagent']);
 
 interface ListingSource {
+  sessionField?: ListingStore['sessionField'];
   rows?(name: string): { activity_status?: string | null; agent_family?: string | null; session?: { id?: string } }[] | null;
   onChange?(fn: (names: string[]) => void): () => void;
 }
 
-function pushedStatus(sessionId: string): string | null | undefined {
+function pushedField(sessionId: string, field: 'activity_status' | 'agent_family'): string | null | undefined {
   const push = (globalThis as { ListingPush?: ListingSource }).ListingPush;
-  const rows = push && typeof push.rows === 'function' ? push.rows('list') : null;
+  if (typeof push?.sessionField === 'function') return push.sessionField(sessionId, field);
+  const rows = push?.rows?.('list');
   if (!rows) return undefined;
-  const row = rows.find((r) => r?.session?.id === sessionId);
-  return row ? row.activity_status ?? null : null;
+  return rows.find((r) => r?.session?.id === sessionId)?.[field] ?? null;
 }
 
 function usageTopics(sessionId: string): readonly string[] | undefined {
   if (sessionId.startsWith('remote:')) return undefined;
-  const push = (globalThis as { ListingPush?: ListingSource }).ListingPush;
-  const rows = push && typeof push.rows === 'function' ? push.rows('list') : null;
-  const row = rows?.find((r) => r?.session?.id === sessionId);
-  return row?.agent_family === 'claude' ? [`session_usage:${sessionId}`, 'provider_ledger'] : undefined;
+  return pushedField(sessionId, 'agent_family') === 'claude' ? [`session_usage:${sessionId}`, 'provider_ledger'] : undefined;
 }
 
 function followStatus(sessionId: string, usage: Resource<SessionTokenUsage>): () => void {
   const push = (globalThis as { ListingPush?: ListingSource }).ListingPush;
   if (!push || typeof push.onChange !== 'function') return () => {};
-  let last = pushedStatus(sessionId);
+  let last = pushedField(sessionId, 'activity_status');
   return push.onChange((names) => {
     if (!names.includes('list') && !names.includes('$live')) return;
-    const now = pushedStatus(sessionId);
+    const now = pushedField(sessionId, 'activity_status');
     if (now === last) return;
     last = now;
     void usage.refresh();
@@ -183,7 +182,7 @@ export function sessionUsage(sessionId: string): Resource<SessionTokenUsage> {
         name: `session-usage:${sessionId}`,
         haltOnUnavailable: true,
         pollWhile: () => {
-          const status = pushedStatus(sessionId);
+          const status = pushedField(sessionId, 'activity_status');
           return status === undefined || status === null || MOVING_STATUSES.has(status);
         },
       }),

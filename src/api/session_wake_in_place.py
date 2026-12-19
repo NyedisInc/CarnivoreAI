@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 import structlog
 from fastapi.concurrency import run_in_threadpool
@@ -59,6 +59,7 @@ async def wake_dead_pane(
     from src.api.session_attach_routes import respawn_or_http
     from src.api.session_sleep_routes import WakeResponse
     from src.core.restart_live_gate import probe_line
+    from src.core.backup_health import offload_autorestore
     from src.core.session_respawn import RESPAWN_OFFLOADED
 
     if presence.outcome == TMUX_GONE:
@@ -72,10 +73,16 @@ async def wake_dead_pane(
                             int(epoch) if epoch is not None else None)
     if verdict != HUSK_DEAD:
         return _refused(row, presence.outcome, verdict)
-    result = await respawn_or_http(
-        app_state.session_manager, name, socket_name=socket, agent_type=agent_type or None,
-        account_id=account_id, account_pinned=account_pinned,
-    )
+    async def respawn() -> Dict[str, Any]:
+        return await respawn_or_http(
+            app_state.session_manager, name, socket_name=socket, agent_type=agent_type or None,
+            account_id=account_id, account_pinned=account_pinned,
+        )
+
+    async def conversation_of(_first: Dict[str, Any]) -> Optional[str]:
+        return row.get("claude_session_uuid")
+
+    result, auto = await offload_autorestore.respawn_restoring(respawn, conversation_of)
     ok = bool(result.get("ok"))
     logger.info("session_wake_in_place", session_uuid=row.get("session_uuid"), tmux_name=name, ok=ok,
                 kind=result.get("kind"), conversation=result.get("conversation"),
@@ -84,6 +91,6 @@ async def wake_dead_pane(
         status="started" if ok else "refused", session_uuid=str(row.get("session_uuid")), session_name=name,
         session_id=result.get("session_id") if ok else None, tmux_session=name if ok else None,
         presence=presence.outcome, conversation=str(result.get("conversation") or "unknown"),
-        command=result.get("command"), working_dir=row.get("working_dir"), detail=str(result.get("detail") or ""),
+        command=result.get("command"), working_dir=row.get("working_dir"), detail=auto.refusal_detail(str(result.get("detail") or "")),
         **({"code": "offloaded", "codes": ["offloaded"]} if result.get("kind") == RESPAWN_OFFLOADED else {}),
     )

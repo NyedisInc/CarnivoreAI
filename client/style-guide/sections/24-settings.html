@@ -4,7 +4,7 @@ on the nav page frame in its drawer pair mode (<a href="#chrome-page-frames-pair
 <code>web/src/lib/settings-page/SettingsScreen.svelte</code>: one <code>Page.svelte</code> with <code>pair</code>; from 1024px the frame draws the list
 drawer and the page drawer, below that one page; Escape clears a search; each section and tab is its own #settings link), inside the page shell (<a href="#chrome-menu-page">the menu page shell</a>), so it covers the screen
 behind it and the drawer's settings row is marked. It is compiled end to end: a section rail (with the search field on top) beside ONE tabbed page per section, a
-search over every setting, and a save footer inside the frame of every tab that holds a typed value. A section is a tab strip
+search over every setting, and no save button: a typed value writes itself when the person finishes it. A section is a tab strip
 (<a href="#page-tabs">page tabs</a>, one tab per group, labels from the group labels) over the open group's rows; a section
 with one group draws no strip. Two sections, launch profiles and keyboard shortcuts, embed a whole screen
 (<code>SettingsScreenSection.svelte</code>, which calls <code>provideInset()</code> so that screen draws no second title
@@ -65,7 +65,7 @@ bar). A deep link is <code>#settings/&lt;section&gt;/&lt;tab&gt;</code>. Every s
     <dt>a group is a tab</dt>
     <dd>Alex (example-owner), 2026-10-03: every section is a tabbed page, so a group is one tab of the strip and only the open
         group's rows draw. The rows are ONE column in ONE base <code>Card</code> titled with the group's name (<code>[data-st-frame]</code>, 880px at most, the card's one edge, a faint
-        hairline between rows, the save footer in the card's foot), each a <code>minmax(0,1fr) 280px</code> grid: label and help left (<code>.st-row__text</code>), the
+        hairline between rows, no footer), each a <code>minmax(0,1fr) 280px</code> grid: label and help left (<code>.st-row__text</code>), the
         control right (<code>.st-row__control</code>), vertically centred, so every control's right edge is one line (Alex
         (example-owner), 2026-10-03). Help is never under a control; a note such as a number's range is the muted
         <code>.st-row__note</code> under the help, and the unit sits inside the field (<code>.st-unit</code>, <code>.st-unit__suffix</code>, over a base <code>NumberField</code>). A setting with a registry <code>parent</code> is a child row
@@ -208,6 +208,12 @@ bar). A deep link is <code>#settings/&lt;section&gt;/&lt;tab&gt;</code>. Every s
     <dd><code>CheckpointsUsagePanel.svelte</code> (#2736), a client of <code>GET /checkpoints/usage</code>, pushed on <code>checkpoints:*</code>:
         a <code>.tm__sub</code> total, then a dense base <code>List</code> with one row per repository (its folder, the snapshot count
         and disk use as the meta, and a secondary line where capture switched itself off). Read only, in the panel kit's <code>.tm</code> frame.</dd>
+    <dt>general: you (your name and other handles)</dt>
+    <dd><code>OwnerIdentityPanel.svelte</code> (#3362), a client of the <code>owner_display_name</code> and <code>owner_aliases</code>
+        preferences (one write of both through the preference bridge): two base <code>Field</code> columns (a label, the input with cyan focus
+        from the one shared rule, a help line), one <code>.tm__note</code> line saying running sessions keep the name they started with, and a
+        <code>Button variant="confirm" size="sm"</code> in <code>.tm__actions</code>, disabled until something changed. A refusal keeps the typing and is said
+        in <code>.tm__problem</code>. No class of its own.</dd>
     <dt>general: time zone</dt>
     <dd><code>TimeZonePanel.svelte</code> (#1984), a client of the <code>time_zone</code> preference (<code>PATCH /preferences</code>): an
         <code>.oc-field</code> search box over the browser's IANA zone names and the list it narrows, in
@@ -375,12 +381,16 @@ bar). A deep link is <code>#settings/&lt;section&gt;/&lt;tab&gt;</code>. Every s
     <dt>plugins</dt>
     <dd>A plugin's own panel draws inside its side pane as a plugin-specific block (a <code>settings-panel</code> contribution, shown only while the plugin is on; <code>plugin-extras.ts</code>), with the same routes and stored values; each plugin documents its own panel in its own fragment. Usage stats is not a plugin (2026-10-16): its one switch, with the backfill and the confirmed clear, is Settings &gt; advanced &gt; statistics. There is no Settings &gt; plugins index any more (removed 2026-10-13): the gear on a plugin card is the door to its pane. A plugin's own settings are never drawn in Settings.</dd>
     <dt>the save model</dt>
-    <dd>A choice (a switch, a radio, a picker) applies the moment it is made and its row shows saving, then saved. A typed value
-        waits: the frame footer (<code>SettingsFooter.svelte</code>, <code>.st-footer</code>, with <code>.st-footer__text</code> and
-        <code>.st-footer__error</code>), drawn only on a tab that holds a typed setting, ends the frame with a right-aligned quiet
-        <code>.oc-btn</code> discard and an <code>.oc-btn--confirm</code> "save changes", both dimmed until a draft waits; it
-        says how many wait. Save sends ONE <code>PATCH /config/settings</code> with only what changed and, like discard, acts on
-        every waiting draft. A panel that manages a list writes each change through its own route as it is made.</dd>
+    <dd>A choice (a switch, a radio, a picker) applies the moment it is made and its row shows saving, then saved. A typed value is a
+        draft while the person types and is written when they finish it: Enter, or focus leaving the field (an environment
+        variable: leaving its row, not moving from NAME to value, and at once on remove). Never per keystroke. Each setting
+        sends only its own key in <code>PATCH /config/settings</code> (the auto-sleep minutes use their own <code>PUT</code>),
+        commits run one at a time so none is dropped, and an unchanged value sends nothing. The row's mark says saving, saved,
+        invalid (minutes out of range or empty, which is never sent) or not saved with the server's reason under the field,
+        and a refused value keeps what was typed. Escape in an edited field puts the stored value back and does not also close
+        the page. There is no footer, no save button and no discard button (Joe (ccsliinc), 2026-12-10, #3494); the dots on the
+        tabs and the rail flag only an invalid or refused value. A panel that manages a list writes each change through its own
+        route as it is made.</dd>
     <dt>search</dt>
     <dd><code>SettingsSearchResults.svelte</code>: a hit per matching setting (<code>.st-results</code>,
         <code>.st-hit</code>, <code>.st-hit__top</code>, <code>.st-hit__label</code>, the section in <code>.pl-label</code>,
@@ -399,7 +409,7 @@ bar). A deep link is <code>#settings/&lt;section&gt;/&lt;tab&gt;</code>. Every s
         replaces the plugin's database. Nothing here switches, pauses or approves a plugin. Read on a slow poll while the panel is
         open (the engine pushes no frame for it).</dd>
     <dt>a new setting</dt>
-    <dd>One entry in <code>settings-registry.ts</code> (its section, its control, whether it saves instantly, in a batch or
+    <dd>One entry in <code>settings-registry.ts</code> (its section, its control, whether it saves instantly, as a typed commit or
         through its own panel) and three catalog strings, <code>settings.item.&lt;id&gt;.label</code>, <code>settings.item.&lt;id&gt;.help</code> and
         <code>settings.item.&lt;id&gt;.keywords</code> (synonyms search matches). Describe in plain words what it does, not how. It is backed by a
         documented route, and by a <code>ui_preferences</code> field when it has no other server owner
@@ -627,10 +637,10 @@ bar). A deep link is <code>#settings/&lt;section&gt;/&lt;tab&gt;</code>. Every s
     <li><strong>A setting drawn in two places.</strong> Joe (ccsliinc): "the settings are showing on multiple tabs." One
         registry entry, one section; <code>settings-page.test.ts</code> fails when a setting renders twice.</li>
     <li><strong>A typed value written on every keystroke.</strong> A half-typed shell path would be written and refused. Typed
-        values wait for the footer save; choices apply at once.</li>
-    <li><strong>A save button floating over the page or live with nothing to save.</strong> Save is the frame's footer and is dimmed
-        until a draft waits (Joe: "save is not in a good place"; Alex, 2026-10-03: "save moves into the frame footer and the
-        floating save bar goes").</li>
+        values are written when the person finishes them (Enter or leaving the field); choices apply at once.</li>
+    <li><strong>A save or discard button on a settings tab.</strong> There is none: a typed value writes itself on Enter or when its
+        field is left (Joe (ccsliinc), 2026-12-10, #3494, reversing the 2026-10-03 frame footer). A form with its own explicit
+        save, launch profiles for one, is a form and keeps it.</li>
     <li><strong>Building a second place to edit something a feature's own page already edits.</strong> Wrappers are added and
         edited on the wrappers page; settings only keeps each family's legacy fallback command and links there.</li>
     <li><strong>A setting only this browser remembers.</strong> If other devices should follow it, it is a server preference;

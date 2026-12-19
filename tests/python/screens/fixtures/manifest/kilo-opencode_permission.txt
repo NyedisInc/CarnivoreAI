@@ -1,0 +1,2 @@
+△ Permission required
+  allow once   allow always   reject

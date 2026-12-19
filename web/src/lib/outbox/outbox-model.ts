@@ -22,6 +22,7 @@ export interface OutboxError {
   status: number | null;
   code: string | null;
   message: string;
+  reason?: string | null;
 }
 
 export interface OutboxLease {

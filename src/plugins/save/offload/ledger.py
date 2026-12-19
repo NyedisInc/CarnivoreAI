@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, Callable, ContextManager, Dict, FrozenSet, Iterable, List, Optional, Tuple
@@ -21,6 +22,44 @@ _LOCK = threading.RLock()
 
 
 OPERATION = threading.Lock()
+
+
+_WAITING = 0
+_HOLDING = 0
+_WAITING_GUARD = threading.Lock()
+
+
+def acquire_for_restore(timeout: float) -> bool:
+    global _WAITING, _HOLDING
+    if timeout <= 0:
+        got = OPERATION.acquire(blocking=False)
+    else:
+        with _WAITING_GUARD:
+            _WAITING += 1
+        try:
+            got = OPERATION.acquire(timeout=timeout)
+        finally:
+            with _WAITING_GUARD:
+                _WAITING -= 1
+                _HOLDING += 1 if got else 0
+        return got
+    if got:
+        with _WAITING_GUARD:
+            _HOLDING += 1
+    return got
+
+
+def release_for_restore() -> None:
+    global _HOLDING
+    with _WAITING_GUARD:
+        _HOLDING -= 1
+    OPERATION.release()
+
+
+def yield_to_restores(max_seconds: float, poll: float) -> None:
+    deadline = time.monotonic() + max_seconds
+    while (_WAITING > 0 or _HOLDING > 0) and time.monotonic() < deadline:
+        time.sleep(poll)
 
 
 class LedgerUnreadable(RuntimeError):
@@ -56,6 +95,7 @@ class Entry:
     error: str = ""
     error_code: str = ""
     error_path: str = ""
+    point_bytes: Optional[int] = None
 
 
 _REASON_FIELDS: Tuple[str, ...] = ("error_code", "error_path")

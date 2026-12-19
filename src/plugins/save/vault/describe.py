@@ -23,4 +23,5 @@ def describe(manifest: Manifest, pinned: bool, tags: Optional[Mapping[str, Any]]
         "legacy": manifest.legacy_key is not None,
         "imported": bool(tags and tags.get("imported")), "labels": list((tags or {}).get("labels") or []), "group": (tags or {}).get("group"),
         "original_folder": (tags or {}).get("original_folder"),
+        "database_missing": (not any(f.role == K.ROLE_AGY_DB for f in manifest.files)) if manifest.family == "agy" else None,
     }

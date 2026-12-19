@@ -12,7 +12,7 @@
   import { compare, firstResult, usableReport, type DiffSide } from '../logic/diff';
   import { conversationUuid } from '../logic/report-rules';
   import type { FeedRun, ReportSlot, RunDelivered } from '../logic/types';
-  import { bytesWords, isLive, reasonWords, runStatusWord, runTime, skipReason, statusWord, type Clock } from '../logic/words';
+  import { bytesWords, isLive, markStatus, reasonWords, runStatusWord, runTime, skipReason, statusWord, type Clock } from '../logic/words';
   import RunSheet, { type SheetRun } from '../report/RunSheet.svelte';
   import { readerFacts, whatRan, type ReaderRun } from './feed-model';
   import { attachmentHref, cancelRun, downloadAttachment, carryOn, fixIt, openRunSessions } from '../run-actions';
@@ -92,7 +92,7 @@
       <span class="ap-rd-rel">{clock.rel(runTime(run), now)}</span>
     </div>
     <div class="ap-rd-stl">
-      <Mark status={run.status} size={18} />
+      <Mark status={markStatus(run)} size={18} />
       <h2 class="ap-rd-stw">{runStatusWord(run)}</h2>
       {#if reason}<span class="ap-rd-reason">{reason}</span>{/if}
     </div>

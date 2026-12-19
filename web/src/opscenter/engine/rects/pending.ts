@@ -1,4 +1,6 @@
 import { META, instanceId } from '../meta';
+import { pluginKindMeta } from '../plugin-kinds';
+import { manifestById } from '../../widgets/core-manifests';
 import { takenSlots } from '../components-actions';
 import type { LayoutStore } from '../layout.svelte';
 import { addInstance, showCell } from '../model';
@@ -36,7 +38,7 @@ function pendingForChart(layout: Layout, kind: string, primary: string): Pending
 
 export function pendingFor(layout: Layout, kind: string, primary: string, store?: LayoutStore): Pending | null {
   if (kind.startsWith(TAB_KIND)) return store ? pendingForTab(store, kind.slice(TAB_KIND.length)) : null;
-  if (kind in META) {
+  if (kind in META || (pluginKindMeta(kind) !== undefined && manifestById(kind)?.instancing === 'singleton')) {
     const id = kind as SlotId;
     const next = showCell(layout, id as never, META);
     return next === layout ? null : { id, layout: next };

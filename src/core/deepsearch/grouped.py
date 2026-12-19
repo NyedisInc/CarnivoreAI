@@ -104,6 +104,7 @@ def describe(conn: sqlite3.Connection, conversation_ids: Sequence[str]) -> Dict[
                                           "first_prompt": None, "working_dir": None, "last_active": None,
                                           "family": None} for c in conversation_ids}
     ids = list(out)
+    agy_ids: set = set()
 
     def fill(conv: str, **values: Any) -> None:
         row = out[conv]
@@ -137,9 +138,16 @@ def describe(conn: sqlite3.Connection, conversation_ids: Sequence[str]) -> Dict[
                     f"SELECT conversation_id, MAX(mtime_ns), MAX(family) FROM {TM.TABLE} "
                     f"WHERE conversation_id IN ({marks}) GROUP BY conversation_id", chunk):
                 fill(conv, last_active=_iso_from_ns(mtime), family=family)
+                if family == "agy":
+                    agy_ids.add(conv)
     for conv, backed in vault_lane.described(ids).items():
+        if backed.family == "agy":
+            agy_ids.add(conv)
         fill(conv, session_uuid=backed.session_uuid, session=backed.title, project=backed.project_name,
              working_dir=backed.working_dir, family=backed.family)
+    for conv in agy_ids:
+        if out[conv]["family"] in (None, "", "custom"):
+            out[conv]["family"] = "agy"
     missing = sorted({r["project_id"] for r in out.values() if r["project_id"] is not None and not r["project"]})
     if missing and _has_table(conn, "projects"):
         names = dict(conn.execute(f"SELECT id, display_name FROM projects WHERE id IN "

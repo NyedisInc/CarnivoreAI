@@ -37,9 +37,10 @@ buf = ""
 while True:
     now = time.monotonic()
     if state["raw"] and now >= state["frozen_until"]:  # conversion done: collapse to the placeholder
-        n = state["raw"].count("\n") + 1
+        n = state["raw"].count("\n")  # docs/timeline.md 4.1 (measured): M is the line-break count, not the line count
         state["pasted"] += 1
-        state["box"] = "[Pasted text #%d +%d lines]" % (state["pasted"] * 20, n)
+        if len(state["raw"]) > 800 or n >= 3:  # only a big paste collapses; a short one stays as typed text
+            state["box"] = "[Pasted text #%d +%d lines]" % (state["pasted"] * 20, n)
         state["collapsed"] = state["raw"]; state["raw"] = ""
         draw()
     if select.select([fd], [], [], 0.05)[0]:
@@ -48,6 +49,7 @@ while True:
         if buf.startswith("\x1b[200~"):
             if "\x1b[201~" not in buf: break
             body, buf = buf[6:].split("\x1b[201~", 1)
+            body = body.replace("\r\n", "\n").replace("\r", "\n")  # tmux pastes a LF as CR; claude shows a lone CR as a line break (docs/timeline.md 4.1)
             state["raw"] = body
             state.setdefault("all", []).append(body)
             state["box"] = body; state["frozen_until"] = time.monotonic() + 1.5

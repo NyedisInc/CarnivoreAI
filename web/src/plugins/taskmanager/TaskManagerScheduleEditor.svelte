@@ -48,7 +48,7 @@
 </script>
 
 {#if scheduleEditor.open}
-  <ModalShell look="titlerow" title={t(item ? 'cplug.taskmanager.schedule.editor_edit' : 'cplug.taskmanager.schedule.editor_add')} onCancel={closeScheduleEditor}
+  <ModalShell inBody look="titlerow" title={t(item ? 'cplug.taskmanager.schedule.editor_edit' : 'cplug.taskmanager.schedule.editor_add')} onCancel={closeScheduleEditor}
               width="min(32rem, calc(100vw - var(--oc-space-5)))" data-task-manager-schedule-editor={key}>
     <div class="hse-body">
       <label class="hse-field">

@@ -9,6 +9,7 @@ export interface CometFacts {
   unread: boolean;
   startupGate: string | null;
   transport?: string | null;
+  agentManaged?: boolean;
 }
 
 interface CometBars {
@@ -35,7 +36,7 @@ interface TickerApi {
 const TAIL_FRACTION = 150 / 360;
 
 export function cometKind(facts: CometFacts | null | undefined): CometKind | null {
-  if (!facts) return null;
+  if (!facts || facts.agentManaged) return null;
   const signals: LedSignals = { activity_status: facts.status, unread: facts.unread, startup_gate: facts.startupGate, transport: facts.transport };
   const led = ledStateFor(signals);
   if (led.inner === 'waiting-permission' || led.inner === 'waiting-input') return 'question';

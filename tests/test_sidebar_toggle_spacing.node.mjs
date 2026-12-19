@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -29,7 +30,7 @@ function test(name, fn) {
 
 /**
  * Read one stylesheet from client/css.
- * @param {string} name  File name, e.g. `styles.css`.
+ * @param {string} name  File name, e.g. `app-*.css`.
  * @returns {string} File contents.
  */
 function css(name) {
@@ -45,7 +46,7 @@ function ruleBody(sheet, selector) {
     return m[1];
 }
 
-const styles = css('styles.css');
+const styles = readAppCss();
 const sidebar = css('session-sidebar.css');
 const iosChrome = css('ios-chrome.css');
 const index = fs.readFileSync(
@@ -126,11 +127,11 @@ test('the header consumes --header-pad-x rather than a literal', () => {
     );
 });
 
-test('styles.css no longer restates the header side padding per breakpoint', () => {
+test('app-*.css no longer restates the header side padding per breakpoint', () => {
     assert.doesNotMatch(
         styles,
         /\.header\s*\{[^}]*padding-left:\s*\d+px/,
-        'no literal padding-left on .header in styles.css'
+        'no literal padding-left on .header in app-*.css'
     );
 });
 

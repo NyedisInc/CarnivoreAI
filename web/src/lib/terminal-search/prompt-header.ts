@@ -22,6 +22,7 @@ export interface HeaderControls {
     hasNext: boolean;
 }
 
+/* an older prompt */
 export function headerControlsFor(
     prompts: readonly PlacedPrompt[],
     currentOrdinal: number,

@@ -4,7 +4,7 @@
     import type { NotifyKind } from './contract.gen';
     import type { NotifyActs, NotifyCardData } from './types';
 
-    interface Shown { kind: NotifyKind; card: NotifyCardData | null; acts?: NotifyActs; body?: string; mediaUrl?: string }
+    interface Shown { kind: NotifyKind; card: NotifyCardData | null; acts?: NotifyActs; body?: string; mediaUrl?: string; videoUrl?: string }
     interface Bridge { onCard(fn: (shown: Shown) => void): void; press(id: string): void; close(): void }
 
     const bridge = (globalThis as { CarnivoreCorner?: Bridge }).CarnivoreCorner;

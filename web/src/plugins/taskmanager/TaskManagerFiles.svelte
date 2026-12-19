@@ -1,13 +1,15 @@
 <script lang="ts">
   /* token), so a */
-  import { onDestroy } from 'svelte';
+  import { getContext, onDestroy } from 'svelte';
   import { Icon, buttonAttrs } from '../sdk/ui';
   import { downloadBlob, openAttachmentLightbox, t } from '../sdk';
   import { fetchFileBlob } from './task-manager-files-api';
   import { sizeLabel } from './task-manager-files';
   import type { TaskManagerFile } from './huddle-model';
+  import { PEEK_CONTEXT } from './peek/peek-context';
 
-  let { itemId, files }: { itemId: number; files: TaskManagerFile[] } = $props();
+  let { itemId, files, large, onSettled }: { itemId: number; files: TaskManagerFile[]; large?: boolean; onSettled?: () => void } = $props();
+  const readable = $derived(large ?? getContext(PEEK_CONTEXT) !== undefined);
 
   let urls = $state<Record<string, string>>({});
   let failed = $state<Record<string, boolean>>({});
@@ -37,12 +39,14 @@
   }
 </script>
 
-<ul class="hdf" aria-label={t('cplug.taskmanager.files.label')} data-task-manager-files={itemId}>
+<ul class="hdf" class:hdf--large={readable} aria-label={t('cplug.taskmanager.files.label')} data-task-manager-files={itemId}>
   {#each files as file (file.id)}
     <li class="hdf-one" data-task-manager-file={file.id}>
       {#if file.image && urls[file.id]}
-        <button type="button" class="hdf-thumb" {...buttonAttrs('secondary', 'bare')} data-task-manager-file-open={file.id} aria-label={t('cplug.taskmanager.files.open', { name: file.name })}
-                onclick={(event) => void open(file, event.currentTarget)}><img src={urls[file.id]} alt={file.name} draggable="false" /></button>
+        <button type="button" class="hdf-thumb" class:hdf-thumb--large={readable} {...buttonAttrs('secondary', 'bare')} data-task-manager-file-open={file.id} aria-label={t('cplug.taskmanager.files.open', { name: file.name })}
+                onclick={(event) => void open(file, event.currentTarget)}><img src={urls[file.id]} alt={file.name} draggable="false" onload={() => onSettled?.()} /></button>
+      {:else if file.image && readable && !failed[file.id]}
+        <span class="hdf-pending" data-task-manager-file-pending={file.id} role="img" aria-label={file.name}></span>
       {:else}
         <button type="button" class="hdf-chip" {...buttonAttrs('secondary', 'bare')} data-task-manager-file-save={file.id} aria-label={t('cplug.taskmanager.files.save', { name: file.name })}
                 onclick={() => void save(file)}>
@@ -89,6 +93,33 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+    }
+
+    .hdf--large {
+      flex-direction: column;
+    }
+
+    .hdf-thumb--large {
+      width: auto;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .hdf-thumb--large img {
+      width: auto;
+      max-width: 100%;
+      height: auto;
+      max-height: var(--tm-peek-picture-max);
+      object-fit: contain;
+    }
+
+    .hdf-pending {
+      display: block;
+      width: min(100%, 20rem);
+      height: var(--tm-peek-picture-reserve);
+      border: var(--oc-border) solid var(--oc-control-line);
+      border-radius: var(--oc-radius-sm);
+      background: var(--oc-ground-field);
     }
 
     .hdf-thumb:hover {

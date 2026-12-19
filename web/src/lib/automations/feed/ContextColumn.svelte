@@ -13,7 +13,7 @@
   import { slotOf, type FeedRow } from '../logic/feed';
   import { face } from '../logic/report-rules';
   import type { FeedRun } from '../logic/types';
-  import { isLive, runTime, type Clock } from '../logic/words';
+  import { isLive, markStatus, runTime, type Clock } from '../logic/words';
   import { compactLines, dayOf } from './feed-model';
 
   type Props = { automationId: string; name: string; currentRunId: string | null; refreshKey: string; clock: Clock; tz: string; now: number; onPick: (runId: string) => void };
@@ -70,7 +70,7 @@
             <ListRow wrap selected={r.run_id === currentRunId}>
               <Button variant="row" data-pick-run={r.run_id} data-status={r.status} aria-current={r.run_id === currentRunId ? 'true' : undefined} onclick={() => onPick(r.run_id)}>
                 <span class="ap-cx-r">
-                  <span class="ap-cx-t ap-num"><Mark status={r.status} size={10} /> #{r.number} · {dayOf(runTime(r), tz)} {clock.hm24(runTime(r))}</span>
+                  <span class="ap-cx-t ap-num"><Mark status={markStatus(r)} size={10} /> #{r.number} · {dayOf(runTime(r), tz)} {clock.hm24(runTime(r))}</span>
                   <span class="r-compact">{#each lines(r, i) as l (l)}<span>{l}</span>{/each}</span>
                 </span>
               </Button>

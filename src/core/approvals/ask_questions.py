@@ -205,7 +205,7 @@ def _cached_path(uuid: str) -> Tuple[bool, Optional[Path]]:
     return (at > 0 and time.monotonic() - at < NOT_FOUND_SECONDS), None
 
 
-def locate_ask(info: Any, watcher: Optional[Any]) -> Tuple[Optional[AskQuestions], bool]:
+def locate_ask_path(info: Any, watcher: Optional[Any]) -> Optional[Path]:
     from src.core.session_token_usage import claude_reader
     from src.core.session_transcript_presence import CONVERSATION_PRESENT
 
@@ -214,7 +214,7 @@ def locate_ask(info: Any, watcher: Optional[Any]) -> Tuple[Optional[AskQuestions
     if observation is not None and not observation.stale:
         uuid = observed_conversation_uuid(observation.evidence) or uuid
     if not uuid:
-        return None, False
+        return None
     known, path = _cached_path(uuid)
     if not known:
         location = claude_reader.locate_transcript(uuid, working_dir=info.session.working_dir)
@@ -222,6 +222,11 @@ def locate_ask(info: Any, watcher: Optional[Any]) -> Tuple[Optional[AskQuestions
         with _CACHE_LOCK:
             _PATHS[uuid] = (found, time.monotonic())
         path = found
+    return path
+
+
+def locate_ask(info: Any, watcher: Optional[Any]) -> Tuple[Optional[AskQuestions], bool]:
+    path = locate_ask_path(info, watcher)
     return (last_ask_questions(path), True) if path is not None else (None, False)
 
 

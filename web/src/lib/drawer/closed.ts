@@ -16,6 +16,7 @@ interface ClosedRecord {
     project_name?: string | null;
     working_dir?: string | null;
     notifications_muted?: boolean;
+    agent_managed?: boolean;
     pinned_theme?: string | null;
 }
 
@@ -59,6 +60,7 @@ export function addClosedRows(
             project_name: rec.project_name != null ? rec.project_name : null,
             working_dir: rec.working_dir != null ? rec.working_dir : null,
             notifications_muted: !!rec.notifications_muted,
+            agent_managed: !!rec.agent_managed,
             pinned_theme: rec.pinned_theme || null,
         };
         if (keep && !keep(row)) continue;

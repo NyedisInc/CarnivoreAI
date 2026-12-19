@@ -17,9 +17,10 @@
         onToggle?: (id: string, on: boolean) => void;
         t: Translate;
         children?: Snippet;
+        after?: Snippet;
     }
 
-    const { name, unverified = false, note = null, bar = true, fill = false, nameInHost = false, own = EMPTY_BAR, onToggle, t, children }: Props = $props();
+    const { name, unverified = false, note = null, bar = true, fill = false, nameInHost = false, own = EMPTY_BAR, onToggle, t, children, after }: Props = $props();
 </script>
 
 <section class="cu-frame" class:cu-frame--fill={fill} data-cplug-frame>
@@ -40,4 +41,5 @@
     {/if}
     {#if note}<p class="cu-frame__note" role="status" data-cplug-note>{note}</p>{/if}
     {#if children}<div class="cu-box" data-cplug-box>{@render children()}</div>{/if}
+    {#if after}{@render after()}{/if}
 </section>

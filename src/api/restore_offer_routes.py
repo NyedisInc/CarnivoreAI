@@ -17,9 +17,11 @@ from src.core import session_change_notice
 from src.core import session_journal_store as store
 from src.core import session_restore_startup_check as startup_check
 from src.core.db import db_path_for
+from src.core.launch_profiles import resume_refusal
+from src.core.mass_death import interrupted
 from src.core.session_journal_measure import measure
 from src.core.session_journal_task import mutate_journal
-from src.core.session_restore_eval import evaluate_offer
+from src.core.session_restore_eval import evaluate_offer, worth_opening
 from src.core.session_startup_gate import GATE_AWAITING
 from src.core.session_restore_offer import OFFER_OPEN, decline, settle_accept
 from src.core.swarm import switch as swarm_switch
@@ -66,6 +68,8 @@ class AcceptRequest(BaseModel):
 
     offer_id: str
     sessions: List[OfferChoice] = Field(default_factory=list)
+    notify_interrupted: bool = Field(
+        True, description="type a short note into each reopened session saying it was interrupted (and whether it was mid-work)")
 
 
 class DeclineRequest(BaseModel):
@@ -98,7 +102,8 @@ def _evaluated(ctx: Dict[str, Any]) -> Dict[str, Any]:
     if offer is None:
         return {"offer": None, "sessions": []}
     m = measure(ctx["settings"], ctx["socket"], ctx["db_path"])
-    return {"offer": offer, "sessions": evaluate_offer(offer, m)}
+    items = evaluate_offer(offer, m)
+    return {"offer": offer, "sessions": items, "worth_opening": worth_opening(items)}
 
 
 @router.get("/sessions/restore-offer", dependencies=[Depends(require_auth)])
@@ -154,6 +159,8 @@ async def _reopen_one(manager: Any, item: Dict[str, Any], agent_type: str) -> Di
         started = res.status == "started"
         return {**base, "outcome": OUTCOME_REOPENED if started else OUTCOME_REFUSED,
                 "detail": res.detail, "tmux_session": res.tmux_session}
+    except resume_refusal.ResumePrefixRefused as exc:
+        return {**base, "outcome": OUTCOME_REFUSED, "detail": resume_refusal.plain(exc), "tmux_session": None}
     except HTTPException as exc:
         detail = exc.detail if isinstance(exc.detail, dict) else {}
         if detail.get("code") == swarm_switch.CODE:
@@ -199,6 +206,18 @@ async def _flag_startup_prompts(results: List[Dict[str, Any]], sock: str,
             r["detail"] = startup_check.STARTUP_PROMPT_WORDS
 
 
+def _mark_notes(results: List[Dict[str, Any]], by_uuid: Dict[str, Dict[str, Any]], notify: bool) -> None:
+    for r in results:
+        item = by_uuid.get(r.get("session_uuid")) or {}
+        reopened = r.get("outcome") == OUTCOME_REOPENED and bool(r.get("tmux_session"))
+        r["was_working"] = item.get("was_working")
+        r["interruption_note"] = notify and reopened and not item.get("shell")
+
+
+def _queue_notes(app_state: Any, results: List[Dict[str, Any]]) -> None:
+    interrupted.schedule_notes(app_state, [(r["tmux_session"], r["was_working"]) for r in results if r.get("interruption_note")])
+
+
 @router.post("/sessions/restore-offer/accept", dependencies=[Depends(require_auth)])
 async def accept_restore_offer(request: Request, body: AcceptRequest) -> Dict[str, Any]:
     """Reopen the ticked sessions, each re-measured first.
@@ -214,6 +233,12 @@ async def accept_restore_offer(request: Request, body: AcceptRequest) -> Dict[st
     offer = evaluated["offer"]
     if offer is None or offer.get("id") != body.offer_id:
         raise HTTPException(status_code=409, detail="that offer is no longer open")
+    with interrupted.accepting(body.offer_id):
+        return await _accept_open(request, body, ctx, evaluated)
+
+
+async def _accept_open(request: Request, body: AcceptRequest, ctx: Dict[str, Any],
+                       evaluated: Dict[str, Any]) -> Dict[str, Any]:
     by_uuid = {s["session_uuid"]: s for s in evaluated["sessions"]}
     manager = request.app.state.session_manager
     results: List[Optional[Dict[str, Any]]] = []
@@ -246,6 +271,7 @@ async def accept_restore_offer(request: Request, body: AcceptRequest) -> Dict[st
             progress(_progress_done(r))
     for slot, result in zip(slots, await _reopen_all(manager, jobs, progress)):
         results[slot] = result
+    _mark_notes(results, by_uuid, body.notify_interrupted)
     await _flag_startup_prompts(results, ctx["socket"], since=since)
     for r in results:
         store.append_human_log(ctx["state_dir"], "restore_result",
@@ -254,6 +280,7 @@ async def accept_restore_offer(request: Request, body: AcceptRequest) -> Dict[st
     now = store.now_iso()
     await run_in_threadpool(mutate_journal, ctx["state_dir"],
                             lambda j: (settle_accept(j, body.offer_id, results, now), True))
+    _queue_notes(request.app.state, results)
     store.append_human_log(ctx["state_dir"], "restore_accepted",
                            f"offer={body.offer_id} chosen={len(body.sessions)} "
                            f"reopened={sum(1 for r in results if r['outcome'] == OUTCOME_REOPENED)}")

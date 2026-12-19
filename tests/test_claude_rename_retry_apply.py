@@ -73,6 +73,7 @@ class _FakeManager:
         self._registry = SessionRegistry(log_cap=lambda: 1000)
         self._registry.sessions["ses_test"] = _FakeSession(TMUX_NAME, "/tmp/p")
         self.hook_tokens = HookTokenAuthority(lambda: Path(state_dir))
+        self._wrappers_reader = list
 
     def tmux_socket_name(self):
         return "cloude"

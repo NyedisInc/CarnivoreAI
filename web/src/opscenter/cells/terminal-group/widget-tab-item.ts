@@ -1,5 +1,6 @@
 import { t } from '../../../lib/i18n/index.svelte';
 import { isWidgetDisabled } from '../../../lib/item-settings/store.svelte';
+import { isWidgetOffered } from '../../lib/widget-offer';
 import { categoryKey } from '../../layout-editor/drawer-model';
 import { allManifests, manifestById } from '../../widgets/core-manifests';
 import { isGlobalWidget } from '../../widgets/global-scope';
@@ -58,7 +59,7 @@ export function widgetMenuNodes(
     byCategory.set(manifest.category, leaves);
   }
   for (const manifest of Object.values(allManifests())) {
-    if (manifest.instancing !== 'singleton' || isViewCell(manifest) || isWidgetDisabled(manifest.id)) continue;
+    if (manifest.instancing !== 'singleton' || isViewCell(manifest) || !isWidgetOffered(manifest.id)) continue;
     if (!manifest.canvases.includes('terminal') || here.has(widgetTabId(manifest.id))) continue;
     const leaves = byCategory.get(manifest.category) ?? [];
     leaves.push({ id: `widget/${manifest.id}`, label: t(manifest.titleKey), icon: manifest.icon, run: () => open(manifest.id) });

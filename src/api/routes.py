@@ -30,6 +30,8 @@ from src.api import ui_show_routes
 from src.api import notify_cap_routes
 from src.api import argent as argent_api
 from src.api import row_looks_routes
+from src.api import whoami_routes
+from src.api import connect_skill_routes
 from src.api import filesystem_routes
 from src.api import health_routes
 from src.api import layout_skills_routes, layouts_routes
@@ -89,6 +91,7 @@ from src.api import swarm_card_routes
 from src.api import swarm_waiting_routes
 from src.api import swarm_node_order_routes
 from src.api import swarm_switch_routes
+from src.api import swarm_lockdown_routes
 from src.api import swarm_member_routes
 from src.api import pack_machines_routes
 from src.api import pack_allow_routes
@@ -100,11 +103,13 @@ from src.api import federation_pack_install_routes, pack_installs_routes
 from src.api import automation_placement_routes
 from src.api import hero_image_routes
 from src.api import provider_account_removal_routes, provider_agy_routes
+from src.api.provider_setup import routes as provider_setup_routes
 from src.api import filesystem_peer_routes, launchers_peer_routes, provider_ledger_peer_routes, provider_ledger_routes
 from src.api import features_routes
 from src.api import whats_new_routes
 from src.api import feature_media_routes
 from src.api import agent_action_routes
+from src.api import approval_link_routes
 from src.api import app_update_routes, app_update_peer_routes, agent_update_restart_routes
 from src.api import beast_mode_routes, beast_permission_hook_routes
 from src.api import mcp_admin_routes
@@ -122,6 +127,7 @@ from src.api import session_attach_command_routes
 from src.api import session_attach_routes
 from src.api import session_crud_routes
 from src.api import companion_shell_routes
+from src.api import run_routes
 from src.api import offloaded_routes
 from src.api import session_conversations_routes
 from src.api import session_prompt_texts_routes
@@ -135,6 +141,7 @@ from src.api import session_timeline_routes
 from src.api.timeline import routes as timeline_routes
 from src.api.timeline import parity_routes as timeline_parity_routes
 from src.api import session_usage_routes
+from src.api import sessions_data_routes
 from src.api import session_companion_routes
 from src.api import session_sleep_routes
 from src.api import library_cleanup_routes
@@ -158,12 +165,14 @@ from src.api import skill_usage_routes
 from src.api import skill_watch_routes
 from src.api import session_timers_routes
 from src.api import session_background_work_routes
+from src.api.stuck import routes as stuck_routes
 from src.api import approvals_routes, session_dialog_routes
 from src.api import web_push_routes
 from src.api import native_device_routes
 from src.api import mass_death_routes
 from src.api import mcp_reconnect_routes
 from src.api import session_interrupt_routes
+from src.api import session_rotate_routes
 from src.api import scheduled_tasks_routes
 from src.api import session_git_routes
 from src.api import session_tasks_routes
@@ -234,9 +243,11 @@ router.include_router(timeline_parity_routes.router)
 router.include_router(timeline_routes.router)
 router.include_router(session_contents_routes.router)
 router.include_router(session_usage_routes.router)
+router.include_router(sessions_data_routes.router)
 router.include_router(library_cleanup_routes.router)
 router.include_router(session_crud_routes.router)
 router.include_router(companion_shell_routes.router)
+router.include_router(run_routes.router)
 router.include_router(session_attach_routes.router)
 router.include_router(session_attach_command_routes.router)
 router.include_router(session_background_routes.router)
@@ -258,9 +269,11 @@ router.include_router(session_skill_fires_routes.router)
 router.include_router(skill_usage_routes.router)
 router.include_router(skill_watch_routes.router)
 router.include_router(session_background_work_routes.router)
+router.include_router(stuck_routes.router)
 router.include_router(session_interrupt_routes.router)
 router.include_router(mass_death_routes.router)
 router.include_router(mcp_reconnect_routes.router)
+router.include_router(session_rotate_routes.router)
 router.include_router(session_dialog_routes.router)
 router.include_router(approvals_routes.router)
 router.include_router(web_push_routes.router)
@@ -294,6 +307,7 @@ router.include_router(swarm_card_routes.router)
 router.include_router(swarm_waiting_routes.router)
 router.include_router(swarm_node_order_routes.router)
 router.include_router(swarm_switch_routes.router)
+router.include_router(swarm_lockdown_routes.router)
 router.include_router(argent_api.router)
 router.include_router(pack_machines_routes.router)
 router.include_router(pack_allow_routes.router)
@@ -378,6 +392,7 @@ router.include_router(skills_command_routes.router)
 router.include_router(skills_census_routes.router)
 router.include_router(provider_account_removal_routes.router)
 router.include_router(provider_agy_routes.router)
+router.include_router(provider_setup_routes.router)
 router.include_router(provider_ledger_routes.router)
 router.include_router(provider_ledger_peer_routes.router)
 router.include_router(launchers_peer_routes.router)
@@ -387,6 +402,8 @@ router.include_router(browser_routes.router)
 router.include_router(browser_open_routes.router)
 router.include_router(open_files_routes.router)
 router.include_router(row_looks_routes.router)
+router.include_router(whoami_routes.router)
+router.include_router(connect_skill_routes.router)
 router.include_router(auto_sleep_routes.router)
 router.include_router(log_level_routes.router)
 router.include_router(autonomy_routes.router)
@@ -395,6 +412,7 @@ router.include_router(server_log_routes.router)
 router.include_router(exports_routes.router)
 router.include_router(machine_stats_routes.router)
 router.include_router(agent_action_routes.router)
+router.include_router(approval_link_routes.router)
 router.include_router(beast_mode_routes.router)
 router.include_router(beast_permission_hook_routes.router)
 router.include_router(app_update_routes.router)
@@ -441,6 +459,7 @@ router.include_router(notification_test_routes.router)
 router.include_router(ai_routes.router)
 router.include_router(ai_invoke_routes.router)
 router.include_router(notification_types_routes.router)
+router.include_router(notification_types_routes.stream_router)
 router.include_router(notification_settings_routes.router)
 router.include_router(notification_mute_routes.router)
 router.include_router(notification_route_routes.router)
@@ -467,4 +486,6 @@ router.include_router(deepsearch_peer_routes.router)
 router.include_router(deepsearch_routes.router)
 router.include_router(ui_show_routes.router)
 router.include_router(notify_cap_routes.router)
+from src.api import attachment_probe_routes
+router.include_router(attachment_probe_routes.router)
 router.include_router(argent_api.router)

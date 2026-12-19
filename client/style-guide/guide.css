@@ -892,3 +892,7 @@
 .sg-sw__body { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .sg-sw__body::before { content: ''; position: absolute; top: 0; bottom: 0; left: var(--oc-widget-inset); width: var(--oc-border); background: var(--oc-cyan); opacity: .35; pointer-events: none; z-index: 1; }
 .sg-sw__themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--oc-space-3); }
+
+.sg-table-host--phone {
+    max-width: 340px;
+}

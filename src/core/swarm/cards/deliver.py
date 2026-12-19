@@ -8,6 +8,7 @@ from typing import Any, Dict, Mapping, Optional
 import structlog
 
 from src.core import db
+from src.core.session_delivery import input_lock
 from src.core.swarm import body, delivery, store, switch
 from src.core.swarm.cards import capacity
 from src.core.swarm.profiles import effective_profile
@@ -43,6 +44,7 @@ async def interrupt(app_state: Any, agent_id: int, *, ref: str = "card_pause") -
         if info is None:
             return False
         await asyncio.to_thread(delivery.record_for_session_row, info.session_row_id, "send_keys", ref)
+        await input_lock.abort_and_wait(info.tmux_session, input_lock.REASON_INTERRUPT)
         await app_state.session_manager.send_input("\x1b", session_id=info.session.id)
         return True
     except _ERRORS as exc:

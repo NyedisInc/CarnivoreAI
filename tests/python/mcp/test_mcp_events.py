@@ -956,7 +956,8 @@ async def test_shared_agent_message_blocks_unscoped_notify_toasts_and_preserves_
         caller_a,
         dispatcher=disp,
     )
-    assert "result" in r_scoped
+    assert r_scoped["error"]["data"]["reason"] == "already_subscribed"
+    assert r_scoped["error"]["data"]["subscriptionId"] == r_shared["result"]["id"]
     r_other = await handle_event_rpc(
         3,
         "events/subscribe",
@@ -1014,7 +1015,7 @@ async def test_shared_agent_message_blocks_unscoped_notify_toasts_and_preserves_
     assert [r["payload"]["data"]["message_id"] for r in shared_reqs] == ["m-shared-1"]
     assert shared_reqs[0]["payload"]["data"]["thread_id"] == "t-work-abc"
     assert shared_reqs[0]["payload"]["data"]["source"] == "crosstalk"
-    assert [r["payload"]["data"]["message_id"] for r in scoped_reqs] == ["toast_allowed_1"]
+    assert scoped_reqs == []
     assert other_reqs == []
 
     sub_shared = store.get(r_shared["result"]["id"])

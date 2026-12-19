@@ -5,6 +5,7 @@ import json
 import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from src.plugins.taskmanager import wait_answers
 from src.plugins.taskmanager.rules import TaskManagerInvalid
 from src.plugins.sdk.owner_text import owner_text
 from src.plugins.sdk.visible_text import TextRefused
@@ -17,6 +18,7 @@ ANSWERS_TO_PREFIX = f'{{"v": {VERSION}, "answers_to"'
 YES_NO, SINGLE, MULTI, RANK, SHORT_TEXT, LONG_TEXT = "yes_no", "single", "multi", "rank", "short_text", "long_text"
 DATETIME = "datetime"
 TYPES = (YES_NO, SINGLE, MULTI, RANK, SHORT_TEXT, LONG_TEXT, DATETIME)
+REQUIRED_WHEN, FUTURE = "required_when", "future"
 CHOICE_TYPES = (SINGLE, MULTI, RANK)
 TEXT_TYPES = (SHORT_TEXT, LONG_TEXT)
 
@@ -179,6 +181,10 @@ def _question(raw: Any, position: int, seen: set) -> Dict[str, Any]:
         out["options"] = _options(raw.get("options"), qid, kind)
     elif raw.get("options") is not None:
         raise _fail(qid, f"{kind} takes no options")
+    if kind == SINGLE and raw.get(wait_answers.KEY) is not None:
+        out[wait_answers.KEY] = wait_answers.clean(raw[wait_answers.KEY], qid, out["options"])
+    elif raw.get(wait_answers.KEY) is not None:
+        raise _fail(qid, f"{wait_answers.KEY} applies to a single choice only")
     if kind in (SINGLE, MULTI):
         out["other"] = _flag(raw.get("other"), qid, "other", False)
     elif raw.get("other") is not None:
@@ -198,7 +204,38 @@ def _question(raw: Any, position: int, seen: set) -> Dict[str, Any]:
     recommend = _recommend(raw.get("recommend"), qid, kind, out.get("options", []))
     if recommend:
         out["recommend"] = recommend
+    _conditions(raw, out, qid, kind)
     return out
+
+
+def _conditions(raw: Mapping[str, Any], out: Dict[str, Any], qid: str, kind: str) -> None:
+    when = raw.get(REQUIRED_WHEN)
+    if when is not None:
+        if not (isinstance(when, Mapping) and set(when) == {"question", "choice"} and all(isinstance(v, str) and _ID.match(v) for v in when.values())):
+            raise _fail(qid, f"{REQUIRED_WHEN} must be {{question: <earlier question id>, choice: <its option id>}}")
+        if out["required"]:
+            raise _fail(qid, f"{REQUIRED_WHEN} is for an optional question: set required to false")
+        out[REQUIRED_WHEN] = {"question": when["question"], "choice": when["choice"]}
+    if raw.get(FUTURE) is not None:
+        if kind != DATETIME:
+            raise _fail(qid, f"{FUTURE} applies to a datetime only")
+        if _flag(raw[FUTURE], qid, FUTURE, False):
+            out[FUTURE] = True
+
+
+def _require_when_targets(questions: Sequence[Mapping[str, Any]]) -> None:
+    before: Dict[str, Mapping[str, Any]] = {}
+    for question in questions:
+        when = question.get(REQUIRED_WHEN)
+        if when:
+            target = before.get(when["question"])
+            if target is None:
+                raise _fail(question["id"], f"{REQUIRED_WHEN} names no earlier question {when['question']}")
+            if target["type"] != SINGLE:
+                raise _fail(question["id"], f"{REQUIRED_WHEN} must name a single choice, and {target['id']} is {target['type']}")
+            if when["choice"] not in [o["id"] for o in target["options"]]:
+                raise _fail(question["id"], f"{REQUIRED_WHEN} names an option {when['choice']} that {target['id']} does not have")
+        before[question["id"]] = question
 
 
 def _bounds(raw: Mapping[str, Any], out: Dict[str, Any], qid: str, count: int) -> None:
@@ -227,6 +264,8 @@ def normalize(questions: Sequence[Any]) -> Tuple[List[Dict[str, Any]], bool]:
     typed = any(not isinstance(q, str) for q in questions)
     out = [_question(q, at, seen) for at, q in enumerate(questions, 1)]
     _require_command_alone(out)
+    wait_answers.require_alone(out)
+    _require_when_targets(out)
     return out, typed
 
 

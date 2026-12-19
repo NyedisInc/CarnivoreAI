@@ -29,13 +29,29 @@
         return !!(vote && vote.isWithdrawn(ctl, global.document));
     }
 
+    function sessionIdOf(ctl) {
+        if (!ctl) return null;
+        if (typeof ctl._sessionId === 'function') {
+            var sid = ctl._sessionId();
+            if (typeof sid === 'string' && sid) return sid;
+        }
+        return typeof ctl.sessionId === 'string' && ctl.sessionId ? ctl.sessionId : null;
+    }
+
+    function clearLocalUnread(ctl) {
+        var push = global.ListingPush;
+        if (!push || typeof push.clearUnreadAtRest !== 'function') return;
+        var sid = sessionIdOf(ctl);
+        if (sid) push.clearUnreadAtRest(sid);
+    }
+
     function recompute() {
         registry = registry.filter(isOpen);
         var doc = global.document;
         var decided = decideFocus({
             windowFocused: !!doc && typeof doc.hasFocus === 'function' && doc.hasFocus(),
             visible: !!doc && doc.visibilityState !== 'hidden',
-            clients: registry.map(function (c, i) { return { key: String(i), withdrawn: isWithdrawn(c) }; }),
+            clients: registry.map(function (c, i) { return { key: String(i), withdrawn: isWithdrawn(c) && !c._faceReading }; }),
             lastFocusedKey: lastFocused === null ? null : String(registry.indexOf(lastFocused)),
         });
         registry.forEach(function (ctl, i) {
@@ -43,7 +59,22 @@
             if (ctl._viewerFocusSent === focused) return;
             ctl._viewerFocusSent = focused;
             ctl.ws.send(JSON.stringify({ type: 'viewer_focus', focused: focused }));
+            if (focused) clearLocalUnread(ctl);
         });
+    }
+
+    function claim(ctl) {
+        if (!ctl || ctl._disposed) return;
+        lastFocused = ctl;
+        recompute();
+        if (!isOpen(ctl)) {
+            var doc = global.document;
+            var windowFocused = !!doc && typeof doc.hasFocus === 'function' && doc.hasFocus();
+            var visible = !!doc && doc.visibilityState !== 'hidden';
+            if (windowFocused && visible && !(isWithdrawn(ctl) && !ctl._faceReading)) {
+                clearLocalUnread(ctl);
+            }
+        }
     }
 
     function listen() {
@@ -74,5 +105,13 @@
         recompute();
     }
 
-    global.TerminalViewerFocus = { decideFocus: decideFocus, attach: attach, detach: detach, recompute: recompute };
+    function setReading(ctl, on) {
+        if (!ctl) return;
+        var was = !!ctl._faceReading;
+        ctl._faceReading = !!on;
+        if (on) lastFocused = ctl;
+        if (was !== !!on || on) recompute();
+    }
+
+    global.TerminalViewerFocus = { decideFocus: decideFocus, attach: attach, detach: detach, recompute: recompute, setReading: setReading, claim: claim };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -203,7 +203,7 @@ def known_list_key(ctx: CplugContext, key: str) -> str:
 
 
 def _where(key: str, name: Optional[str]) -> str:
-    return "the shared swarm list" if key == ALL_LIST else f"the swarm list for {name or 'project ' + key}"
+    return "the shared Task Manager list" if key == ALL_LIST else f"the Task Manager list for {name or 'project ' + key}"
 
 
 def send_text(list_key: str, name: Optional[str], since: Optional[int],

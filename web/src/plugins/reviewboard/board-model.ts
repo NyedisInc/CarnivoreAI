@@ -83,6 +83,7 @@ export interface BoardListRow {
   task?: { item_id: number; computer: string; github_issue?: number | null } | null;
   closed_at?: string | null;
   task_title?: string | null;
+  live_session?: string | null;
 }
 export interface BoardList { boards: BoardListRow[] }
 export interface TicketAnswer { url: string; expires_in: number; view: string }

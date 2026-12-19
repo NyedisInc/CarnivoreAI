@@ -1,0 +1,59 @@
+.running-sessions-attention__head {
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    font-weight: 700;
+    color: var(--color-warning, #d79921);
+    text-transform: uppercase;
+}
+
+.running-session-row {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    background-color: color-mix(in srgb, var(--color-bg, #1e1e1e) 80%, transparent);
+    background-image: linear-gradient(var(--color-accent-bg-soft), var(--color-accent-bg-soft));
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: background 120ms ease;
+}
+
+.running-session-row:hover {
+    background-image: linear-gradient(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 14%, transparent));
+}
+
+
+.running-session-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+
+.running-session-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: bold;
+    color: var(--color-accent);
+}
+
+.running-session-row [data-session-action] {
+    --oc-ibtn-size: 28px;
+}
+
+.session-row-action.session-row-action-restart {
+    color: var(--color-fg-faint);
+}
+
+.session-row-action.session-row-action-restart:hover,
+.session-row-action.session-row-action-restart:focus-visible {
+    color: var(--color-accent);
+    background: var(--color-bg-hover);
+    border-color: var(--color-accent);
+    outline: none;
+}
+

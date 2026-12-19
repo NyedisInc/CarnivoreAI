@@ -143,13 +143,24 @@ def test_restore_does_not_spend_the_boot_when_nobody_is_listening() -> None:
         restore.reset_for_tests()
 
 
-def test_the_journal_task_calls_the_restore_source_from_both_offer_paths() -> None:
-    import inspect
-
+def test_both_offer_paths_reach_the_restore_source_once_the_journal_lock_is_free(monkeypatch, tmp_path: Path) -> None:
     from src.core import session_journal_task as task
 
-    for fn in (task._set_offer, task._log_offer):
-        assert "restore_source.on_offered" in inspect.getsource(fn)
+    told: List[str] = []
+    candidate = {"instance": "i1", "title": "one"}
+    measurement = SimpleNamespace(rows=[], live_instances=set, dead_instances=set, plain_terminal_names=set)
+    monkeypatch.setattr(task.restore_source, "on_offered", told.append)
+    monkeypatch.setattr(task, "offer_candidates", lambda *args, **kwargs: [candidate])
+    monkeypatch.setattr(task, "build_offer", lambda *args, **kwargs: {"id": "set", "state": "open", "candidates": [candidate]})
+    monkeypatch.setattr(task, "evaluate_offer", lambda offer, m: offer)
+    monkeypatch.setattr(task, "worth_opening", lambda evaluated: True)
+
+    task._set_offer({}, tmp_path, measurement, "reboot", None, None, "2026-12-14T12:00:00Z")
+    task._log_offer(tmp_path, {"id": "log", "candidates": [candidate]}, None, measurement)
+    assert told == []
+
+    task._flush_announcements()
+    assert told == ["set", "log"]
 
 
 

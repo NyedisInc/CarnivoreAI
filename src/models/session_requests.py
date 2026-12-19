@@ -40,6 +40,11 @@ class CreateSessionRequest(BaseModel):
         None,
         description="Optional human-readable project display name"
     )
+    peer_creator_project_uid: Optional[str] = Field(
+        None,
+        pattern=r"^(?:[0-9a-f]{32})?$",
+        description="Agent creator project UID on a paired launch; empty when the creator has no known project.",
+    )
     story_ref: Optional[str] = Field(
         None,
         max_length=200,

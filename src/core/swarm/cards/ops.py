@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 import structlog
 
 from src.core.swarm import body, guard, memory, owner_message, reports, store
-from src.core.swarm.cards import capacity, dealer, deliver, effects, fit, notices, permits, port as card_port, texts
+from src.core.swarm.cards import capacity, dealer, deliver, effects, fit, notices, permits, port as card_port, proof, texts
 from src.plugins.sdk.cards import CardRefused
 
 logger = structlog.get_logger()
@@ -106,6 +106,8 @@ async def create(app_state: Any, card_id: Optional[int], args: Mapping[str, Any]
             "how_to_validate": args.get("how_to_validate", ""), "before_id": args.get("before_id"), "origin": origin or "owner",
             "summary": summary, "level": level, "queued": bool(args.get("queued")) or (parent is not None and parent["column"] == "in_progress")}
     result = await card_port.get().act("create", None, sent, by)
+    if args.get("after"):
+        result = {**result, "card": (await card_port.get().act("after", result["card"]["id"], {"after": list(args["after"])}, by))["card"]}
     line = {"kind": "post", "card_id": result["card"]["id"], "agent_id": agent["id"], "text": "card_created", "category": "card_created"} if agent else None
     await effects.run(app_state, [*result["effects"], *([line] if line else [])])
     return result["card"]
@@ -121,6 +123,11 @@ async def queue(app_state: Any, card_id: int, args: Mapping[str, Any], *, by: st
     reason = " ".join((args.get("reason") or "").split())
     _no_secrets("reason", reason)
     return (await _act(app_state, "queue", card_id, {"reason": reason}, by))["card"]
+
+
+async def after(app_state: Any, card_id: int, args: Mapping[str, Any], *, by: str) -> Dict[str, Any]:
+    await _allow(by, "after", await _card(card_id), args)
+    return (await _act(app_state, "after", card_id, {"after": list(args.get("after") or [])}, by))["card"]
 
 
 async def handoff(app_state: Any, card_id: int, args: Mapping[str, Any], *, by: str) -> Dict[str, Any]:
@@ -149,6 +156,14 @@ async def finish(app_state: Any, card_id: int, args: Mapping[str, Any], *, by: s
         raise CardRefused("bad_card", f"owner_ask is required with needs_owner true: what the owner must answer, pick or do, at most {MAX_ASK_CHARS} characters")
     if needs_owner:
         result_text = f"needs you: {ask}\n\n{result_text}"
+    try:
+        landed = proof.proof_line(args.get("proof"))
+    except proof.ProofError as exc:
+        raise CardRefused("bad_card", str(exc)) from None
+    if landed:
+        result_text = f"{result_text}\n\n{landed}"
+        if len(result_text) > MAX_FINISH_CHARS:
+            raise CardRefused("bad_card", f"result with its proof line must fit in {MAX_FINISH_CHARS} characters")
     _no_secrets("finish", result_text, how)
     report_id: Optional[int] = None
     parent = await body.run_db(lambda c: store.get_agent(c, agent["parent_id"])) if agent["parent_id"] is not None else None
@@ -221,10 +236,11 @@ def _within(conn: sqlite3.Connection, root_id: int, row: Mapping[str, Any]) -> b
     return False
 
 
-async def deal(app_state: Any, card_id: Optional[int], args: Mapping[str, Any], *, by: str, skip: Sequence[str] = ()) -> Dict[str, Any]:
+async def deal(app_state: Any, card_id: Optional[int], args: Mapping[str, Any], *, by: str, skip: Sequence[str] = (),
+               own_spawn: bool = False) -> Dict[str, Any]:
     if args.get("hold"):
         held = await _card(card_id) if card_id is not None else None
-        await dealer.answered(held, await _allow(by, "deal", held, args))
+        await dealer.answered(held, await _allow(by, "deal", held, args), hold=True)
         return held or {}
     if card_id is None:
         top = await fit.top_card(await _agent(by))
@@ -238,7 +254,7 @@ async def deal(app_state: Any, card_id: Optional[int], args: Mapping[str, Any], 
         return await swap(app_state, card_id, args, by=by)
     reason = " ".join((args.get("reason") or "").split())
     _no_secrets("reason", reason)
-    misfit = await body.run_db(lambda c: fit.misfit(c, card, target)) if dealer_row is not None and not reason else None
+    misfit = await body.run_db(lambda c: fit.misfit(c, card, target, own_spawn=own_spawn)) if dealer_row is not None and not reason else None
     if misfit:
         raise CardRefused("not_fit", misfit)
     if target.get("state") == "asleep":
@@ -389,7 +405,7 @@ async def mint_for_spawn(app_state: Any, parent: Mapping[str, Any], child: Mappi
         taken = await _card(card_id)
         if taken["column"] not in ("todo", "in_progress") or (taken.get("holder") or {}).get("agent_id") is not None:
             raise CardRefused("held", f"card #{card_id} is no longer waiting in the queue")
-    return await deal(app_state, card_id, {"agent_id": child["id"], "commit": True}, by=by, skip=("tell",))
+    return await deal(app_state, card_id, {"agent_id": child["id"], "commit": True}, by=by, skip=("tell",), own_spawn=True)
 
 
 async def held_cards(agent_id: int) -> List[Dict[str, Any]]:

@@ -1,8 +1,8 @@
 
 id = "agy"
-version = "2026.11.21.1"
+version = "2026.12.04.1"
 min_engine_version = 1
-updated_at = "2026-11-21T00:00:00Z"
+updated_at = "2026-12-04T00:00:00Z"
 aliases = ["antigravity"]
 
 [[rules]]
@@ -29,6 +29,17 @@ any = [
 ]
 
 [[rules]]
+id = "question_blocked"
+state = "blocked"
+priority = 290
+region = "bottom_non_empty_lines(14)"
+visible_blocker = true
+any = [
+  { contains = ["↑/↓ navigate", "enter select", "esc skip"] },
+  { contains = ["↑/↓ navigate", "enter confirm", "esc cancel"] },
+]
+
+[[rules]]
 id = "interrupt_working"
 state = "working"
 priority = 100
@@ -38,4 +49,29 @@ any = [
   { contains = ["esc to interrupt"] },
   { contains = ["esc to cancel"] },
   { contains = ["ctrl+c to cancel"] },
+]
+
+[[rules]]
+id = "spinner_working"
+state = "working"
+priority = 95
+region = "bottom_non_empty_lines(8)"
+visible_working = true
+any = [
+  { line_regex = ['^\s*[\u2800-\u28FF]+\s+\S'] },
+  { all = [{ line_regex = ['^\s*●\s+\[\d{2}:\d{2}:\d{2}\]'] }, { line_regex = ['\brunning\s*$'] }] },
+]
+
+[[rules]]
+id = "idle_prompt"
+state = "idle"
+priority = 50
+region = "bottom_non_empty_lines(6)"
+visible_idle = true
+all = [
+  { line_regex = ['^\s*>\s*$'] },
+  { line_regex = ['^─{10,}$'] },
+]
+not = [
+  { contains = ["needs you"] },
 ]

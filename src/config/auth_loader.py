@@ -20,9 +20,11 @@ from src.config.provider_accounts import (
     ProviderAccountsConfig,
 )
 from src.config.providers import ProvidersConfig
+from src.config.retention import RetentionConfig
 from src.config.rate_limits import AuthRateLimits
 from src.config.relay import RELAY_KEY, RelayConfig
 from src.config.swarm_switch import SWARM_SWITCH_KEY, SwarmSwitchConfig
+from src.config.lead_lockdown import LEAD_LOCKDOWN_KEY, LeadLockdownConfig
 from src.config.session import SessionConfig
 from src.config.ui import UI_KEY, UIConfig
 from src.config.uploads import UploadsConfig
@@ -84,6 +86,20 @@ def _mcp_block(raw: Any) -> McpConfig:
     except Exception:  # noqa: BLE001
         logger.warning("invalid_mcp_config_block")
         return McpConfig(enabled=False)
+
+
+def _retention_block(raw: Any) -> RetentionConfig:
+    if raw is None or raw == {}:
+        return RetentionConfig()
+    if isinstance(raw, dict):
+        unknown = sorted(str(k) for k in set(raw) - set(RetentionConfig.model_fields))
+        if unknown:
+            logger.warning("unknown_retention_config_keys", keys=unknown)
+    try:
+        return RetentionConfig(**raw)
+    except Exception:  # noqa: BLE001
+        logger.warning("invalid_retention_config_block")
+        return RetentionConfig(enabled=False)
 
 
 def _relay_switched_off(raw: Any) -> bool:
@@ -175,9 +191,14 @@ def load(
             event="invalid_browser_config_block",
         ),
         mcp=_mcp_block(data.get(MCP_KEY)),
+        retention=_retention_block(data.get("retention")),
         swarm_switch=parse_block(
             SwarmSwitchConfig, data.get(SWARM_SWITCH_KEY, {}) or {},
             event="invalid_swarm_switch_config_block",
+        ),
+        lead_lockdown=parse_block(
+            LeadLockdownConfig, data.get(LEAD_LOCKDOWN_KEY, {}) or {},
+            event="invalid_lead_lockdown_config_block",
         ),
         byoai=parse_block(
             ByoaiConfig, data.get(BYOAI_KEY, {}) or {},

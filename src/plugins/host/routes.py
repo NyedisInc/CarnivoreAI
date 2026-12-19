@@ -18,7 +18,7 @@ from src.api.catalog_views import item_revocation_status
 from src.core.api_keys import fence as api_key_fence, store as api_key_store
 from src.plugins.host import (activity_log, consent as consent_mod, dependencies, destination_check, dev_routes, gate, github_install_routes, identity, inspector_routes, inspector_telemetry, net_routes, owner_switch, plugin_channels, secret_store, sideload, sideload_git, sideload_git_routes, sideload_routes, purge_guard, purge_kept, registry_routes, purge_owned, purge_removed,
                              risk, runtime, state as owner_state, system_lifecycle, ui_slots, update_consent)
-from src.plugins.host import absent_surfaces, unloaded_installs, renamed, renamed_entry, sidecar_routes, sidecar_ui, sidecar_view, webhook_routes
+from src.plugins.host import absent_surfaces, unloaded_installs, renamed, renamed_entry, sidecar_routes, sidecar_task_manager_routes, sidecar_ui, sidecar_view, webhook_routes
 from src.plugins.host.peer_refusal import refuse_peer_token_writes
 from src.plugins.host.sidecar_registry import SidecarDefinition
 from src.plugins.runtime import sandbox
@@ -835,6 +835,7 @@ def build_router() -> APIRouter:
     router.include_router(registry_routes.router)
     router.include_router(sideload_git_routes.router)
     router.include_router(github_install_routes.router)
+    router.include_router(sidecar_task_manager_routes.router)
     router.include_router(sidecar_routes.router)
     router.include_router(sidecar_ui.router)
     router.include_router(sidecar_view.router)

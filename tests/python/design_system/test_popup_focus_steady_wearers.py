@@ -32,7 +32,6 @@ TRANSIENT = {
     "web/src/lib/session-move/MoveFolderModal.svelte": "modal mounted by its opener while shown",
     "web/src/lib/worktree-cleanup/CleanupModal.svelte": "modal mounted by openModal while shown",
     "web/src/lib/widgets-page/PlaceMenu.svelte": "menu mounted by its opener while shown",
-    "web/src/opscenter/cells/terminal-live/TerminalActions.svelte": "popover; display:none while closed",
     "web/src/opscenter/layouts/LayoutSkillMenu.svelte": "{#if complete.open}",
 }
 

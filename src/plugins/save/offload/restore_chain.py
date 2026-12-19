@@ -8,6 +8,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import structlog
 
+from src.plugins.save.offload import agy_offload_restore
 from src.plugins.save.offload import constants as C, homes as homes_mod, push
 from src.plugins.save.offload.ledger import Entry, Ledger, LedgerUnreadable
 from src.plugins.save.vault import constants as K
@@ -43,6 +44,11 @@ class ConversationRestore:
     detail: str = ""
     notes: List[str] = field(default_factory=list)
     path: str = ""
+
+
+class _Statuses:
+
+    WRITTEN, ALREADY_PRESENT, CONFLICT, FAILED, WOULD_WRITE = STATUS_WRITTEN, STATUS_ALREADY_PRESENT, STATUS_CONFLICT, STATUS_FAILED, STATUS_WOULD_WRITE
 
 
 class FolderUnsearchable(restore.RestoreError):
@@ -99,8 +105,10 @@ def _restore_from_point(vault: Vault, conversation_id: str, homes: Dict[str, Pat
     if point is None:
         return ConversationRestore(conversation_id, STATUS_NO_POINT, detail="the vault holds no point of this conversation", notes=probe.notes)
     out = ConversationRestore(conversation_id, STATUS_FAILED, point.point_id, notes=probe.notes)
+    if point.family == "agy":
+        return agy_offload_restore.restore_agy(vault, point, homes, offload, out, dry_run=dry_run, statuses=_Statuses)
     if point.family != "claude" or point.main() is None:
-        out.detail = "only a Claude conversation with a transcript can be restored here"
+        out.detail = "only a Claude conversation with a transcript or an Antigravity conversation can be restored here"
         return out
     try:
         destination = homes_mod.point_destination(homes, point, folder)
@@ -287,7 +295,7 @@ def _write(vault: Vault, point: Manifest, todo: List[FileEntry], destination: Ca
     logger.info("offload_restored", conversation_id=point.unit, point_id=point.point_id, written=out.written, bytes=out.bytes)
 
 
-def _prune_empty(root: Path) -> None:
+def prune_empty(root: Path) -> None:
     if not root.is_dir():
         return
     for folder in sorted((p for p in root.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
@@ -346,7 +354,7 @@ def _settle(offload: Offload, point: Manifest, destination: Callable[[FileEntry]
                               error_code=STATUS_FAILED, error_path=left[0])
         return
     if offload.entry.holding_dir:
-        _prune_empty(Path(offload.entry.holding_dir))
+        prune_empty(Path(offload.entry.holding_dir))
     offload.ledger.remove(conv)
 
 

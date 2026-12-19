@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  rig-model[1m] · API Usage Billing
+ ▝▝   ▝▝   ~/project
+
+
+❯ RIG:one go
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────
+  Ask · Delete
+
+  Should I delete the old backups now?
+    1. Yes
+       The Yes one.
+    2. No
+       The No one.
+  ❯ 3. maybe Yes
+
+  enter to submit · ctrl+g to edit in Vim · esc to
+  cancel

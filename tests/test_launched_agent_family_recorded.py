@@ -4,6 +4,7 @@ from __future__ import annotations
 import sys
 import uuid
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 
@@ -115,7 +116,7 @@ def test_a_launch_that_could_not_name_a_family_stores_null(conn):
     assert row["agent_family_source"] == SESSION_FAMILY_SOURCE_LAUNCHED
 
 
-def test_the_manager_forwards_the_family_to_the_write_site(monkeypatch, tmp_path):
+def test_the_manager_forwards_the_family_to_the_write_site(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from src.core import session_manager as sm
 
     (tmp_path / "logs").mkdir(exist_ok=True)
@@ -144,12 +145,14 @@ def test_the_manager_forwards_the_family_to_the_write_site(monkeypatch, tmp_path
         mgr, "tmux_socket_name", lambda: SOCKET, raising=False
     )
     monkeypatch.setattr("src.core.db.transaction", _null_transaction)
+    monkeypatch.setattr("src.core.tmux_session_cwd.make_working_dir_probe", lambda _socket: lambda _name: str(tmp_path))
 
     mgr.persist_creation(
         "cloude_fam_fwd", agent_type="codex-yolo", agent_family="codex",
         agent_launched=True,
     )
 
+    assert seen.get("working_dir") == str(tmp_path)
     assert seen.get("agent_family") == "codex", (
         f"the manager dropped the family on the way down: {sorted(seen)}"
     )

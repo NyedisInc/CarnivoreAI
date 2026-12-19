@@ -74,6 +74,7 @@ def persist_creation(
     host_key: str = LOCAL_HOST_KEY,
     project_name: Optional[str] = None,
     app_session_id: Optional[str] = None,
+    main_worktree_root: Optional[str] = None,
 ) -> CreatePersistResult:
     from src.core.session_identity import APP_SESSION_ID_PREFIX, record_instance
 
@@ -149,6 +150,8 @@ def persist_creation(
             allow_create=not is_ephemeral_console,
             now=now,
             display_name=project_name,
+            session_folder=True,
+            main_worktree_root=main_worktree_root,
         )
     project_id, attribution = binding.project_id, binding.attribution
 

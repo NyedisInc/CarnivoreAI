@@ -10,7 +10,7 @@ import { COL_MIN, ROW_MIN } from './floors';
 const TABLE_CHROME = 30;
 
 
-export const INSTANCE_PHONE_ORDER = 40;
+export const INSTANCE_PHONE_ORDER = 42;
 
 export const META: MetaMap = {
   ...STAT_TILE_META,
@@ -470,6 +470,27 @@ export const META: MetaMap = {
       { name: 'list', min: 160 },
     ],
   },
+  sessionchat: {
+    id: 'sessionchat',
+    phoneOrder: 41,
+    titleKey: 'opscenter.cell.sessionchat.title',
+    icon: 'chat',
+    iconTone: 'oc-cyan',
+    showCount: false,
+    chrome: 'card',
+    titleHeight: HEAD_ROW_PX,
+    defaultRow: 'r3',
+    defaultIndex: 37,
+    defaultFr: 0.5,
+    defaultHeight: 420,
+    minPx: 320,
+    minHeight: 200,
+    widthStates: [{ name: 'narrow', min: 320 }, { name: 'wide', min: 640 }],
+    heightStates: [
+      { name: 'title', min: 0 },
+      { name: 'chat', min: 200 },
+    ],
+  },
   crosstalk: {
     id: 'crosstalk',
     phoneOrder: 25,
@@ -768,10 +789,32 @@ export const META: MetaMap = {
       { name: 'wall', min: 160 },
     ],
   },
+  runs: {
+    id: 'runs',
+    phoneOrder: 40,
+    titleKey: 'opscenter.cell.runs.title',
+    icon: 'terminal',
+    iconTone: 'oc-cyan',
+    showCount: true,
+    chrome: 'card',
+    titleHeight: HEAD_ROW_PX,
+    defaultRow: 'r3',
+    defaultIndex: 33,
+    defaultFr: 0.3,
+    defaultHeight: 280,
+    minPx: 200,
+    minHeight: 88,
+    widthStates: [{ name: 'narrow', min: 200 }],
+    heightStates: [
+      { name: 'title', min: 0 },
+      { name: 'list', min: 88 },
+    ],
+  },
 };
 
 export const CELL_IDS: readonly CellId[] = Object.keys(META) as CellId[];
 
+/* the session name */
 export const TERMINAL_META: CellMeta = {
   id: 'terminal:@primary',
   titleKey: 'opscenter.cell.terminal.title',
@@ -866,6 +909,8 @@ export function metaFor(id: SlotId, metas: MetaMap = META): CellMeta {
   }
   const record = metas[id as CellId];
   if (!record) {
+    const pluginSingleton = pluginKindMeta(id);
+    if (pluginSingleton) return { ...pluginSingleton, id, chrome: 'card' };
     if (isPluginSlot(id)) return { ...PENDING_PLUGIN_META, id };
     throw new Error(`opscenter: no meta for cell ${id}`);
   }

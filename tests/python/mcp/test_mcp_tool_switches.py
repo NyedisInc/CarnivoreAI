@@ -24,6 +24,7 @@ def cfg(monkeypatch):
     fake = SimpleNamespace(load_auth_config=lambda: SimpleNamespace(mcp=block))
     monkeypatch.setattr(tool_switches, "settings", fake)
     monkeypatch.setattr(agent_tool_switches, "settings", fake)
+    monkeypatch.setattr(agent_tool_switches, "swarm_switch", SimpleNamespace(is_on=lambda: True))
     return block
 
 
@@ -75,6 +76,7 @@ def test_merged_rejects_unknown_and_always_on() -> None:
 
 def test_a_family_that_is_off_still_hides_a_tool_switched_on(cfg) -> None:
     cfg.tool_overrides = {"task_manager_add": True}
+    cfg.agent_huddle_tools = False
     assert "task_manager_add" not in _names()
     cfg.agent_huddle_tools = True
     assert "task_manager_add" in _names()

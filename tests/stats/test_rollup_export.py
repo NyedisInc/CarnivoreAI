@@ -263,3 +263,43 @@ def test_the_route_serves_a_paired_computer_and_refuses_a_one_way_one(peer):
 def test_the_registered_stats_plugin_exports_through_the_same_function():
     from src.core.pipeline import registry
     assert registry.find("stats").export_rollup is rollup.export_rollup
+
+
+def _named_world(tmp_path: Path, air_gap_secret: int) -> StatsStore:
+    store = StatsStore(tmp_path)
+    store.initialize()
+    config.ensure_schema(store)
+    with sqlite3.connect(db_path_for(tmp_path)) as db:
+        db.execute("CREATE TABLE projects (id INTEGER PRIMARY KEY, root TEXT, raw_path TEXT, display_name TEXT, "
+                   "archived_at TEXT, air_gap INTEGER NOT NULL DEFAULT 0, pack_state TEXT NOT NULL DEFAULT 'home', "
+                   "home_install_id TEXT, moved_to_install_id TEXT)")
+        db.executemany("INSERT INTO projects (id, root, raw_path, display_name, air_gap) VALUES (?,?,?,?,?)",
+                       [(1, "/work/open", "/work/open", "Open", 0), (2, "/work/secret", "/work/secret", "Secret", air_gap_secret)])
+        db.execute("CREATE TABLE sessions (session_uuid TEXT, claude_session_uuid TEXT, project_id INTEGER, working_dir TEXT)")
+        db.executemany("INSERT INTO sessions VALUES (?,?,?,?)", [("s1", "conv-open", 1, "/work/open/web"), ("s2", "conv-secret", 2, "/gone/two")])
+    with store.connect() as conn:
+        rng = random.Random(3)
+        for conversation, key in (("conv-open", "/gone/one"), ("conv-secret", "/gone/two"), ("conv-open", "/gone/three"),
+                                  ("conv-stranger", "/gone/three")):
+            _flush(conn, _source(conn, conversation + key), project_key(key), [0], rng)
+            conn.execute("UPDATE dim_source SET conversation_id = ? WHERE conversation_id = ?", (conversation, conversation + key))
+    project_groups.forget()
+    rollup.forget_index()
+    return store
+
+
+def test_a_paired_computer_is_told_the_project_of_a_key_only_when_all_its_conversations_agree(tmp_path: Path):
+    from src.core.pack.rollup_import import relay_export
+
+    store = _named_world(tmp_path, air_gap_secret=0)
+    names = relay_export._own_extras(store, lambda: sqlite3.connect(db_path_for(tmp_path)))["project_names"]
+    assert names == {project_key("/gone/one"): "Open", project_key("/gone/two"): "Secret"}
+
+
+def test_an_air_gapped_project_is_never_named_to_a_peer_through_its_conversations(tmp_path: Path):
+    from src.core.pack.rollup_import import relay_export
+
+    store = _named_world(tmp_path, air_gap_secret=1)
+    names = relay_export._own_extras(store, lambda: sqlite3.connect(db_path_for(tmp_path)))["project_names"]
+    assert "Secret" not in names.values() and names.get(project_key("/gone/two")) is None
+    assert rollup.allowed_projects(store) is not None and project_key("/gone/two") in rollup.allowed_projects(store)

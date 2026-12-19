@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional
 
-from src.core.timeline import agent_tail, bodies, cursor as cursors, files, gate, hot, index_read, paging, reading, resolve, rewind, subscribe
+from src.core.timeline import agent_pages, agent_tail, bodies, steps, crosstalk_proof, cursor as cursors, files, gate, hot, index_read, paging, reading, resolve, rewind, subscribe
 from src.core.timeline import state as state_projection
 from src.core.timeline.facts_adapter import facts_from_state
 from src.core.timeline.model import (
@@ -20,6 +20,10 @@ class NoConversation(LookupError):
 
 
 class UnknownConversation(LookupError):
+    pass
+
+
+class InvalidThreadRead(ValueError):
     pass
 
 
@@ -99,7 +103,8 @@ def _forward(resolved: Any, conv: str, file_key: str, after: Optional[cursors.Cu
 
 def events(resolved: Any, *, after: Optional[str] = None, before_turn: Optional[int] = None, limit: Optional[int] = None,
            kinds: Optional[FrozenSet[Kind]] = None, thread: Optional[str] = None, turn: Optional[int] = None,
-           level: Optional[int] = None, conv: Optional[str] = None, include_abandoned: bool = False) -> Dict[str, Any]:
+           level: Optional[int] = None, conv: Optional[str] = None, include_abandoned: bool = False,
+           from_end: bool = False, before: Optional[str] = None) -> Dict[str, Any]:
     _begin(resolved)
     start = cursors.parse(after) if after else None
     conv = _conv_of(resolved, start.conv if start else conv)
@@ -109,7 +114,12 @@ def events(resolved: Any, *, after: Optional[str] = None, before_turn: Optional[
     if selected is None:
         raise UnknownFile("that sub-agent file does not exist")
     file_key = start.file_key if start else selected[0]
-    if start or file_key != FILE_KEY_MAIN:
+    if (from_end or before) and (start or file_key == FILE_KEY_MAIN):
+        raise InvalidThreadRead("from_end and before read a sub-agent thread, without a cursor")
+    if from_end or before:
+        page = agent_pages.newest(_file(resolved, conv, file_key), conv, file_key, cursors.parse(before) if before else None,
+                                  resolved.row_family)
+    elif start or file_key != FILE_KEY_MAIN:
         page = _forward(resolved, conv, file_key, start, limit or reading.DEFAULT_PAGE_EVENTS)
     elif turn is not None:
         page = paging.one_turn(_state_dir(), main_real, conv, resolved.row_family, turn)
@@ -128,7 +138,47 @@ def body(resolved: Any, event_id: str) -> Dict[str, Any]:
     ident = bodies.parse_event_id(event_id)
     conv = _conv_of(resolved, ident.conv)
     got = bodies.read_body(_file(resolved, conv, ident.file_key), ident, resolved.row_family)
-    return {"session_uuid": resolved.row.session_uuid, **got, "event": event_json(got["event"])}
+    answer: Dict[str, Any] = {"session_uuid": resolved.row.session_uuid, **got, "event": event_json(got["event"])}
+    if got["event"].kind is Kind.PROMPT and got["body"]:
+        proven = crosstalk_proof.prove(got["body"], resolved.row.session_uuid)
+        if proven:
+            answer["crosstalk"] = proven
+    return answer
+
+
+def _locator(resolved: Any) -> steps.Locate:
+    from src.core.bookmarks.errors import BookmarkError  # noqa: PLC0415
+
+    held: Dict[Any, str] = {}
+
+    def locate(conv: str, file_key: str) -> str:
+        if (conv, file_key) not in held:
+            try:
+                held[(conv, file_key)] = _file(resolved, _conv_of(resolved, conv), file_key)
+            except (UnknownConversation, NoConversation) as exc:
+                raise steps.Unavailable(steps.OTHER_SESSION) from exc
+            except UnknownFile as exc:
+                raise steps.Unavailable("no_file") from exc
+            except (BookmarkError, OSError) as exc:
+                raise steps.Unavailable(steps.GONE) from exc
+        return held[(conv, file_key)]
+
+    return locate
+
+
+def step_list(resolved: Any, ids: List[str], relative: bool = False) -> Dict[str, Any]:
+    _begin(resolved)
+    if not ids:
+        raise InvalidThreadRead("ids is empty")
+    return {"session_uuid": resolved.row.session_uuid,
+            "steps": steps.read_list(ids, _locator(resolved), resolved.row_family, resolved.row.working_dir, relative)}
+
+
+def step_detail(resolved: Any, event_id: str, relative: bool = False) -> Dict[str, Any]:
+    _begin(resolved)
+    _conv_of(resolved, bodies.parse_event_id(event_id).conv)
+    return {"session_uuid": resolved.row.session_uuid,
+            **steps.read_detail(event_id, _locator(resolved), resolved.row_family, resolved.row.working_dir, relative)}
 
 
 def turns(resolved: Any, *, before: Optional[int] = None, limit: Optional[int] = None) -> Dict[str, Any]:

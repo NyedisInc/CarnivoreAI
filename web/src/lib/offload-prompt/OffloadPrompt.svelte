@@ -20,6 +20,7 @@
     let busy = $state(false);
     let failure = $state('');
 
+    /* the list was read */
     const canRestore = $derived(restoreAllowed(details));
     const count = $derived(details?.conversations.length ?? 0);
     const message = $derived(

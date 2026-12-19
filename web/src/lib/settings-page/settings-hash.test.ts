@@ -4,7 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 
 import SettingsScreen from './SettingsScreen.svelte';
 import { SETTINGS_SECTIONS } from './settings-registry';
-import { settingsHighlightOf, settingsSectionOf, settingsTabOf } from './settings-hash';
+import { settingsFeatureOf, settingsHighlightOf, settingsSectionOf, settingsTabOf } from './settings-hash';
 import { HIGHLIGHT_CLASS } from './settings-highlight';
 import { settingsDoc } from './settings-doc.svelte';
 import { settingsView } from './settings-view.svelte';
@@ -33,6 +33,13 @@ test('names a section for every real one, and nothing for anything else', () => 
     expect(settingsSectionOf('settings/appearance')).toBe('appearance');
     for (const bad of ['#settings', '#settings/', '#settings/nope', '#settings/nope/x', '#docs/appearance', '#settings/a/b/c', null, undefined]) {
         expect(settingsSectionOf(bad), String(bad)).toBeNull();
+    }
+});
+
+test('the argent alerts\' own suffixes (?session= and ?ask=) are ignored like ?highlight=, so the budget hold alert opens the argent pane (#3554)', () => {
+    for (const suffix of ['?session=carnivore_x', '?ask=wi_1']) {
+        expect(settingsFeatureOf(`#settings/features/argent/settings${suffix}`), suffix).toEqual({ id: 'argent', settings: true });
+        expect(settingsSectionOf(`#settings/features${suffix}`), suffix).toBe('features');
     }
 });
 

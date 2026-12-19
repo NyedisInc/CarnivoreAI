@@ -1,8 +1,11 @@
 <script lang="ts">
-  /* the Task Manager */
+  /* the Task Manager the real answer */
   import { t } from '../i18n/index.svelte';
   import Icon from '../../opscenter/ui/Icon.svelte';
-  import { revealInTaskManager } from '../task-manager-reveal/reveal';
+  import { getContext } from 'svelte';
+  import { openTaskManagerItem } from '../task-manager-reveal/reveal';
+  import { peekOpen } from '../../plugins/taskmanager/peek/peek-active';
+  import { STATUS_HOST, type StatusHost } from '../../plugins/taskmanager/status-host';
   import TaskManagerAsk from '../../plugins/taskmanager/TaskManagerAsk.svelte';
   import TaskManagerAskForm from '../../plugins/taskmanager/ask/TaskManagerAskForm.svelte';
   import TaskManagerMarkdown from '../../plugins/taskmanager/TaskManagerMarkdown.svelte';
@@ -10,7 +13,6 @@
   import { latestMessage } from '../../plugins/taskmanager/huddle-density';
   import { isFormAsk } from '../../plugins/taskmanager/task-manager-posts';
   import { inlineQuestion } from '../../plugins/taskmanager/ask/ask-model';
-  import MissingPopup from './MissingPopup.svelte';
   import type { ListRow } from './model';
 
   let { row, onClose }: { row: ListRow; onClose: () => void } = $props();
@@ -20,12 +22,11 @@
   const lone = $derived(typed && message !== null && inlineQuestion(message.form) !== null);
   const replies = $derived(row.status === 'question' || row.status === 'review');
   let failed = $state('');
-  let missing = $state(false);
+  const host = getContext<StatusHost | undefined>(STATUS_HOST);
 
   async function openInTaskManager(): Promise<void> {
-    const result = await revealInTaskManager(row.list, row.id);
-    missing = result.outcome === 'missing';
-    failed = result.reason ?? '';
+    failed = (await openTaskManagerItem(row.list, row.id)) ?? '';
+    if (!failed && !peekOpen()) host?.close();
   }
 </script>
 
@@ -46,7 +47,6 @@
             onclick={() => void openInTaskManager()}><Icon name="external" size={14} /></button>
   </div>
 </div>
-{#if missing}<MissingPopup onClose={() => (missing = false)} />{/if}
 
 <style>
   @layer components {

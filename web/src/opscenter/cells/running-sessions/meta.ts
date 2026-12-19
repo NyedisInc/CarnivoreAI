@@ -51,7 +51,7 @@ const GROUPS: readonly { key: string; tone: string; shape: 'solid' | 'hollow'; w
   { key: 'grey-hollow', tone: 'oc-text-dim', shape: 'hollow', wordKey: 'opscenter.session.mark.not_measured' },
 ];
 
-/* could not be read */
+/* the list could not be read */
 export function phoneSummary(): PhoneSummary | null {
   if (sessions.status !== 'ok') return null;
   const rows = sessions.data ?? [];

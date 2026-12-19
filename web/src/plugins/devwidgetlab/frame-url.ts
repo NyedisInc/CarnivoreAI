@@ -25,6 +25,7 @@ export interface FrameSpec {
   dock?: 'side' | 'bottom';
   shell?: 'sidebar';
   view?: SidebarView;
+  /* from the first */
   idle?: boolean;
   page?: string;
 }

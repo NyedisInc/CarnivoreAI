@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import math
@@ -14,7 +15,7 @@ from zoneinfo import ZoneInfo
 import structlog
 from pydantic import ValidationError
 
-from src.core.stats import activity_query, agent_names, answers, pack_queries, pack_scope, project_groups
+from src.core.stats import activity_query, agent_names, answers, pack_queries, pack_scope, project_groups, project_sql
 from src.core.stats.batch_store import BatchStore
 from src.core.stats.catalog import METRICS, families_for
 from src.core.session_token_usage.model_table import readable_model_name
@@ -134,7 +135,7 @@ def _public_dimension(name: str | None, raw: str | None,
 
 
 def _where(table: str, filters: StatsFilters, start: int, end: int,
-           counter: str | None = None) -> tuple[str, list]:
+           counter: str | None = None, groups: ProjectGroups | None = None) -> tuple[str, list]:
     parts = ["minute_ts>=?", "minute_ts<?"]
     if table == "minute_usage":
         parts.append(_REAL_USAGE)
@@ -151,14 +152,25 @@ def _where(table: str, filters: StatsFilters, start: int, end: int,
             parts.append(f"host IN ({','.join('?' * len(value))})")
             args.extend(value)
             continue
+        if key == "project" and groups is not None:
+            parts.append(project_sql.FILTER_SQL)
+            args.extend((value, value))
+            continue
         parts.append(f"{_FILTER_COLUMNS[key]}=?")
         args.append(value)
     return " AND ".join(parts), args
 
 
+def _open_read(store: StatsStoreLike, arm: pack_scope.Arm | None, groups: ProjectGroups | None) -> sqlite3.Connection:
+    db = arm.connect(store) if arm else store.connect(readonly=True)
+    if groups is not None:
+        project_sql.install(db, groups)
+    return db
+
+
 def _fetch(store: StatsStoreLike, table: str, filters: StatsFilters, start: int, end: int,
            group_by: str | None, deadline: float | None = None, counter: str | None = None,
-           arm: pack_scope.Arm | None = None) -> list[sqlite3.Row]:
+           arm: pack_scope.Arm | None = None, groups: ProjectGroups | None = None) -> list[sqlite3.Row]:
     if table == "minute_counters":
         cols = "minute_ts,host,provider,conversation_id,project,model,agent_kind,key,value AS counter_value"
     elif table == "quota_minutes":
@@ -183,12 +195,14 @@ def _fetch(store: StatsStoreLike, table: str, filters: StatsFilters, start: int,
         if source != table:
             cols += ",account_id,subagent_type"
     source = arm.source if arm and arm.source else source
-    where, args = _where(table, filters, start, end, counter)
+    if groups is not None and group_by == "project" and "project," in cols:
+        cols = cols.replace("project,", f"{project_sql.key_expr(groups)} AS project,", 1)
+    where, args = _where(table, filters, start, end, counter, groups)
     if arm:
         skip, skip_args = arm.where()
         where, args = where + skip, args + skip_args
     deadline = deadline or time.monotonic() + DEADLINE_SECONDS
-    db = arm.connect(store) if arm else store.connect(readonly=True)
+    db = _open_read(store, arm, groups)
     try:
         db.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
         cursor = db.execute(f"SELECT {cols} FROM {source} WHERE {where} ORDER BY minute_ts LIMIT ?", (*args, MAX_ROWS + 1))
@@ -206,15 +220,16 @@ def _fetch(store: StatsStoreLike, table: str, filters: StatsFilters, start: int,
 
 def _fetch_usage_aggregated(store: StatsStoreLike, metric: str, filters: StatsFilters,
                             start: int, end: int, group_by: str | None,
-                            deadline: float, arm: pack_scope.Arm | None = None) -> tuple[list, int | set]:
+                            deadline: float, arm: pack_scope.Arm | None = None,
+                            groups: ProjectGroups | None = None) -> tuple[list, int | set]:
     expression = _TOKEN_TOTAL if metric == "total_tokens" else metric
-    group_column = group_by or "''"
-    where, args = _where("minute_usage", filters, start, end)
+    group_column = project_sql.key_expr(groups) if group_by == "project" else (group_by or "''")
+    where, args = _where("minute_usage", filters, start, end, None, groups)
     source = _usage_source(filters, group_by)
     if arm:
         skip, skip_args = arm.where()
         where, args, source = where + skip, args + skip_args, arm.source or source
-    db = arm.connect(store) if arm else store.connect(readonly=True)
+    db = _open_read(store, arm, groups)
     try:
         db.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
         rows = db.execute(
@@ -367,25 +382,25 @@ def _transformed(value: float | int | None, cell: dict, request: QueryRequest,
 
 
 def _read_span(store: StatsStoreLike, request: QueryRequest, table: str, start: int, end: int, deadline: float,
-               arm: pack_scope.Arm | None) -> tuple[list, int | set]:
+               arm: pack_scope.Arm | None, groups: ProjectGroups | None = None) -> tuple[list, int | set]:
     if table == "minute_usage" and request.transform != "per_conversation":
-        return _fetch_usage_aggregated(store, request.metric, request.filters, start, end, request.group_by, deadline, arm)
+        return _fetch_usage_aggregated(store, request.metric, request.filters, start, end, request.group_by, deadline, arm, groups)
     if table == "activity_minutes" and request.transform != "per_conversation" and arm is None:
-        where, args = _where(table, request.filters, start, end)
+        where, args = _where(table, request.filters, start, end, None, groups)
         return activity_query.fetch_aggregated(
             store, request.metric, where, args, request.filters.model_dump(exclude_none=True), start, end,
-            request.group_by, deadline, MAX_ROWS, QueryLimit, request.operation in ("summary", "comparison"))
-    rows = _fetch(store, table, request.filters, start, end, request.group_by, deadline, request.metric, arm)
+            request.group_by, deadline, MAX_ROWS, QueryLimit, request.operation in ("summary", "comparison"), groups)
+    rows = _fetch(store, table, request.filters, start, end, request.group_by, deadline, request.metric, arm, groups)
     found = {row["conversation_id"] for row in rows if "conversation_id" in row.keys() and row["conversation_id"]}
     return rows, (found if arm else len(found))
 
 
 def _read_peer_arm(store: StatsStoreLike, request: QueryRequest, table: str,
                    span_start: int, span_end: int, deadline: float, arm: pack_scope.Arm,
-                   step: int | None) -> tuple[list, set]:
+                   step: int | None, groups: ProjectGroups | None = None) -> tuple[list, set]:
     aligned = (span_start // arm.grain) * arm.grain if arm.grain > 60 else span_start
     read_start = aligned if aligned < span_start else span_start
-    more, more_conversations = _read_span(store, request, table, read_start, span_end, deadline, arm)
+    more, more_conversations = _read_span(store, request, table, read_start, span_end, deadline, arm, groups)
     if read_start < span_start and more:
         boundary = [r for r in more if r["minute_ts"] < span_start]
         interior = [r for r in more if r["minute_ts"] >= span_start]
@@ -426,8 +441,8 @@ def execute(store: StatsStoreLike, request: QueryRequest, deadline: float | None
     norm_filters = pack_scope.normalize_filters_for_self(store, request.filters)
     if norm_filters is not request.filters:
         request = request.model_copy(update={"filters": norm_filters})
-    groups = project_groups.groups_for(store) if request.group_by == "project" else None
-    project_labels = _project_labels(groups) if groups is not None else None
+    groups = project_sql.groups_for_query(store, request.group_by, request.filters)
+    project_labels = _project_labels(groups) if groups is not None and request.group_by == "project" else None
     other_members: dict[str, float] = defaultdict(float)
     account_labels = _account_labels() if request.group_by == "account_id" else None
     agent_labels = agent_names.names_for(store) if request.group_by == "conversation_id" else None
@@ -438,7 +453,7 @@ def execute(store: StatsStoreLike, request: QueryRequest, deadline: float | None
     pack = _pack_query(store, request, table, resolution=resolution, start=start, end=end)
     if pack and groups is not None:
         groups = pack_scope.pack_groups(store, groups)
-        project_labels = _project_labels(groups)
+        project_labels = _project_labels(groups) if request.group_by == "project" else None
     spans = [(start, end)]
     if request.comparison:
         compare_start, compare_end = minute_window(request.comparison)
@@ -454,12 +469,12 @@ def execute(store: StatsStoreLike, request: QueryRequest, deadline: float | None
         fast_activity = table == "activity_minutes" and request.transform != "per_conversation" and not span_pack
         step = pack_scope.SPREAD_STEPS.get(resolution) if request.operation in ("timeline", "comparison") else None
         if not span_pack:
-            rows, conversation_count = _read_span(store, request, table, span_start, span_end, deadline, None)
+            rows, conversation_count = _read_span(store, request, table, span_start, span_end, deadline, None, groups)
         elif table == "quota_minutes":
             local_quota: list = []
             peer_quota: list[tuple[int, list]] = []
             for arm in span_pack.arms:
-                more, _ = _read_span(store, request, table, span_start, span_end, deadline, arm)
+                more, _ = _read_span(store, request, table, span_start, span_end, deadline, arm, groups)
                 if arm.source is None:
                     local_quota.extend(more)
                 else:
@@ -470,14 +485,14 @@ def execute(store: StatsStoreLike, request: QueryRequest, deadline: float | None
             rows, conversation_count = [], set()
             for arm in span_pack.arms:
                 if arm.source:
-                    more, more_conversations = _read_peer_arm(store, request, table, span_start, span_end, deadline, arm, step)
+                    more, more_conversations = _read_peer_arm(store, request, table, span_start, span_end, deadline, arm, step, groups)
                 else:
-                    more, more_conversations = _read_span(store, request, table, span_start, span_end, deadline, arm)
+                    more, more_conversations = _read_span(store, request, table, span_start, span_end, deadline, arm, groups)
                 rows, conversation_count = rows + list(more), conversation_count | more_conversations
             conversation_count = len(conversation_count)
         aggregate = _aggregate_activity if fast_activity else _aggregate
         cells, coverage = aggregate(rows, request.metric, resolution, zone, request.group_by, deadline)
-        if groups is not None:
+        if groups is not None and request.group_by == "project":
             cells, raw_sums = _regroup(cells, groups)
             for raw, value in raw_sums.items():
                 if groups.group_of(raw) == OTHER_GROUP:
@@ -629,9 +644,6 @@ def execute(store: StatsStoreLike, request: QueryRequest, deadline: float | None
 _COV_LOCK = __import__("threading").Lock()
 _COV_INFLIGHT: dict[str, __import__("threading").Lock] = {}
 _COV_CACHE: dict[str, tuple[tuple, float, dict]] = {}
-_DIM_LOCK = __import__("threading").Lock()
-_DIM_INFLIGHT: dict[tuple, __import__("threading").Lock] = {}
-_DIM_CACHE: dict[tuple, tuple[int, float, dict]] = {}
 
 
 def _open_read_ctx(store: StatsStoreLike):
@@ -669,32 +681,17 @@ def coverage(store: StatsStoreLike) -> dict:
         return out
 
 
-def _dim_where(table: str, filters: StatsFilters, start: int | None, end: int | None) -> tuple[str, list]:
-    if start is not None and end is not None:
-        return _where(table, filters, start, end)
-    where, args = "1=1", []
-    if table == "minute_usage":
-        where += f" AND {_REAL_USAGE}"
-    allowed = _allowed_filters(table)
-    for key, value in filters.model_dump(exclude_none=True).items():
-        if key not in allowed:
-            raise ValueError(f"{key} is unavailable for {table}")
-        if key == "hosts":
-            where += f" AND host IN ({','.join('?' * len(value))})"
-            args.extend(value)
-        else:
-            where += f" AND {_FILTER_COLUMNS[key]}=?"
-            args.append(value)
-    return where, args
-
-
 def contributions(store: StatsStoreLike, request: QueryRequest, *, limit: int, cursor: int) -> dict:
     deadline = time.monotonic() + DEADLINE_SECONDS
     if request.metric == "quota_utilization":
         raise ValueError("quota has no conversation contributions")
     start, end = minute_window(request)
     table = METRICS[request.metric][1]
-    rows = pack_queries.fetch_contributions_rows(store, request, table, start, end, deadline, _fetch)
+    groups = project_sql.groups_for_query(store, None, request.filters)
+    if groups is not None and request.scope == "pack":
+        groups = pack_scope.pack_groups(store, groups)
+    rows = pack_queries.fetch_contributions_rows(
+        store, request, table, start, end, deadline, functools.partial(_fetch, groups=groups))
     grouped: dict[str, dict] = {}
     for index, row in enumerate(rows):
         if index % 1024 == 0 and time.monotonic() > deadline:
@@ -718,74 +715,6 @@ def contributions(store: StatsStoreLike, request: QueryRequest, *, limit: int, c
             "total": len(ordered), "unit": METRICS[request.metric][0],
             "coverage": {"minute_rows": len(rows), "partial": any(item["unknown_rows"] for item in grouped.values())}}
 
-
-def dimensions(store: StatsStoreLike, *, dimension: str, filters: StatsFilters,
-               start: int | None, end: int | None, limit: int, cursor: int,
-               scope: str = "pack") -> dict:
-    if dimension not in _FILTER_COLUMNS:
-        raise ValueError("unknown dimension")
-    filters = pack_scope.normalize_filters_for_self(store, filters)
-    table = "quota_minutes" if dimension in ("account_id", "window") else "minute_usage"
-    source = _usage_source(filters, dimension) if table == "minute_usage" else table
-    where, args = _dim_where(table, filters, start, end)
-    deadline = time.monotonic() + DEADLINE_SECONDS
-    db_path = str(getattr(store, "db_path", id(store)))
-    rev = store.revision()
-    pack_fp = pack_scope.rollup_fingerprint(store) if scope == "pack" else None
-    cache_key = (
-        db_path,
-        dimension,
-        scope,
-        pack_fp,
-        tuple(sorted(
-            (k, tuple(v) if isinstance(v, list) else v)
-            for k, v in filters.model_dump(exclude_none=True).items()
-        )),
-        (start // 60) if start is not None else None,
-        (end // 60) if end is not None else None,
-        limit,
-        cursor,
-    )
-    now_mono = time.monotonic()
-    with _DIM_LOCK:
-        hit = _DIM_CACHE.get(cache_key)
-        if hit is not None and hit[0] == rev and now_mono - hit[1] < 30.0:
-            return hit[2]
-        dim_lock = _DIM_INFLIGHT.setdefault(cache_key, __import__("threading").Lock())
-    with dim_lock:
-        now_mono = time.monotonic()
-        with _DIM_LOCK:
-            hit = _DIM_CACHE.get(cache_key)
-        if hit is not None and hit[0] == rev and now_mono - hit[1] < 30.0:
-            return hit[2]
-        groups = project_groups.groups_for(store) if dimension == "project" else None
-        account_labels = _account_labels() if dimension == "account_id" else None
-        local_counts: dict = {}
-        with _open_read_ctx(store) as db:
-            try:
-                db.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
-                for row in db.execute(
-                    f"SELECT {dimension} AS value,COUNT(*) AS count FROM {source} WHERE {where} GROUP BY {dimension}",
-                    args,
-                ).fetchall():
-                    local_counts[row["value"]] = int(row["count"])
-            except sqlite3.OperationalError as exc:
-                if "interrupted" in str(exc):
-                    raise QueryLimit("dimension deadline exceeded") from exc
-                raise exc
-            finally:
-                db.set_progress_handler(None, 0)
-        result = pack_queries.merge_dimension_counts(
-            store, dimension=dimension, table=table, filters=filters, start=start, end=end,
-            limit=limit, cursor=cursor, deadline=deadline, local_counts=local_counts, scope=scope,
-            groups=groups, account_labels=account_labels, public_dimension=_public_dimension,
-            dim_where_fn=_dim_where,
-        )
-        with _DIM_LOCK:
-            if len(_DIM_CACHE) > 256:
-                _DIM_CACHE.clear()
-            _DIM_CACHE[cache_key] = (rev, time.monotonic(), result)
-        return result
 
 
 def execute_batch(store: StatsStoreLike, items: list[dict]) -> dict:
@@ -811,14 +740,13 @@ def _ledger_key(request: QueryRequest) -> tuple[str, int]:
 
 def _item_fingerprint(view: BatchStore, request: QueryRequest) -> str:
     parts = [answers.base_fingerprint(view)]
-    if request.group_by == "project":
+    if request.group_by == "project" or request.filters.project is not None:
         groups = project_groups.groups_for(view)
         if request.scope == "pack" and METRICS[request.metric][1] in pack_scope.PACK_TABLES:
             groups = pack_scope.pack_groups(view, groups)
         held = view.fingerprints.get(("groups", id(groups)))
         if held is None:
-            held = view.fingerprints[("groups", id(groups))] = answers.digest(
-                sorted(groups.group.items()), sorted(groups.labels.items()), sorted(groups.folders.items()))
+            held = view.fingerprints[("groups", id(groups))] = groups.signature()
         parts.append(held)
     elif request.group_by == "account_id":
         parts.append(answers.digest(sorted(_account_labels().items())))

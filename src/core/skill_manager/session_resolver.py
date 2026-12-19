@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from src.core.skill_manager.inventory import build_inventory, estimate_tokens
-from src.core.skill_manager.types import CLAUDE, CODEX, Profile
+from src.core.skill_manager.types import AGY, CLAUDE, CODEX, Profile
 
 REASON_OFF = "off"
 REASON_SHADOWED = "shadowed"
@@ -45,6 +45,21 @@ def _made_after(path: str, started: Optional[datetime]) -> bool:
     return born > stamp.timestamp()
 
 
+def _agy_winners(inventory: Dict[str, Any]) -> Dict[str, Optional[str]]:
+    ranks = {r["root_key"]: r["agy_rank"] for r in inventory["roots"] if r["agy_rank"] >= 0}
+    by_name: Dict[str, List[Dict[str, Any]]] = {}
+    for group in inventory["skills"]:
+        for loc in group["locations"]:
+            if loc["root_key"] in ranks and not loc["not_loaded"] and (loc["harness"] == AGY or AGY in loc["shared_with"]):
+                by_name.setdefault(loc["name"], []).append(loc)
+    out: Dict[str, Optional[str]] = {}
+    for locs in by_name.values():
+        ordered = sorted(locs, key=lambda loc: ranks[loc["root_key"]])
+        for index, loc in enumerate(ordered):
+            out[loc["location_id"]] = None if index == 0 else ordered[0]["location_id"]
+    return out
+
+
 def resolve_session_skills(
     *,
     family: Optional[str],
@@ -56,8 +71,8 @@ def resolve_session_skills(
     home: Path,
     plugin_scope: Callable[[], Dict[str, list]],
 ) -> Dict[str, Any]:
-    if family not in (CLAUDE, CODEX):
-        return {"state": "unsupported", "family": family, "detail": "skills are read for claude and codex only"}
+    if family not in (CLAUDE, CODEX, AGY):
+        return {"state": "unsupported", "family": family, "detail": "skills are read for claude, codex and agy only"}
     profile = _profile_for(config_dir, home)
     project = os.path.realpath(working_dir)
     inventory = build_inventory(
@@ -72,9 +87,17 @@ def resolve_session_skills(
         plugin_scope=plugin_scope,
     )
     skills: List[Dict[str, Any]] = []
+    agy_winner = _agy_winners(inventory) if family == AGY else {}
     for group in inventory["skills"]:
         for loc in group["locations"]:
-            if loc["harness"] != family:
+            if family == AGY:
+                if loc["harness"] != AGY and AGY not in loc["shared_with"]:
+                    continue
+                if loc["not_loaded"]:
+                    continue
+                loser = loc["location_id"] in agy_winner and agy_winner[loc["location_id"]] is not None
+                loc = {**loc, "state": "on", "state_source": None, "shadowed_by": agy_winner.get(loc["location_id"]) if loser else None}
+            elif loc["harness"] != family:
                 continue
             skills.append(
                 {
@@ -96,12 +119,14 @@ def resolve_session_skills(
         "family": family,
         "profile": {"source": "pane" if profile.profile_id == "pane" else "default", "directory": profile.directory}
         if family == CLAUDE
+        else {"source": "default", "directory": str(home / ".gemini" / "config")}
+        if family == AGY
         else {"source": "pane" if codex_from_pane else "default", "directory": str(codex_home)},
         "working_dir": project,
         "skills": skills,
         "budget_tokens_est": sum(s["tokens_est"] for s in skills),
         "tokens_label": "est.",
-        "restart_required": family == CODEX,
+        "restart_required": True if family == CODEX else (None if family == AGY else False),
         "reload_hint": "/reload-skills" if reload_hint else None,
         "settings_unparseable": inventory["settings_unparseable"],
     }

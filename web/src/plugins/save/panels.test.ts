@@ -211,5 +211,7 @@ describe('the contributions', () => {
         expect(fields?.vaultLocation?.hidden).toBe(true);
         expect(fields?.vaultFolderOptOut?.hidden).toBe(true);
         expect(fields?.offloadEnabled?.hidden).toBe(true);
+        expect(fields?.offloadAgentDaily?.hidden).toBe(true);
+        expect(fields?.offloadIdleDaily?.hidden).toBe(true);
     });
 });

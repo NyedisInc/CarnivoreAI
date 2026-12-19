@@ -215,16 +215,18 @@ struct CardView: View {
                 if let player = media.player, overBudget == nil {
                     VideoPlayer(player: player)
                 } else {
-                    ZStack {
-                        if let poster = media.poster { Image(uiImage: poster).resizable().scaledToFill().opacity(0.55) }
-                        CardGlyph(name: "play", size: 26, color: tone.textBright)
-                    }
-                    .overlay(alignment: .bottom) {
-                        if let text = overBudget {
-                            Text(text).font(CardFont.mono(12)).foregroundColor(tone.textBright).padding(.horizontal, 10).padding(.vertical, 8)
-                                .frame(maxWidth: .infinity, alignment: .leading).background(tone.ink.opacity(0.75))
+                    tone.ink.opacity(0)
+                        .overlay {
+                            if let poster = media.poster { Image(uiImage: poster).resizable().scaledToFill().opacity(0.55) }
                         }
-                    }
+                        .clipped()
+                        .overlay { CardGlyph(name: "play", size: 26, color: tone.textBright) }
+                        .overlay(alignment: .bottom) {
+                            if let text = overBudget {
+                                Text(text).font(CardFont.mono(12)).foregroundColor(tone.textBright).padding(.horizontal, 10).padding(.vertical, 8)
+                                    .frame(maxWidth: .infinity, alignment: .leading).background(tone.ink.opacity(0.75))
+                            }
+                        }
                 }
             }
             Text(caption).font(CardFont.mono(15)).foregroundColor(tone.textBright).lineSpacing(3)

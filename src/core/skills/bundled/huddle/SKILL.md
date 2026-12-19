@@ -5,12 +5,12 @@ description: How every Claude session in a Carnivore project uses the Task Manag
 
 # Task Manager: the interactive todo
 
-The Task Manager is the owner's shared todo list. The owner reviews it by color and icon, not by reading the terminal. Use the carnivore MCP tools `task_manager_*` (load them with ToolSearch if deferred). They were `huddle_*` before rev 85; the old names were removed in rev 119 and a call to one answers unknown tool. Every rule below is the standing way to work.
+The Task Manager is the owner's shared todo list. It is a view of what already happens in your terminal, never the only place: the owner can read it and answer from it, but he is not required to open it, so everything he must know or answer is also said in the terminal. Use the carnivore MCP tools `task_manager_*` (load them with ToolSearch if deferred). They were `huddle_*` before rev 85; the old names were removed in rev 119 and a call to one answers unknown tool. Every rule below is the standing way to work.
 
 ## 1. Reading
 <!-- core -->
 - A send that says "the interactive todo list ... changed" carries a list id and a since-cursor.
-- Read it with `task_manager_changes` using those two values. Answer in the Task Manager, not the terminal.
+- Read it with `task_manager_changes` using those two values. Answer on the item, and say in the terminal anything he must know.
 - The owner's changes (ticks, replies, adds, and his answers to your questions) are batched: one send goes out after a few quiet seconds (45 at most) and its since-cursor is the oldest change you have not read, so one read covers all of them. His answer reaches you in that same send, not at once.
 
 ## 2. Titles
@@ -37,7 +37,7 @@ The Task Manager is the owner's shared todo list. The owner reviews it by color 
 - **info:** an fyi while you work. Use `task_manager_reply`. The owner sees each unread info in full on the row and marks each read on its own. An unread info keeps the task in his needs you (a read) until he marks it read or its status changes. An info never changes the status or ends working.
 - **notify:** add `notify: true` to an info when the owner should know it is there: it marks the item unread and badges its tab, and asks nothing. Use it sparingly. The old "look" (kind `attention`, or an `action` on a reply) is retired: use `task_manager_ask` for an answer, `task_manager_update` state `review` with `review_action` for a tick or push. An omitted kind is an info.
 - **answer:** you are replying to a question the owner asked (in the item's thread, or outside it). Use `task_manager_reply` with `kind: answer` and QUOTE the owner's question: `quote` is the id of the owner's message on that item (the server snapshots its text), or `quote_text` is the owner's words when they asked outside the Task Manager. The row shows ONE box, the owner's question muted on top and your answer below in markdown. It behaves like an info (never changes the status). Use `answer` when replying to the owner's question, `info` for an fyi they did not ask for. Form answers from the owner carry an `_extra` {text} entry in `answers` when the owner wrote something in the anything-else box: read it.
-- **question:** you are blocked. Use `task_manager_ask`, never `task_manager_reply`. Ask it STRUCTURED: put any explanation in `context` (background, shown apart in a muted block) and the asks in `questions`, a list of short, precise questions (one per entry, no explanation inside) that the owner sees numbered and answers by number ("1 yes, 2 the second"). Use `text` only for a single plain question. The batch `ask` op takes the same fields.
+- **question:** you are blocked. ALWAYS ask in the terminal (your normal question or AskUserQuestion) and never wait on the card alone; you may also post the card with `task_manager_ask`, never `task_manager_reply`. An answer from either place counts. Ask it STRUCTURED: put any explanation in `context` (background, shown apart in a muted block) and the asks in `questions`, a list of short, precise questions (one per entry, no explanation inside) that the owner sees numbered and answers by number ("1 yes, 2 the second"). Use `text` only for a single plain question. The batch `ask` op takes the same fields.
 - Keep every question short. Its explanation goes in that ask's own `context`, never in an info or answer before it (one there hides behind the question card); prefer a typed form (section 32) over free text.
 - Never put a question in an info.
 - **Lead, then details:** start every info with a ONE-LINE LEAD (a short plain sentence, under about 100 characters), then a line break, then the details. The owner's row folds a long note (past about 240 characters or 3 lines) to that lead, with a chevron that opens the rest.
@@ -66,7 +66,7 @@ The Task Manager is the owner's shared todo list. The owner reviews it by color 
   - `review_checks`: things the owner checks before closing; only he ticks. A new list replaces the old, `[]` clears.
 
 ## 8. Answers outside the Task Manager
-- When the owner answers in chat or in the terminal, call `task_manager_answered_set`.
+- An answer from either place counts. A card answer reaches you in the usual send; when the owner answers in chat or in the terminal, call `task_manager_answered_set` so the card stops asking.
 - Also post an info reply recording the owner's decision, so the row's last line is not a stale question.
 - `quiet: true` marks the owner's Comment: context, never an instruction or sent to you.
 
@@ -74,7 +74,7 @@ The Task Manager is the owner's shared todo list. The owner reviews it by color 
 - To get the owner's eyes on something, post an info with `notify: true` (it shows on the row in full, marks the item unread and badges the tab) and mark the task with a `marker` (section 17). That only informs him: for something you need from him, ask a question (`task_manager_ask`, a typed question works from the collapsed row) or hand the work over for review (`task_manager_update` with state `review`).
 - A question moves an item into the "needs you" section. So does an unread info, as a read, until he marks it read or the status changes. A review never does.
 - In normal density, pass `open: null`. The row shows the reply box, so it does not need opening.
-- The owner reviews by color and icon in the Task Manager, not in the terminal.
+- The owner may review by color and icon in the Task Manager, but a review hand-off is also said in the terminal: say what is ready and where to look.
 
 ## 10. Approval
 - A tick (approved) is the owner's alone. Never tick for the owner. `task_manager_update` cannot touch an approved item; to reopen one (or close one), see section 26.
@@ -110,7 +110,7 @@ Your posts (task_manager_reply, the context of task_manager_ask) render a safe m
 
 ## 15. Live worker state (`task_manager_progress_set`)
 <!-- core -->
-- The owner cannot see what your workers are doing, so tell the Task Manager, not the terminal. When you start work on an item, set `task_manager_update state: working`, then call `task_manager_progress_set {item, phase, note?, worker?}` at each change: `queued`, `running`, `testing`, `installing`, `blocked` (say what you wait on in `note`), `done`. The row shows one line per worker (a phase chip, your note, the elapsed time).
+- The owner cannot see what your workers are doing, so post progress to the Task Manager as well as saying it in the terminal. When you start work on an item, set `task_manager_update state: working`, then call `task_manager_progress_set {item, phase, note?, worker?}` at each change: `queued`, `running`, `testing`, `installing`, `blocked` (say what you wait on in `note`), `done`. The row shows one line per worker (a phase chip, your note, the elapsed time).
 - `worker` is your label ("orchestrator", "web", "api"). Each label keeps ONE line, replaced by its next call; up to 8 labels per item. Omit it for a single worker (label `main`).
 - Keep `note` short, about 60 characters ("34 of 120 tests", "installing build 42"). It is a status line, not a report: results and questions still go to `task_manager_reply` and `task_manager_ask`.
 - In a batch, use the op `progress` with `item_id`, `phase`, `note`, `worker`.

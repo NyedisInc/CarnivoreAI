@@ -1,19 +1,12 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import sqlite3
 import threading
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Mapping, Optional, Set, Tuple
-
-try:
-    import orjson as _orjson
-    _json_loads = _orjson.loads
-except ImportError:
-    _json_loads = json.loads
 
 import structlog
 
@@ -30,6 +23,7 @@ from src.core.attention.codex_reader import (
 from src.core.attention import codex_lock_holders, codex_read_cache
 from src.core.attention.parent_map import descends_from
 from src.core.safe_io.readonly_db import connect_readonly
+from src.core.transcript_contract.tail import decode_tail_record
 from src.core.attention.usage_limit import KIND_OTHER, UsageLimit
 
 logger = structlog.get_logger()
@@ -173,11 +167,8 @@ def _parse_rollout_summary(
     for line in lines:
         if len(line.encode("utf-8")) > MAX_DECISION_LINE_BYTES:
             continue
-        try:
-            record = _json_loads(line)
-        except (ValueError, TypeError):
-            continue
-        if not isinstance(record, dict):
+        record = decode_tail_record(line)
+        if record is None:
             continue
         ts = _parse_ts(record.get("timestamp"))
         if ts is not None:

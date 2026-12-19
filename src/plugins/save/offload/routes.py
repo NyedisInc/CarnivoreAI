@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, FrozenSet, List, Optional, Tuple
 
 import structlog
 from fastapi import APIRouter, HTTPException, Query
@@ -16,7 +16,8 @@ from src.plugins.save.offload.eligibility import ConversationVerdict, Evaluator,
 from src.plugins.save.service import RUNTIME
 from src.plugins.save.vault.location import VaultUnavailable
 from src.plugins.save.vault.units import Scanner
-from src.plugins.sdk import session_chains
+from src.plugins.sdk import session_chains, session_origins, session_wakes
+from src.plugins.sdk.session_chains import ChainSnapshot
 
 logger = structlog.get_logger()
 
@@ -42,7 +43,7 @@ class ConversationOut(BaseModel):
     conversation_id: str
     on_disk: bool = Field(description="false: nothing of it is under the live projects folder, so there is nothing to move")
     eligible: bool
-    reasons: List[str] = Field(description="live | asleep | remote | unknown_state | in_use | not_quiet | dataless | no_vault_point | vault_behind | unreadable_file | not_ready")
+    reasons: List[str] = Field(description="live | current | asleep | wake_scheduled | remote | unknown_state | in_use | not_quiet | dataless | no_vault_point | vault_behind | unreadable_file | not_ready | agy_live | db_open | agy_unchecked")
     bytes: int
     files: int
     point_id: Optional[str] = Field(None, description="the vault's newest point of it")
@@ -58,9 +59,10 @@ class SessionOut(BaseModel):
     project_id: Optional[int] = None
     offloadable: bool
     reasons: List[str] = Field(description="the union of its conversations' reasons, or nothing_on_disk")
-    bytes: int
+    bytes: int = Field(description="on disk, of the conversations an offload would move")
     idle_days: Optional[float] = None
     shared: bool
+    keeps: List[str] = Field(default_factory=list, description="a live session's current conversation: it stays when the retired ones go (#3460)")
     conversations: List[ConversationOut]
     readiness: ReadinessOut
 
@@ -96,7 +98,7 @@ def _conversation_out(v: ConversationVerdict) -> ConversationOut:
                            files=v.files, point_id=v.point_id, owners=list(v.owners), shared=len(v.owners) > 1)
 
 
-def open_install() -> Tuple[Evaluator, report.Readiness]:
+def open_install(agent_bar: bool = False) -> Tuple[Evaluator, report.Readiness]:
     try:
         snapshot = session_chains.read_snapshot()
     except session_chains.SessionChainsUnreadable as exc:
@@ -108,7 +110,24 @@ def open_install() -> Tuple[Evaluator, report.Readiness]:
     running = session_chains.read_running()
     sources = RUNTIME.sources()
     ready = report.readiness(sources.claude_roots, running, holding_root(sources.state_dir))
-    return Evaluator(snapshot, running, Scanner(sources), vault, time.time(), blockers=ready.blockers), ready
+    bars = {u: float(C.AGENT_ASLEEP_IDLE_DAYS) for u in _agent_made()} if agent_bar else None
+    return Evaluator(snapshot, running, Scanner(sources), vault, time.time(), blockers=ready.blockers, wakes=_scheduled_wakes(snapshot), asleep_bars=bars), ready
+
+
+def _agent_made() -> FrozenSet[str]:
+    try:
+        return session_origins.unnamed_agent_made()
+    except session_origins.SessionOriginsUnreadable as exc:
+        raise HTTPException(status_code=503, detail={"code": "sessions_unreadable", "detail": str(exc)})
+
+
+def _scheduled_wakes(snapshot: ChainSnapshot) -> Optional[FrozenSet[str]]:
+    asleep = [(s.session_uuid, s.project_id) for s in snapshot.sessions if s.asleep]
+    try:
+        return session_wakes.scheduled(asleep)
+    except session_wakes.SessionWakesUnreadable as exc:
+        logger.warning("offload_wake_schedules_unreadable", error=str(exc)[:200])
+        return None
 
 
 def _candidates(idle_days: int, cursor: Optional[str], limit: int) -> CandidatesOut:
@@ -117,7 +136,7 @@ def _candidates(idle_days: int, cursor: Optional[str], limit: int) -> Candidates
         page = report.build_page(evaluator, ready, idle_days, cursor, limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    rows = [CandidateOut(session_uuid=v.session_uuid, title=v.title, project_id=v.project_id, conversations=sum(1 for c in v.conversations if c.on_disk),
+    rows = [CandidateOut(session_uuid=v.session_uuid, title=v.title, project_id=v.project_id, conversations=sum(1 for c in v.conversations if c.on_disk and c.conversation_id not in v.keeps),
                          bytes=v.bytes, idle_days=evaluator.idle_days(v.idle_epoch), shared=v.shared) for v in page.candidates]
     return CandidatesOut(readiness=ReadinessOut(ready=ready.ready, blockers=list(ready.blockers)), idle_days=page.idle_days,
                          offloadable=TotalsOut(**vars(page.offloadable)), offloadable_any_idle=TotalsOut(**vars(page.offloadable_any_idle)),
@@ -131,7 +150,7 @@ def _session(session_uuid: str) -> SessionOut:
     if verdict is None:
         raise HTTPException(status_code=404, detail=f"no session {session_uuid}")
     return SessionOut(session_uuid=verdict.session_uuid, title=verdict.title, project_id=verdict.project_id, offloadable=verdict.offloadable,
-                      reasons=list(verdict.reasons), bytes=verdict.bytes, idle_days=evaluator.idle_days(verdict.idle_epoch), shared=verdict.shared,
+                      reasons=list(verdict.reasons), bytes=verdict.bytes, idle_days=evaluator.idle_days(verdict.idle_epoch), shared=verdict.shared, keeps=list(verdict.keeps),
                       conversations=[_conversation_out(c) for c in verdict.conversations],
                       readiness=ReadinessOut(ready=ready.ready, blockers=list(ready.blockers)))
 

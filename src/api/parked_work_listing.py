@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, List, Optional
 
 from src.api.subagent_listing import fresh_claude_observation
 from src.core.agent_families import DEFAULT_FAMILY
@@ -12,9 +12,13 @@ from src.core.attention.background_claims import (
 )
 from src.core.attention.transcript_facts import FACTS_FOUND
 from src.core.attention.usage_limit import active_usage_limit
+from src.core.stuck.expected import StuckSplit, split_items
+from src.core.stuck.expected_store import ExpectedMark
+from src.core.stuck.model import StuckItem
 from src.core.subagents.parked_work import describe_entry
 from src.models import SessionInfo
 from src.models.sessions import BackgroundProcessesInfo, LoginExpiredInfo, UsageLimitInfo
+from src.models.stuck import StuckItemInfo
 
 
 def _open_background_summary(evidence: Any) -> Optional[str]:
@@ -55,6 +59,9 @@ def mark_parked_work(session_manager: Any, infos: Iterable[Any]) -> None:
         info.background_processes = background_processes_for(watcher, info, now)
         info.usage_limit = usage_limit_for(watcher, info, now)
         info.login_expired = login_expired_for(watcher, info, now)
+        view = stuck_view_for(watcher, info, now)
+        info.stuck = None if view is None else stuck_wire(view.active)
+        info.stuck_expected = stuck_expected_for(view)
         info.prompt_suggestion = prompt_suggestion_for(watcher, info, now)
 
 
@@ -109,6 +116,36 @@ def usage_limit_for(watcher: Any, info: Any, now: datetime) -> Optional[UsageLim
         message=limit.message,
         since=limit.since.isoformat() if limit.since else None,
     )
+
+
+def stuck_view_for(watcher: Any, info: Any, now: datetime) -> Optional[StuckSplit]:
+    family = getattr(info, "agent_family", None)
+    session = getattr(info, "session", None)
+    if family is not None and family != DEFAULT_FAMILY:
+        observation = fresh_observation(watcher, session.id, now) if watcher is not None and session is not None else None
+    else:
+        observation = fresh_claude_observation(watcher, info, now)
+    items = getattr(observation.evidence, "stuck", None) if observation is not None else None
+    if items is None:
+        return None
+    return split_items(getattr(info, "session_uuid", None), items, at=now)
+
+
+def stuck_for(watcher: Any, info: Any, now: datetime) -> Optional[List[StuckItemInfo]]:
+    view = stuck_view_for(watcher, info, now)
+    return None if view is None else stuck_wire(view.active)
+
+
+def stuck_wire(items: Iterable[StuckItem]) -> List[StuckItemInfo]:
+    return [StuckItemInfo(**item.to_wire()) for item in items]
+
+
+def dormant_wire(marks: Iterable[ExpectedMark]) -> List[StuckItemInfo]:
+    return [StuckItemInfo(id=m.key, kind=m.kind, since=m.since, detail=m.detail, pids=[]) for m in marks]
+
+
+def stuck_expected_for(view: Optional[StuckSplit]) -> Optional[int]:
+    return len(view.expected) + len(view.dormant) if view is not None and view.readable and view.keyed else None
 
 
 def login_expired_for(watcher: Any, info: Any, now: datetime) -> Optional[LoginExpiredInfo]:

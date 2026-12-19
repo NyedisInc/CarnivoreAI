@@ -328,3 +328,20 @@ describe('the rules every card shares', () => {
     expect(midCut('/a/very/long/path/to/project', 12)).toBe('/a/ve...ject');
   });
 });
+
+describe('a conversational response question (response_question)', () => {
+  test('maps decision/question/manual_action to a question card with waits chip and full body under details', () => {
+    const card = cardContract({
+      id: 'rq:ses_1:deadbeef', source: 'response_question', session_id: 'ses_1', session_name: 'AlphaBot (Home)',
+      project: 'Home', family: 'claude', kind: 'decision', fingerprint: 'a'.repeat(64),
+      question: '1. Say yes or no to NAS writes.',
+      body: 'Context.\n\n1. Say yes or no to NAS writes.',
+    }, { rows: ROWS });
+    expect(card.kind).toBe('question');
+    expect(card.tone).toBe('ask');
+    expect(card.chip).toBe('waits');
+    expect(say(card.headline)).toBe('AlphaBot (Home) is waiting on your decision.');
+    expect(facts(card)).toEqual({ answer: 'reply below or open the session' });
+    expect(card.raw).toEqual({ kind: 'text', text: 'Context.\n\n1. Say yes or no to NAS writes.' });
+  });
+});

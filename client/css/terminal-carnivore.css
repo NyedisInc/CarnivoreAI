@@ -28,6 +28,7 @@ html {
     border-bottom: 1px solid var(--cv-line-rule);
 }
 
+/* the session name */
 #header-session-led {
     display: none;
 }

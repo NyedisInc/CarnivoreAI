@@ -37,7 +37,7 @@ async def test_item_queued_before_the_destination_was_removed_is_not_sent() -> N
 async def test_item_queued_before_the_type_was_unticked_is_not_sent() -> None:
     r = Rig([dest()], manual=True)
     await _backlogged(r)
-    r.view.ticks[(D1, "session.finished")] = False
+    r.view.ticks[(D1, "session.died")] = False
     await _release(r)
     assert len(r.sender.calls) == 20
 

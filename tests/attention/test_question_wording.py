@@ -54,3 +54,29 @@ def test_question_says_question_with_its_part_and_permission_keeps_its_wording()
     permission = _verdict((FIXTURES / "claude_permission.txt").read_text())
     assert permission.reason == "permission" and permission.activity_hint is None
     assert hook_event_presentation("PermissionRequest", {})[0] == "needs your permission"
+
+
+def _raised_body(reason: str, monkeypatch) -> str:
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from src.core.attention import wiring_builders
+
+    recorded = {}
+    manager = MagicMock()
+    manager.record_toast.side_effect = lambda **kw: recorded.update(kw) or SimpleNamespace(session_id="s", id="t", model_dump_json=lambda: "{}")
+    manager._toast_inbox.describe.return_value = None
+    monkeypatch.setattr(wiring_builders.session_change_notice, "publish", lambda *a: None)
+    monkeypatch.setattr(wiring_builders, "ToastNewMessage", lambda toast: SimpleNamespace(model_dump_json=lambda: "{}"))
+    monkeypatch.setattr(wiring_builders, "detail_for", lambda *a: None)
+    watcher = MagicMock()
+    watcher.observation_for.return_value = None
+    raise_toast = wiring_builders.make_raise_toast(manager, MagicMock(), lambda *a: None, object(), lambda: watcher)
+    transition = SimpleNamespace(state="needs_user", reason=reason, verdict=SimpleNamespace(activity_hint="question"))
+    raise_toast(SimpleNamespace(session_id="s"), "PermissionRequest", transition)
+    return recorded["body"]
+
+
+def test_a_question_alert_says_a_question_and_a_permission_keeps_its_words(monkeypatch) -> None:
+    assert _raised_body("question", monkeypatch) == "Claude is asking you a question."
+    assert _raised_body("permission", monkeypatch) == "Claude is asking for permission to act."

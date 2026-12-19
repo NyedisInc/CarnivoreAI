@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
 import Button from './Button.svelte';
@@ -47,6 +47,47 @@ describe('the base button label', () => {
         expect(label.overflow).toBe('hidden');
         expect(label['text-overflow']).toBe('ellipsis');
         expect(label['white-space']).toBe('nowrap');
+    });
+
+    test('a shared observer measures the first box after mount, ignoring already removed buttons', async () => {
+        let notify!: ResizeObserverCallback;
+        const observed = new Set<Element>();
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(fn: ResizeObserverCallback) { notify = fn; }
+            observe(node: Element): void { observed.add(node); }
+            unobserve(node: Element): void { observed.delete(node); }
+        });
+        try {
+            vi.resetModules();
+            const { titleWhenTruncated: watch } = await import('./truncate');
+            const buttons = [document.createElement('button'), document.createElement('button')];
+            const width = vi.fn(() => 480);
+            for (const b of buttons) {
+                Object.defineProperty(b, 'scrollWidth', { get: width });
+                b.textContent = LONG;
+                document.body.append(b);
+            }
+            measure(480, 80);
+            const [keep, remove] = buttons.map(b => watch(b));
+            expect(observed.size).toBe(2);
+            expect(width).not.toHaveBeenCalled();
+            remove!.destroy();
+            notify(buttons.map(target => ({
+                target,
+                contentRect: target.getBoundingClientRect(),
+                borderBoxSize: [],
+                contentBoxSize: [],
+                devicePixelContentBoxSize: [],
+            })), {} as ResizeObserver);
+            expect(buttons[0]!.title).toBe(LONG);
+            expect(buttons[1]!.title).toBe('');
+            expect(width).toHaveBeenCalledTimes(1);
+            keep!.destroy();
+            expect(observed.size).toBe(0);
+        } finally {
+            vi.unstubAllGlobals();
+            vi.resetModules();
+        }
     });
 
     test('a label that fits keeps exactly the markup it was written with', () => {

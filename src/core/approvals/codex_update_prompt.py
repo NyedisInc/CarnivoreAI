@@ -6,8 +6,11 @@ from typing import List, Optional, Pattern, Tuple
 
 from src.core.approvals.extract import (
     BODY_MAX_BYTES, FAMILY_CODEX, KIND_OTHER, ROLE_OPTION, Dialog, Row, fingerprint_for, squash)
+from src.core.screens.catalog import FAMILY_CODEX, FEED_INBOX, READER_DIALOG_EXTRACT, register as register_screen
 from src.core.session_startup_gate import SCREEN_CODEX_UPDATE
 from src.core.timers.redact import redact
+
+register_screen(SCREEN_CODEX_UPDATE, family=FAMILY_CODEX, reader=READER_DIALOG_EXTRACT, feed=FEED_INBOX)
 
 SKIP_LABEL: str = "Skip"
 UPDATE_NOW_PREFIX: str = "Update now (runs `"

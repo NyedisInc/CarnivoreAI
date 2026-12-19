@@ -2,6 +2,7 @@
 <script lang="ts">
   import { t } from '../i18n/index.svelte';
   import Mark from './Mark.svelte';
+  import { markStatus } from './logic/words';
   import type { RecentRun } from './logic/types';
 
   let { runs, current = null }: { runs: RecentRun[]; current?: string | null } = $props();
@@ -23,7 +24,7 @@
   {#key newest}
     <span class="ap-strip-in" data-strip-in data-n={strip.length} data-shift={shift ? '' : undefined}>
       {#each strip as run (run.run_id)}
-        <i class="ap-sm" data-r={run.run_id} data-cur={current === run.run_id ? '' : undefined}><Mark status={run.status} size={8} /></i>
+        <i class="ap-sm" data-r={run.run_id} data-cur={current === run.run_id ? '' : undefined}><Mark status={markStatus(run)} size={8} /></i>
       {/each}
     </span>
   {/key}

@@ -12,17 +12,28 @@
   import './ask-form.css';
   import TaskManagerMarkdown from '../TaskManagerMarkdown.svelte';
 
-  let { messageId, mode = 'panel', onClose = () => {} }: { messageId: number; mode?: 'panel' | 'inline' | 'window' | 'cell'; onClose?: () => void } = $props();
+  let { messageId, mode = 'panel', onClose, keepDraft = false }: { messageId: number; mode?: 'panel' | 'inline' | 'window' | 'cell'; onClose?: () => void; keepDraft?: boolean } = $props();
 
   // svelte-ignore state_referenced_locally
-  const ask = createAsk(messageId);
+  const ask = createAsk(messageId, { keepDraft });
   let root = $state<HTMLElement | null>(null);
 
   const name = $derived(ask.item ? (ask.item.title || ask.item.text) : '');
   const left = $derived(ask.progress.requiredLeft);
   const alone = $derived(ask.questions.some((q) => !!q.command));
+  let now = $state(Date.now());
+  const issue = $derived(ask.timeIssue(now));
+  const edge = $derived(ask.timeEdge(now));
+  const LONGEST_WAIT_MS = 2_000_000_000;
+  $effect(() => {
+    void now;
+    if (edge === null) return;
+    const timer = setTimeout(() => { now = Date.now(); }, Math.min(LONGEST_WAIT_MS, Math.max(0, edge - Date.now()) + 50));
+    return () => clearTimeout(timer);
+  });
   const submitLabel = $derived(
-    ask.submitting ? t('cplug.taskmanager.ask.sending') : ask.uploading ? t('cplug.taskmanager.files.uploading') : left > 0 ? t('cplug.taskmanager.ask.required_left', { n: left }) : t('cplug.taskmanager.ask.submit'),
+    ask.submitting ? t('cplug.taskmanager.ask.sending') : ask.uploading ? t('cplug.taskmanager.files.uploading')
+      : issue ? t(`cplug.taskmanager.ask.time_${issue.kind}`) : left > 0 ? t('cplug.taskmanager.ask.required_left', { n: left }) : t('cplug.taskmanager.ask.submit'),
   );
 
   onMount(() => {
@@ -30,7 +41,7 @@
   });
 
   async function send(): Promise<void> {
-    if (await ask.submit()) onClose();
+    if (await ask.submit()) onClose?.();
   }
 
   function change(question: AskQuestion, patch: AskValue): void {
@@ -39,7 +50,7 @@
   }
 
   async function stripClick(event: MouseEvent): Promise<void> {
-    if (isDismissClick(event) && !ask.answered && (await ask.dismiss())) onClose();
+    if (isDismissClick(event) && !ask.answered && (await ask.dismiss())) onClose?.();
   }
 
   function jump(from: HTMLElement | null, by: -1 | 1): void {
@@ -87,8 +98,10 @@
     <span class="hdq-label">{t('cplug.taskmanager.ask.label')}</span>
     {#if name}<span class="hdq-name" data-ask-name use:truncatedTip={mdPlain(name)}><TaskManagerMarkdown text={name} inline /></span>{/if}
     
-    <button type="button" class="oc-ibtn oc-ibtn--bare oc-ibtn--close hdq-close" data-ask-close aria-label={t('cplug.taskmanager.ask.close')} title={t('cplug.taskmanager.ask.close')}
-            onclick={(event) => { event.stopPropagation(); onClose(); }}><Icon name="close" size={14} /></button>
+    {#if onClose}
+      <button type="button" class="oc-ibtn oc-ibtn--bare oc-ibtn--close hdq-close" data-ask-close aria-label={t('cplug.taskmanager.ask.close')} title={t('cplug.taskmanager.ask.close')}
+              onclick={(event) => { event.stopPropagation(); onClose(); }}><Icon name="close" size={14} /></button>
+    {/if}
   </div>
   {#if ask.loading}
     <div class="hdq-hint">{t('cplug.taskmanager.ask.loading')}</div>
@@ -99,7 +112,7 @@
       {#if ask.read.ask.context}<div class="hdq-context"><TaskManagerMarkdown text={ask.read.ask.context} /></div>{/if}
       {#each ask.questions as question, at (question.id)}
         <AskQuestionView {question} number={at + 1} value={ask.values[question.id]} answer={ask.answers[question.id]} readonly={ask.answered} busy={ask.submitting}
-                         box={ask.attachments(question.id)} onChange={(patch) => change(question, patch)} onTake={() => ask.take(question.id)} />
+                         box={ask.attachments(question.id)} past={issue?.id === question.id && issue.kind === 'past'} onChange={(patch) => change(question, patch)} onTake={() => ask.take(question.id)} />
       {/each}
       
       {#if !alone && (!ask.answered || ask.savedExtra)}
@@ -127,7 +140,7 @@
         {/if}
         {#if ask.error}<span class="hdq-note hdq-note--error" role="alert" data-ask-error>{ask.error}</span>{/if}
         <span class="hdq-foot-end">
-          <Button variant="confirm" data-ask-submit disabled={left > 0 || ask.submitting || ask.uploading} aria-label={submitLabel} title={submitLabel}
+          <Button variant="confirm" data-ask-submit disabled={left > 0 || issue !== null || ask.submitting || ask.uploading} aria-label={submitLabel} title={submitLabel}
                   aria-busy={ask.submitting} onclick={() => void send()}><Icon name={ask.submitting ? 'hourglass' : 'send'} size={16} /></Button>
         </span>
       {/if}

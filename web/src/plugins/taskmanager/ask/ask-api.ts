@@ -1,7 +1,8 @@
-import { ApiError, authFetch } from '../../sdk';
+import { ApiError, authFetch, t } from '../../sdk';
 import { refusalCode } from '../huddle-model';
 import { explain, pushIsLive, refreshTaskManager, trackWrite } from '../huddle.svelte';
-import { answersText, outboxPost } from '../task-manager-outbox';
+import { answersText, outboxPost, settleRefusedAnswers } from '../task-manager-outbox';
+import { answerLines } from './ask-outbox-words';
 import type { AskAnswer, AskQuestion } from './ask-model';
 
 export interface AskRead {
@@ -28,7 +29,7 @@ export interface AskOutcome {
   kept?: boolean;
 }
 
-export interface AskWhere { list: string | null; item: number | null; title: string; ackThrough?: number }
+export interface AskWhere { list: string | null; item: number | null; title: string; ackThrough?: number; questions?: readonly AskQuestion[] }
 
 export async function readAsk(messageId: number): Promise<AskRead | null> {
   try {
@@ -44,9 +45,10 @@ export async function submitAsk(messageId: number, answers: Record<string, Recor
   try {
     const out = await trackWrite(() => outboxPost({
       kind: 'answer', path: `/cplugs/huddle/questions/${messageId}/answer`, body: where.ackThrough === undefined ? { answers } : { answers, ack_through: where.ackThrough }, idempotent: false, sendList: where.list,
-      where: where.title, text: answersText(answers), list: where.list, item: where.item,
+      where: where.title, text: where.questions ? answerLines(where.questions, answers, t) || answersText(answers) : answersText(answers), list: where.list, item: where.item,
     }));
     if (out.kept) return { ok: true, error: '', code: null, kept: true };
+    settleRefusedAnswers(`/cplugs/huddle/questions/${messageId}/answer`);
     if (!pushIsLive()) void refreshTaskManager();
     return { ok: true, error: '', code: null };
   } catch (error) {

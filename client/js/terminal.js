@@ -170,7 +170,8 @@ class Terminal {
 
         if (window.Motion && window.Motion.bindCursorBlink) window.Motion.bindCursorBlink(this.term);
         if (window.TerminalOptionMeta) window.TerminalOptionMeta.bind(this.term);
-        if (window.TerminalScreenReader) window.TerminalScreenReader.bind(this.term); if (window.TerminalFont) window.TerminalFont.bind(this.term, (r) => this._m('TerminalLayout')?.requestFit(r));
+        if (window.TerminalScreenReader) window.TerminalScreenReader.bind(this.term);
+        if (window.TerminalFont) window.TerminalFont.bind(this.term, (r) => this._m('TerminalLayout')?.requestFit(r), undefined, { observeOutput: true });
         this._xtermOpacity = window.TerminalBackgroundOpacity && window.TerminalBackgroundOpacity.attach(this.term);
         if (this._xtermOpacity) {
             this._xtermOpacity.apply(initialXtermTheme);
@@ -289,6 +290,46 @@ class Terminal {
         if (!data) return;
         if (this.ws && this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(new TextEncoder().encode(data));
+        }
+    }
+
+    _observeLiveAltScreenExit(bytes) {
+        if (!this._paneAlternate && !this._paneMouseSgr) return;
+        if (!bytes || bytes.length < 5) return;
+        for (let i = 0; i + 4 < bytes.length; i++) {
+            if (bytes[i] !== 0x1b || bytes[i + 1] !== 0x5b || bytes[i + 2] !== 0x3f) continue;
+            let j = i + 3;
+            let param = 0;
+            let hasDigits = false;
+            const params = [];
+            while (j < bytes.length) {
+                const c = bytes[j];
+                if (c >= 0x30 && c <= 0x39) {
+                    param = param * 10 + (c - 0x30);
+                    hasDigits = true;
+                } else if (c === 0x3b) {
+                    if (hasDigits) params.push(param);
+                    param = 0;
+                    hasDigits = false;
+                } else {
+                    break;
+                }
+                j++;
+            }
+            if (j < bytes.length && bytes[j] === 0x6c) {
+                if (hasDigits) params.push(param);
+                for (let k = 0; k < params.length; k++) {
+                    const p = params[k];
+                    if (p === 1049 || p === 1047 || p === 47) {
+                        this._paneAlternate = false;
+                        this._paneMouseSgr = false;
+                    } else if (p === 1006) {
+                        this._paneMouseSgr = false;
+                    }
+                }
+                if (!this._paneAlternate && !this._paneMouseSgr) return;
+            }
+            i = j;
         }
     }
 
@@ -412,6 +453,7 @@ class Terminal {
             : this.autoScrollEnabled;
 
         this._queuedBytes = 0;
+        window.TerminalFont?.observeOutput?.(merged);
         this._writeInFlight = true;
         this.term.write(merged, () => {
             this.flushing = false;
@@ -437,7 +479,7 @@ class Terminal {
 
     setupScrollListener() {
         const container = this._containerEl();
-        if (this._m('AltScreenScroll')) this._m('AltScreenScroll').init(() => this.term, (d) => this._writeSynthetic(d), () => this._paneAlternate ?? null);
+        if (this._m('AltScreenScroll')) this._m('AltScreenScroll').init(() => this.term, (d) => this._writeSynthetic(d), () => this._paneAlternate ?? null, () => this._paneMouseSgr ?? null);
         if (this._m('TerminalScroll') && container) {
             this._m('TerminalScroll').init(container, () => this.term);
         }
@@ -678,7 +720,7 @@ class Terminal {
         const wsURL = window.API.getWebSocketURL(sessionId);
         console.log('Terminal: Connecting to WebSocket:', wsURL);
         if (window.TerminalPrimaryHold?.defer(sessionId, () => { if (this._sessionId() === sessionId && !this.ws) this.connectWebSocket(opts); })) return;
-        this._paneAlternate = null; this.ws = window.API.openWebSocket(sessionId);
+        this._paneAlternate = null; this._paneMouseSgr = null; this.ws = window.API.openWebSocket(sessionId);
         this.ws.binaryType = 'arraybuffer';
         this.setupWebSocketHandlers();
     }
@@ -810,7 +852,9 @@ class Terminal {
             if (!live('frame')) return;
             if (event.data instanceof ArrayBuffer) {
                 if (!this._bytesEverSeen) this._noteInitializationSuccess();
-                this.enqueue(new Uint8Array(event.data));
+                const bytes = new Uint8Array(event.data);
+                this._observeLiveAltScreenExit(bytes);
+                this.enqueue(bytes);
                 return;
             }
 
@@ -965,6 +1009,7 @@ class Terminal {
             if (this._m('TerminalSizeVote')) this._m('TerminalSizeVote').onTerminalSize(this, message);
         } else if (type === 'pane_screen') {
             this._paneAlternate = typeof message.alternate === 'boolean' ? message.alternate : null;
+            this._paneMouseSgr = typeof message.mouse_sgr === 'boolean' ? message.mouse_sgr : null;
         } else if (type === 'terminal.ready') {
             if (this._paintHeld && window.TerminalPaintGate) window.TerminalPaintGate.reassert(this);
             // there is nothing
@@ -1141,6 +1186,7 @@ class Terminal {
         return this._restartWatch;
     }
 
+    /* the server is not reachable. */
     async _handlePossibleOutage() {
         const watch = this._serverRestartWatch();
         const status = window.ServerRestartWatch.STATUS;
@@ -1350,6 +1396,8 @@ class Terminal {
     insertText(text, ticket) {
         if (window.TerminalInputOwnership
             && !window.TerminalInputOwnership.deliver(this, ticket)) return;
+        if (this === window.TerminalController && window.TerminalSizeVote && window.TerminalSizeVote.takeFaceText(text)) return;
+        if (typeof this._faceText === 'function' && this._faceText(text)) return;
 
         if (this.term) this.term.paste(text);
         else console.warn('Terminal: text not delivered, no terminal yet');

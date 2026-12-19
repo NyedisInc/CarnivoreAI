@@ -93,7 +93,7 @@
     function bind(info, rebind) {
         var sesId = info.session.id;
         var NG = window.NavigationGeneration;
-        var nav = NG ? (rebind ? NG.begin('solo:' + row) : NG.current()) : null;
+        var nav = NG ? (rebind ? NG.begin('solo:' + row, { gesture: false }) : NG.current()) : null;
         return window.API.getSession(sesId, { includeScrollback: true, parallelHistory: true, scrollbackLines: window.CloudeTerminal.SCROLLBACK_ROWS }).then(function (full) {
             if (NG && !NG.keep(nav, 'solo bind')) return;
             if (!full || ended) return;
@@ -173,7 +173,7 @@
         return readList().then(function (rows) {
             var info = findRow(rows, id);
             if (!info || !info.session) return undefined;
-            var nav = NG ? NG.begin('show-row:' + id) : null;
+            var nav = NG ? NG.begin('show-row:' + id, { gesture: false }) : null;
             return window.API.getSession(info.session.id, { includeScrollback: true, parallelHistory: true, scrollbackLines: window.CloudeTerminal.SCROLLBACK_ROWS }).then(function (full) {
                 if (NG && !NG.keep(nav, 'show row')) return undefined;
                 return full ? window.App.returnToExistingTerminal(full) : undefined;

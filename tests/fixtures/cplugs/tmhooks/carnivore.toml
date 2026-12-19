@@ -1,0 +1,53 @@
+schema = 2
+id = "tmhooks"
+name = "task manager hooks example"
+version = "1.0.0"
+kind = "plugin"
+description = "A tiny sidecar that uses every generic Task Manager seam and the terminal block under a view, used by the tests."
+author = "Carnivore tests"
+icon = "terminal"
+min_app_version = "1.16.5"
+default_enabled = false
+
+[run]
+cmd = ["python3", "tmhooks_main.py"]
+mode = "rpc"
+
+[permissions]
+app = ["taskmanager.hooks", "sessions.run_hidden"]
+
+[permissions.reasons]
+"taskmanager.hooks" = "adds an example guide section, an example review rule and a run button for its own commands"
+"sessions.run_hidden" = "runs its own example command in a throwaway terminal under its view and from its command box button"
+"ui.slot:taskmanager.guide" = "its example rules in the Task Manager guide"
+"ui.slot:taskmanager.command_action" = "a run button on commands that start with tmhooks"
+
+[events]
+on = ["run.state"]
+
+[ui]
+routes = ["start", "state"]
+
+[[ui.views]]
+name = "panel"
+surfaces = ["panel"]
+files = ["index.html", "view.js"]
+
+[[ui.contribute."taskmanager.guide"]]
+key = "tmhooks"
+title = "Example plugin rules"
+rev = 1
+file = "guide.md"
+
+[[ui.contribute."taskmanager.command_action"]]
+id = "run"
+label = "run here"
+starts_with = ["tmhooks "]
+
+[[services.provides]]
+name = "taskmanager.review_guard.v1"
+methods = ["check"]
+
+[[services.provides]]
+name = "taskmanager.command_action.v1"
+methods = ["run"]

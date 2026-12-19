@@ -392,23 +392,25 @@ def _watch(evidence_at: Callable[[datetime], Evidence], ticks: List[datetime]) -
                       verdict.activity_hint or activity_hint_for(observation.evidence.registry),
                       observation.observed_at)
 
+    unread_writes: list = []
     watcher = AttentionWatcher(
         list_targets=lambda: [target],
         read_evidence=lambda tgt, now: evidence_at(now),
         raise_toast=lambda tgt, kind, tr: toasts.append(kind),
-        set_unread=lambda tgt: None, on_busy_edge=lambda tgt, tr: None,
+        set_unread=lambda tgt: unread_writes.append(tgt.key), on_busy_edge=lambda tgt, tr: None,
         on_observation=observe, ledger=ledger, now=lambda: moment["now"],
         tick_seconds=0.0, registry_directory="/nonexistent-for-this-test",
     )
     for tick in ticks:
         moment["now"] = tick
         asyncio.run(watcher.tick_once())
-    return toasts, clock.idle_seconds(target.session_id, ticks[-1])
+    assert toasts == []
+    return len(unread_writes), clock.idle_seconds(target.session_id, ticks[-1])
 
 
-@pytest.mark.parametrize("with_fix, toasts, idle", [(True, [], None), (False, ["Stop"], 6.0)])
+@pytest.mark.parametrize("with_fix, unread, idle", [(True, 0, None), (False, 1, 6.0)])
 def test_no_your_turn_toast_and_no_idle_run_while_the_shell_is_live(
-        tmp_path, monkeypatch, with_fix, toasts, idle):
+        tmp_path, monkeypatch, with_fix, unread, idle):
     monkeypatch.setattr(parked_work, "probe_output_holders", _Probe(output_holders.HELD))
     parent = _write(tmp_path, FEATURELIST, until="2026-09-27T20:51:20.000Z")
     registry = _registry("2026-09-27T20:00:00.000Z", "2026-09-27T20:51:16.100Z")
@@ -420,7 +422,7 @@ def test_no_your_turn_toast_and_no_idle_run_while_the_shell_is_live(
 
     start = _at("2026-09-27T20:51:20.000Z")
     ticks = [start + timedelta(seconds=2 * i) for i in range(4)]
-    assert _watch(evidence_at, ticks) == (toasts, idle)
+    assert _watch(evidence_at, ticks) == (unread, idle)
 
 
 

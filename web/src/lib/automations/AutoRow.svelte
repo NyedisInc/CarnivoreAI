@@ -13,7 +13,7 @@
   import { attentionWords, rateWords } from './logic/signals';
   import { lightOf } from './logic/marks';
   import type { ListRow } from './logic/list';
-  import { isLive, runTime, secsWords, statusWord } from './logic/words';
+  import { isLive, markStatus, runStatusWord, runTime, secsWords, statusWord } from './logic/words';
   import { data, pageClock } from './page-store.svelte';
 
   type Props = {
@@ -54,8 +54,8 @@
       <span class="ap-dim">{t('automations.page.row.never_ran')}</span>
     {:else}
       <span class="ap-lr" data-status={last.status}>
-        <Mark status={last.status} size={10} />
-        <span class:ap-num={!live}>{live ? statusWord(last.status) : clock.rel(runTime(last), data.now)}</span>
+        <Mark status={markStatus(last)} size={10} />
+        <span class:ap-num={!live}>{live ? runStatusWord(last) : clock.rel(runTime(last), data.now)}</span>
       </span>
       {#if last.status === 'failed' || last.status === 'alerted' || last.status === 'skipped'}<span class="ap-sub">{statusWord(last.status)}</span>{/if}
     {/if}

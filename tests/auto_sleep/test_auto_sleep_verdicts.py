@@ -45,14 +45,14 @@ def test_each_rule_leaves_its_verdict(world, kwargs, code):
 
 
 def test_viewer_keep_awake_and_unmeasured_ports_leave_their_verdicts(world):
-    a, _ = _add(world, n=1)
+    a, uuid_a = _add(world, n=1)
     world.manager._registry.subscribers[a] = [object()]
     b, uuid_b = _add(world, n=2)
     c, _ = _add(world, n=3)
     world.sleeper._take_listeners = lambda: (_ for _ in ()).throw(__import__("src.core.conversation_writers", fromlist=["x"]).MeasureError("no table"))
     _config(world, auto_sleep={"enabled": True, "keep_awake": [uuid_b]})
     _run(world)
-    assert world.sleeper.verdict_for(a).code == "open_in_window"
+    assert world.sleeper.verdict_for(a).code == "ports_unmeasured"
     assert world.sleeper.verdict_for(b).code == "keep_awake_list"
     assert world.sleeper.verdict_for(c).code == "ports_unmeasured"
 

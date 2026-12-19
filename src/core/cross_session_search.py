@@ -5,6 +5,7 @@ import asyncio
 import re
 import subprocess
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -128,20 +129,47 @@ def _snippet(line: str, start: int, end: int) -> Dict[str, str]:
     return {"before": before, "match": line[start:end], "after": after}
 
 
-def find_matches(text: str, query: str, keep: int) -> tuple[int, List[Dict[str, Any]]]:
-    pattern = re.compile(re.escape(query), re.IGNORECASE)
-    rows = text.split("\n")
+def _latest_offsets(text: str, query: str, keep: int) -> tuple[int, list[int]]:
+    if "\n" in query:
+        return 0, []
+    keep = max(keep, 0)
+    if text.isascii() and query.isascii() and query:
+        needle = query.lower()
+        if not any(needle.endswith(needle[:i]) for i in range(1, len(needle))):
+            folded = text.lower()
+            total = folded.count(needle)
+            offsets = []
+            end = len(folded)
+            for _ in range(min(total, keep)):
+                end = folded.rfind(needle, 0, end)
+                offsets.append(end)
+            return total, offsets
+
+    recent: deque[int] = deque(maxlen=keep)
     total = 0
+    for total, match in enumerate(re.finditer(re.escape(query), text, re.IGNORECASE), 1):
+        recent.append(match.start())
+    return total, list(reversed(recent))
+
+
+def find_matches(text: str, query: str, keep: int) -> tuple[int, List[Dict[str, Any]]]:
+    total, offsets = _latest_offsets(text, query, keep)
+    if not offsets:
+        return total, []
     found: List[Dict[str, Any]] = []
-    for index in range(len(rows) - 1, -1, -1):
-        row = rows[index]
-        hits = list(pattern.finditer(row))
-        for hit in reversed(hits):
-            if len(found) < keep:
-                entry = {"line": index, "occurrence_from_end": total}
-                entry.update(_snippet(row, hit.start(), hit.end()))
-                found.append(entry)
-            total += 1
+    line = text.count("\n")
+    left = len(text) + 1
+    row = ""
+    for occurrence, offset in enumerate(offsets):
+        if offset < left:
+            line -= text.count("\n", offset, left)
+            right = text.find("\n", offset, left)
+            left = text.rfind("\n", 0, offset) + 1
+            row = text[left : right if right >= 0 else len(text)]
+        start = offset - left
+        entry: Dict[str, Any] = {"line": line, "occurrence_from_end": occurrence}
+        entry.update(_snippet(row, start, start + len(query)))
+        found.append(entry)
     return total, found
 
 

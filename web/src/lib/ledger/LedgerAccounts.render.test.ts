@@ -8,6 +8,7 @@ import { createI18n } from '../../../../client/js/i18n/runtime.js';
 import type { LedgerHost } from './ledger-host';
 import type { ProviderLedger } from './ledger-model';
 import type { AccountBody } from './accounts-model';
+import type { ProviderSetup } from './guide/guide-model';
 
 const i18n = createI18n({ locale: 'en' }) as {
     t(key: string, params?: Record<string, unknown> | null): string;
@@ -41,6 +42,11 @@ function ledgerWith(extra: Record<string, unknown>): ProviderLedger {
         loop: { alive: true, last_pass_at: null },
     };
 }
+
+const NEEDS_NAME: ProviderSetup = {
+    provider: 'claude', installed: 'yes', signed_in: 'no', added: 'no', next: 'sign_in', reason: 'sign_in_needed',
+    install_command: 'install', install_page: 'https://example.com', session_id: null, account_id: null, account_name: null, other_name: null, login_name: null, can_replace: false,
+};
 
 const NONE: ProviderLedger = {
     accounts: [],
@@ -156,13 +162,6 @@ async function press(selector: string): Promise<void> {
     await settle();
 }
 
-/* there is nothing */
-async function fillAdvancedClaude(name: string, dir: string): Promise<void> {
-    type('#ledger-account-name', name);
-    await press('[data-ledger="advanced"] [data-btn="row"]');
-    type('#ledger-account-path', dir);
-}
-
 afterEach(() => {
     if (screen) unmount(screen as never);
     screen = null;
@@ -173,7 +172,7 @@ describe('the form is on this screen, not in settings', () => {
     test('an install with nothing configured paints the form open', async () => {
         const spy = recorder();
         await paint(spy.host);
-        expect(document.querySelector('#ledger-account-name')).not.toBeNull();
+        expect(document.querySelector('#ledger-account-provider')).not.toBeNull();
         expect(editorOpen()).toBe(true);
     });
 
@@ -191,7 +190,7 @@ describe('the form is on this screen, not in settings', () => {
         expect(editorOpen()).toBe(false);
     });
 
-    test("THE HEADER'S ADD ACCOUNT OPENS THE FORM and puts the caret in its name", async () => {
+    test("THE HEADER'S ADD ACCOUNT OPENS THE FORM and puts focus on the provider choice", async () => {
         const spy = recorder({ ledger: ONE });
         await paint(spy.host);
         const add = one<HTMLButtonElement>('.oc-titlebar [data-ledger="add"]');
@@ -200,7 +199,7 @@ describe('the form is on this screen, not in settings', () => {
         expect(editorOpen()).toBe(true);
         expect(one<HTMLElement>('[data-ledger="editor"]').hidden).toBe(false);
         expect(add.getAttribute('aria-expanded')).toBe('true');
-        expect(document.activeElement?.id).toBe('ledger-account-name');
+        expect(document.activeElement?.id).toBe('ledger-account-provider');
         await press('.oc-titlebar [data-ledger="add"]');
         expect(editorOpen()).toBe(false);
     });
@@ -209,182 +208,6 @@ describe('the form is on this screen, not in settings', () => {
         const spy = recorder();
         await paint(spy.host);
         expect(spy.calls).toContain('accounts');
-    });
-});
-
-describe('adding a claude account', () => {
-    test('the id is derived from the name and shown before anything is sent', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        type('#ledger-account-name', 'Work Max');
-        await settle();
-        expect(one<HTMLInputElement>('#ledger-account-id').value).toBe('work-max');
-        expect(spy.saved).toHaveLength(0);
-    });
-
-    test('an advanced write lands on the derived id with the stated pointer', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        await fillAdvancedClaude('Work Max', '~/.claude-work');
-        await press('[data-ledger="editor-submit"]');
-        expect(spy.saved).toEqual([
-            {
-                id: 'work-max',
-                body: {
-                    name: 'Work Max',
-                    provider: 'claude',
-                    managed: false,
-                    color: null,
-                    claude_config_dir: '~/.claude-work',
-                    codex_home: '~/.codex',
-                },
-            },
-        ]);
-    });
-
-    test('THE LEDGER IS RE-READ STRAIGHT AFTER THE WRITE, not on the next tick', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        await fillAdvancedClaude('Work Max', '~/.claude-work');
-        await press('[data-ledger="editor-submit"]');
-        const write = spy.calls.indexOf('save');
-        expect(write).toBeGreaterThanOrEqual(0);
-        expect(spy.calls.slice(write).includes('ledger')).toBe(true);
-    });
-
-    test('a written account clears the form, so the next one starts empty', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        await fillAdvancedClaude('Work Max', '~/.claude-work');
-        await press('[data-ledger="editor-submit"]');
-        expect(one<HTMLInputElement>('#ledger-account-name').value).toBe('');
-    });
-
-    test('the advanced field defaults to the config dir and says what a profile is', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        await fillAdvancedClaude('Work Max', '~/.claude');
-        expect(one<HTMLInputElement>('#ledger-account-path').value).toBe('~/.claude');
-        expect(one('[data-ledger="editor"]').textContent ?? '').toContain(
-            t('ledger.editor.claude_dir_help'),
-        );
-    });
-});
-
-describe('switching the provider switches the one path field', () => {
-    test('choosing codex swaps the label, the default and the sentence', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        await fillAdvancedClaude('side', '~/.claude');
-        const select = one<HTMLSelectElement>('#ledger-account-provider');
-        select.value = 'codex';
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        await settle();
-        expect(one<HTMLInputElement>('#ledger-account-path').value).toBe('~/.codex');
-        const text = one('[data-ledger="editor"]').textContent ?? '';
-        expect(text).toContain(t('ledger.editor.codex_home_label'));
-        expect(text).toContain(t('ledger.editor.codex_home_help'));
-        expect(text).not.toContain(t('ledger.editor.claude_dir_help'));
-    });
-
-    test('a codex account writes the codex home and the default claude dir', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        await fillAdvancedClaude('side', '~/.claude');
-        const select = one<HTMLSelectElement>('#ledger-account-provider');
-        select.value = 'codex';
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-        await settle();
-        type('#ledger-account-path', '~/.codex-side');
-        await press('[data-ledger="editor-submit"]');
-        expect(spy.saved[0]?.body).toEqual({
-            name: 'side',
-            provider: 'codex',
-            managed: false,
-            color: null,
-            claude_config_dir: '~/.claude',
-            codex_home: '~/.codex-side',
-        });
-    });
-});
-
-describe('a refusal renders under the form and never leaves the screen', () => {
-    test("the server's validation list names the field it refused", async () => {
-        const spy = recorder({
-            saveRejects: Object.assign(new Error('HTTP 422'), {
-                status: 422,
-                detail: [{ loc: ['body', 'name'], msg: 'name must not be empty' }],
-            }),
-        });
-        await paint(spy.host);
-        await fillAdvancedClaude('Work Max', '~/.claude-work');
-        await press('[data-ledger="editor-submit"]');
-        const refusal = one('[data-ledger="editor-refusal"]').textContent ?? '';
-        expect(refusal).toContain('name must not be empty');
-        expect(refusal).not.toContain('[object Object]');
-    });
-
-    test('a refused write KEEPS WHAT WAS TYPED, so it can be corrected', async () => {
-        const spy = recorder({
-            saveRejects: Object.assign(new Error('HTTP 422'), { detail: 'that id is not a slug' }),
-        });
-        await paint(spy.host);
-        await fillAdvancedClaude('Work Max', '~/.claude-work');
-        await press('[data-ledger="editor-submit"]');
-        expect(one<HTMLInputElement>('#ledger-account-name').value).toBe('Work Max');
-    });
-
-    test('a name with no letters or digits is refused before the server is asked', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        await fillAdvancedClaude('###', '~/.claude-work');
-        await press('[data-ledger="editor-submit"]');
-        expect(spy.saved).toHaveLength(0);
-        expect(one('[data-ledger="editor-refusal"]').textContent ?? '').toContain(
-            t('ledger.editor.id_blank'),
-        );
-    });
-
-    test('AN ID ALREADY CONFIGURED IS REFUSED, because the write is an upsert', async () => {
-        const spy = recorder({ ledger: ONE, accounts: [{ id: 'main', name: 'main' }] });
-        await paint(spy.host);
-        await press('.oc-titlebar [data-ledger="add"]');
-        await fillAdvancedClaude('main', '~/.claude-two');
-        await press('[data-ledger="editor-submit"]');
-        expect(spy.saved).toHaveLength(0);
-        expect(one('[data-ledger="editor-refusal"]').textContent ?? '').toContain(
-            t('ledger.editor.id_taken', { id: 'main' }),
-        );
-    });
-
-    test('A DUPLICATE-ID REFUSAL CLEARS AS SOON AS THE NAME IS RETYPED, not on the next submit', async () => {
-        const spy = recorder({ ledger: ONE, accounts: [{ id: 'main', name: 'main' }] });
-        await paint(spy.host);
-        await press('.oc-titlebar [data-ledger="add"]');
-        await fillAdvancedClaude('main', '~/.claude-two');
-        await press('[data-ledger="editor-submit"]');
-        expect(one('[data-ledger="editor-refusal"]').textContent ?? '').toContain(
-            t('ledger.editor.id_taken', { id: 'main' }),
-        );
-        type('#ledger-account-name', 'second');
-        await settle();
-        expect(document.querySelector('[data-ledger="editor-refusal"]')).toBeNull();
-    });
-
-    test('A SERVER REFUSAL CLEARS WHEN THE NAME CHANGES, because it no longer describes the form', async () => {
-        const spy = recorder({
-            saveRejects: Object.assign(new Error('HTTP 409'), {
-                status: 409,
-                detail: { code: 'managed_dir_unavailable', detail: 'permission denied' },
-            }),
-        });
-        await paint(spy.host);
-        type('#ledger-account-name', 'claude one');
-        await press('[data-ledger="editor-submit"]');
-        expect(one('[data-ledger="editor-refusal"]').textContent ?? '').toContain('permission denied');
-        type('#ledger-account-name', 'claude two');
-        await settle();
-        expect(document.querySelector('[data-ledger="editor-refusal"]')).toBeNull();
     });
 });
 
@@ -475,42 +298,6 @@ describe('removing an account', () => {
     });
 });
 
-describe('the fold belongs to the reader, and typing never takes it away', () => {
-    test('TYPING DOES NOT SLAM THE FORM SHUT, at any row count', async () => {
-        const spy = recorder({
-            ledger: ONE,
-            accounts: [{ id: 'main', name: 'main', provider: 'claude' }],
-        });
-        await paint(spy.host);
-        expect(editorOpen()).toBe(false);
-
-        await press('.oc-titlebar [data-ledger="add"]');
-        expect(editorOpen()).toBe(true);
-
-        const field = one<HTMLInputElement>('#ledger-account-name');
-        field.focus();
-        for (const typed of ['a', 'ab', 'abc']) {
-            field.value = typed;
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-            await settle();
-            expect(editorOpen()).toBe(true);
-        }
-        expect(document.activeElement).toBe(field);
-        expect(one<HTMLInputElement>('#ledger-account-id').value).toBe('abc');
-    });
-
-    test('a reader who folds it away keeps it folded while they type', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        expect(editorOpen()).toBe(true);
-        await press('[data-ledger="editor"] .oc-card__toggle');
-        expect(editorOpen()).toBe(false);
-        type('#ledger-account-name', 'work');
-        await settle();
-        expect(editorOpen()).toBe(false);
-    });
-});
-
 describe('an account is on the table the moment it is configured', () => {
     test('a configured account nobody has measured paints a row, not an empty screen', async () => {
         const spy = recorder({
@@ -555,9 +342,17 @@ describe('an account is on the table the moment it is configured', () => {
             removeAccount: () => Promise.reject(new Error('not used by this case')),
             loginProviderAccount: () => Promise.reject(new Error('not used by this case')),
             openSession: () => Promise.reject(new Error('not used by this case')),
+            guide: {
+                state: () => Promise.resolve(NEEDS_NAME),
+                signIn: () => Promise.resolve({ ...NEEDS_NAME, next: 'wait_sign_in', reason: 'sign_in_running', account_id: 'work-max' }),
+                install: () => Promise.resolve(NEEDS_NAME),
+                add: () => Promise.resolve(NEEDS_NAME),
+                finish: () => Promise.resolve(NEEDS_NAME),
+            },
         };
         await paint(host);
-        await fillAdvancedClaude('Work Max', '~/.claude-work');
+        await settle();
+        type('#ledger-account-name', 'Work Max');
         await press('[data-ledger="editor-submit"]');
         const rows = document.querySelectorAll('[data-ledger="row"]');
         expect(rows).toHaveLength(1);
@@ -583,70 +378,6 @@ describe('the docked conversations drawer', () => {
         expect(pageCss).toContain('body.session-sidebar-pinned .oc-page');
         expect(root.classList.contains('pledger')).toBe(true);
         expect(root.classList.contains('active')).toBe(false);
-    });
-});
-
-describe('adding an account asks for a name and a type (no color swatches, #3365)', () => {
-    test('THERE IS NO DIRECTORY FIELD ON SCREEN, because the app makes one', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        expect(one('[data-ledger="advanced"] [data-btn="row"]').getAttribute('aria-expanded')).toBe('false');
-    });
-
-    test('it says where a managed login is going to live', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        expect(one('[data-ledger="editor"]').textContent ?? '').toContain(
-            t('ledger.editor.managed_help'),
-        );
-    });
-
-    test('no provider colour picker is shown in the add form (#3365)', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        expect(document.querySelector('[data-ledger="editor"] [data-ledger="color-chip"]')).toBeNull();
-    });
-
-    test('A MANAGED WRITE STATES NO POINTER AT ALL', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        type('#ledger-account-name', 'claude one');
-        await press('[data-ledger="editor-submit"]');
-        expect(spy.saved).toEqual([
-            {
-                id: 'claude-one',
-                body: { name: 'claude one', provider: 'claude', managed: true, color: null },
-            },
-        ]);
-    });
-
-    test('a managed write is not refused for the directory nobody was asked for', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        type('#ledger-account-name', 'claude one');
-        await press('[data-ledger="editor-submit"]');
-        expect(document.querySelector('[data-ledger="editor-refusal"]')).toBeNull();
-    });
-
-    test('OPENING THE ADVANCED FOLD IS WHAT MAKES A ROW UNMANAGED', async () => {
-        const spy = recorder();
-        await paint(spy.host);
-        await fillAdvancedClaude('work', '~/.claude-work');
-        await press('[data-ledger="editor-submit"]');
-        expect(spy.saved[0]?.body.managed).toBe(false);
-    });
-
-    test('a refused managed write says so under the form, not as a toast', async () => {
-        const spy = recorder({
-            saveRejects: Object.assign(new Error('HTTP 409'), {
-                status: 409,
-                detail: { code: 'managed_dir_unavailable', detail: 'permission denied' },
-            }),
-        });
-        await paint(spy.host);
-        type('#ledger-account-name', 'claude one');
-        await press('[data-ledger="editor-submit"]');
-        expect(one('[data-ledger="editor-refusal"]').textContent ?? '').toContain('permission denied');
     });
 });
 

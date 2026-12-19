@@ -11,7 +11,7 @@ export interface ClickCtrl {
 }
 
 export interface NavGeneration {
-    begin(label: string): unknown;
+    begin(label: string, options: { gesture: boolean }): unknown;
     isCurrent(token: unknown): boolean;
     keep(token: unknown, label: string): boolean;
 }

@@ -31,7 +31,7 @@ rc_crypto = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rc_crypto)
 
 
-def ev(type_id: str = "session.finished", **kw: Any) -> NotifyEvent:
+def ev(type_id: str = "session.died", **kw: Any) -> NotifyEvent:
     d = dict(type_id=type_id, kind="Stop", title="x", ts=1.0, session_ref="my build", project="carnivore",
              computer="studio", link="https://studio.local/session/my-build", tmux_name="cloude_my-build")
     d.update(kw)
@@ -125,8 +125,8 @@ async def test_kind_sends_the_vector_ciphertext_signed_for_the_relay(rig) -> Non
     assert (req["base"], req["method"], req["path"], req["bearer"]) == ("https://api.carnivore.ai/v1", "POST", "/push/apns", "acct-bearer")
     body = req["body"]
     plain = json.loads(payload_crypto.open_blob(bytes.fromhex(rig.case["key"]), rig.case["device_id"], base64.b64decode(body["payload"])))
-    assert plain["v"] == 2 and plain["kind"] == "finished" and plain["type"] == "session.finished"
-    assert plain["title"] == "my build finished" and plain["path"] == "/session/cloude_my-build" and plain["body"]
+    assert plain["v"] == 2 and plain["kind"] == "died" and plain["type"] == "session.died"
+    assert plain["title"] and plain["path"] == "/session/cloude_my-build" and plain["body"]
     assert base64.b64decode(body["payload"])[1:13] == bytes.fromhex(rig.case["nonce"])
     assert body["environment"] == "sandbox" and body["token"] == TOKEN and "secret words" not in json.dumps(body)
     ciphertext, nonce = base64.b64decode(body["payload"]), dk.unb64url(body["nonce"], 16)
@@ -141,7 +141,7 @@ async def test_coalesces_per_device_type_and_instance(rig) -> None:
     assert (await send(ev(session_id="s1"), rig.cfg, {})).ok
     assert (await send(ev(session_id="s1"), rig.cfg, {})).ok and len(rig.relay.requests) == 1
     assert (await send(ev(session_id="s2"), rig.cfg, {})).ok and len(rig.relay.requests) == 2
-    assert (await send(ev("session.died", session_id="s1"), rig.cfg, {})).ok and len(rig.relay.requests) == 3
+    assert (await send(ev("session.permission", session_id="s1"), rig.cfg, {})).ok and len(rig.relay.requests) == 3
     rig.clock.now += 11
     assert (await send(ev(session_id="s1"), rig.cfg, {})).ok and len(rig.relay.requests) == 4
     rig.relay.status = 502

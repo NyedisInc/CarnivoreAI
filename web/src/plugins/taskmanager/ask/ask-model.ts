@@ -35,6 +35,8 @@ export interface AskQuestion {
   placeholder?: string;
   recommend?: AskRecommend;
   command?: AskCommand;
+  required_when?: { question: string; choice: string };
+  future?: boolean;
 }
 
 export interface AskValue {
@@ -72,10 +74,58 @@ export function isAnswered(question: AskQuestion, value: AskValue | undefined): 
   }
 }
 
+export function isShown(question: AskQuestion, values: AskValues): boolean {
+  const when = question.required_when;
+  return !when || values[when.question]?.choice === when.choice;
+}
+
+export function shownQuestions<Q extends AskQuestion>(questions: readonly Q[], values: AskValues): Q[] {
+  return questions.filter((q) => isShown(q, values));
+}
+
+export function answeredShown<Q extends AskQuestion>(questions: readonly Q[], answers: Record<string, AskAnswer>): Q[] {
+  return questions.filter((q) => !q.required_when || (answers[q.id] !== undefined && answers[q.id]?.skipped !== true));
+}
+
+export function isRequired(question: AskQuestion, values: AskValues): boolean {
+  return question.required || (question.required_when !== undefined && isShown(question, values));
+}
+
 export function progress(questions: readonly AskQuestion[], values: AskValues): AskProgress {
-  const done = questions.filter((q) => isAnswered(q, values[q.id])).length;
-  const requiredLeft = questions.filter((q) => q.required && !isAnswered(q, values[q.id])).length;
-  return { total: questions.length, done, requiredLeft };
+  const drawn = shownQuestions(questions, values);
+  const done = drawn.filter((q) => isAnswered(q, values[q.id])).length;
+  const requiredLeft = drawn.filter((q) => isRequired(q, values) && !isAnswered(q, values[q.id])).length;
+  return { total: drawn.length, done, requiredLeft };
+}
+
+export type TimeIssueKind = 'needed' | 'invalid' | 'past';
+
+export interface TimeIssue {
+  id: string;
+  kind: TimeIssueKind;
+}
+
+export function timeIssue(questions: readonly AskQuestion[], values: AskValues, nowMs: number): TimeIssue | null {
+  for (const q of shownQuestions(questions, values)) {
+    if (q.type !== 'datetime') continue;
+    const text = (values[q.id]?.text ?? '').trim();
+    if (!text) {
+      if (q.required_when) return { id: q.id, kind: 'needed' };
+      continue;
+    }
+    const at = Date.parse(text);
+    if (Number.isNaN(at)) return { id: q.id, kind: 'invalid' };
+    if (q.future && at <= nowMs) return { id: q.id, kind: 'past' };
+  }
+  return null;
+}
+
+export function nextTimeEdge(questions: readonly AskQuestion[], values: AskValues, nowMs: number): number | null {
+  const edges = shownQuestions(questions, values)
+    .filter((q) => q.type === 'datetime' && q.future)
+    .map((q) => Date.parse((values[q.id]?.text ?? '').trim()))
+    .filter((at) => !Number.isNaN(at) && at > nowMs);
+  return edges.length ? Math.min(...edges) : null;
 }
 
 export function hasRecommendation(question: AskQuestion): boolean {

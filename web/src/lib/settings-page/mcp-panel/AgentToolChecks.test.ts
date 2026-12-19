@@ -21,7 +21,8 @@ function server(puts: string[]): Fetcher {
         expect(path).toBe('/mcp-admin/agent-tools');
         if (init?.method === 'PUT') {
             puts.push(String(init.body));
-            held = { ...held, ...JSON.parse(String(init.body)) };
+            const patch = JSON.parse(String(init.body)) as Record<string, boolean>;
+            held = { ...held, ...patch, ...(typeof patch.task_manager === 'boolean' ? { huddle: patch.task_manager } : {}) };
         }
         return held;
     }) as unknown as Fetcher;
@@ -33,23 +34,24 @@ async function settle(): Promise<void> {
     flushSync();
 }
 
-test('three lowercase checkboxes with hints show the defaults: huddle off, swarm on, app settings off', async () => {
+test('three lowercase checkboxes with hints show the defaults: task manager off, swarm on, app settings off', async () => {
     const target = document.createElement('div');
     document.body.append(target);
     handle = mount(AgentToolChecks as never, { target, props: { t, fetcher: server([]) } }) as Record<string, unknown>;
     await settle();
     const box = (id: string): HTMLInputElement => target.querySelector<HTMLInputElement>(`[data-mcp="${id}"]`)!;
-    const huddle = box('agent-task-manager').closest('label')!;
+    const taskManager = box('agent-task-manager').closest('label')!;
     const swarm = box('agent-swarm').closest('label')!;
     const settings = box('agent-app-settings').closest('label')!;
     expect(box('agent-task-manager').type).toBe('checkbox');
     expect(box('agent-task-manager').checked).toBe(false);
+    expect(box('agent-swarm').type).toBe('checkbox');
     expect(box('agent-swarm').checked).toBe(true);
     expect(box('agent-app-settings').checked).toBe(false);
-    expect(huddle.textContent).toContain('task manager tools for agents');
+    expect(taskManager.textContent).toContain('task manager tools for agents');
     expect(swarm.textContent).toContain('swarm tools for agents');
     expect(settings.textContent).toContain('app settings tools for agents');
-    expect(huddle.querySelector('.oc-pick__hint')?.textContent).toBeTruthy();
+    expect(taskManager.querySelector('.oc-pick__hint')?.textContent).toBeTruthy();
     expect(swarm.querySelector('.oc-pick__hint')?.textContent).toBeTruthy();
     const hint = settings.querySelector('.oc-pick__hint')?.textContent ?? '';
     expect(hint).toContain('pins and groups');
@@ -64,14 +66,14 @@ test('a click writes only that switch and shows what the server answered', async
     await settle();
     target.querySelector<HTMLElement>('[data-mcp="agent-task-manager"]')!.click();
     await settle();
-    expect(puts).toEqual(['{"huddle":true}']);
+    expect(puts).toEqual(['{"task_manager":true}']);
     expect(target.querySelector<HTMLInputElement>('[data-mcp="agent-task-manager"]')!.checked).toBe(true);
     target.querySelector<HTMLElement>('[data-mcp="agent-swarm"]')!.click();
     await settle();
-    expect(puts).toEqual(['{"huddle":true}', '{"swarm":false}']);
+    expect(puts).toEqual(['{"task_manager":true}', '{"swarm":false}']);
     expect(target.querySelector<HTMLInputElement>('[data-mcp="agent-swarm"]')!.checked).toBe(false);
     target.querySelector<HTMLElement>('[data-mcp="agent-app-settings"]')!.click();
     await settle();
-    expect(puts).toEqual(['{"huddle":true}', '{"swarm":false}', '{"app_settings":true}']);
+    expect(puts).toEqual(['{"task_manager":true}', '{"swarm":false}', '{"app_settings":true}']);
     expect(target.querySelector<HTMLInputElement>('[data-mcp="agent-app-settings"]')!.checked).toBe(true);
 });

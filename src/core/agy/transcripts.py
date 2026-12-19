@@ -57,6 +57,19 @@ def iter_conversations(home: Optional[Path] = None) -> Iterator[Dict[str, Any]]:
         yield {"id": name, "path": str(path), "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
 
 
+def stored_ids(home: Optional[Path] = None) -> List[str]:
+    base = Path(home or AGY_HOME)
+    found = {c["id"] for c in iter_conversations(base)}
+    try:
+        names = os.listdir(base / "conversations")
+    except OSError:
+        names = []
+    for name in names:
+        if name.endswith(".db") and valid_id(name[:-3]) and store_path(name[:-3], base) is not None:
+            found.add(name[:-3])
+    return sorted(found)
+
+
 def _text(record: Dict[str, Any]) -> str:
     content = record.get("content")
     if isinstance(content, str) and content:

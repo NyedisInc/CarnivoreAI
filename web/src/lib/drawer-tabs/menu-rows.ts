@@ -15,6 +15,7 @@ export function menuLeadItems(): RailItem[] {
     hint: '',
     widgetId: w.id,
     badge: w.badge,
+    tone: w.tone,
     close: w.close,
     pressed: w.action ? undefined : () => (w.id === SESSION_LIST_WIDGET ? activeFlyout() === null : activeFlyout() === w.id),
     run: () => void pressRail(w.id),

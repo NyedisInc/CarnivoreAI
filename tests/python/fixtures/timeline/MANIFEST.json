@@ -137,6 +137,23 @@
   "file": "b0000008-0000-4000-9000-000000000000.jsonl",
   "records": 4
  },
+ "t14x_cases": {
+  "census_keys": [
+   "assistant||",
+   "queue-operation||",
+   "user||"
+  ],
+  "file": "b0000017-0000-4000-9000-000000000000.jsonl",
+  "records": 25
+ },
+ "t14x_spawner": {
+  "census_keys": [
+   "assistant||",
+   "user||"
+  ],
+  "file": "b0000017-0000-4000-9000-000000000000/subagents/agent-a4spawn.jsonl",
+  "records": 5
+ },
  "unknown_kinds": {
   "census_keys": [
    "attachment||zz_new_attachment",

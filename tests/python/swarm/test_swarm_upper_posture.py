@@ -208,8 +208,8 @@ def test_upper_ranks_launch_with_prompts_off_and_a_task_agent_keeps_its_mode(env
                                           extra_args=launch.swarm_argv(agent, tmp_path), pane_launch=True)
 
     for rank in ("alpha", "company", "project"):
-        built = command({"id": 7, "slug": "up", "rank": rank, "effort": "high", "harness": "claude",
-                         "launch_profile": None, "repo_dir": str(tmp_path)})
+        built = command({"id": 7, "slug": "up", "rank": rank, "effort": "high", "harness": "claude", "job": "j", "display_name": "Up",
+                         "memory_scope": "project", "launch_profile": None, "repo_dir": str(tmp_path)})
         assert "--dangerously-skip-permissions" in built and "--permission-mode manual" not in built, rank
     store_ = LaunchProfileStore(env.cfg)
     store_.put(store_.get("claude").model_copy(update={"id": "cld", "label": "cld", "default": False,

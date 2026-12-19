@@ -36,19 +36,25 @@ def _iso(at: datetime) -> str:
     return at.strftime("%Y-%m-%dT%H:%M:%S.") + "%03dZ" % (at.microsecond // 1000)
 
 
-def _records(queued_at: datetime) -> list:
-    return [
+def _records(queued_at: datetime, *, removed: bool = False) -> list:
+    rows = [
         {"type": "assistant", "isSidechain": False, "timestamp": _iso(TURN_END - timedelta(milliseconds=28)),
          "message": {"role": "assistant", "content": [{"type": "text", "text": "the test run is going now"}]}},
         {"type": "system", "subtype": "turn_duration", "durationMs": 1726495, "messageCount": 242,
          "isMeta": False, "timestamp": _iso(TURN_END), "version": "2.1.321"},
         {"type": "queue-operation", "operation": "enqueue", "timestamp": _iso(queued_at), "content": NOTICE},
-        {"type": "queue-operation", "operation": "remove", "reason": "delivered_to_agent",
-         "timestamp": _iso(queued_at + timedelta(milliseconds=133)), "content": NOTICE},
+    ]
+    if removed:
+        rows.append(
+            {"type": "queue-operation", "operation": "remove", "reason": "delivered_to_agent",
+             "timestamp": _iso(queued_at + timedelta(milliseconds=133)), "content": NOTICE}
+        )
+    rows.append(
         {"type": "system", "subtype": "informational", "level": "warning", "isMeta": False,
          "timestamp": _iso(STARTED + timedelta(seconds=1.7)),
-         "content": "Artifact comment monitor for an artifact didn't resume: it couldn't restart in this session."},
-    ]
+         "content": "Artifact comment monitor for an artifact didn't resume: it couldn't restart in this session."}
+    )
+    return rows
 
 
 def _registry():
@@ -64,9 +70,9 @@ def _registry():
     )
 
 
-def _verdict(queued_at: datetime, *, now: datetime = NOW):
-    facts = classify_transcript_records(_records(queued_at), now=now)
-    assert facts.queued_reinvoke is True
+def _verdict(queued_at: datetime, *, now: datetime = NOW, removed: bool = False):
+    facts = classify_transcript_records(_records(queued_at, removed=removed), now=now)
+    assert facts.queued_reinvoke is (not removed)
     return resolve_attention(Evidence(
         tmux_liveness=LIVENESS_LIVE, agent_family=FAMILY_CLAUDE, registry=_registry(),
         transcript=facts, pane=None, now=now, resting_prompt_held=True, identity=IDENTITY,
@@ -76,6 +82,8 @@ def _verdict(queued_at: datetime, *, now: datetime = NOW):
 def test_a_notice_queued_before_the_restart_lets_the_session_rest():
     verdict = _verdict(QUEUED)
     assert (verdict.state, verdict.reason) == (STATE_DONE_IDLE, REASON_TURN_ENDED), verdict.detail
+    drained = _verdict(QUEUED, removed=True)
+    assert (drained.state, drained.reason) == (STATE_DONE_IDLE, REASON_TURN_ENDED), drained.detail
 
 
 def test_a_notice_queued_after_this_process_started_still_reads_as_a_re_invoke():

@@ -12,8 +12,10 @@ from src.plugins.save.offload import restore_batch_routes as offload_restore_bat
 from src.plugins.save.service import RUNTIME
 from src.plugins.save.vault import health, location
 from src.plugins.save.fallback import BackupTranscripts
+from src.plugins.save.offload_restore_port import OffloadRestore
+from src.plugins.save.session_data_port import SessionData
 from src.plugins.save.port import RestorePoints
-from src.plugins.sdk import CplugContext, CplugDefinition, load_manifest, ports, restore_points, save_triggers, transcript_files as tf, with_capabilities
+from src.plugins.sdk import CplugContext, CplugDefinition, load_manifest, offload_restore, ports, restore_points, save_triggers, session_data, transcript_files as tf, with_capabilities
 
 
 FALLBACK_SOURCE_ID = "save"
@@ -28,6 +30,8 @@ class _Running:
 async def _start(ctx: CplugContext) -> None:
     offload_push.bind(ctx.notify)
     ports.register(restore_points.PORT, RestorePoints())
+    ports.register(offload_restore.PORT, OffloadRestore())
+    ports.register(session_data.PORT, SessionData())
     fallback_hook.register(FALLBACK_SOURCE_ID, BackupTranscripts())
     if _Running.unsubscribe is None:
         _Running.unsubscribe = save_triggers.subscribe(capture_hook.on_save)
@@ -54,6 +58,8 @@ async def _stop(ctx: CplugContext) -> None:
     offload_push.unbind()
     await asyncio.to_thread(health.update, tf.state_dir(), active=False)
     ports.unregister(restore_points.PORT)
+    ports.unregister(offload_restore.PORT)
+    ports.unregister(session_data.PORT)
     pipeline_row.unregister()
     fallback_hook.unregister(FALLBACK_SOURCE_ID)
 

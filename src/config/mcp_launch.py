@@ -13,8 +13,19 @@ CODEX_TOOL_TIMEOUT_SEC = 120
 CLAUDE_MCP_CONFIG_FLAG = "--mcp-config"
 
 CLAUDE_DEV_CHANNELS_FLAG = "--dangerously-load-development-channels"
+CLAUDE_CHANNELS_FLAG = "--channels"
+CHANNEL_MARKETPLACE = "carnivore"
+CHANNEL_PLUGIN = "carnivore"
+CHANNEL_PLUGIN_SPEC = f"{CHANNEL_PLUGIN}@{CHANNEL_MARKETPLACE}"
+CHANNEL_MODE_STREAM = "1"
+CHANNEL_MODE_HEADER = "header"
+CHANNEL_MODE_ONLY = "only"
+CHANNEL_ONLY_ARG = "--channel-only"
 CHANNEL_HEADER = "X-Carnivore-Channel"
 CHANNEL_HEADER_VALUE = "1"
+CHANNEL_PLUGIN_HEADER = "X-Carnivore-Channel-Plugin"
+CHANNEL_LAUNCH_HEADER = "X-Carnivore-Channel-Launch"
+LAUNCH_PLUGIN, LAUNCH_DEV = "plugin", "dev"
 TOOL_TIMEOUT_HEADER = "X-Carnivore-Tool-Timeout"
 
 BRIDGE_SCRIPT = Path(__file__).resolve().parents[1] / "core" / "mcp_bridge" / "stdio_bridge.py"
@@ -23,7 +34,7 @@ PAYLOAD_PYTHON_ENV = "CARNIVORE_PAYLOAD_PYTHON"
 BRIDGE_CHANNEL_ENV = "CARNIVORE_MCP_CHANNEL"
 BYTECODE_ENVS = ("PYTHONPYCACHEPREFIX", "PYTHONDONTWRITEBYTECODE")
 
-APP_INJECTED_CLAUDE_FLAGS = frozenset({CLAUDE_MCP_CONFIG_FLAG, CLAUDE_DEV_CHANNELS_FLAG})
+APP_INJECTED_CLAUDE_FLAGS = frozenset({CLAUDE_MCP_CONFIG_FLAG, CLAUDE_DEV_CHANNELS_FLAG, CLAUDE_CHANNELS_FLAG})
 
 
 def bridge_command() -> str:
@@ -57,25 +68,45 @@ def _http_server_doc(channel: bool) -> dict:
             "timeout": CODEX_TOOL_TIMEOUT_SEC * 1000}
 
 
-def _stdio_server_doc(channel: bool, script: Path) -> dict:
+def _stdio_server_doc(channel: bool, script: Path, mode: str = CHANNEL_MODE_STREAM) -> dict:
     env = {URL_ENV: "${" + URL_ENV + "}", "CLOUDECODE_HOOK_TOKEN": "${CLOUDECODE_HOOK_TOKEN}",
            "CLOUDECODE_SESSION_ID": "${CLOUDECODE_SESSION_ID}"}
     if channel:
-        env[BRIDGE_CHANNEL_ENV] = "1"
+        env[BRIDGE_CHANNEL_ENV] = mode
     command = bridge_command()
     if command != BRIDGE_COMMAND:
         env.update({k: os.environ[k] for k in BYTECODE_ENVS if os.environ.get(k)})
     return {"type": "stdio", "command": command, "args": [str(script)], "env": env}
 
 
-def claude_args(channel: bool = False, bridge_script: Optional[Path] = BRIDGE_SCRIPT) -> List[str]:
+def channel_plugin_server_doc(script: Path = BRIDGE_SCRIPT) -> dict:
+    doc = _stdio_server_doc(False, script)
+    doc["args"] = [*doc["args"], CHANNEL_ONLY_ARG]
+    return doc
+
+
+def claude_args(channel: bool = False, bridge_script: Optional[Path] = BRIDGE_SCRIPT, plugin_channel: bool = False) -> List[str]:
     use_bridge = bridge_script is not None and bridge_script.is_file()
-    server = _stdio_server_doc(channel, bridge_script) if use_bridge else _http_server_doc(channel)
+    mode = CHANNEL_MODE_HEADER if plugin_channel else CHANNEL_MODE_STREAM
+    server = _stdio_server_doc(channel, bridge_script, mode) if use_bridge else _http_server_doc(channel)
     doc = {"mcpServers": {SERVER_NAME: server}}
     args = [CLAUDE_MCP_CONFIG_FLAG + "=" + json.dumps(doc, separators=(",", ":"))]
-    if channel:
+    if channel and plugin_channel:
+        args.append(f"{CLAUDE_CHANNELS_FLAG}=plugin:{CHANNEL_PLUGIN_SPEC}")
+    elif channel:
         args.append(f"{CLAUDE_DEV_CHANNELS_FLAG}=server:{SERVER_NAME}")
     return args
+
+
+def with_registration_last(registration: List[str], app_args: List[str]) -> List[str]:
+    inline, rest = registration[0], registration[1:]
+    at = 0
+    for i, token in enumerate(app_args):
+        if token.startswith(CLAUDE_MCP_CONFIG_FLAG + "="):
+            at = i + 1
+        elif token == CLAUDE_MCP_CONFIG_FLAG:
+            at = min(i + 2, len(app_args))
+    return rest + app_args[:at] + [inline] + app_args[at:]
 
 
 def codex_args(url: str) -> List[str]:
@@ -87,6 +118,13 @@ def codex_args(url: str) -> List[str]:
         "-c", f'{p}http_headers={{"{TOOL_TIMEOUT_HEADER}"="{CODEX_TOOL_TIMEOUT_SEC}"}}',
         "-c", f"{p}tool_timeout_sec={CODEX_TOOL_TIMEOUT_SEC}",
     ]
+
+
+def codex_instruction_args(instructions: Optional[str]) -> List[str]:
+    text = (instructions or "").strip()
+    if not text:
+        return []
+    return ["-c", f"developer_instructions={json.dumps(text)}"]
 
 
 def agy_server_doc(bridge_script: Optional[Path] = BRIDGE_SCRIPT) -> Optional[dict]:

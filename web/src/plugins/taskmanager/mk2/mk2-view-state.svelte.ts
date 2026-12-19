@@ -1,5 +1,6 @@
 import { untrack } from 'svelte';
-import { huddle } from '../huddle.svelte';
+import { huddle, findItem, loadThread, startTaskManager } from '../huddle.svelte';
+import { bindOpenTaskStore } from '../screens/open-task-store';
 import { setViewChip, setViewQuery, viewFilter, viewFilterActive, type ViewChip } from '../task-manager-view-filter.svelte';
 import type { Tab } from '../task-manager-design/model';
 import { MK2_CHIP_TEST } from './mk2-chips';
@@ -12,6 +13,11 @@ export interface Mk2ViewHolder { view: Mk2SavedView | null }
 
 const CHIPS: readonly unknown[] = ['needs_you', 'unread', 'scheduled', null];
 const TABS: readonly unknown[] = ['action', 'discussion', 'details', 'subtasks'];
+
+/* the Task Manager */
+export function bindTaskStore(): void {
+  bindOpenTaskStore({ find: findItem, load: loadThread, start: () => startTaskManager() });
+}
 
 export function isSavedView(value: unknown): value is Mk2SavedView | null {
   if (value === null) return true;

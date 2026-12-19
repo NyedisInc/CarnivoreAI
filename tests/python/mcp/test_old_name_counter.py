@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
+import structlog
 
 from src.core.mcp import tools
 from src.core.mcp.caller import AgentCaller
@@ -34,10 +35,12 @@ def declared():
 @pytest.fixture()
 def counting(world):  # noqa: F811
     counter._pending.clear()
+    counter._logged.clear()
     counter.install()
     yield world
     sdk.install_sink(None)
     counter._pending.clear()
+    counter._logged.clear()
 
 
 def _counted(world, via=None):
@@ -54,6 +57,18 @@ def test_a_declared_name_is_counted_as_a_pane_inside_a_tool_call_and_a_route_out
         sdk.note("state", "gone_a")
     sdk.note("state", "gone_a")
     assert _counted(counting) == {("gone_a", "pane"): 1, ("gone_a", "route"): 1}
+
+
+def test_every_use_is_counted_but_only_the_days_first_one_per_caller_is_logged(counting):  # noqa: F811
+    tomorrow = NOW.replace(day=15)
+    with structlog.testing.capture_logs() as lines:
+        for caller, now in (("a", NOW), ("a", NOW), ("b", NOW), ("a", NOW), ("a", tomorrow), ("a", tomorrow)):
+            counter.record("route", "GET /old", "route", caller, now=now)
+    said = [(line["name"], line["caller"]) for line in lines if line["event"] == "old_name_used"]
+    assert said == [("GET /old", "a"), ("GET /old", "b"), ("GET /old", "a")]
+    counter.flush(counting.usage)
+    stored = counting.usage.old_names_between("0000-00-00", "9999-99-99")
+    assert sum(row[-1] for row in stored) == 6
 
 
 def test_a_retired_task_manager_state_name_is_refused_and_counted_nowhere(counting, manager, client):  # noqa: F811
@@ -85,6 +100,7 @@ def test_the_via_names_a_pane_an_external_token_and_a_peer():
 def test_without_a_sink_nothing_is_counted_and_a_failing_sink_never_fails_the_input(world, declared):  # noqa: F811
     sdk.install_sink(None)
     counter._pending.clear()
+    counter._logged.clear()
     sdk.note("state", "gone_a")
     assert counter.waiting() == {}
 

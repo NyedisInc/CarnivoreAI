@@ -47,7 +47,7 @@ def far_host_agent_type(settings: Any, agent_type: Optional[str]) -> Optional[st
 
 
 def _active_account_id(harness: str) -> Optional[str]:
-    from src.core.account_switch import launch_env, store
+    from src.core.account_switch import codex_follow, launch_env, store
     from src.core.account_switch.active import PROVIDERS, find_account
     from src.core.provider_ledger import accounts_store, relay_accounts
 
@@ -57,10 +57,17 @@ def _active_account_id(harness: str) -> Optional[str]:
     try:
         pointer = store.read_switch(path).active_for(harness)
         account = find_account(relay_accounts.with_relay(accounts_store.list_accounts(path)), pointer, harness) if pointer else None
+        if account is not None:
+            return account.id
+        if harness == "codex":
+            try:
+                return codex_follow.follow_active_account(path)
+            except codex_follow.CodexAccountRefused:
+                return None
     except (FileNotFoundError, ValueError, OSError) as exc:
         logger.warning("launch_record_account_unreadable", error=type(exc).__name__)
         return None
-    return account.id if account is not None else None
+    return None
 
 
 def recorded_account_id(harness: str, account_id: Optional[str]) -> Optional[str]:

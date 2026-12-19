@@ -9,9 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.join(__dirname, '..');
-export const STYLES = fs.readFileSync(path.join(ROOT, 'client', 'css', 'styles.css'), 'utf8');
+export const STYLES = readAppCss();
 export const INDEX = fs.readFileSync(path.join(ROOT, 'client', 'index.html'), 'utf8');
 
 const counts = { passes: 0, failures: 0 };

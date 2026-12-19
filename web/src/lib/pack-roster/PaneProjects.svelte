@@ -51,7 +51,7 @@
               <li class="m1-ses">
                 <i class="rs-led" data-s={s.activity_status === 'working' ? 'g' : s.activity_status === 'question' ? 'y' : 'n'}></i>
                 <span class="m1-ses__name">{name}</span>
-                <Button size="sm" aria-label={t('roster.proj.open_aria', { name })} onclick={() => openSession(s.session.id, s.tmux_session)}>{t('roster.proj.open')}</Button>
+                <Button size="sm" aria-label={t('roster.proj.open_aria', { name })} onclick={() => openSession(s.session.id, s.tmux_session, { gesture: true })}>{t('roster.proj.open')}</Button>
               </li>
             {/each}
           </ul>

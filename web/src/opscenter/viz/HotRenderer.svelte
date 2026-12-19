@@ -44,7 +44,7 @@
         {#each rows as { row, target, tag } (row.key)}
           <li class="viz-hot__row">
             {#if target}
-              <a class="viz-hot__name viz-hot__open" href="#session" title={t('hot.open')} onclick={(event) => { event.preventDefault(); openSession(target.session.id, target.tmux_session); }}>{row.project ?? t('viz.no_data')}{#if tag}<span class="viz-hot__tag">{tag}</span>{/if}</a>
+              <a class="viz-hot__name viz-hot__open" href="#session" title={t('hot.open')} onclick={(event) => { event.preventDefault(); openSession(target.session.id, target.tmux_session, { gesture: true }); }}>{row.project ?? t('viz.no_data')}{#if tag}<span class="viz-hot__tag">{tag}</span>{/if}</a>
             {:else}
               <span class="viz-hot__name" title={row.project ?? ''}>{row.project ?? t('viz.no_data')}{#if tag}<span class="viz-hot__tag">{tag}</span>{/if}</span>
             {/if}

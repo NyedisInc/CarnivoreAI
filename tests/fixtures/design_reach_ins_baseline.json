@@ -10,6 +10,22 @@
   "client/css/animation-types.css": {
    "important": 11
   },
+  "client/css/app-header-controls.css": {
+   "important": 4
+  },
+  "client/css/app-launchpad.css": {
+   "important": 1,
+   "private-write": 2
+  },
+  "client/css/app-modals.css": {
+   "important": 2
+  },
+  "client/css/app-notices-fab.css": {
+   "important": 3
+  },
+  "client/css/app-settings.css": {
+   "hook": 1
+  },
   "client/css/config-editor-modal.css": {
    "important": 1
   },
@@ -36,11 +52,6 @@
   },
   "client/css/status-led.css": {
    "important": 1
-  },
-  "client/css/styles.css": {
-   "hook": 1,
-   "important": 10,
-   "private-write": 2
   },
   "client/css/terminal-tools.css": {
    "important": 1
@@ -216,9 +227,6 @@
   },
   "web/src/lib/ledger/ColorSwatches.svelte": {
    "hook": 1
-  },
-  "web/src/lib/ledger/LedgerAccountsEditor.svelte": {
-   "global": 2
   },
   "web/src/lib/ledger/LedgerCards.svelte": {
    "global": 2,

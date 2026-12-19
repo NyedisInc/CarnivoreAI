@@ -107,7 +107,7 @@ describe('the resources', () => {
     expect(sectionOf('skills').querySelector('.oc-fold__count')?.textContent).toBe('2');
     expect(names('instructions')).toEqual(['CLAUDE.md', 'rules/git.md']);
     expect(sectionOf('skills').querySelectorAll('[data-sc-row]')).toHaveLength(0);
-    expect(host.querySelector('.sc-sub__who')?.textContent).toBe('claude joe-imc');
+    expect(host.querySelector('.scon-sub__who')?.textContent).toBe('claude joe-imc');
   });
 
   test('a row starts with a scope icon that has its own tooltip and label, and no scope letter is printed', async () => {
@@ -149,13 +149,13 @@ describe('the resources', () => {
     await click(key);
     expect(names('instructions')).toEqual(['/cfg/CLAUDE.md', '/work/p/.claude/rules/git.md']);
     expect(host.querySelector('[data-sc-path-toggle]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(host.querySelectorAll('.sc-sub [data-sc-path-toggle]')).toHaveLength(1);
+    expect(host.querySelectorAll('.scon-sub [data-sc-path-toggle]')).toHaveLength(1);
   });
 
   test('no session says so and reads nothing', async () => {
     await draw(null);
     expect(calls).toEqual([]);
-    expect(host.querySelector('.sc-cell .oc-state__title')?.textContent).toBe('select a session to see what it has loaded.');
+    expect(host.querySelector('.scon-cell .oc-state__title')?.textContent).toBe('select a session to see what it has loaded.');
   });
 });
 
@@ -190,7 +190,7 @@ describe('the scope option group', () => {
     expect(option('global').getAttribute('aria-label')).toBe('global (the account)');
     expect(option('all').getAttribute('title')).toBe('all');
     expect(active()).toEqual(['all']);
-    expect(host.querySelector('.sc-scope')).toBeNull();
+    expect(host.querySelector('.scon-scope')).toBeNull();
   });
 
   test('choosing an option filters the rows; a plugin counts as global', async () => {
@@ -293,13 +293,13 @@ describe('selecting and opening', () => {
     expect(details.match(/19 lines/g)).toHaveLength(1);
     expect(details).toContain('/work/p/.claude/rules/git.md');
     expect(details).toContain('load status: loaded');
-    expect(host.querySelector('.sc-strip')?.textContent).toContain('lines ≠ context tokens');
+    expect(host.querySelector('.scon-strip')?.textContent).toContain('lines ≠ context tokens');
   });
 
   test('the short "19L" rule keys on the row container at a 310px row (jsdom has no container queries, so the rule is checked in the source)', async () => {
     const source = readFileSync(`${process.cwd()}/src/opscenter/cells/session-contents/Cell.svelte`, 'utf8');
-    expect(source).toMatch(/\.sc-row__body \{[^}]*container: oc-sc-row \/ inline-size;/);
-    expect(source).toMatch(/@container oc-sc-row \(max-width: 310px\) \{[^}]*\.sc-row__lines-long \{ display: none; \}[^}]*\.sc-row__lines-short \{ display: inline; \}/);
+    expect(source).toMatch(/\.scon-row__body \{[^}]*container: oc-sc-row \/ inline-size;/);
+    expect(source).toMatch(/@container oc-sc-row \(max-width: 310px\) \{[^}]*\.scon-row__lines-long \{ display: none; \}[^}]*\.scon-row__lines-short \{ display: inline; \}/);
     expect(source).toMatch(/<ListRow density="dense"/);
   });
 
@@ -413,13 +413,13 @@ describe('refusals', () => {
   test('a paired computer session is worded, not a bare error', async () => {
     reply.fail = { status: 409, code: 'remote_host' };
     await draw(7);
-    expect(host.querySelector('.sc-cell .oc-state__title')?.textContent).toBe('this session runs on a paired computer; open its contents there.');
+    expect(host.querySelector('.scon-cell .oc-state__title')?.textContent).toBe('this session runs on a paired computer; open its contents there.');
   });
 
   test('an unknown failure uses the generic line', async () => {
     reply.fail = { status: 500, code: 'boom' };
     await draw(7);
-    expect(host.querySelector('.sc-cell .oc-state__title')?.textContent).toBe("could not read this session's files.");
+    expect(host.querySelector('.scon-cell .oc-state__title')?.textContent).toBe("could not read this session's files.");
   });
 });
 

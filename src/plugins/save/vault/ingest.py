@@ -6,7 +6,7 @@ import stat as stat_mod
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import BinaryIO, List, MutableMapping, Optional, Protocol
+from typing import BinaryIO, Callable, List, MutableMapping, Optional, Protocol
 
 import structlog
 
@@ -110,7 +110,8 @@ def _starting_point(path: Path, st: os.stat_result, line_mode: bool, blobs: Blob
 
 
 def _read_from(path: Path, st: os.stat_result, line_mode: bool, blobs: BlobStore, pace: Optional[Pacer],
-               start: Partial, want_digests: bool, parked: Optional[MutableMapping[str, Partial]]) -> tuple:
+               start: Partial, want_digests: bool, parked: Optional[MutableMapping[str, Partial]],
+               digester: Callable[[bytes], dict] = digest_mod.chunk_digest) -> tuple:
     offset = start.length()
     progress = start
     with open(path, "rb") as handle:
@@ -123,7 +124,7 @@ def _read_from(path: Path, st: os.stat_result, line_mode: bool, blobs: BlobStore
             progress.refs.append(ref)
             progress.stored += size
             if want_digests:
-                progress.digests.append(digest_mod.chunk_digest(raw))
+                progress.digests.append(digester(raw))
             if line_mode:
                 progress.lines += raw.count(b"\n")
             if pace is not None:
@@ -136,7 +137,8 @@ def _read_from(path: Path, st: os.stat_result, line_mode: bool, blobs: BlobStore
 
 
 def ingest_file(blobs: BlobStore, path: Path, *, role: str, home: str, rel: str, prior: Optional[FileEntry] = None,
-                pace: Optional[Pacer] = None, parked: Optional[MutableMapping[str, Partial]] = None) -> FileEntry:
+                pace: Optional[Pacer] = None, parked: Optional[MutableMapping[str, Partial]] = None,
+                digester: Optional[Callable[[bytes], dict]] = None) -> FileEntry:
     line_mode = role in K.LINE_ROLES
     want_digests = role in K.MAIN_ROLES
     key = str(path)
@@ -161,7 +163,7 @@ def ingest_file(blobs: BlobStore, path: Path, *, role: str, home: str, rel: str,
             return done.entry
         start = _starting_point(path, st, line_mode, blobs, prior, parked.get(key) if parked is not None else None, want_digests)
         try:
-            progress, torn, short = _read_from(path, st, line_mode, blobs, pace, start, want_digests, parked)
+            progress, torn, short = _read_from(path, st, line_mode, blobs, pace, start, want_digests, parked, digester or digest_mod.chunk_digest)
             after = os.stat(path)
         except OSError as exc:
             if dataless.is_deadlock(exc):

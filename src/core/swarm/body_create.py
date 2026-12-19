@@ -68,7 +68,7 @@ def write_settings(state_dir: Path, agent: Dict[str, Any]) -> None:
         memory.atomic_write(launch.settings_path(state_dir, agent["id"]), definition.render_settings(mem.resolve(), agent["rank"]))
 
 
-def write_definition(agent: Dict[str, Any], parent_name: Optional[str] = None) -> None:
+def definition_files(agent: Dict[str, Any], parent_name: Optional[str] = None) -> list:
     repo = Path(agent["repo_dir"])
     if not repo.is_dir():
         raise CreateRefused("the agent's folder is gone")
@@ -77,9 +77,14 @@ def write_definition(agent: Dict[str, Any], parent_name: Optional[str] = None) -
     defn = definition.AgentDefinition(slug=slug, description=agent["job"][:300], rank=agent["rank"], effort=agent["effort"],
                                       memory=agent["memory_scope"], brief=brief_for(agent, parent_name, str(mem)) + f"\n\n{say.THREAD_LINE}\n",
                                       display_name=agent["display_name"])
-    text, twin = definition.render_definition(defn), definition.render_codex_twin(defn)
-    for path, content in ((repo / ".claude" / "agents" / f"{slug}.md", text), (repo / ".codex" / "agents" / f"{slug}.toml", twin)):
-        if definition.is_swarm_definition(repo, slug, path):
+    return [(repo / ".claude" / "agents" / f"{slug}.md", definition.render_definition(defn)),
+            (repo / ".codex" / "agents" / f"{slug}.toml", definition.render_codex_twin(defn))]
+
+
+def write_definition(agent: Dict[str, Any], parent_name: Optional[str] = None) -> None:
+    repo = Path(agent["repo_dir"])
+    for path, content in definition_files(agent, parent_name):
+        if definition.is_swarm_definition(repo, agent["slug"], path):
             memory.atomic_write(path, content)
         else:
             logger.warning("swarm_definition_not_ours_skipped", agent_id=agent.get("id"), file=path.name)
@@ -118,7 +123,8 @@ def write_files(state_dir: Path, agent: Dict[str, Any], parent_name: Optional[st
     write_settings(state_dir, agent)
 
 
-def register_project(conn: sqlite3.Connection, repo_dir: str, display_name: str) -> Dict[str, Any]:
+def register_project(conn: sqlite3.Connection, repo_dir: str, display_name: str, *,
+                     creator_project_id: Optional[int] = None) -> Dict[str, Any]:
     from src.core.project_store import normalize_root
     from src.core.project_writes import ProjectNameConflict, ProjectRootConflict, ProjectRootRefused, create_project
 
@@ -129,7 +135,7 @@ def register_project(conn: sqlite3.Connection, repo_dir: str, display_name: str)
             return {"id": int(found[0]), "display_name": found[1]}
         name = display_name if attempt == 1 else f"{display_name}-{attempt}"
         try:
-            return create_project(conn, name=name, path=repo_dir)
+            return create_project(conn, name=name, path=repo_dir, session_folder=True, creator_project_id=creator_project_id)
         except ProjectNameConflict:
             continue
         except ProjectRootConflict:
@@ -145,7 +151,10 @@ def _prepare(state_dir: Path, agent: Dict[str, Any]) -> Dict[str, Any]:
         parent = store.get_agent(conn, agent["parent_id"]) if agent.get("parent_id") is not None else None
     write_files(state_dir, agent, parent["display_name"] if parent else None, parent["slug"] if parent else None)
     with closing(db.connect(db.db_path_for(state_dir), create=False)) as conn:
-        project = register_project(conn, agent["repo_dir"], os.path.basename(agent["repo_dir"].rstrip("/")) or agent["slug"])
+        project = register_project(
+            conn, agent["repo_dir"], os.path.basename(agent["repo_dir"].rstrip("/")) or agent["slug"],
+            creator_project_id=parent.get("project_id") if parent else None,
+        )
         if agent.get("project_id") != project["id"]:
             store.update_agent(conn, agent["id"], project_id=project["id"])
         return project
@@ -176,4 +185,6 @@ async def create_body(app_state: Any, agent: Dict[str, Any]) -> BodyIdentity:
     key = await asyncio.to_thread(bind)
     if not key:
         raise CreateRefused("the new body's session row has no durable key")
+    from src.core.sessions import ghost_mode
+    await ghost_mode.mark_ghost(app_state, session_id=created.id, session_uuid=key)
     return BodyIdentity(created.id, row_id, key, str(info.tmux_session), info.session.tmux_created_epoch)

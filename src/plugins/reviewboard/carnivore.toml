@@ -30,11 +30,16 @@ write = ["agent_writes", "notify"]
 routes = true
 storage = true
 topics = ["boards", "drafts", "visitors"]
+widgets = ["review"]
 tabs = ["reviewboard", "reviewboard-boards"]
 page_section = "review"
 page_section_label_key = "cplug.reviewboard.page_section"
 page_section_icon = "eye"
 popout = true
+
+[widgets.review]
+instancing = "singleton"
+fits = { sizes = ["tall", "medium", "large", "full"], anySize = true }
 
 [mcp]
 tools = [
@@ -92,6 +97,7 @@ strings = ["cplug.reviewboard."]
 styles = [
   "board.css",
   "header.css",
+  "review-widget.css",
   "tray.css",
   "public/share-link.css",
   "public/visitors.css",
@@ -115,9 +121,15 @@ style_guide = [
   "web/src/cplugs/reviewboard/PayloadNotices.svelte",
   "web/src/cplugs/reviewboard/PromptRow.svelte",
   "web/src/cplugs/reviewboard/RelinkPicker.svelte",
+  "web/src/cplugs/reviewboard/ReviewBoardCard.svelte",
   "web/src/cplugs/reviewboard/ReviewBoardsBody.svelte",
+  "web/src/cplugs/reviewboard/ReviewDropCard.svelte",
+  "web/src/cplugs/reviewboard/ReviewItemModal.svelte",
+  "web/src/cplugs/reviewboard/ReviewListView.svelte",
+  "web/src/cplugs/reviewboard/ReviewWidget.svelte",
   "web/src/cplugs/reviewboard/RoundView.svelte",
   "web/src/cplugs/reviewboard/SendStatus.svelte",
+  "web/src/cplugs/reviewboard/TerminalReviewStrip.svelte",
   "web/src/cplugs/reviewboard/ThemePicker.svelte",
   "web/src/cplugs/reviewboard/Tray.svelte",
   "web/src/cplugs/reviewboard/VisitorAnswers.svelte",
@@ -135,9 +147,10 @@ style_guide = [
   "web/src/cplugs/reviewboard/public/visitor-page/VisitorRevisions.svelte",
   "web/src/cplugs/reviewboard/public/visitor-page/public.css",
   "web/src/cplugs/reviewboard/public/visitors.css",
+  "web/src/cplugs/reviewboard/review-widget.css",
   "web/src/cplugs/reviewboard/tray.css",
 ]
-contributions = ["projects.panel", "board.header_key", "page.row_action"]
+contributions = ["projects.panel", "board.header_key", "page.row_action", "terminal.foot_strip"]
 
 [settings_schema]
 version = 2

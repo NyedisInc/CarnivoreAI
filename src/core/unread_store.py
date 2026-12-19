@@ -10,6 +10,7 @@ from typing import Callable, Collection, Optional
 
 import structlog
 
+from src.core.auto_sleep.read_times import ReadTimeLog, sidecar_path
 from src.core.unique_tmp_path import unique_tmp_path
 
 logger = structlog.get_logger()
@@ -25,7 +26,9 @@ class UnreadStore:
         self._path = path
         self._data: dict[str, dict] = {}
         self._save_lock = threading.Lock()
+        self.clear_seq: int = 0
         self._load()
+        self.read_times = ReadTimeLog(sidecar_path(path), self._data, self.name_of)
 
     def _load(self) -> None:
         if not self._path.exists():
@@ -55,6 +58,7 @@ class UnreadStore:
 
     def _save(self) -> None:
         tmp: Optional[Path] = None
+        self.read_times.sync(self._data, self.name_of)
         with self._save_lock:
             try:
                 snapshot = {k: dict(v) for k, v in list(self._data.items())}
@@ -246,6 +250,7 @@ class UnreadStore:
             return
         for key in keys:
             self._data.pop(key, None)
+        self.clear_seq += 1
         self._save()
 
     def prune(

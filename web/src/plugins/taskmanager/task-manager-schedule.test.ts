@@ -149,76 +149,76 @@ describe('the repeat rule on the client', () => {
 describe('the row', () => {
   test('a scheduled row wears a clock and its time; a failed one says so; an unscheduled one wears nothing', async () => {
     const host = await mountBody();
-    const pending = host.querySelector<HTMLElement>('[data-task-manager-due="1"]')!;
+    const pending = document.querySelector<HTMLElement>('[data-task-manager-due="1"]')!;
     expect(pending.dataset.dueState).toBe('pending');
     expect(pending.querySelector('svg')).not.toBeNull();
     expect(pending.textContent).toMatch(/(today|tomorrow) \d{1,2}:\d\d (am|pm)/);
-    expect(host.querySelector<HTMLElement>('[data-task-manager-due="2"]')!.dataset.dueState).toBe('failed');
-    expect(host.querySelector('[data-task-manager-due="3"]')).toBeNull();
+    expect(document.querySelector<HTMLElement>('[data-task-manager-due="2"]')!.dataset.dueState).toBe('failed');
+    expect(document.querySelector('[data-task-manager-due="3"]')).toBeNull();
   });
 
   test('the open item sets a time (a PATCH with an offset), changes it, and cancels it with an empty fire_at', async () => {
     const host = await mountBody();
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="3"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="3"]')!.click();
     await settle();
-    expect(host.querySelector('[data-task-manager-schedule="3"]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule="3"]')).toBeNull();
     openRowMenu(host, 3);
     await settle();
     menuNode('schedule')!.click();
     await settle();
-    const input = host.querySelector<HTMLInputElement>('[data-task-manager-schedule-input="3"]')!;
+    const input = document.querySelector<HTMLInputElement>('[data-task-manager-schedule-input="3"]')!;
     input.value = '2026-12-24T09:15';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
-    host.querySelector<HTMLElement>('[data-task-manager-schedule-save="3"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-schedule-save="3"]')!.click();
     await settle();
     const set = server.patches.at(-1)!;
     expect(set.path).toBe('/cplugs/huddle/items/3');
     expect(new Date(String(set.body.fire_at)).getTime()).toBe(new Date(2026, 11, 24, 9, 15).getTime());
     expect(set.body.expected_revision).toBe(3);
 
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="1"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="1"]')!.click();
     await settle();
-    host.querySelector<HTMLElement>('[data-task-manager-schedule-cancel="1"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-schedule-cancel="1"]')!.click();
     await settle();
     expect(server.patches.at(-1)!.body).toEqual({ fire_at: '', expected_revision: 3 });
   });
 
   test('the repeat picker: every n hours sends the time and the rule; weekdays send the rule alone with the picked time', async () => {
     const host = await mountBody();
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="3"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="3"]')!.click();
     await settle();
     openRowMenu(host, 3);
     await settle();
     menuNode('schedule')!.click();
     await settle();
-    const input = host.querySelector<HTMLInputElement>('[data-task-manager-schedule-input="3"]')!;
+    const input = document.querySelector<HTMLInputElement>('[data-task-manager-schedule-input="3"]')!;
     input.value = '2026-12-24T09:15';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    const kind = host.querySelector<HTMLSelectElement>('[data-task-manager-repeat-kind="3"]')!;
+    const kind = document.querySelector<HTMLSelectElement>('[data-task-manager-repeat-kind="3"]')!;
     kind.value = 'weekly';
     kind.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
-    expect(host.querySelectorAll('[data-task-manager-repeat-day]').length).toBe(7);
-    host.querySelector<HTMLElement>('[data-task-manager-repeat-day="4"]')!.click();
+    expect(document.querySelectorAll('[data-task-manager-repeat-day]').length).toBe(7);
+    document.querySelector<HTMLElement>('[data-task-manager-repeat-day="4"]')!.click();
     await settle();
-    host.querySelector<HTMLElement>('[data-task-manager-schedule-save="3"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-schedule-save="3"]')!.click();
     await settle();
     expect(server.patches.at(-1)!.body).toEqual({ repeat: { freq: 'weekly', byweekday: [0, 1, 2, 3], time: '09:15' }, expected_revision: 3 });
 
-    host.querySelector<HTMLElement>('[data-task-manager-schedule-edit="3"]')?.click();
+    document.querySelector<HTMLElement>('[data-task-manager-schedule-edit="3"]')?.click();
     openRowMenu(host, 3);
     await settle();
     menuNode('schedule')!.click();
     await settle();
-    const again = host.querySelector<HTMLSelectElement>('[data-task-manager-repeat-kind="3"]')!;
+    const again = document.querySelector<HTMLSelectElement>('[data-task-manager-repeat-kind="3"]')!;
     again.value = 'hours';
     again.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
-    const hours = host.querySelector<HTMLInputElement>('[data-task-manager-repeat-hours="3"]')!;
+    const hours = document.querySelector<HTMLInputElement>('[data-task-manager-repeat-hours="3"]')!;
     hours.value = '6';
     hours.dispatchEvent(new Event('input', { bubbles: true }));
-    host.querySelector<HTMLElement>('[data-task-manager-schedule-save="3"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-schedule-save="3"]')!.click();
     await settle();
     const body = server.patches.at(-1)!.body;
     expect(body.repeat).toEqual({ freq: 'hourly', interval: 6 });
@@ -233,41 +233,41 @@ describe('the row', () => {
       mk(3),
     ];
     const host = await mountBody();
-    const row = host.querySelector<HTMLElement>('[data-task-manager-due="1"]')!;
+    const row = document.querySelector<HTMLElement>('[data-task-manager-due="1"]')!;
     expect(row.dataset.taskManagerDueRepeat).toBe('1');
     expect(row.title).toContain('weekdays 9:00 am');
     expect(row.textContent).toMatch(/(today|tomorrow) \d{1,2}:\d\d (am|pm)/);
-    expect(host.querySelector<HTMLElement>('[data-task-manager-due="2"]')!.dataset.dueState).toBe('paused');
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="1"]')!.click();
+    expect(document.querySelector<HTMLElement>('[data-task-manager-due="2"]')!.dataset.dueState).toBe('paused');
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="1"]')!.click();
     await settle();
-    expect(host.querySelector('[data-task-manager-schedule="1"]')!.textContent).toContain('weekdays 9:00 am');
-    host.querySelector<HTMLElement>('[data-task-manager-schedule-pause="1"]')!.click();
+    expect(document.querySelector('[data-task-manager-schedule="1"]')!.textContent).toContain('weekdays 9:00 am');
+    document.querySelector<HTMLElement>('[data-task-manager-schedule-pause="1"]')!.click();
     await settle();
     expect(server.patches.at(-1)!.body).toEqual({ paused: true, expected_revision: 3 });
-    host.querySelector<HTMLElement>('[data-task-manager-schedule-cancel="1"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-schedule-cancel="1"]')!.click();
     await settle();
     expect(server.patches.at(-1)!.body).toEqual({ fire_at: '', expected_revision: 3 });
   });
 
   test('an item with no schedule shows no schedule control, on the row or in the open body', async () => {
     const host = await mountBody();
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="3"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="3"]')!.click();
     await settle();
-    expect(host.querySelector('[data-task-manager-schedule="3"]')).toBeNull();
-    expect(host.querySelector('[data-task-manager-due="3"]')).toBeNull();
-    expect(host.querySelector('[data-task-manager-title="3"]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule="3"]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-due="3"]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-title="3"]')).toBeNull();
   });
 
   test('a failed fire shows its reason in the open item, and an approved item has no control', async () => {
     server.items = [...server.items, mk(4, { state: 'done', status: 'done', section: 'done' })];
     const host = await mountBody();
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="2"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="2"]')!.click();
     await settle();
-    expect(host.querySelector('[data-task-manager-schedule-error="2"]')!.textContent).toBe('could not start a session');
-    host.querySelector<HTMLElement>('[data-task-manager-status-fold="done"]')!.click();
+    expect(document.querySelector('[data-task-manager-schedule-error="2"]')!.textContent).toBe('could not start a session');
+    document.querySelector<HTMLElement>('[data-task-manager-status-fold="done"]')!.click();
     await settle();
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="4"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="4"]')!.click();
     await settle();
-    expect(host.querySelector('[data-task-manager-schedule="4"]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule="4"]')).toBeNull();
   });
 });

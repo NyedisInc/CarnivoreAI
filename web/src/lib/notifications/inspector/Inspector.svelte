@@ -62,7 +62,7 @@
     const level = $derived(style ? t(`notify.inspector.level.${style.urgency === 'time-sensitive' ? 'time_sensitive' : style.urgency}`) : '');
     const cornerOn = $derived(!!style && cornerAllowed(style.urgency) && anyTarget(routes, ids, 'corner'));
     const SHOW_TARGET = { app: 'app', desk: 'desk', phone: 'phone' } as const;
-    const ticked = $derived(anyTarget(routes, ids, SHOW_TARGET[showAs]));
+    const ticked = $derived(showAs === 'desk' ? (anyTarget(routes, ids, 'desk') || cornerOn) : anyTarget(routes, ids, SHOW_TARGET[showAs]));
     const WORD: Record<string, string> = { app: 'notify.routing.show.app', desk: 'notify.routing.show.desk', phone: 'notify.routing.show.phone' };
     const where = $derived((routes?.computers ?? []).map((c) => ({ c, tg: targetsOn(routes, ids, c.install_id) })).filter((x) => x.tg.length > 0)
         .map((x) => `${x.c.label}: ${x.tg.map((tg) => t(WORD[tg] ?? '')).join(', ')}`).join('; '));
@@ -70,7 +70,10 @@
     const paneCount = $derived(row && family ? t('notify.routing.pane.type', { group: t(family.family.label_key) }) : family ? t('notify.routing.pane.group', { count: family.rows.length, blurb: t(`notify.routing.group.blurb.${family.family.id}`) }) : '');
 
     const onGroup = (familyId: string, next: boolean): void => void setMaster(groups.find((g) => g.family.id === familyId)?.rows.map((r) => r.id) ?? [], next);
-    const onRoute = (computer: string, target: Target, next: boolean): void => void setRoute(live, computer, target, next);
+    const onRoute = (computer: string, target: Target, next: boolean): void => {
+        showAs = target === 'corner' ? 'desk' : target;
+        void setRoute(live, computer, target, next);
+    };
 </script>
 
 <div class="ins" data-ins="inspector">

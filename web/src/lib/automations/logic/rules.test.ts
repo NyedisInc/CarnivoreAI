@@ -198,7 +198,7 @@ describe('the pane runs-tab fold', () => {
 
 describe('the eight W4 counters', () => {
   const H = 3600;
-  const base = { ended_at: null, started_at: null, slot_at: null, report_bytes: 50, output_empty: false } as const;
+  const base = { reason: null, ended_at: null, started_at: null, slot_at: null, report_bytes: 50, output_empty: false } as const;
   const at = (ago: number) => ({ ended_at: NOW - ago });
 
   test('each predicate, with run time = ended_at, then started_at, then slot_at, then created_at', () => {

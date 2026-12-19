@@ -111,6 +111,7 @@ function closer(root: HTMLElement, tab: string): HTMLButtonElement {
   return root.querySelector(`[data-tab-close="${tab}"]`) as HTMLButtonElement;
 }
 
+/** Let the kill path's awaits settle. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 20; i += 1) await tick();
   flushSync();

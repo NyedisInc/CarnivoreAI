@@ -24,7 +24,7 @@ export async function openNewAgentWizard(
     options: OpenNewAgentWizardOptions = {},
     t: Translate = appT,
 ): Promise<CreatedSession | null> {
-    const nav = beginNav('create');
+    const nav = beginNav('create', { gesture: true });
     const result = await openModal<WizardOutcome, Record<string, unknown>>(
         NewAgentWizardModal as never,
         {

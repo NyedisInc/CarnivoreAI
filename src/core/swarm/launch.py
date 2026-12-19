@@ -21,6 +21,10 @@ class SwarmLaunchUnreadable(RuntimeError):
     pass
 
 
+class SwarmLaunchRefused(SwarmLaunchUnreadable):
+    pass
+
+
 _UPPER_CLI_TOOLS = ",".join(t for t in UPPER_TOOLS if not t.startswith("mcp__"))
 
 
@@ -69,7 +73,10 @@ def launch_args_for_agent(agent: dict, state_dir: Path, *, chrome_profile: bool 
     return args
 
 
-def swarm_argv(agent: dict, state_dir: Path) -> List[str]:
+def swarm_argv(agent: dict, state_dir: Path, launched_as: Optional[str] = None) -> List[str]:
+    from src.core.swarm import lead_launch
+
+    lead_launch.check(agent, settings_path(state_dir, agent["id"]), launched_as)
     chrome = agent["rank"] not in UPPER_RANKS and profile_names_chrome(agent)
     guard = commit_guard.apply(state_dir, agent, settings_path(state_dir, agent["id"]))
     return launch_args_for_agent(agent, state_dir, chrome_profile=chrome, commit_guard_on=guard)
@@ -95,7 +102,10 @@ def swarm_launch_args(
     if not table_exists(conn, "swarm_agents"):
         return []
     agent = get_agent_by_session_row(conn, session_row_id)
-    return swarm_argv(agent, settings.get_state_dir()) if agent else []
+    if not agent:
+        return []
+    row = conn.execute("SELECT agent_type FROM sessions WHERE id = ?", (session_row_id,)).fetchone()
+    return swarm_argv(agent, settings.get_state_dir(), str(row[0]) if row and row[0] else None)
 
 
 def with_swarm_args(

@@ -85,14 +85,33 @@ def _step_of(memory: Optional[Mapping[str, Any]], count: int) -> Tuple[int, int,
     return level, step, True
 
 
+def _read_agy(root: Path) -> Optional[set]:
+    try:
+        data = json.loads((Path(root) / K.GONE_AGY_FILE).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        logger.warning("vault_gone_agy_memory_unreadable", error=str(exc))
+        return None
+    return set(data.get("gone") or []) if isinstance(data, dict) else None
+
+
 def observe(root: Path, gone_now: Mapping[str, str], now: float, *,
-            intentional: AbstractSet[str] = frozenset(), seen_on_disk: Optional[AbstractSet[str]] = None) -> Optional[Dict[str, Any]]:
+            intentional: AbstractSet[str] = frozenset(), seen_on_disk: Optional[AbstractSet[str]] = None,
+            agy_units: AbstractSet[str] = frozenset()) -> Optional[Dict[str, Any]]:
     memory = _read(root)
+    agy_before = _read_agy(root)
+    agy_now = {unit: folder for unit, folder in gone_now.items() if unit in agy_units}
+    gone_now = {unit: folder for unit, folder in gone_now.items() if unit not in agy_units}
     events = _recent(memory, now - K.MASS_GONE_WINDOW_SECONDS)
+    fresh_gone = []
     if memory is not None:
         before = set(memory.get("gone") or [])
-        events += [[now, unit, folder] for unit, folder in sorted(gone_now.items())
-                   if unit not in before and unit not in intentional and (seen_on_disk is None or unit in seen_on_disk)]
+        fresh_gone += [(unit, folder) for unit, folder in sorted(gone_now.items()) if unit not in before]
+    if agy_before is not None:
+        fresh_gone += [(unit, folder) for unit, folder in sorted(agy_now.items()) if unit not in agy_before]
+    events += [[now, unit, folder] for unit, folder in fresh_gone
+               if unit not in intentional and (seen_on_disk is None or unit in seen_on_disk)]
     units = {row[1] for row in events}
     level, step, reported = _step_of(memory, len(units))
     fresh = reported and (int((memory or {}).get("level") or 0) == 0 or step > int((memory or {}).get("step") or 0))
@@ -104,6 +123,7 @@ def observe(root: Path, gone_now: Mapping[str, str], now: float, *,
             level, step = 0, 0
     try:
         layout.atomic_write_json(Path(root) / K.GONE_FILE, {"gone": sorted(gone_now), "events": events, "level": level, "step": step})
+        layout.atomic_write_json(Path(root) / K.GONE_AGY_FILE, {"gone": sorted(agy_now)})
     except OSError as exc:
         logger.error("vault_gone_memory_unwritable", error=str(exc), error_type=type(exc).__name__, path=str(root))
     if report is not None:

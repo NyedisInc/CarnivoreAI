@@ -31,5 +31,7 @@ async def create_pane(request: Request, *, target_dir: str, agent_type: str, lab
     durable_uuid = details.get(info.session_row_id, (None,))[0]
     if not durable_uuid:
         raise PeerCreateRefused('created_session_not_listed')
+    from src.core.sessions import ghost_mode
+    await ghost_mode.mark_ghost(request.app.state, session_id=created.id, session_uuid=durable_uuid)
     return {'id': created.id, 'tmux_name': info.tmux_session, 'working_dir': target_dir,
             'epoch': info.session.tmux_created_epoch, 'session_uuid': durable_uuid, 'row_id': int(info.session_row_id)}

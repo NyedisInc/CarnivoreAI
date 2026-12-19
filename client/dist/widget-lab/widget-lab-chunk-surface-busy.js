@@ -1,1 +1,1 @@
-import"./widget-lab-chunk-Check.js";var e=new Set;function t(t){return e.add(t),()=>e.delete(t)}export{t};
+import"./widget-lab-chunk-catalog-kind.js";var e=new Set;function t(t){return e.add(t),()=>e.delete(t)}export{t};

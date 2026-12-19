@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Mapping, NamedTuple, Tuple
 from src.plugins.sdk import task_manager_seams as seams
 from src.plugins.taskmanager import guide_sections
 
-TASK_MANAGER_GUIDE_REV = 123
+TASK_MANAGER_GUIDE_REV = 125
 
 
 class Change(NamedTuple):
@@ -228,8 +228,14 @@ TASK_MANAGER_GUIDE_CHANGELOG: Tuple[Change, ...] = (
                 "every answer then carries guide_sections {feature: rev}) and may refuse your update or fork with a reason, or take an item you post on out of review; "
                 "the queued handoff script rule left the core rules for such a feature. The wait callback and task_manager_wait_update take result skipped "
                 "(closed without running) beside cleared and failed. A wait names the owner by the generic words or the app-wide owner name and aliases (ui_preferences owner_display_name, owner_aliases)."),
+    Change(124, "#3370, section 32 (the field is in task_manager_ask's questions schema): a single question that is the only question in its task_manager_ask may carry wait_answers {cleared|failed|skipped: option id}; "
+                "the wait callback (token or owner bearer, never an agent's own task_manager_wait_update) then also answers that card with the mapped option as source callback, "
+                "and the owner's answer wins if he was first. An unknown result or option id is refused at ask time."),
+    Change(125, "2026-12-02, #3462: the Task Manager is a view, never the only place. Ask the owner in the terminal ALWAYS (your normal question or "
+                "AskUserQuestion) and never wait on a card alone; posting the card too is allowed. An answer from either place counts (task_manager_answered_set records a terminal "
+                "answer). Infos, progress and review hand-offs still go to the card AND anything the owner must know is also said in the terminal."),
 )
-TASK_MANAGER_GUIDE_HASH = "984869631a8ee39e8bf06e9325adb5470777b92d34a590ff96110fd7a1d1bfb1"
+TASK_MANAGER_GUIDE_HASH = "3848ccf250f929a636e44e0ab0b1460efd207ae01ba4c60d32f71adc00800a21"
 
 GUIDE_PATH = Path(__file__).resolve().parents[2] / "core" / "skills" / "bundled" / "huddle" / "SKILL.md"
 

@@ -12,6 +12,7 @@
     import { saveWaitingRow, sidebarWaitingRow, startWaitingRow } from '../../sidebar-waiting/waiting-row.svelte';
     import { bellGroups, saveBellGroup, saveWaitingGroup, sidebarWaitingGroups, startBellGroups, startWaitingGroups } from '../../sidebar-waiting/waiting-groups.svelte';
     import { quietWatched, refreshQuietWatched, saveQuietWatched } from '../../notifications/quiet-watched.svelte';
+    import { optionalAlerts, saveOptionalAlerts, startOptionalAlerts } from '../../notifications/optional-alerts.svelte';
     import { sectionShown, setSectionShown } from '../../drawer/section-visibility.svelte';
     import { settingsDoc } from '../settings-doc.svelte';
     import { settingKey, type SettingDef } from '../settings-registry';
@@ -30,9 +31,11 @@
             return !!(settingsDoc.summary?.[c.field.group] as Record<string, unknown> | undefined)?.[c.field.key];
         }
         if (c.kind === 'auto-sleep') return !!autoSleep.data?.enabled;
-        if (c.kind === 'auto-sleep-unread') return autoSleep.data?.unread_blocks_sleep ?? false;
+        if (c.kind === 'auto-sleep-unread') return !(autoSleep.data?.unread_blocks_sleep ?? false);
+        if (c.kind === 'auto-sleep-leads') return autoSleep.data?.leads_sleep ?? false;
         if (c.kind === 'animations') return animationsState.on;
         if (c.kind === 'quiet-watched') return quietWatched.on;
+        if (c.kind === 'optional-alerts') return optionalAlerts.on;
         if (c.kind === 'row-lights') return rowLights.on;
         if (c.kind === 'rail-dock-names') return railDockNames.on;
         if (c.kind === 'sidebar-waiting-row') return sidebarWaitingRow.on;
@@ -44,6 +47,7 @@
     });
     followSettings();
     refreshQuietWatched();
+    startOptionalAlerts();
     startRowLights();
     startRailDockNames();
     startWaitingRow();
@@ -60,12 +64,16 @@
             const minutes = autoSleep.data?.idle_minutes ?? 60;
             void settingsDoc.track(def.id, async () => ((await saveAutoSleep(next, minutes)) ? null : (autoSleepActivity.error ?? t('settings.status.error'))));
         } else if (c.kind === 'auto-sleep-unread') {
-            void settingsDoc.track(def.id, async () => ((await saveUnreadPolicy({ unread_blocks_sleep: next })) ? null : (autoSleepActivity.error ?? t('settings.status.error'))));
+            void settingsDoc.track(def.id, async () => ((await saveUnreadPolicy({ unread_blocks_sleep: !next })) ? null : (autoSleepActivity.error ?? t('settings.status.error'))));
+        } else if (c.kind === 'auto-sleep-leads') {
+            void settingsDoc.track(def.id, async () => ((await saveUnreadPolicy({ leads_sleep: next })) ? null : (autoSleepActivity.error ?? t('settings.status.error'))));
         } else if (c.kind === 'crosstalk-card') {
             const which = c.switch;
             void settingsDoc.track(def.id, async () => (await setCardSwitch(which, next)));
         } else if (c.kind === 'quiet-watched') {
             void settingsDoc.track(def.id, async () => await saveQuietWatched(next));
+        } else if (c.kind === 'optional-alerts') {
+            void settingsDoc.track(def.id, async () => await saveOptionalAlerts(next));
         } else if (c.kind === 'row-lights') {
             void settingsDoc.track(def.id, async () => await saveRowLights(next));
         } else if (c.kind === 'rail-dock-names') {

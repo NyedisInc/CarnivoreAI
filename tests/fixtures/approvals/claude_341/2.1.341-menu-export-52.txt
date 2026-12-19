@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  rig-model[1m] · API Usage Billing
+ ▝▝   ▝▝   ~/project
+
+
+❯ 1. first thing to do
+
+⏺ rig: ok
+
+✻ Cooked for 0s · done 4:25 PM
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Export conversation
+
+  ❯ Copy to clipboard  Copy the conversation to
+                       your system clipboard
+    Save to file       Save the conversation to a
+                       file in the current
+                       directory
+
+  enter to select · esc to cancel

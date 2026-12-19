@@ -15,6 +15,7 @@ export interface RailHost {
     isRule(): ((text: string) => boolean) | undefined;
     onTerminal?(listener: () => void): () => void;
     promptTexts?(): Promise<string[] | null>;
+    paneAlternate?(): boolean | null;
 }
 
 export class RailModel {
@@ -89,7 +90,7 @@ export class RailModel {
         const term = this.#host.term();
         const buf = term?.buffer?.active;
         releaseMarkers(this.prompts);
-        if (!term || !buf || buf.type === 'alternate') {
+        if (!term || !buf || buf.type === 'alternate' || this.#host.paneAlternate?.() === true) {
             this.prompts = [];
             this.ticks = [];
             return;

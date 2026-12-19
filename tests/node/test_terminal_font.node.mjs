@@ -135,6 +135,27 @@ await test('every font stack ends with the platform monospace fonts, the icon fo
     assert.equal(TF.familyStack('', 'Menlo, monospace'), 'Menlo, "SymbolsNerdFontMono", monospace');
 });
 
+await test('plain PTY output skips the icon download, split icon bytes load it once and redraw all terminals', async () => {
+    const encoder = new TextEncoder();
+    for (const code of [0x23fb, 0x23fe, 0x2665, 0x26a1, 0x2b58, 0xe000, 0xe0b0, 0xf8ff, 0xf0000, 0xffffd]) {
+        const { TF, loads } = page();
+        const a = fakeTerm(TF);
+        const b = fakeTerm(TF);
+        TF.bind(a, null, undefined, { observeOutput: true });
+        TF.bind(b, null, undefined, { observeOutput: true });
+        TF.observeOutput(encoder.encode('\x1b[32mok\x1b[0m  14ms\n'));
+        assert.equal(loads.length, 0);
+        const bytes = encoder.encode(String.fromCodePoint(code));
+        TF.observeOutput(bytes.subarray(0, 1));
+        assert.equal(loads.length, 1);
+        TF.observeOutput(bytes.subarray(1));
+        TF.observeOutput(bytes);
+        await Promise.resolve();
+        assert.equal(loads.length, 1);
+        assert.deepEqual([a.cleared, b.cleared], [1, 1]);
+    }
+});
+
 await test('binding loads the icon font once and re-bakes the atlas of every terminal when it lands', async () => {
     const { TF, loads } = page();
     const a = fakeTerm(TF);

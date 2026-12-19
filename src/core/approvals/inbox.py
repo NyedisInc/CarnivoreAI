@@ -56,7 +56,8 @@ class DialogProvider:
                 continue
             dialog = observation.evidence.dialog
             if (dialog is None and observation.verdict.state == STATE_NEEDS_USER
-                    and observation.verdict.reason != REASON_INPUT and shown_screen(observation) is None):
+                    and observation.verdict.reason != REASON_INPUT and shown_screen(observation) is None
+                    and not (observation.evidence.pane is not None and observation.evidence.pane.login_code is True)):
                 dialog = unreadable_dialog(observation.evidence.agent_family)
             if dialog is not None:
                 found.append((session_id, dialog))

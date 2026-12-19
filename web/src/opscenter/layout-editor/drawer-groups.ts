@@ -1,6 +1,6 @@
 
 import { PLUGIN_VIEW_ID } from '../cells/plugin-view/constants';
-import { CORE_MANIFESTS } from '../widgets/core-manifests';
+import { CORE_MANIFESTS, allPluginManifests } from '../widgets/core-manifests';
 import { drawingIds, isViewCell } from '../widgets/views';
 import { WIDGET_CATEGORIES, WIDGET_TYPES, type WidgetCategory, type WidgetManifest, type WidgetType } from '../widgets/types';
 import { kindOf } from '../engine/meta';
@@ -66,12 +66,23 @@ function copiesOn(manifest: WidgetManifest, onSurface: readonly SlotId[], tabs: 
     const asTab = tabs.filter((tab) => widgetIdOfTab(tab) === manifest.id && widgetTargetOfTab(tab) !== null).length;
     return onSurface.filter((slot) => kindOf(slot) === manifest.id).length + asTab;
   }
+  if (!manifest.id.startsWith('core.')) {
+    return onSurface.filter((slot) => slot === manifest.id || kindOf(slot) === manifest.id).length;
+  }
   const keys = drawingIds(manifest).map((id) => id.slice('core.'.length));
   return onSurface.filter((slot) => keys.includes(kindOf(slot) ?? slot)).length;
 }
 
+function singletonPluginManifests(): Record<string, WidgetManifest> {
+  const out: Record<string, WidgetManifest> = {};
+  for (const [id, manifest] of Object.entries(allPluginManifests())) {
+    if (manifest.instancing === 'singleton' && !panels().isPanel(id)) out[id] = manifest;
+  }
+  return out;
+}
+
 export function groupRows(input: GroupInputs): GroupRow[] {
-  const manifests = input.manifests ?? { ...CORE_MANIFESTS, ...panels().manifests() };
+  const manifests = input.manifests ?? { ...CORE_MANIFESTS, ...singletonPluginManifests(), ...panels().manifests() };
   const rows: GroupRow[] = [];
   for (const manifest of Object.values(manifests)) {
     if (isViewCell(manifest)) continue;
@@ -81,7 +92,11 @@ export function groupRows(input: GroupInputs): GroupRow[] {
     const key = manifest.id.slice('core.'.length);
     const cell = panels().isPanel(manifest.id)
       ? panelSlot(manifest.id)
-      : family || !manifest.id.startsWith('core.') ? null : (key as CellId);
+      : family
+        ? null
+        : manifest.id.startsWith('core.')
+          ? (key as CellId)
+          : (manifest.id as SlotId);
     const title = input.t(manifest.titleKey);
     const placed = copiesOn(manifest, input.onSurface, input.tabs);
     const refusal: RowRefusal | null = input.disabled(manifest.id) ? 'disabled' : null;

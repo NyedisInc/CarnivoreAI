@@ -28,6 +28,7 @@
     let problem = $state('');
     let cancelling = $state(false);
     let told = false;
+    /* an older answer */
     let generation = 0;
 
     const running = $derived(!!job && !jobFinished(job));

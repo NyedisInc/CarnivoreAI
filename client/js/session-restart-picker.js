@@ -91,6 +91,7 @@ console.log('[SessionRestartPicker Module] Loading...');
         resolve(value);
     }
 
+    /* the session name */
     function present(displayName, preview, status, mode, sessionUuid, focusWrapper, armedByGesture, busyWork, accounts) {
         mode = mode || 'restart';
         sessionUuid = sessionUuid || null;

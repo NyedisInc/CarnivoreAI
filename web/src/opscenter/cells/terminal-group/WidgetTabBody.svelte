@@ -7,9 +7,10 @@
   import { widgetIdOfTab, widgetTargetOfTab } from '../../engine/widget-tabs';
   import { panels } from '../../engine/plugin-kinds';
   import { widgetTabBinding } from './widget-tab-item';
+  import { widgetTabScope } from './widget-tab-scope';
   import { widgetTabOptions } from './widget-tab-source.svelte';
 
-  let { tab, source }: { tab: string; source: PlacementSource } = $props();
+  let { tab, source, terminalTab }: { tab: string; source: PlacementSource; terminalTab: string | null } = $props();
 
   const widgetId = $derived(widgetIdOfTab(tab));
   const target = $derived(widgetTargetOfTab(tab));
@@ -20,13 +21,14 @@
   });
   const held = $derived(target !== null && pane !== undefined && !shownOnce);
   const binding = $derived(widgetId === null ? null : widgetTabBinding(widgetId, target));
+  const scope = $derived(widgetTabScope(binding?.widget.scope === 'session', terminalTab));
 </script>
 
 <div class="oc-wt" data-widget-tab={widgetId ?? undefined}>
   {#if binding && held}
     
   {:else if binding}
-    <PlacementBody host="tab" manifest={binding.widget} view={binding.view} {target} options={widgetTabOptions(tab)} placementKey={tab} {source} />
+    <PlacementBody host="tab" manifest={binding.widget} view={binding.view} {target} options={widgetTabOptions(tab)} placementKey={tab} {source} {scope} />
   {:else}
     <State inline title={t(target === null ? 'opscenter.tabs.widget_gone' : panels().loaded() ? 'opscenter.tabs.plugin_gone' : 'opscenter.tabs.plugin_loading')} />
   {/if}

@@ -26,6 +26,7 @@ if (process.platform !== 'darwin') {
 
 let passed = 0;
 let failed = 0;
+let isolatedSeq = 0;
 const pending = [];
 
 function test(name, fn) {
@@ -35,6 +36,9 @@ function test(name, fn) {
 function makeIsolatedInstaller() {
   const installer = new LaunchAgentInstaller();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launchagent-test-'));
+  isolatedSeq += 1;
+  installer.label = `ai.carnivore.test-${process.pid}-${isolatedSeq}`;
+  installer.legacyLabel = `com.cloudecode.test-${process.pid}-${isolatedSeq}`;
   installer.launchAgentDir = dir;
   installer.plistName = 'test.launchagent.plist';
   installer.plistPath = path.join(dir, installer.plistName);
@@ -145,7 +149,7 @@ test('constructor: default log paths are absolute under ~/Library/Logs/Carnivore
   const xml = installer._buildPlist('/Applications/Carnivore.app/Contents/MacOS/Carnivore');
   assert.ok(xml.includes(`<string>${installer.logPath}</string>`));
   assert.ok(xml.includes(`<string>${installer.errorLogPath}</string>`));
-  assert.ok(!xml.includes('/tmp/'), 'plist still names a /tmp path');
+  assert.ok(!xml.includes('/tmp/carnivore-menubar'), 'plist still names a hardcoded /tmp/carnivore-menubar path');
 });
 
 test('_ensureLogDir: creates the folder with mode 0700 and is idempotent', () => {
@@ -170,7 +174,7 @@ test('upgradePlistIfNeeded: a plist with the old /tmp log paths is rewritten to 
   const now = fs.readFileSync(installer.plistPath, 'utf8');
   assert.ok(now.includes(`<string>${installer.logPath}</string>`));
   assert.ok(now.includes(`<string>${installer.errorLogPath}</string>`));
-  assert.ok(!now.includes('/tmp/'));
+  assert.ok(!now.includes('/tmp/carnivore-menubar'));
   assert.equal(fs.readFileSync(`${installer.plistPath}.bak`, 'utf8'), stale);
   assert.ok(fs.existsSync(installer.logDir), 'log folder was not created');
 });
@@ -349,14 +353,23 @@ test('disable: from a login-launched app the plist is removed and launchctl unlo
   const invocationLog = path.join(fakeBinDir, 'invocations.log');
   fs.writeFileSync(path.join(fakeBinDir, 'launchctl'), `#!/bin/sh\necho "$@" >> "${invocationLog}"\nexit 0\n`, 'utf8');
   fs.chmodSync(path.join(fakeBinDir, 'launchctl'), 0o755);
+  const script = `const assert=require('node:assert/strict'),fs=require('node:fs'),L=require(${JSON.stringify(path.join(macDir, 'launchagent-installer.js'))});`
+    + `const C=L.LaunchAgentInstaller||L;const i=new C();`
+    + `i.plistPath=${JSON.stringify(installer.plistPath)};i.label=${JSON.stringify(installer.label)};`
+    + `i.disable();assert.ok(!fs.existsSync(i.plistPath),'plist must be gone before exit');`
+    + `assert.ok(!fs.existsSync(${JSON.stringify(invocationLog)}),'launchctl ran while the login-launched app was still alive');`;
+  const env = { ...process.env, PATH: `${fakeBinDir}${path.delimiter}${process.env.PATH}` };
+  const child = spawnSync(process.execPath, ['-e', script, '--', '--login-launch'], { env, encoding: 'utf8' });
+  assert.equal(child.status, 0, child.stderr || child.stdout);
+  assert.ok(!fs.existsSync(installer.plistPath), 'the plist must be gone so the next login starts nothing');
+  const deadline = Date.now() + 5000;
+  while (!fs.existsSync(invocationLog) && Date.now() < deadline) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  assert.equal(fs.readFileSync(invocationLog, 'utf8').trim(), `remove ${installer.label}`);
+  fs.unlinkSync(invocationLog);
   const originalPath = process.env.PATH;
   const originalArgv = process.argv;
   process.env.PATH = `${fakeBinDir}${path.delimiter}${originalPath}`;
   try {
-    process.argv = [...originalArgv, '--login-launch'];
-    installer.disable();
-    assert.ok(!fs.existsSync(installer.plistPath), 'the plist must be gone so the next login starts nothing');
-    assert.ok(!fs.existsSync(invocationLog), 'launchctl ran from the launchd job itself');
     fs.writeFileSync(installer.plistPath, OLD_STYLE_PLIST(installer.label, '/x'), 'utf8');
     process.argv = originalArgv.filter((a) => a !== '--login-launch');
     installer.disable();

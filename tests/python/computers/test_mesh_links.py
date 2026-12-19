@@ -40,11 +40,24 @@ async def _wait(predicate, seconds: float = 8.0) -> None:
     raise AssertionError("condition not reached")
 
 
+async def _cancel_kicks(pack) -> None:
+    tasks = []
+    for name in IDS:
+        rt = pack.get(name)
+        task = getattr(rt, "_kick_task", None)
+        if task is not None and not task.done():
+            task.cancel()
+            tasks.append(task)
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
 async def _spread(pack, rounds: int = 4) -> None:
     for _ in range(rounds):
         for name in IDS:
             for peer, post, caps in pack[name]._connected():
                 await pack[name].beat(peer, post, caps)
+    await _cancel_kicks(pack)
 
 
 def _inputs(idents, ports, only=("a", "b", "c"), certs=None, next_certs=None):
@@ -57,7 +70,7 @@ def _inputs(idents, ports, only=("a", "b", "c"), certs=None, next_certs=None):
 
 @pytest.fixture()
 def root():
-    path = Path(tempfile.mkdtemp(prefix="ml"))
+    path = Path(tempfile.mkdtemp(prefix="ml", dir="/tmp"))
     yield path
     shutil.rmtree(path, ignore_errors=True)
 
@@ -122,6 +135,7 @@ async def _pair(root, tmp_path, only=("a", "b", "c"), meshers=("b", "c"), clocks
     try:
         yield SimpleNamespace(pack=pack, idents=idents, listeners=listeners, links=links, ports=ports, alpha=alpha, nss=nss)
     finally:
+        await _cancel_kicks(pack)
         await mesh.detach()
         for n in meshers:
             if n not in attach:

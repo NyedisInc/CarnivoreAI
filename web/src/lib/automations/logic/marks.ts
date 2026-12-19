@@ -4,7 +4,7 @@ export interface MarkPart {
   attrs: Record<string, string>;
 }
 
-export type MarkName = 'succeeded' | 'failed' | 'alerted' | 'skipped' | 'waiting_on_you' | 'running' | 'claimed' | 'future' | 'neutral';
+export type MarkName = 'succeeded' | 'failed' | 'alerted' | 'skipped' | 'waiting_on_you' | 'waiting_for_place' | 'running' | 'claimed' | 'future' | 'neutral';
 
 const STROKE = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5' };
 
@@ -17,6 +17,7 @@ export const RUN_MARKS: Record<MarkName, MarkPart[]> = {
   alerted: [{ tag: 'path', attrs: { d: 'M7 2 12.5 12h-11Z', ...STROKE } }],
   skipped: [{ tag: 'path', attrs: { d: 'M5.5 2.5h-3v9h9v-9h-3', ...STROKE } }],
   waiting_on_you: [{ tag: 'path', attrs: { d: 'M7 1 13 7 7 13 1 7Z', fill: 'currentColor' } }],
+  waiting_for_place: [{ tag: 'path', attrs: { d: 'M7 1.5 12.5 7 7 12.5 1.5 7Z', ...STROKE } }],
   running: [{ tag: 'rect', attrs: { x: '2.5', y: '2.5', width: '9', height: '9', ...STROKE, 'stroke-dasharray': '5 3' } }],
   claimed: [{ tag: 'rect', attrs: { x: '2.5', y: '2.5', width: '9', height: '9', ...STROKE } }],
   future: [{ tag: 'path', attrs: { d: 'M7 2v10', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-dasharray': '2 2' } }],

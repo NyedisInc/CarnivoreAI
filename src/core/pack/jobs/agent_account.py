@@ -97,7 +97,11 @@ def _codex(account_key: Optional[str], caller_install_id: Optional[str], config_
 def _agy(account_key: Optional[str], _caller_install_id: Optional[str], config_path: Path, identity: Optional[str] = None) -> AccountPick:
     from src.core.agy import accounts as agy_accounts
 
-    if agy_accounts.read_live() is None:
+    try:
+        live = agy_accounts.read_live()
+    except agy_accounts.AgyAccountError as exc:
+        raise JobError(move_account.NOT_USABLE_CODE, "the keychain on this computer did not let the agy login be read; unlock it, then try again", 409) from exc
+    if live is None:
         raise _not_usable("agy")
     active_id: Optional[str] = None
     local_ident: Optional[str] = None

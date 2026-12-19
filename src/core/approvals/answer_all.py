@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
-import re
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
@@ -13,7 +11,10 @@ from src.core.approvals.answer import DOWN, ENTER, UP, AnswerRefused
 from src.core.approvals.ask_questions import AskQuestion, AskQuestions, matching_question, option_rows, prefix
 from src.core.approvals.extract import (
     KIND_ASK, REVIEW_CONFIRM_LABEL, ROLE_SUBMIT, Dialog, extract_dialog, extract_review, squash)
-from src.core.approvals.review_read import NOTES_EMPTY_ENTRY, NOTES_IDLE, notes_line, review_answers
+from src.core.approvals.ask_outcome import Confirm
+from src.core.approvals.answer_all_review import check_review
+from src.core.approvals.review_read import (
+    NOTES_EMPTY_ENTRY, NOTES_IDLE, NOT_ANSWERED, notes_line, has_submit_row, review_answers, review_answers_by_header)
 
 from src.models.dialogs import is_plain_line
 
@@ -25,7 +26,6 @@ FIRST_ROW: int = 0
 POLL_SECONDS: float = 0.05
 KEY_TIMEOUT_SECONDS: float = 3.0
 STRIKES: int = 2
-_REVIEW_COMPARE_CHARS: int = 80
 _OTHER_PRISTINE = "typesomething"
 
 _QUESTION, _REVIEW, _GONE, _FOREIGN, _UNMATCHED = "question", "review", "gone", "foreign", "unmatched"
@@ -58,15 +58,15 @@ class Screen:
         return self.dialog.cursor if self.dialog is not None else None
 
     @property
-    def body(self) -> tuple:
+    def body(self) -> Tuple[object, ...]:
         if self.dialog is None:
             return (self.kind, self.qidx)
-        pairs = review_answers(self.text) if self.kind == _REVIEW else None
+        pairs = (review_answers(self.text) or ((review_answers_by_header(self.text) or []), False)) if self.kind == _REVIEW else None
         return (self.kind, self.qidx, tuple((r.label, r.checked) for r in self.dialog.rows),
                 tuple(pairs[0]) if pairs else (), notes_line(self.text) if self.kind == _QUESTION else None)
 
     @property
-    def sig(self) -> tuple:
+    def sig(self) -> Tuple[object, ...]:
         return (*self.body, self.cursor)
 
 
@@ -118,53 +118,21 @@ def validate(asked: AskQuestions, answers: List[QuestionAnswer]) -> None:
             _clean(a.notes, "notes")
 
 
-def expected_answer(q: AskQuestion, a: QuestionAnswer) -> str:
-    if not q.multi_select:
-        label = next((o.label for o in q.options if squash(o.label) == squash(a.option or "")), None)
-        return a.other if a.other is not None else label or ""
-    picked = [o.label for o in q.options if squash(o.label) in {squash(w) for w in (a.options or ())}]
-    return ", ".join([*picked, *([a.other] if a.other is not None else [])])
-
-
-_QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
-
-
-def _unquote(shown: str) -> str:
-    def decode(m: "re.Match[str]") -> str:
-        try:
-            return json.loads(m.group(0))
-        except ValueError:
-            return m.group(0)
-    return _QUOTED.sub(decode, shown)
-
-
-def _review_matches(shown: str, want: str, multi: bool) -> bool:
-    unquoted = _unquote(shown)
-    return _review_equal(shown, want, multi) or (unquoted != shown and _review_equal(unquoted, want, multi))
-
-
-def _review_equal(shown: str, want: str, multi: bool) -> bool:
-    s, w = squash(shown), squash(want)
-    if s == w or (len(w) > _REVIEW_COMPARE_CHARS and s[:_REVIEW_COMPARE_CHARS] == w[:_REVIEW_COMPARE_CHARS]):
-        return True
-    if not multi:
-        return False
-    items = [squash(i) for i in want.split(", ") if i.strip()]
-    return len(s.replace(",", "")) == len("".join(items).replace(",", "")) and all(i in s for i in items)
-
-
 class _Run:
 
-    def __init__(self, asked: AskQuestions, answers: List[QuestionAnswer], capture, send) -> None:
-        self.asked, self.answers, self.capture, self.send = asked, answers, capture, send
+    def __init__(self, asked: AskQuestions, answers: List[QuestionAnswer], capture, send, confirm: Optional[Confirm] = None) -> None:
+        self.asked, self.answers, self.capture, self.send, self.confirm = asked, answers, capture, send, confirm
         self.n = len(asked.questions)
         self.screen: Screen = Screen(_GONE, "")
+        self.closed = False
 
     async def observe(self) -> Screen:
         text = await self.capture()
         if text is None:
             raise AnswerRefused("no_dialog")
         dialog = extract_dialog(text, "claude")
+        if dialog is not None and dialog.index_of(REVIEW_CONFIRM_LABEL) is not None and review_answers_by_header(text) is not None:
+            return Screen(_REVIEW, text, dialog)
         if dialog is None:
             review = extract_review(text)
             if review is not None:
@@ -313,7 +281,34 @@ class _Run:
         if submit is None:
             raise AnswerRefused("no_submit_row")
         await self.move_cursor(submit)
-        await self.press(ENTER, self._after(k))
+        if self.n == 1:
+            await self.press_next_of_lone_multi()
+        else:
+            await self.press(ENTER, self._after(k))
+
+    async def press_next_of_lone_multi(self) -> None:
+        await self.send(ENTER)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + KEY_TIMEOUT_SECONDS
+        while True:
+            await asyncio.sleep(POLL_SECONDS)
+            try:
+                cur = await self.observe()
+            except AnswerRefused:
+                cur = None
+            if cur is not None and cur.kind == _REVIEW:
+                self.screen = cur
+                return
+            clipped = cur is not None and cur.kind == _GONE and has_submit_row(cur.text)
+            if cur is not None and not clipped and (cur.kind in (_GONE, _FOREIGN) or (cur.kind == _UNMATCHED and cur.qidx is None)):
+                self.screen, self.closed = cur, True
+                return
+            if loop.time() > deadline:
+                raise AnswerRefused("submit_not_confirmed")
+
+    async def confirmed(self) -> None:
+        if self.confirm is not None and await self.confirm(self.asked.tool_use_id) is not True:
+            raise AnswerRefused("submit_not_confirmed")
 
     async def add_notes(self, k: int, notes: str) -> None:
         line = notes_line(self.screen.text)
@@ -331,24 +326,22 @@ class _Run:
 
     async def review_and_submit(self) -> None:
         shown = review_answers(self.screen.text)
-        if shown is None:
-            raise AnswerRefused("dialog_changed")
-        pairs, warned = shown
-        have = {squash(q): a for q, a in pairs}
-        left_out = sum(a.skipped for a in self.answers)
-        if warned != (left_out > 0) or len(pairs) != self.n - left_out or len(have) != len(pairs):
-            raise AnswerRefused("review_mismatch")
-        for q, a in zip(self.asked.questions, self.answers):
-            if a.skipped:
-                if squash(q.question) in have:
-                    raise AnswerRefused("review_mismatch")
-            elif not _review_matches(have.get(squash(q.question), ""), expected_answer(q, a), q.multi_select):
-                raise AnswerRefused("review_mismatch")
+        if shown is not None:
+            pairs, warned = shown
+            self._check_review(pairs, warned, "")
+        else:
+            by_header = review_answers_by_header(self.screen.text)
+            if by_header is None:
+                raise AnswerRefused("dialog_changed")
+            self._check_review(by_header, None, NOT_ANSWERED)
         idx = self.screen.dialog.index_of(REVIEW_CONFIRM_LABEL)
         if idx is None:
             raise AnswerRefused("no_such_option")
         await self.move_cursor(idx)
         await self.submit()
+
+    def _check_review(self, pairs: List[Tuple[str, str]], warned: Optional[bool], blank: str) -> None:
+        check_review(self.asked, self.answers, pairs, warned, blank)
 
     async def submit(self) -> None:
         await self.send(ENTER)
@@ -360,7 +353,8 @@ class _Run:
                 cur = await self.observe()
             except AnswerRefused:
                 cur = None
-            if cur is not None and (cur.kind in (_GONE, _FOREIGN) or (cur.kind == _UNMATCHED and cur.qidx is None)):
+            clipped = cur is not None and cur.kind == _GONE and has_submit_row(cur.text)
+            if cur is not None and not clipped and (cur.kind in (_GONE, _FOREIGN) or (cur.kind == _UNMATCHED and cur.qidx is None)):
                 self.screen = cur
                 return
             if loop.time() > deadline:
@@ -373,12 +367,13 @@ class _Run:
         await self.rewind()
         for k in range(self.n):
             await self.answer_question(k)
-        if self._direct():
+        if self._direct() or self.closed:
+            await self.confirmed()
             return "direct"
         await self.review_and_submit()
         return "review"
 
 
-async def answer_all(*, asked: AskQuestions, answers: List[QuestionAnswer], capture, send) -> str:
+async def answer_all(*, asked: AskQuestions, answers: List[QuestionAnswer], capture, send, confirm: Optional[Confirm] = None) -> str:
     validate(asked, answers)
-    return await _Run(asked, answers, capture, send).run()
+    return await _Run(asked, answers, capture, send, confirm).run()

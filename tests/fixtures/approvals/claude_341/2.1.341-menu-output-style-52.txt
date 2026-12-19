@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  rig-model[1m] · API Usage Billing
+ ▝▝   ▝▝   ~/project
+
+
+❯ 1. first thing to do
+
+⏺ rig: ok
+
+✻ Baked for 0s · done 4:25 PM
+
+❯ /output-style
+  ⎿  Output style: default
+
+     Available styles:
+     - default (current)
+     - Proactive: Claude executes immediately,
+       minimizes interruptions, and prefers action
+       over planning
+     - Concise: Claude responds tersely, leading
+       with results and skipping preamble and
+       narration
+     - Explanatory: Claude explains its
+       implementation choices and codebase patterns
+     - Learning: Claude pauses and asks you to write
+       small pieces of code for hands-on practice
+
+     Usage: /output-style <style>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts

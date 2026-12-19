@@ -90,8 +90,11 @@ contextBridge.exposeInMainWorld('carnivoreDesktop', {
 ipcRenderer.on('carnivore:notify-click', (_event, target) => {
   const t = target && typeof target === 'object' ? target : {};
   const ok = (v) => typeof v === 'string' && /^[A-Za-z0-9_:.-]{0,200}$/.test(v);
-  if (ok(t.session_id) && ok(t.tmux_name) && (t.session_id || t.tmux_name)) {
-    window.postMessage({ type: 'carnivore.notify-click', session_id: t.session_id, tmux_name: t.tmux_name }, window.location.origin);
+  const okHex = (v) => typeof v === 'string' && (v === '' || /^[0-9a-f]{32}$/.test(v));
+  const toastId = ok(t.toast_id) ? t.toast_id : '';
+  const mediaId = okHex(t.media_id) ? t.media_id : '';
+  if (ok(t.session_id) && ok(t.tmux_name) && (t.session_id || t.tmux_name || toastId || mediaId)) {
+    window.postMessage({ type: 'carnivore.notify-click', session_id: t.session_id, tmux_name: t.tmux_name, toast_id: toastId, media_id: mediaId }, window.location.origin);
   }
 });
 

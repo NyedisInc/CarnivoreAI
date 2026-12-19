@@ -8,7 +8,7 @@ from typing import Callable, Dict, List, Optional
 
 import structlog
 
-from src.plugins.save.offload import alerts, chunk_check, push
+from src.plugins.save.offload import agy_verify, alerts, chunk_check, push
 from src.plugins.save.offload import constants as C
 from src.plugins.save.offload.ledger import OPERATION, Entry, Ledger
 from src.plugins.save.offload.verify import manifest_digest
@@ -27,6 +27,7 @@ class PurgeResult:
     not_due: int = 0
     busy: bool = False
     cancelled: bool = False
+    held_newer: List[str] = field(default_factory=list)
     switched_off: bool = False
     complete: bool = False
 
@@ -103,6 +104,10 @@ def _purge_one(vault: Vault, ledger: Ledger, entry: Entry, root: Path, now: floa
             logger.error("offload_purge_kept_unverified", conversation_id=conv, bad=len(bad), script=C.REPAIR_SCRIPT)
         result.kept[conv] = bad or []
         return True
+    if not agy_verify.held_database_matches(vault, entry):
+        logger.error("offload_purge_kept_held_database_differs", conversation_id=conv)
+        result.held_newer.append(conv)
+        return True
     if not allowed():
         logger.info("offload_purge_switched_off", conversation_id=conv)
         result.switched_off = True
@@ -120,6 +125,17 @@ def _purge_one(vault: Vault, ledger: Ledger, entry: Entry, root: Path, now: floa
     result.purged.append(conv)
     logger.info("offload_purged", conversation_id=conv, files=removed)
     return True
+
+
+def _held_newer_standing(ledger: Ledger, found_now: List[str]) -> List[str]:
+    standing = [str(c) for c in alerts.current(ledger.state_dir, alerts.HELD_NEWER).get("conversations") or []]
+    still = []
+    for conv in standing:
+        entry = ledger.get(conv)
+        folder = Path(entry.holding_dir) if entry is not None and entry.holding_dir else None
+        if folder is not None and folder.is_dir() and any(folder.rglob("*.db")):
+            still.append(conv)
+    return sorted({*found_now, *still})
 
 
 def _order(entries: List[Entry], now: float, kept_before: List[str]) -> List[str]:
@@ -161,4 +177,5 @@ def run_purge(vault: Vault, ledger: Ledger, holding_root: Path, *, now: float, p
             return result
     result.complete = True
     alerts.record(ledger.state_dir, alerts.PURGE, blobs=[b for bad in result.kept.values() for b in bad], conversations=result.kept, now=now)
+    alerts.record(ledger.state_dir, alerts.HELD_NEWER, blobs=(), conversations=_held_newer_standing(ledger, result.held_newer), now=now)
     return result

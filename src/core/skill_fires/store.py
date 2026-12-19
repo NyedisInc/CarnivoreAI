@@ -189,6 +189,12 @@ class SkillFireStore:
                 (path, after)).fetchall()
         return [(r[0], r[1]) for r in rows]
 
+    def fires_before(self, path: str, before: int) -> List[Tuple[int, str, str, Optional[str]]]:
+        with self._session(False) as conn:
+            rows = conn.execute("SELECT off, skill, source, fired_at FROM skill_fires WHERE path = ? AND off < ? ORDER BY off, skill",
+                                (path, before)).fetchall()
+        return [(r[0], r[1], r[2], r[3]) for r in rows]
+
     def max_offset(self, path: str) -> int:
         with self._session(False) as conn:
             row = conn.execute("SELECT MAX(off) FROM skill_fires WHERE path = ?", (path,)).fetchone()

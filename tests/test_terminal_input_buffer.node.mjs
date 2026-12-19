@@ -355,8 +355,9 @@ test('every keystroke-shaped path goes through the ONE seam', () => {
     ]) {
         assert.ok(src.includes(site), `an input path stopped using the seam: ${site}`);
     }
-    const ins = src.slice(src.indexOf('    insertText(text, ticket) {'));
-    assert.ok(ins.slice(0, 1200).includes('this.term.paste(text)'),
+    const from = src.slice(src.indexOf('    insertText(text, ticket) {'));
+    const ins = from.slice(0, from.indexOf('\n    }\n'));
+    assert.ok(ins.includes('this.term.paste(text)'),
         'insertText must paste through term.paste, not write the socket');
 
     const syn = src.slice(src.indexOf('_writeSynthetic(data) {'));

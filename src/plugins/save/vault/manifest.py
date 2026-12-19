@@ -23,8 +23,8 @@ logger = structlog.get_logger()
 
 _UNIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{2,199}$")
 
-HOME_CLAUDE, HOME_CODEX, HOME_STATE, HOME_FOLDER = "claude", "codex", "state", "folder"
-HOMES = (HOME_CLAUDE, HOME_CODEX, HOME_STATE, HOME_FOLDER)
+HOME_CLAUDE, HOME_CODEX, HOME_STATE, HOME_FOLDER, HOME_AGY = "claude", "codex", "state", "folder", "agy"
+HOMES = (HOME_CLAUDE, HOME_CODEX, HOME_STATE, HOME_FOLDER, HOME_AGY)
 HOME_CODEX_ACCOUNT_PREFIX = "codex@"
 _ACCOUNT_HOME_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 _HOME_DIGEST_CHARS = 12
@@ -287,6 +287,7 @@ class ManifestStore:
         (self.unit_dir(unit) / f"{point_id}.json").unlink()
         self.pin_path(unit, point_id).unlink(missing_ok=True)
         self.keep_path(unit, point_id).unlink(missing_ok=True)
+        (self.unit_dir(unit) / f"{point_id}{K.DBKEPT_SUFFIX}").unlink(missing_ok=True)
         self.tags_path(unit, point_id).unlink(missing_ok=True)
 
     def remove_adopted(self, unit: str, point_id: str, manifest_sha256: str) -> str:

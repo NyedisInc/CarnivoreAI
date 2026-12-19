@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { appCssFiles, readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let passes = 0;
@@ -37,7 +38,7 @@ function clientFile(...parts) {
 }
 
 
-const SHEETS = ['styles.css', 'terminal-tools.css', 'header-menu.css',
+const SHEETS = [...appCssFiles(), 'terminal-tools.css', 'header-menu.css',
     'slash-commands-fab.css', 'terminal-key-bar.css'];
 
 function mediaHolds(prelude, width) {
@@ -314,7 +315,7 @@ test('SLASH MODAL: it is forced off at and above 769px', () => {
             assert.equal(mediaHolds(rule.media, 769), true, 'must fire at 769px');
             assert.match(rule.body, /display\s*:\s*none\s*!important/,
                 'must force the modal off with !important - `.modal.active` in '
-                + 'styles.css is also `!important`, so anything weaker loses');
+                + 'app-*.css is also `!important`, so anything weaker loses');
         }
     }
     assert.equal(found, 1, 'exactly one #slash-commands-modal rule must hide it');
@@ -368,7 +369,7 @@ test('CHANGE 2: the two kebab rows reuse the header button box, they do not rest
     assert.deepEqual([...new Set(declared)], ['display'],
         'the gate owns visibility only; .header-menu-panel button owns the look');
 
-    const styles = clientFile('css', 'styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const styles = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     assert.match(styles, /\.btn-icon \{[\s\S]*?width: var\(--control-size\);\s*\n\s*height: var\(--control-size\);/,
         'the box must come from the shared token, not from a local number');
     assert.match(styles, /@media \(max-width: 768px\) \{[\s\S]{0,400}?--control-size: 44px;/);
@@ -390,7 +391,7 @@ test('CHANGE 2: accessibility survives the move into the kebab', () => {
 });
 
 test('CHANGE 2: the header still fits two inline controls at 330px', () => {
-    const styles = clientFile('css', 'styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const styles = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
     assert.match(styles, /\.controls \{[\s\S]*?flex-shrink: 0;/,
         'the controls must stay the last thing to give up space');
     const control = 40, padX = 12, gap = 8;

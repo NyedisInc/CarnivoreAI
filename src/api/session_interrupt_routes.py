@@ -11,6 +11,7 @@ from src.api.peer_auth import require_peer_sessions
 from src.api.remote_route_guard import refuse_remote
 from src.core.background_work import interrupt as bw_interrupt
 from src.core.background_work import tree as bw_tree
+from src.core.session_delivery import input_lock
 from src.core.sessions.errors import SessionInputFailed, SessionNotFound
 from src.models.background_work import InterruptRequest, InterruptResponse
 from src.api.error_response import api_error
@@ -51,6 +52,7 @@ async def send_escape(session_manager: Any, session_id: str) -> InterruptRespons
     pane = bw_interrupt.check_pane(tree)
     if not pane.allowed:
         raise _refuse(session_id, pane.code, pane.detail)
+    await input_lock.abort_and_wait(tmux_name, input_lock.REASON_INTERRUPT)
     try:
         await session_manager.send_input(bw_interrupt.ESCAPE, session_id=session_id)
     except SessionInputFailed as exc:

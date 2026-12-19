@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { readAppCss } from '../../test-support/app-css';
 
 /** Repo root, four levels up from web/src/lib/launchpad. */
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
@@ -104,7 +105,7 @@ function decl(body: string, prop: string): string | null {
 }
 
 describe('a full path wraps rather than overrunning its box', () => {
-    const styleRules = rules(repoFile('client', 'css', 'styles.css'));
+    const styleRules = rules(readAppCss(repoRoot));
 
     test('.folder-picker-path wraps', () => {
         const hits = bySelector(styleRules, '.folder-picker-path');

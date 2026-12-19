@@ -33,5 +33,21 @@
         ]
       }
     ]
+  },
+  "carnivore-agy-sentence": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -I ./carnivore_sentence_hook.py",
+        "timeout": 2
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "python3 -I ./carnivore_sentence_hook.py",
+        "timeout": 2
+      }
+    ]
   }
 }

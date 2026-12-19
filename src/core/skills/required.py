@@ -49,6 +49,7 @@ SWITCH_TASK_MANAGER = "huddle"
 
 REQUIRED_SKILLS: Tuple[RequiredSkill, ...] = (
     RequiredSkill("carnivore/huddle", "huddle", switch=SWITCH_TASK_MANAGER),
+    RequiredSkill("carnivore/carnivore", "carnivore"),
     RequiredSkill("carnivore/widget-builder", "widget-builder", required=False),
 )
 

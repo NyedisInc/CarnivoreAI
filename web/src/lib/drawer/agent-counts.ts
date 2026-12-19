@@ -22,7 +22,7 @@ export function rowCounts(row: CountRow): RowCounts | null {
   const hostState = typeof row.host_state === 'string' ? row.host_state : 'up';
   if (hostState !== 'up') return null;
   const status = typeof row.status === 'string' ? row.status : 'unknown';
-  if (row.asleep === true || row.archived === true || row.closed === true || status === 'asleep') return null;
+  if (row.asleep === true || row.archived === true || row.closed === true || row.agent_managed === true || status === 'asleep') return null;
   const unread = row.unread === true;
   if (status === 'dead' || status === 'stopped') return { active: false, working: false, unread };
   const backgroundOnly = status === 'working_subagent' && row.activity_hint === 'background';

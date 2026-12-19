@@ -16,7 +16,7 @@ from fastapi import HTTPException
 
 from src.core import db
 from src.core.sessions import guarded_paste
-from src.core.swarm import push, store, thread_port
+from src.core.swarm import delivery_digest, delivery_dropped, push, store, thread_port
 from src.core.swarm.definition import UPPER_RANKS
 from src.core.swarm.names import shown_name
 
@@ -180,7 +180,7 @@ async def post_trust_card(agent: Dict[str, Any], wake_id: int, fingerprint: str)
 RETRY_S = 2.0
 QUEUE_S = 1800.0
 WAKE_PROMPT_S = 300.0
-_BUSY = frozenset({"pane_dialog_open"})
+_BUSY = frozenset({"pane_dialog_open", "session_rotating", "input_box_busy"})
 
 _locks: Dict[int, "asyncio.Lock"] = {}
 _pending: Dict[int, int] = {}
@@ -519,7 +519,7 @@ async def _attempt(app_state: Any, agent_id: int, text: str, source: str, author
 
             await remote_body.paste(info, text)
         else:
-            await paste_through_gates(_shim(app_state), info.session.id, text)
+            await paste_through_gates(_shim(app_state), info.session.id, text, owner_words=source == "owner_chat")
     except ToolError as exc:
         await asyncio.to_thread(discard, row)
         return "retry", AGENT_WAKING
@@ -555,14 +555,15 @@ async def _drain(agent_id: int) -> None:
                         return
                     now = loop.time()
                     while queue and now >= queue[0][1]:
-                        expired_args, _ = queue.popleft()
-                        logger.info("swarm_delivery_expired", agent_id=agent_id, source=expired_args[3])
+                        expired_args, expired_at = queue.popleft()
+                        delivery_dropped.announce(expired_args, delivery_dropped.EXPIRED, window_s=delivery_dropped.window_of(expired_at))
                     if not queue:
                         _queues.pop(agent_id, None)
                         _pending.pop(agent_id, None)
                         if _drainers.get(agent_id) is asyncio.current_task():
                             _drainers.pop(agent_id, None)
                         return
+                    delivery_digest.fold(queue)
                     _pending[agent_id] = len(queue)
                     args, _deadline = queue[0]
                     state, code = await _attempt(*args)
@@ -578,7 +579,7 @@ async def _drain(agent_id: int) -> None:
                         continue
                     if state == "failed":
                         queue.popleft()
-                        logger.warning("swarm_delivery_dropped", agent_id=agent_id, source=args[3], code=code)
+                        delivery_dropped.announce(args, delivery_dropped.REFUSED, code)
                         if not queue:
                             _queues.pop(agent_id, None)
                             _pending.pop(agent_id, None)
@@ -611,7 +612,7 @@ async def deliver_text(app_state: Any, agent_id: int, text: str, *, source: str,
                 return f"refused:{code}"
         else:
             code = AGENT_WAKING if await asyncio.to_thread(waking_for_agent, agent_id) else "pane_dialog_open"
-        deadline = asyncio.get_running_loop().time() + window_s
+        deadline = delivery_dropped.Deadline(asyncio.get_running_loop().time() + window_s, window_s)
         queue = _queues.setdefault(agent_id, deque())
         queue.append((args, deadline))
         _pending[agent_id] = len(queue)

@@ -186,6 +186,12 @@ def test_unknown_login_is_a_named_skip_and_one_bad_run_never_stops_the_pass(monk
         def claim_due(self, now, boot_id):
             return [{"run_id": "bad", "automation_id": "a"}, {"run_id": "good", "automation_id": "b"}]
 
+        def waiting_runs(self):
+            return []
+
+        def pending_runs(self):
+            return self.claim_due(0, "")
+
         def update_run(self, run_id, **fields):
             updates.append((run_id, fields))
 

@@ -3,6 +3,7 @@
     import Button from '../../base/Button.svelte';
     import Field from '../../base/Field.svelte';
     import type { Translate } from '../../sessions/types';
+    import { commitOnFinish } from './commit-on-finish';
     import { settingsDoc, type EnvRow } from '../settings-doc.svelte';
 
     interface Props {
@@ -18,6 +19,11 @@
         settingsDoc.setDraft('environment', next.length ? next : [{ name: '', value: '' }]);
     }
 
+    function remove(index: number): void {
+        write(rows.filter((_, i) => i !== index));
+        void settingsDoc.commit('environment');
+    }
+
     function edit(index: number, part: 'name' | 'value', text: string): void {
         write(rows.map((row, i) => (i === index ? { ...row, [part]: text } : row)));
     }
@@ -30,7 +36,7 @@
         <span class="oc-colhead__ghost" aria-hidden="true"><Button size="sm" tabindex={-1}>{t('settings.env.remove_short')}</Button></span>
     </div>
     {#each rows as row, index (index)}
-        <div class="st-env__row" data-env-row>
+        <div class="st-env__row" data-env-row {@attach commitOnFinish('environment')}>
             <Field
                 id={index === 0 ? inputId : undefined}
                 block
@@ -53,7 +59,7 @@
             <Button
                 size="sm"
                 aria-label={t('settings.env.remove', { name: row.name || t('settings.env.unnamed') })}
-                onclick={() => write(rows.filter((_, i) => i !== index))}
+                onclick={() => remove(index)}
             >{t('settings.env.remove_short')}</Button>
         </div>
     {/each}

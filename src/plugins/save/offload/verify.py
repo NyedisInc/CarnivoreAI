@@ -31,7 +31,9 @@ class Verified:
     point_id: str
     manifest_sha256: str
     files: int
+    point_files: int
     bytes: int
+    point_bytes: int
     stats: Mapping[Path, Tuple[int, int]]
 
 
@@ -47,8 +49,13 @@ def verify_conversation(blobs: BlobStore, plan: UnitPlan, point: Manifest) -> Ve
     wanted = {(f.home, f.rel): f for f in plan.files}
     if point.main() is None:
         raise VerifyFailed("the vault point has no main transcript")
-    if set(held) != set(wanted):
-        raise VerifyFailed(f"the files on disk are not the files of the vault point ({len(wanted)} on disk, {len(held)} in the point)")
+    if not set(wanted) <= set(held):
+        raise VerifyFailed(f"the files on disk are not all in the vault point ({len(wanted)} on disk, {len(held)} in the point)")
+    for key in sorted(set(held) - set(wanted)):
+        try:
+            restore.verify_entry(blobs, held[key])
+        except restore.RestoreError as exc:
+            raise VerifyFailed(f"the vault copy of {held[key].rel} (in the point, no longer on disk) is damaged: {exc}") from exc
     total = 0
     stats: Dict[Path, Tuple[int, int]] = {}
     for key, planned in sorted(wanted.items()):
@@ -69,5 +76,5 @@ def verify_conversation(blobs: BlobStore, plan: UnitPlan, point: Manifest) -> Ve
             raise VerifyFailed(f"{planned.rel}: the file on disk does not match the vault point")
         total += info.st_size
         stats[Path(planned.path)] = (info.st_size, info.st_mtime_ns)
-    logger.info("offload_verified", conversation_id=plan.unit, point_id=point.point_id, files=len(wanted), bytes=total)
-    return Verified(point.point_id, manifest_digest(point), len(wanted), total, stats)
+    logger.info("offload_verified", conversation_id=plan.unit, point_id=point.point_id, files=len(wanted), point_files=len(held), bytes=total)
+    return Verified(point.point_id, manifest_digest(point), len(wanted), len(held), total, point.raw_bytes(), stats)

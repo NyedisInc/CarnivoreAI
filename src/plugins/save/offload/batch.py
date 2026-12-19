@@ -11,6 +11,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import structlog
 
 from src.plugins.save.offload import constants as C
+from src.plugins.save.offload import ledger as ledger_mod
 from src.plugins.sdk.blob_codec import Throttle
 
 logger = structlog.get_logger()
@@ -65,7 +66,7 @@ class Batch:
 def classify(result: StepResult) -> str:
     if result.ok:
         return C.ITEM_OFFLOADED
-    if result.stuck or result.code not in C.BATCH_SKIP_CODES:
+    if result.stuck or result.code not in C.BATCH_SKIP_CODES + C.BATCH_STOP_CODES:
         return C.ITEM_FAILED
     return C.ITEM_SKIPPED
 
@@ -104,6 +105,7 @@ class BatchRunner:
                 if self._stop.is_set() or pace.cancelled:
                     state = C.BATCH_STOPPED
                     break
+                ledger_mod.yield_to_restores(C.BATCH_YIELD_MAX_SECONDS, C.BATCH_YIELD_POLL_SECONDS)
                 started = time.monotonic()
                 item = self._step(session_uuid, offload_one)
                 with self._lock:
@@ -111,6 +113,9 @@ class BatchRunner:
                 on_change()
                 if item.status == C.ITEM_FAILED:
                     state = C.BATCH_FAILED
+                    break
+                if item.code in C.BATCH_STOP_CODES:
+                    state = C.BATCH_STOPPED
                     break
                 pace.rest(time.monotonic() - started)
         except Exception as exc:  # noqa: BLE001

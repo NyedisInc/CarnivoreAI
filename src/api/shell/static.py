@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+from functools import cache
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -65,12 +66,13 @@ APP_VERSION = resolve_version()
 
 def _render_index_html() -> str:
     html = (client_dir / "index.html").read_text(encoding="utf-8")
+    stat_file = cache(Path.stat)
     chip = f"v{APP_VERSION}" if APP_VERSION else ""
     html = html.replace(_VERSION_PLACEHOLDER, chip).replace(
-        _CLIENT_BUILD_PLACEHOLDER, static_asset_keys.client_build_key(client_dir)
+        _CLIENT_BUILD_PLACEHOLDER, static_asset_keys.client_build_key(client_dir, stat_file=stat_file)
     ).replace(_DEV_BUILD_PLACEHOLDER, dev_build())
-    html = shell_bundle.render_bundled_shell(html, client_dir)
-    return static_asset_keys.render(html, client_dir)
+    html = shell_bundle.render_bundled_shell(html, client_dir, stat_file=stat_file)
+    return static_asset_keys.render(html, client_dir, stat_file=stat_file)
 
 
 _INDEX_HTML_GZIP_CACHE_KEY = "index.html:rendered"

@@ -1,0 +1,6 @@
+run ls -la ?
+  > allow once
+    allow always
+    deny
+
+  ↑/↓ navigate  enter select

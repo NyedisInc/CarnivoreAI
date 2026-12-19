@@ -24,7 +24,7 @@ from src.core.federation import peer_hosts
 from src.core.mcp_usage import report as mcp_report, store as mcp_usage_store
 from src.core.pack.rollup_import.ddl import PROJECTS_TABLE, STATE_TABLE, USAGE_TABLE
 from src.core.session_usage import rollup as session_usage_rollup
-from src.core.stats import config, events, insights, pack_scope, project_groups, queries
+from src.core.stats import config, dimensions, events, insights, pack_scope, project_groups, queries
 from src.core.stats.plugin import live as stats_live
 from src.core.stats.plugin.extract import project_key
 from src.core.stats.store import StatsStore
@@ -182,7 +182,7 @@ def _make_node(tmp_path: Path, name: str, self_id: str, *, v113: bool = True) ->
     project_groups.forget()
     pack_scope._cache.clear()
     queries._COV_CACHE.clear()
-    queries._DIM_CACHE.clear()
+    dimensions._DIM_CACHE.clear()
     return state, store
 
 
@@ -644,10 +644,10 @@ def test_pack_arms_for_insights_events_coverage_contributions_dimensions_session
         ("account_id", {"acct-local", "acct-peer-quota", "acct-peer"}),
         ("window", {"five_hour", "seven_day"}),
     ):
-        res = queries.dimensions(store, dimension=dim, filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")
+        res = dimensions.dimensions(store, dimension=dim, filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")
         got = {item["filter_value"] for item in res["items"]}
         assert expected_vals <= got, (dim, got)
-    proj_dim = queries.dimensions(store, dimension="project", filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")
+    proj_dim = dimensions.dimensions(store, dimension="project", filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")
     assert "PeerApp" in {item["label"] for item in proj_dim["items"]}
 
     now_dt = datetime.fromtimestamp(t0 + 3600, timezone.utc)

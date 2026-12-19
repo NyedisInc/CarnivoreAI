@@ -8,6 +8,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Protocol, Set
 
 import structlog
 from fastapi import HTTPException
+from src.core.launch_profiles import resume_refusal
 from src.core.session_delivery import cold_start, wake_choice
 from src.core.session_startup_gate import GATE_READY
 from src.models.activity_status import RESTING
@@ -16,7 +17,7 @@ logger = structlog.get_logger()
 
 READY_TIMEOUT_S = 90.0
 READY_STEP_S = 1.5
-BUSY_CODES = frozenset({"pane_dialog_open", "paste_not_settled", "agent_waking", "restore_offer_open"})
+BUSY_CODES = frozenset({"pane_dialog_open", "paste_not_settled", "agent_waking", "restore_offer_open", "session_rotating", "input_box_busy"})
 GONE_CODES = frozenset({"session_gone", "session_not_found", "pane_not_an_agent", "receiver_instance_changed"})
 
 
@@ -79,6 +80,8 @@ async def wait_ready(ops: SessionOps, match: Callable[[Any, Dict[str, str]], boo
 async def wake_by_uuid(ops: SessionOps, session_uuid: str) -> str:
     try:
         woken = await ops.wake(session_uuid)
+    except resume_refusal.ResumePrefixRefused as exc:
+        raise BringUpFailed(f"could not wake the session: {resume_refusal.plain(exc)}") from exc
     except HTTPException as exc:
         raise BringUpFailed(f"could not wake the session: {refusal_code(exc)}") from exc
     if woken["status"] != "started":

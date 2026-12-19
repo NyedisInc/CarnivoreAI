@@ -294,12 +294,15 @@ def test_one_way_computers_send_and_receive_nothing(monkeypatch, tmp_path, root)
             await _changed(p, "c", "b")
             sess = p.links["b"]._sessions[C]
             transport = MeshTransport(sess, B, root / "b")
+            client = None
             try:
                 client = MeshPeerClient(await transport.establish(), session=sess, self_iid=B, sign=ss.KEYS["b"].sign, trusted=lambda _p: p.links["b"]._lst)
                 token = await client.bearer(force=True)
                 reply = await client._send("POST", peer_client._url(CRED_PATH), token, _good_body())
                 assert reply.status_code == 403 and b"computer_one_way" in reply.body and env.kc == {}
             finally:
+                if client is not None:
+                    await client.close()
                 await transport.close()
 
     asyncio.run(scenario())
@@ -359,6 +362,7 @@ def test_a_login_never_hops_and_is_never_forwarded(monkeypatch, tmp_path, root):
             token = await client.bearer()
             sess = p.links["b"]._sessions[C]
             transport = MeshTransport(sess, B, root / "b")
+            bare = None
             try:
                 bare = MeshPeerClient(await transport.establish(), session=sess, self_iid=B, sign=ss.KEYS["b"].sign, trusted=lambda _p: None)
                 reply = await bare._send("POST", peer_client._url(CRED_PATH), token, _good_body())
@@ -374,6 +378,8 @@ def test_a_login_never_hops_and_is_never_forwarded(monkeypatch, tmp_path, root):
                 reply = await bare._send("POST", peer_client._url(CRED_PATH), token, _good_body(token=TOKEN2))
                 assert reply.status_code == 401 and env.kc == {}
             finally:
+                if bare is not None:
+                    await bare.close()
                 await transport.close()
 
     asyncio.run(scenario())

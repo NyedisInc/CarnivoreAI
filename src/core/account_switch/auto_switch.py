@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from dataclasses import asdict
 from functools import partial
 from datetime import datetime, timezone
@@ -81,6 +82,8 @@ def _default_config_path() -> Path:
 def _linkable(account: Optional[ProviderAccount]) -> bool:
     if account is None:
         return False
+    if account.provider == "codex":
+        return Path(os.path.expanduser(profile_dir_for(account))).is_dir()
     if shared_links.is_default_profile(account.provider, profile_dir_for(account)):
         return True
     if not profile_setup.setup_done(account):
@@ -103,6 +106,8 @@ def plan_switches(
         return []
     decisions: List[SwitchDecision] = []
     for provider in AUTO_SWITCH_PROVIDERS:
+        if not any(row.provider == provider for row in snapshot.accounts):
+            continue
         active = effective_active(accounts, switch, provider)
         excluded: Set[str] = set()
         while True:

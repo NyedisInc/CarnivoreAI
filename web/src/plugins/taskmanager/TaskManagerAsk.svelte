@@ -9,7 +9,7 @@
   import { mdPlain } from './task-manager-markdown';
   import { truncatedTip } from '../sdk';
 
-  let { message, cls = '', folded = false, oneLine = false }: { message: TaskManagerMessage; cls?: string; folded?: boolean; oneLine?: boolean } = $props();
+  let { message, cls = '', folded = false, oneLine = false, formOpen = false }: { message: TaskManagerMessage; cls?: string; folded?: boolean; oneLine?: boolean; formOpen?: boolean } = $props();
   const parts = $derived(askParts(message));
   const fold = $derived(folded ? askFold(message, oneLine) : null);
   const folding = $derived(fold !== null && fold.foldable);
@@ -30,13 +30,13 @@
       
       {#if lead}<div class="tkm-ask-lead" data-task-manager-ask-lead use:truncatedTip={mdPlain(lead)}><TaskManagerMarkdown text={lead} inline /></div>{/if}
       <TaskManagerAskBubble {message} />
-    {:else if form && oneLine && !message.answered && !folded}
+    {:else if form && oneLine && !formOpen && !message.answered && !folded}
       
       {#if parts.context}<div class="tkm-ask-context" data-task-manager-ask-context><TaskManagerMarkdown text={postBody(parts.context)} /></div>{/if}
       <TaskManagerAskBubble {message} />
     {:else if form && !message.answered}
       
-      <TaskManagerAskForm messageId={message.id} mode="inline" />
+      <TaskManagerAskForm messageId={message.id} mode="inline" keepDraft={formOpen} />
     {:else}
       {#if context}<div class="tkm-ask-context" data-task-manager-ask-context><TaskManagerMarkdown text={postBody(context)} {limit} {more} /></div>{/if}
       {#if form}<TaskManagerAskBubble {message} />{:else}

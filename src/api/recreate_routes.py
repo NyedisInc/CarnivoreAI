@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from src.core.launch_profiles import resume_preflight
 from src.api.peer_auth import require_peer_sessions
 from src.core.session_agent_evidence import choose_agent_evidence
 from src.core.session_ops import row_probe
@@ -148,12 +149,19 @@ def _gather(
                 row[key] = row_overrides[key]
     if fresh:
         row = {**row, "claude_session_uuid": None}
+    from src.core.attention.codex_pane_home import codex_home_for_row, gone_identity
+
     socket_name = str(row.get("tmux_socket") or row_probe.socket_name())
     name = _safe(str(row.get("tmux_name") or ""))
     presence = row_probe.measure_row_presence(row, name, socket_name)
     extra_args = imported_extra_args(row, row_read_ok=True)
     wd, conv = row.get("working_dir"), row.get("claude_session_uuid")
-    directory = resume_directory(wd, conv, corpus_root=corpus_root, family=row.get("agent_family"))
+    codex_home = codex_home_for_row(
+        row.get("agent_family"), socket_name, name, identity=gone_identity(row), thread_uuid=conv,
+    )
+    directory = resume_directory(
+        wd, conv, corpus_root=corpus_root, family=row.get("agent_family"), codex_home=codex_home,
+    )
     return {
         "row": row,
         "name": name,
@@ -247,6 +255,7 @@ async def recreate_preview(
             choice_detail=choice.detail,
             agent_type=offer.agent_type,
             directory=facts["directory"],
+            resume_outcome=resume_preflight.custom_resume_outcome(settings, offer.agent_type, facts["extra_args"]),
         )
         is_recorded = bool(recorded_type) and offer.agent_type == recorded_type
         if is_recorded and plan.actionable:

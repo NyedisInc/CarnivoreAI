@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -60,7 +61,7 @@ function offenders(list) {
     return bad;
 }
 
-const styles = read('client', 'css', 'styles.css');
+const styles = readAppCss();
 const start = styles.indexOf('/* Slash Commands Modal');
 const end = styles.indexOf('/* Folder picker modal */');
 const popupBlock = styles.slice(start, end);
@@ -73,12 +74,12 @@ const panelStyle = panel.slice(panel.indexOf('<style>'), panel.indexOf('</style>
 const model = read('web', 'src', 'lib', 'slash-favorites', 'favorites-model.ts');
 const indexHtml = read('client', 'index.html');
 
-test('the popup block in styles.css is found at all', () => {
+test('the popup block in app-*.css is found at all', () => {
     assert.ok(start >= 0 && end > start, 'the slash popup block moved; this test would check nothing');
     assert.ok(rules(popupBlock).length > 10, 'too few rules found; the parser is looking at nothing');
 });
 
-test('no popup rule in styles.css reads a session colour or a literal', () => {
+test('no popup rule in app-*.css reads a session colour or a literal', () => {
     assert.deepEqual(offenders(rules(popupBlock)), []);
     assert.deepEqual(offenders(mobilePopup), []);
 });

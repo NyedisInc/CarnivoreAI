@@ -92,6 +92,7 @@
 
 
     async function pasteFromClipboard(term, ticket) {
+        // a session switch
         const own = ticket || (window.TerminalInputOwnership
             ? window.TerminalInputOwnership.claim('paste') : null);
         const canRead = !!(navigator.clipboard && typeof navigator.clipboard.read === 'function');

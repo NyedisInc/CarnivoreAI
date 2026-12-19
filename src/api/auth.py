@@ -22,6 +22,7 @@ from slowapi.util import get_remote_address
 
 from src.config import settings, ProjectConfig
 from src.core.api_keys import gate as api_key_gate, store as api_key_store
+from src.core.launch_profiles import resume_origin
 from src.api import projects_service
 from src.models import (
     VerifyTOTPRequest,
@@ -219,4 +220,5 @@ async def require_auth(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    resume_origin.note_owner_signin()
     return True

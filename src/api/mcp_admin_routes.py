@@ -37,9 +37,10 @@ class EnabledBody(BaseModel):
 
 
 class AgentToolsBody(BaseModel):
-    """``PUT /mcp-admin/agent-tools`` (#1685, #1754): any of the three checkboxes; a field left out is not changed."""
+    """``PUT /mcp-admin/agent-tools`` (#1685, #1754, #3484): any of the three checkboxes; a field left out is not changed."""
 
     huddle: Optional[StrictBool] = None
+    task_manager: Optional[StrictBool] = None
     swarm: Optional[StrictBool] = None
     app_settings: Optional[StrictBool] = None
 
@@ -140,9 +141,10 @@ async def put_agent_tools(body: AgentToolsBody, request: Request) -> dict:
       required skills pass at once: on installs the global Task Manager skill, off takes back a pristine copy this app
       installed and leaves an edited one alone. The owner's own app routes (the Task Manager tab, swarm) are untouched.
     Inputs: body (AgentToolsBody); request. Output: {Task Manager, swarm, app_settings}.
-    Raises: HTTPException 422 when neither field is given; 500 when config.json is unwritable.
+    Raises: HTTPException 422 when no field is given; 500 when config.json is unwritable.
     """
-    fields = {k: v for k, v in ((agent_tool_switches.TASK_MANAGER_FIELD, body.huddle),
+    tm_val = body.task_manager if body.task_manager is not None else body.huddle
+    fields = {k: v for k, v in ((agent_tool_switches.TASK_MANAGER_FIELD, tm_val),
                                 (agent_tool_switches.SWARM_FIELD, body.swarm),
                                 (agent_tool_switches.APP_SETTINGS_FIELD, body.app_settings)) if v is not None}
     if not fields:
@@ -193,8 +195,9 @@ async def put_agent_notify(body: EnabledBody) -> dict:
 async def put_channels(body: EnabledBody) -> dict:
     """Turn channel delivery (``mcp.channels``, research preview) on or off; owner only, default off.
 
-    Description: on, every NEW claude pane launch adds ``--dangerously-load-development-channels=server:carnivore``
-      (a startup warning the owner answers in the pane, on every launch) and ``GET /mcp`` serves the push stream, so a
+    Description: on, every NEW claude pane launch carries the channel: ``--channels=plugin:carnivore@carnivore`` when the Mac's managed
+      settings approve that plugin (no warning), else ``--dangerously-load-development-channels=server:carnivore`` (a startup warning
+      the auto answer plugin presses), and ``GET /mcp`` serves the push stream, so a
       Task Manager tell reaches that session as a channel event; off, ``GET /mcp`` answers 405 again and every tell pastes.
       A running session is never relaunched; one already streaming falls back to the paste the moment this is off.
       ``docs/task-manager.md`` section 37.

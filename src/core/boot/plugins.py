@@ -149,10 +149,13 @@ def _stop_card_push(_ctx: "BootContext") -> None:
     crosstalk_card_push.uninstall()
 
 
-def _tune_gc(_ctx: "BootContext") -> None:
+def _tune_gc(ctx: "BootContext") -> None:
     from src.core.perf_hooks import gc_tuning
     from src.core.product_identity import test_mode_enabled
+    from src.core.session_rotate import journal as rotate_journal
 
+    ctx.app.state.shutting_down = False
+    rotate_journal.schedule_boot_recovery(ctx.app.state)
     if test_mode_enabled():
         gc_tuning.tune_after_startup()
         return
@@ -164,7 +167,8 @@ def _tune_gc(_ctx: "BootContext") -> None:
     loop.call_later(8.0, gc_tuning.tune_after_startup)
 
 
-def _flush_request_log(_ctx: "BootContext") -> None:
+def _flush_request_log(ctx: "BootContext") -> None:
+    ctx.app.state.shutting_down = True
     flush_rollup()
 
 

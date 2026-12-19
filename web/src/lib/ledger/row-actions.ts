@@ -55,7 +55,7 @@ async function enterSession(
 
 export async function startLogin(accountId: string, deps: RowActionDeps): Promise<void> {
     if (deps.isBusy('login')) return;
-    const token = (deps.begin ?? beginNav)('ledger-login:' + accountId);
+    const token = (deps.begin ?? ((target: string) => beginNav(target, { gesture: true })))('ledger-login:' + accountId);
     deps.busy('login', accountId);
     deps.notice(accountId, null);
     try {

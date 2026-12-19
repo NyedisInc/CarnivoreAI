@@ -22,6 +22,7 @@
   let loaded = $state(false);
   let failed = $state(false);
   let expanded = $state(false);
+  /* an older answer */
   let generation = 0;
 
   const count = $derived(boards.length);

@@ -9,9 +9,10 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 
 import structlog
 
-from src.core.skill_manager.roots import make_key, profile_groups, project_dirs
+from src.core.agy import skill_roots as agy_roots
+from src.core.skill_manager.roots import linked_below, make_key, path_ident, profile_groups, project_dirs
 from src.core.skill_manager.scan import MAX_SKILL_MD_BYTES, scan_root
-from src.core.skill_manager.types import CLAUDE, CODEX, SCOPE_PERSONAL, SCOPE_PROJECT, Profile, SkillRoot
+from src.core.skill_manager.types import AGY, CLAUDE, CODEX, SCOPE_PERSONAL, SCOPE_PLUGIN, SCOPE_PROJECT, SCOPE_SYSTEM, Profile, SkillRoot
 
 logger = structlog.get_logger()
 
@@ -60,17 +61,10 @@ def folder_signature(path: str) -> Dict[str, Any]:
     }
 
 
-def _ident(path: str) -> Any:
-    try:
-        info = os.stat(path)
-    except OSError:
-        return os.path.realpath(path)
-    return (info.st_dev, info.st_ino)
-
-
 def _column(
     kind: str, harness: str, scope: str, path: str, label: str, *,
     project_id: Optional[Any] = None, reason: Optional[str] = None, sharing: Sequence[str] = (),
+    shared_with: Sequence[str] = (),
 ) -> Dict[str, Any]:
     real = os.path.realpath(path)
     return {
@@ -86,6 +80,7 @@ def _column(
         "writable": reason is None,
         "readonly_reason": reason,
         "accounts_sharing": list(sharing),
+        "shared_with": list(shared_with),
     }
 
 
@@ -103,6 +98,40 @@ def _personal_columns(profiles: Sequence[Profile], home: Path, codex_home: Path)
     for legacy in (codex_home / "skills", home / ".codex" / "skills"):
         if legacy.is_dir():
             out.append(_column("cx", CODEX, SCOPE_PERSONAL, str(legacy), "codex home", reason="legacy_codex_folder"))
+    if agy_roots.agy_installed(home):
+        out.extend(_agy_personal_columns(home))
+    return out
+
+
+def _agy_personal_columns(home: Path) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for found in agy_roots.user_skill_roots(home):
+        if found.kind in ("personal", "cli"):
+            parent = os.path.dirname(found.path)
+            ok = os.path.isdir(found.path) or (os.path.isdir(parent) and not os.path.islink(parent))
+            label = "all projects (agy)" if found.kind == "personal" else f"agy {os.path.relpath(found.path, home)}"
+            reason = "linked_folder" if linked_below(found.path, str(home)) else (None if ok else "agy_home_missing")
+            out.append(_column("ag", AGY, SCOPE_PERSONAL, found.path, label, reason=reason))
+        elif found.kind == "plugin":
+            out.append(_column("ag", AGY, SCOPE_PLUGIN, found.path, f"{found.plugin} (agy plugin)", reason="plugin_skills"))
+        elif found.kind == "builtin":
+            out.append(_column("ag", AGY, SCOPE_SYSTEM, found.path, "agy builtin", reason="builtin_skills"))
+    return out
+
+
+def _fold_shared_columns(columns: List[Dict[str, Any]], home: Path) -> List[Dict[str, Any]]:
+    owner_at = {path_ident(c["path"]): c for c in reversed(columns) if c["harness"] != AGY}
+    out: List[Dict[str, Any]] = []
+    for col in columns:
+        owner = owner_at.get(path_ident(col["path"])) if col["harness"] == AGY else None
+        if owner is not None:
+            owner["shared_with"] = sorted({*owner["shared_with"], AGY})
+            continue
+        out.append(col)
+    shared_home = os.path.realpath(str(home / ".agents" / "skills"))
+    for col in out:
+        if col["harness"] == CODEX and col["scope"] == SCOPE_PERSONAL and col["path"] == shared_home:
+            col["shared_with"] = sorted({*col["shared_with"], AGY})
     return out
 
 
@@ -118,6 +147,11 @@ def _project_columns(project: Dict[str, Any], home: Path) -> List[Dict[str, Any]
         _column(kind, CLAUDE, SCOPE_PROJECT, os.path.join(folder, ".claude", "skills"), label, project_id=pid, reason=reason),
         _column(kind, CODEX, SCOPE_PROJECT, os.path.join(folder, ".agents", "skills"), label, project_id=pid, reason=reason),
     ]
+    if agy_roots.agy_installed(home):
+        cols[1]["shared_with"] = list(agy_roots.SHARED_WITH)
+        for found in agy_roots.project_skill_roots([folder]):
+            linked = "linked_folder" if linked_below(found.path, folder) else None
+            cols.append(_column(kind, AGY, SCOPE_PROJECT, found.path, label, project_id=pid, reason=reason or linked))
     legacy = os.path.join(folder, ".codex", "skills")
     if os.path.isdir(legacy):
         cols.append(_column(kind, CODEX, SCOPE_PROJECT, legacy, label, project_id=pid, reason=reason or "legacy_codex_folder"))
@@ -132,6 +166,8 @@ def _merge_columns(columns: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
             merged[col["column_id"]] = col
             continue
         have["project_ids"] += [p for p in col["project_ids"] if p not in have["project_ids"]]
+        if have["readonly_reason"] == "linked_folder" and col["readonly_reason"] is None:
+            have.update(writable=True, readonly_reason=None, leaf=col["leaf"])
         if have["readonly_reason"] == "archived" and col["readonly_reason"] is None:
             have.update(writable=True, readonly_reason=None, project_id=col["project_id"], label=col["label"])
     return list(merged.values())
@@ -158,7 +194,9 @@ def build_command_center(
     columns = _merge_columns(
         _personal_columns(profiles, home, codex_home) + [c for p in live for c in _project_columns(p, home)]
     )
-    managed = {_ident(path): item_id for path, item_id in read_ledger()}
+    if agy_roots.agy_installed(home):
+        columns = _fold_shared_columns(columns, home)
+    managed = {path_ident(path): item_id for path, item_id in read_ledger()}
     by_name: Dict[str, Dict[str, Any]] = {}
     scans: Dict[str, Any] = {}
     for col in columns:
@@ -175,8 +213,8 @@ def build_command_center(
                 "signature": sig["digest"],
                 "files": sig["files"],
                 "bytes": sig["bytes"],
-                "managed": "ledger" if _ident(skill.path) in managed else None,
-                "managed_item_id": managed.get(_ident(skill.path)),
+                "managed": "ledger" if path_ident(skill.path) in managed else None,
+                "managed_item_id": managed.get(path_ident(skill.path)),
                 "shadowed_by": None,
             })
     personal = next((c["column_id"] for c in columns if c["harness"] == CLAUDE and c["scope"] == SCOPE_PERSONAL and c["writable"]), None)

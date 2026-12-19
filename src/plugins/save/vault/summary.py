@@ -47,6 +47,10 @@ def probe_paths(manifest: "Manifest") -> Tuple[str, ...]:
     return tuple(sys.intern(f.source_path) for f in (mains or manifest.files))
 
 
+def is_agy_probe(unit: str, probe: Tuple[str, ...]) -> bool:
+    return any(f"/brain/{unit}/" in path or path.endswith(f"/conversations/{unit}.db") for path in probe)
+
+
 def probe_of(point: Union["Manifest", PointSummary]) -> Tuple[str, ...]:
     return point.probe if isinstance(point, PointSummary) else probe_paths(point)
 
@@ -111,7 +115,6 @@ def _table_from_rows(data: Dict[str, Any]) -> _UnitTable:
     for pid, row in data["points"].items():
         key: FileKey = (int(row[0]), int(row[1]), int(row[2]))
         if row[3] is not None:
-            table.points[str(pid)] = (key, str(row[3]))
             continue
         mask = int.from_bytes(bytes.fromhex(row[9]), "little")
         if mask.bit_length() > len(ids):

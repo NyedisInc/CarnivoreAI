@@ -8,7 +8,8 @@ import shutil
 import subprocess
 import time
 from datetime import datetime
-from typing import Callable, Dict, Optional, Sequence, Tuple
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import structlog
 
@@ -25,6 +26,14 @@ CODEX_INSTALL_CANDIDATES = (
     "/usr/local/bin/codex",
     "~/.npm-global/bin/codex",
     "~/.bun/bin/codex",
+)
+
+_CODEX_VERSION_MANAGER_RELPATHS = (
+    ".volta/bin/codex",
+    ".asdf/shims/codex",
+    ".mise/shims/codex",
+    ".local/share/mise/shims/codex",
+    ".fnm/aliases/default/bin/codex",
 )
 
 VERSION_PROBE_TIMEOUT_SECONDS = 3.0
@@ -58,10 +67,16 @@ def version_sort_key(version: str) -> Optional[SortKey]:
 
 
 def _run_version(binary: str) -> Optional[str]:
+    env = dict(os.environ)
+    folder = os.path.dirname(binary)
+    if folder:
+        parts = env.get("PATH", "").split(os.pathsep) if env.get("PATH") else []
+        if folder not in parts:
+            env["PATH"] = os.pathsep.join([*parts, folder])
     try:
         done = subprocess.run(
             [binary, "--version"], capture_output=True, text=True, check=False,
-            timeout=VERSION_PROBE_TIMEOUT_SECONDS, close_fds=False,
+            timeout=VERSION_PROBE_TIMEOUT_SECONDS, close_fds=False, env=env,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         warn_once("agent_update_codex_probe_failed", binary, binary=binary, error=str(exc))
@@ -85,12 +100,67 @@ def probe_version(binary: str, runner: Callable[[str], Optional[str]] = _run_ver
     return _PROBE_CACHE[key]
 
 
-def find_installed_codex(which: Callable[[str], Optional[str]] = shutil.which) -> Optional[str]:
+def _nvm_node_sort_key(dirname: str) -> Tuple[int, ...]:
+    raw = dirname.lstrip("vV")
+    parts = []
+    for piece in raw.split("."):
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def _nvm_codex_candidates(home_dir: Path) -> List[str]:
+    nvm_dir = home_dir / ".nvm"
+    versions_dir = nvm_dir / "versions" / "node"
+    try:
+        entries = [entry.name for entry in os.scandir(versions_dir) if entry.is_dir()]
+    except OSError:
+        return []
+    if not entries:
+        return []
+    ordered = sorted(entries, key=_nvm_node_sort_key, reverse=True)
+    alias_default = ""
+    try:
+        alias_default = (nvm_dir / "alias" / "default").read_text(encoding="utf-8").strip()
+    except OSError:
+        alias_default = ""
+    if alias_default:
+        norm = alias_default.lstrip("vV")
+        preferred = [name for name in ordered if name == alias_default or name.lstrip("vV") == norm or name.lstrip("vV").startswith(norm + ".")]
+        rest = [name for name in ordered if name not in preferred]
+        ordered = preferred + rest
+    return [str(versions_dir / name / "bin" / "codex") for name in ordered]
+
+
+def codex_install_candidates(home: Optional[Path] = None) -> Tuple[str, ...]:
+    home_dir = Path(home) if home is not None else Path.home()
+    seen: List[str] = []
+
+    def add(path_str: str) -> None:
+        if path_str not in seen:
+            seen.append(path_str)
+
+    for candidate in CODEX_INSTALL_CANDIDATES:
+        if candidate.startswith("~/"):
+            add(str(home_dir / candidate[2:]))
+        else:
+            add(candidate)
+    for rel in _CODEX_VERSION_MANAGER_RELPATHS:
+        add(str(home_dir / rel))
+    for nvm_path in _nvm_codex_candidates(home_dir):
+        add(nvm_path)
+    return tuple(seen)
+
+
+def find_installed_codex(
+    which: Callable[[str], Optional[str]] = shutil.which,
+    *,
+    home: Optional[Path] = None,
+) -> Optional[str]:
     on_path = which("codex")
     if on_path:
         return on_path
-    for candidate in CODEX_INSTALL_CANDIDATES:
-        path = os.path.expanduser(candidate)
+    for path in codex_install_candidates(home=home):
         if os.path.isfile(path) and os.access(path, os.X_OK):
             return path
     return None

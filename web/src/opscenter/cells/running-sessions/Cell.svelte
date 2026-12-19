@@ -242,7 +242,7 @@
     onActivate={(row) => {
       const info = row as unknown as SessionInfo;
       if (isAsleepRow(info)) void wake(info);
-      else openSession(info.session.id, info.tmux_session);
+      else openSession(info.session.id, info.tmux_session, { gesture: true });
     }}
     rowLabel={(row) => {
       const info = row as unknown as SessionInfo;
@@ -289,7 +289,7 @@
             >{seconds === null ? t('opscenter.value.not_measured') : elapsed(seconds)}</span
           >
         {/if}
-      {:else if column.key === 'status' && !showsStatusLight(row.agent_family)}
+      {:else if column.key === 'status' && !showsStatusLight(row.agent_family, row.status_source)}
         
       {:else if column.key === 'status' && isAsleepRow(row)}
         

@@ -85,8 +85,8 @@ def test_the_generic_assignment_detector_keeps_its_guards_in_redaction() -> None
     text = "api_key=your_api_key_goes_here_please"
     assert scan_text(text, trust_vendor_marker=True) == []
     real = "api_key=" + synthetic_body(32)
-    assert [f.detector for f in scan_text(real, trust_vendor_marker=True)] == [
-        DETECTOR_HIGH_ENTROPY_ASSIGNMENT]
+    assert [f.detector for f in scan_text(real, trust_vendor_marker=True)] == ["assigned_credential"]
+    assert [f.detector for f in scan_text(real)] == [DETECTOR_HIGH_ENTROPY_ASSIGNMENT]
 
 
 

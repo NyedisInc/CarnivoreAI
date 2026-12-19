@@ -13,7 +13,7 @@ from src.plugins.save.vault.ingest import SourceError
 from src.plugins.save.vault.location import VaultUnavailable
 from src.plugins.save.vault.manifest import ManifestError
 from src.plugins.save.vault.store import STATUS_FAILED, STATUS_NO_FILES
-from src.plugins.sdk import save_triggers, transcript_files as tf, vault_sources
+from src.plugins.sdk import save_triggers, transcript_files as tf, vault_agy, vault_sources
 
 logger = structlog.get_logger()
 
@@ -28,12 +28,18 @@ def identity_of(save: save_triggers.LifecycleSave) -> Identity:
         return identity
 
 
+def vault_family(save: save_triggers.LifecycleSave) -> str:
+    if save.family == "custom" and vault_agy.profile_is_agy((save.facts or {}).get("wrapper")):
+        return units.FAMILY_AGY
+    return save.family or units.FAMILY_CLAUDE
+
+
 def on_save(save: save_triggers.LifecycleSave) -> None:
     timer = time.monotonic()
     failed, status, point_id = False, "", None
     try:
         vault = RUNTIME.vault()
-        plan = units.plan_for(RUNTIME.sources(), save.conversation_id, save.family or units.FAMILY_CLAUDE)
+        plan = units.plan_for(RUNTIME.sources(), save.conversation_id, vault_family(save))
         if plan is None:
             status = STATUS_NO_FILES
         else:

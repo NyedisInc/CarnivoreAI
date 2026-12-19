@@ -102,5 +102,6 @@ async def restart_preview(
         ],
         wrappers_status=preview.wrappers_status,
         launch_display=preview.launch_display,
+        resume_approval=preview.resume_approval,
         nothing_running=quiet,
     )

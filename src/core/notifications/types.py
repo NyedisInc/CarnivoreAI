@@ -21,15 +21,16 @@ ALIASES: Dict[str, str] = {
     "session.posted": "agent.message",
     "session.limit_rotation": "account.switched",
 }
+RETIRED_IDS: Tuple[str, ...] = ("session.finished",)
 
-TOAST_CARRIER_KINDS: Tuple[str, ...] = ("Stop", "PermissionRequest", "Notification")
+TOAST_CARRIER_KINDS: Tuple[str, ...] = ("PermissionRequest", "Notification")
 CARRIER_FRAMES: Tuple[str, ...] = ("toast.new", "app_alert.raised", "approvals")
 CARRIER_CLIENT_KINDS: Tuple[str, ...] = ("AppAlert",)
 FEEDBACK_CLIENT_KINDS: Tuple[str, ...] = (
     "AutoSleepError", "RecentOpen", "AccountSignedIn", "Attachment", "WriteFailed", "AgentOpen", "BeastError",
     "NotifyMuted", "ApprovalGone", "Bookmark", "BudgetHold",
     "WidgetsBars", "SwarmSwitchError", "LayoutOversize", "SwarmCardGone",
-    "SideloadError", "ItemSettingsError",
+    "SideloadError", "ItemSettingsError", "PluginCommandNotice",
 )
 
 _NO_FINISHED_SEED: Tuple[str, ...] = ("sns", "twilio", "pagerduty")
@@ -120,9 +121,6 @@ TYPES: Tuple[NotifyType, ...] = (
          Defaults(screen=True, seed=True, passes_quiet_hours=True, screen_surface="approvals_inbox")),
     _row("approval.folder_trust", FAMILY_NEEDS_YOU, "approvals", Match(approval_kinds=("folder_trust",)),
          Defaults(screen=False)),
-    _row("session.finished", FAMILY_SESSIONS, "toast",
-         Match(carrier="Stop"),
-         _SEED, _NO_FINISHED_SEED),
     _row("session.died", FAMILY_SESSIONS, "died",
          Match(frames=("session.died",), client_kinds=("SessionDied",)), _SEED),
     _row("session.auto_slept", FAMILY_SESSIONS, "frame",
@@ -133,6 +131,7 @@ TYPES: Tuple[NotifyType, ...] = (
     _row("app.restore_offer", FAMILY_SESSIONS, "restore", Match(), _SHOWN),
     _row("session.terminal_notice", FAMILY_SESSIONS, "toast", Match(carrier="Notification"), _SHOWN),
     _row("session.agent_stalled", FAMILY_SESSIONS, "toast", Match(carrier="Notification"), _SHOWN),
+    _row("session.rotate_offer", FAMILY_SESSIONS, "toast", Match(carrier="Notification"), _SHOWN),
     _row("agent.message", FAMILY_MESSAGES, "toast", Match(carrier="Notification"), _SHOWN),
     _row("agent.review", FAMILY_MESSAGES, "toast", Match(carrier="Notification"), _SEED, _NO_FINISHED_SEED),
     _row("plugin.notice", FAMILY_MESSAGES, "toast", Match(carrier="Notification"), _SHOWN),
@@ -144,6 +143,7 @@ TYPES: Tuple[NotifyType, ...] = (
     _row("swarm.question_climbed", FAMILY_SWARM, "swarm", Match(), _SWARM_CLIMBED,
          tuple(k for k in _ALL_KINDS if k not in _ALERT_SEED_KINDS)),
     _row("alert.self_check", FAMILY_HEALTH, "alerts", Match(alert_prefixes=("self_check.",)), _SEED),
+    _row("alert.codex_notice", FAMILY_HEALTH, "alerts", Match(alert_prefixes=("codex_notice.",)), _SHOWN),
     _row("alert.save_pipeline", FAMILY_HEALTH, "alerts", Match(alert_prefixes=("backup_health.",)), _SEED),
     _row("alert.account", FAMILY_HEALTH, "alerts", Match(alert_keys=("account.signed_out",)), _SEED),
     _row("alert.phone_link", FAMILY_HEALTH, "alerts", Match(alert_keys=("phone_link.repair",)), _SEED),

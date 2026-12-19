@@ -59,8 +59,8 @@ test('NEGATIVE CONTROL: a session click still attaches and never shows the empty
   const attach = vi.fn(async () => {});
   g.TerminalEmptyEntry = { show };
   g.CloudeWeb = { launchpad: { openRunningSession: attach } };
-  expect(openSession('adopted:cloude_api', 'cloude_api')).toBe(true);
-  expect(attach).toHaveBeenCalledWith('adopted:cloude_api', 'cloude_api');
+  expect(openSession('adopted:cloude_api', 'cloude_api', { gesture: true })).toBe(true);
+  expect(attach).toHaveBeenCalledWith('adopted:cloude_api', 'cloude_api', { gesture: true });
   expect(show).not.toHaveBeenCalled();
 });
 

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RTK Token Optimizer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="rtk-shell">
+    <header class="rtk-head">
+      <div class="rtk-title-group">
+        <h1>RTK Token Optimizer</h1>
+        <p class="rtk-sub">
+          Rust Token Killer (<code>rtk-ai/rtk</code>) — 1-click install and PreToolUse hook wiring across every coding harness.
+        </p>
+      </div>
+      <div class="rtk-actions">
+        <button id="btn-install-all" class="rtk-primary" type="button">Install RTK &amp; Connect All</button>
+        <button id="btn-refresh" type="button">Refresh</button>
+        <button id="btn-disconnect-all" type="button">Disconnect All</button>
+      </div>
+    </header>
+
+    <section class="rtk-card" aria-label="Binary status">
+      <div class="rtk-row-between">
+        <div>
+          <span class="rtk-label">CLI Binary</span>
+          <div id="bin-summary" class="rtk-mono">Checking...</div>
+        </div>
+        <span id="bin-pill" class="rtk-pill">checking</span>
+      </div>
+    </section>
+
+    <section class="rtk-card" aria-label="Harness connections">
+      <div class="rtk-row-between rtk-section-head">
+        <h2>Harness Connections</h2>
+        <span id="harness-count" class="rtk-muted">0 / 4 connected</span>
+      </div>
+      <div id="harness-list" class="rtk-harnesses"></div>
+      <p class="rtk-note">New or restarted harness sessions load updated hooks immediately.</p>
+    </section>
+
+    <section class="rtk-card" aria-label="Token savings">
+      <div class="rtk-row-between rtk-section-head">
+        <h2>Token Savings</h2>
+        <span id="gain-badge" class="rtk-muted">rtk gain</span>
+      </div>
+      <div id="gain-metrics" class="rtk-metrics"></div>
+      <div id="gain-top"></div>
+    </section>
+
+    <section id="log-card" class="rtk-card rtk-hidden" aria-label="Activity log">
+      <div class="rtk-row-between rtk-section-head">
+        <h2>Last Run Output</h2>
+        <span id="log-state" class="rtk-muted"></span>
+      </div>
+      <pre id="log-output" class="rtk-log"></pre>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

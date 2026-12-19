@@ -29,3 +29,7 @@ export function toggleAppAlerts(): void {
   if (alertPanel.open) closePanel();
   else openAppAlerts();
 }
+
+export function focusAlertBell(): void {
+  hostDocument()?.querySelector<HTMLElement>(`[aria-controls="${ALERTS_PANEL_ID}"]`)?.focus();
+}

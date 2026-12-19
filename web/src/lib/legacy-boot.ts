@@ -32,3 +32,8 @@ export function whenLegacyBootComplete(
         target.removeEventListener(latch.EVENT ?? APP_BOOT_COMPLETE, onAnnounced);
     };
 }
+
+export function legacyBootComplete(target: Window): boolean {
+    const latch = (target as unknown as { AppBootComplete?: BootLatch }).AppBootComplete;
+    return !latch || latch.isComplete?.() === true;
+}

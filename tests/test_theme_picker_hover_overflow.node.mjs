@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -104,7 +105,7 @@ function hoverOverflow(itemWidth, scaleFactor, containerWidth) {
 // The CSS contract - the actual regression guard
 // ---------------------------------------------------------------------
 
-const stylesSrc = css('styles.css');
+const stylesSrc = readAppCss();
 const terminalToolsSrc = css('terminal-tools.css');
 
 const buttonHoverRules = findRules(stylesSrc, 'button:hover:not(:disabled)')

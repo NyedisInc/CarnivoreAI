@@ -1,0 +1,2 @@
+- **An item that says `BLOCK-REVIEW` is not ready for review.** Remove the words first; the example plugin's review guard refuses the move while they stand.
+- **A command that starts with `tmhooks ` gets a run button.** Only `tmhooks greet` runs anything (the plugin's own `echo` command); any other one answers a notice.

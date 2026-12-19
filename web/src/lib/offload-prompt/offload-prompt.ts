@@ -8,6 +8,7 @@ export interface RefusalAnswer { status?: string; code?: string | null }
 
 export const CANCELLED = Symbol('offload-restore-cancelled');
 
+/* did not finish */
 const FAILED_KEY = 'offload.prompt.err.failed';
 
 const STATUS_KEYS: Readonly<Record<string, string>> = {

@@ -56,7 +56,7 @@ async def test_boot_pick_skips_a_hidden_first_held_session(state_dir, monkeypatc
     mgr = SessionManager()
     for name, epoch in (("cloude_alpha", EPOCH_A), ("cloude_beta", EPOCH_B)):
         seed_row(state_dir, mgr, name=name, epoch=epoch)
-    mgr._registry.hide_when(lambda s: s.id == "adopted:cloude_alpha")
+    mgr._registry.hide_kind("companion", lambda s: s.id == "adopted:cloude_alpha")
     install_backends(
         monkeypatch,
         discover=TmuxListing.answered([]),

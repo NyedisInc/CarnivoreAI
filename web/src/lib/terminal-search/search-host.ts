@@ -12,6 +12,7 @@ export interface ControllerLike {
     term?: TermLike | null;
     _sessionId?(): string | null;
     _currentSession?: unknown;
+    _paneAlternate?: boolean | null;
 }
 
 export interface SearchHost {
@@ -26,6 +27,7 @@ export interface SearchHost {
     promptTexts?(): Promise<string[] | null>;
     modalOpen(): boolean;
     terminalScreenActive(): boolean;
+    paneAlternate?(): boolean | null;
     focusTerm(): void;
 }
 
@@ -107,6 +109,10 @@ export function browserSearchHost(controller?: ControllerLike): SearchHost {
             } : history;
         },
         promptScan: () => scannerForFamily(agentFamily(), globals().TerminalPromptScan ?? null),
+        paneAlternate: () => {
+            const alt = ctl()?._paneAlternate;
+            return typeof alt === 'boolean' ? alt : null;
+        },
         promptTexts: async () => {
             const c = ctl();
             const id = c && typeof c._sessionId === 'function' ? c._sessionId() : null;

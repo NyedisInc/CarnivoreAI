@@ -35,7 +35,7 @@ ALERT_TITLE_KEY = "app_alert.notifications.destination_disabled.title"
 ALERT_DETAIL_KEY = "app_alert.notifications.destination_disabled.detail"
 DEDUPE_SECONDS = 300.0
 COOLDOWN_SECONDS = 10.0
-COOLDOWN_EXEMPT = ("swarm.question_climbed",)
+COOLDOWN_EXEMPT = ("swarm.question_climbed", "agent.review")
 PERMANENT_FAILURES_TO_DISABLE = 5
 TEST_INTERVAL_SECONDS = 10.0
 TEST_TYPE_ID = "alert.other"
@@ -202,7 +202,7 @@ class NotifyEngine:
         self._dedupe[dedupe_key] = now
         if cools:
             self._cooldown[cooldown_key] = now
-        if self._screens.is_watched(event.session_id):
+        if self._screens.is_watched(event.session_id) and event.type_id != "agent.review":
             if not needs_you:
                 return False
             self._spawn(self._held(dest, event))

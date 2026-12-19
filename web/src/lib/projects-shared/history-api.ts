@@ -225,7 +225,7 @@ export const historyApi: HistoryApi = {
     pack: packApi,
     sleep: (uuid) => sleepSession(uuid),
     wake: (s) => wakeOrPick(s.session_uuid, s.tmux_name ?? '', s.title),
-    open: (s) => openSession(s.live_session_id, s.tmux_name),
+    open: (s) => openSession(s.live_session_id, s.tmux_name, { gesture: true }),
     resume: (s) => resumeAwaited(s),
     newSession: launchInProject,
     openBlueprints: () => openBlueprints(),

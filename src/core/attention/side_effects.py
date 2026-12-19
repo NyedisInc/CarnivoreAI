@@ -12,6 +12,7 @@ from src.core import (
     session_conversation_rebind,
 )
 from src.core.agy import title as agy_title
+from src.core.attention import ask_mirror
 from src.core.attention.ask_toasts import AskToasts, HeldAsk
 from src.core.attention.display import to_display
 from src.core.attention.evidence import FAMILY_CODEX, STATE_DONE_IDLE, STATE_NEEDS_USER
@@ -150,10 +151,10 @@ class AttentionSideEffects:
         self._guard("attention_unread_while_watched_failed", session_id, self.clear_unread_while_watched, target, observation)
         self._guard("swarm_watch_failed", session_id, swarm_watch.on_observation, target, observation)
         tmux_name, epoch = self.instance_for(session_id)
-        if observation.transcript_appended and transcript_events.listening():
-            transcript_events.publish_append(session_id, tmux_name)
-        registry = observation.evidence.registry
         codex = observation.evidence.agent_family == FAMILY_CODEX
+        if observation.transcript_appended and transcript_events.listening():
+            transcript_events.publish_watcher_append(session_id, tmux_name, hook_covers=not codex)
+        registry = observation.evidence.registry
         registry_present = registry.known
         registry_started = registry.instance_present
 
@@ -355,11 +356,14 @@ class AttentionSideEffects:
     def hold_ask(self, target: WatchTarget, transition: Transition, toast: Any) -> None:
         self._guard("attention_ask_hold_failed", target.session_id, self._asks.hold,
                     target.key, toast.session_id, toast.id, transition.reason)
+        self._guard("attention_ask_mirror_failed", target.session_id, ask_mirror.opened,
+                    target.session_id, target.key, transition.reason, toast)
 
     def withdraw_answered_ask(self, target: WatchTarget, transition: Transition) -> None:
         held = self._asks.take_answered(target.key, transition.state, transition.reason)
         if held is None:
             return
+        self._guard("attention_ask_mirror_failed", held.session_id, ask_mirror.closed, held.session_id, target.key)
         self._guard("attention_ask_withdraw_failed", held.session_id, self._withdraw, held,
                     transition)
 

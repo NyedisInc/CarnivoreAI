@@ -7,6 +7,9 @@ from typing import List, Optional
 
 import structlog
 
+from src.core.launch_profiles import resume_refusal
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
+
 logger = structlog.get_logger()
 
 CHOICE_ACCEPTED: str = "accepted"
@@ -87,6 +90,13 @@ def validate_agent_choice(
         command = settings_obj.pane_launch_command(
             asked, model=model, extra_args=extra_args, working_dir=working_dir
         )
+    except ResumePrefixNotApproved as exc:
+        return AgentChoice(
+            verdict=CHOICE_CANNOT_DETERMINE,
+            agent_type=asked,
+            available=tuple(ids),
+            detail=resume_refusal.plain(exc),
+        )
     except (ValueError, OSError, AttributeError) as exc:
         logger.warning(
             "agent_choice_command_unresolved", agent_type=asked, error=str(exc)
@@ -140,6 +150,8 @@ def resolve_wrapper_offers(
             command = settings_obj.pane_launch_command(
                 wrapper.id, model=model, extra_args=extra_args
             )
+        except ResumePrefixNotApproved as exc:
+            reason = resume_refusal.plain(exc)
         except (ValueError, OSError, AttributeError) as exc:
             reason = str(exc)
         offers.append(

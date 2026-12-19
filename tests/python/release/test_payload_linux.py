@@ -128,3 +128,12 @@ def test_lock_markers_follow_the_tree_os() -> None:
     lock = "a==1 ; sys_platform == 'linux' \\\nb==2 ; sys_platform == 'darwin' \\\nc==3 ; sys_platform == 'win32' \\\n"
     assert gn.parse_lock(lock, None, "linux") == [("a", "1")]
     assert gn.parse_lock(lock) == [("b", "2")]
+
+
+def test_only_intel_macos_needs_the_old_cryptography_wheel() -> None:
+    lock = (PAYLOAD / "runtime.lock").read_text()
+    for machine, system, expected in (("x86_64", "linux", "50.0.0"),
+                                      ("arm64", "darwin", "50.0.0"),
+                                      ("x86_64", "darwin", "48.0.1")):
+        pins = gn.parse_lock(lock, machine, system)
+        assert [version for name, version in pins if name == "cryptography"] == [expected]

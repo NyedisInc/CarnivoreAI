@@ -134,19 +134,19 @@ describe('the document and its drafts', () => {
 
     test('a draft equal to what is stored is no draft at all', () => {
         doc.setDraft('default_editor', 'code -w --new');
-        expect(doc.dirtyIds).toEqual(['default_editor']);
+        expect(Object.keys(doc.drafts)).toEqual(['default_editor']);
         doc.setDraft('default_editor', 'code -w');
-        expect(doc.dirtyIds).toEqual([]);
+        expect(Object.keys(doc.drafts)).toEqual([]);
     });
 
     test('an empty secret means keep, never clear', () => {
         const rows = SETTINGS as SettingDef[];
-        rows.push({ id: 'fixture_secret', section: 'notifications', group: 'notifications.channels', saves: 'batch', control: { kind: 'secret', field: { group: 'notifications', key: 'ntfy_topic' } } });
+        rows.push({ id: 'fixture_secret', section: 'notifications', group: 'notifications.channels', saves: 'commit', control: { kind: 'secret', field: { group: 'notifications', key: 'ntfy_topic' } } });
         try {
             doc.setDraft('fixture_secret', '');
-            expect(doc.dirtyIds).toEqual([]);
+            expect(Object.keys(doc.drafts)).toEqual([]);
             doc.setDraft('fixture_secret', 'new-topic');
-            expect(doc.patch()).toEqual({ notifications: { ntfy_topic: 'new-topic' } });
+            expect(doc.patchFor('fixture_secret', 'new-topic')).toEqual({ notifications: { ntfy_topic: 'new-topic' } });
         } finally {
             rows.pop();
         }
@@ -158,45 +158,52 @@ describe('the document and its drafts', () => {
         expect(SETTINGS.filter((s) => s.control.kind === 'secret')).toEqual([]);
     });
 
-    test('the env map goes whole, blank names dropped, and reordering is not a change', () => {
+    test('the env map goes whole, blank names dropped, and reordering is not a change', async () => {
         doc.setDraft('environment', [{ name: 'A', value: '1' }, { name: 'B', value: '2' }, { name: '', value: 'x' }]);
-        expect(doc.dirtyIds).toEqual([]);
-        doc.setDraft('environment', [{ name: 'A', value: '1' }]);
-        expect(doc.patch()).toEqual({ workspace: { env: { A: '1' } } });
+        expect(await doc.commit('environment')).toBe(true);
+        expect(api.patches).toEqual([]);
+        expect(doc.value('environment')).toEqual([{ name: 'A', value: '1' }, { name: 'B', value: '2' }, { name: '', value: 'x' }]);
+        expect(doc.patchFor('environment', [{ name: 'A', value: '1' }])).toEqual({ workspace: { env: { A: '1' } } });
         expect(envMap([{ name: ' C ', value: '3' }, { name: '', value: '' }])).toEqual({ C: '3' });
     });
 
-    test('one save sends ONE patch with only what changed, then the minutes, and clears the drafts', async () => {
+    test('a commit sends ONLY its own key, once, and clears its draft; the minutes go through their own call', async () => {
         doc.setDraft('default_editor', 'vim');
         doc.setDraft('bind_address', '0.0.0.0');
         doc.setDraft('auto_sleep_minutes', 30);
-        expect(doc.dirtyIds.sort()).toEqual(['auto_sleep_minutes', 'bind_address', 'default_editor']);
-        expect(await doc.save()).toBe(true);
-        expect(api.patches).toEqual([{ workspace: { default_editor: 'vim' }, server_prefs: { bind_host: '0.0.0.0' } }]);
+        expect(await doc.commit('default_editor')).toBe(true);
+        expect(api.patches).toEqual([{ workspace: { default_editor: 'vim' } }]);
+        expect(await doc.commit('auto_sleep_minutes')).toBe(true);
         expect(api.minutesSaved).toEqual([30]);
-        expect(doc.dirtyIds).toEqual([]);
+        expect(api.patches).toHaveLength(1);
+        expect(Object.keys(doc.drafts)).toEqual(['bind_address']);
         expect(doc.status['default_editor']?.state).toBe('saved');
     });
 
-    test('a refused save keeps every draft and says why', async () => {
+    test('a refused write keeps the typed text and shows the server reason on the row', async () => {
         const failing = new SettingsDoc(fakeApi({ patch: async () => { throw new Error('must be executable'); } }));
         await failing.load();
         failing.setDraft('default_shell', '/nope');
-        expect(await failing.save()).toBe(false);
-        expect(failing.dirtyIds).toEqual(['default_shell']);
-        expect(failing.saveError).toBe('must be executable');
+        expect(await failing.commit('default_shell')).toBe(false);
+        expect(failing.drafts['default_shell']).toBe('/nope');
+        expect(failing.status['default_shell']).toEqual({ state: 'error', message: 'must be executable' });
+        expect(failing.unresolvedIds).toEqual(['default_shell']);
         failing.discard();
-        expect(failing.dirtyIds).toEqual([]);
+        expect(failing.unresolvedIds).toEqual([]);
     });
 
-    test('minutes out of range keep save off rather than being sent', async () => {
+    test('minutes out of range or empty are never sent; the row says invalid', async () => {
         doc.setDraft('auto_sleep_minutes', 2);
         expect(doc.invalidIds).toEqual(['auto_sleep_minutes']);
-        expect(await doc.save()).toBe(false);
+        expect(await doc.commit('auto_sleep_minutes')).toBe(false);
+        doc.setDraft('auto_sleep_minutes', NaN);
+        expect(doc.invalidIds).toEqual(['auto_sleep_minutes']);
+        expect(await doc.commit('auto_sleep_minutes')).toBe(false);
         expect(api.minutesSaved).toEqual([]);
+        expect(doc.unresolvedIds).toEqual(['auto_sleep_minutes']);
     });
 
-    test('unread idle minutes: out of range keeps save off; in range saves through its own call', async () => {
+    test('unread idle minutes: out of range is not sent; in range goes through its own call', async () => {
         const saved: number[] = [];
         const unreadApi = fakeApi({
             unreadMinutes: () => 180,
@@ -208,18 +215,18 @@ describe('the document and its drafts', () => {
         const unreadDoc = new SettingsDoc(unreadApi);
         unreadDoc.setDraft('auto_sleep_unread_minutes', 2);
         expect(unreadDoc.invalidIds).toEqual(['auto_sleep_unread_minutes']);
-        expect(await unreadDoc.save()).toBe(false);
+        expect(await unreadDoc.commit('auto_sleep_unread_minutes')).toBe(false);
         expect(saved).toEqual([]);
         unreadDoc.setDraft('auto_sleep_unread_minutes', 240);
         expect(unreadDoc.invalidIds).toEqual([]);
-        expect(await unreadDoc.save()).toBe(true);
+        expect(await unreadDoc.commit('auto_sleep_unread_minutes')).toBe(true);
         expect(saved).toEqual([240]);
     });
 
     test('a switch writes its one key at once, with no draft', async () => {
         expect(await doc.applyToggle('prefer_tls', { group: 'server_prefs', key: 'tls_preferred' }, true)).toBe(true);
         expect(api.patches).toEqual([{ server_prefs: { tls_preferred: true } }]);
-        expect(doc.dirtyIds).toEqual([]);
+        expect(Object.keys(doc.drafts)).toEqual([]);
         expect(doc.status['prefer_tls']?.state).toBe('saved');
     });
 
@@ -306,26 +313,22 @@ describe('the page', () => {
         for (const [id, sections] of seen) expect(sections, id).toHaveLength(1);
     });
 
-    test('the frame footer save is dimmed until a typed value waits, and discard takes the draft away', async () => {
+    test('no save or discard footer exists; a typed value is only a draft until the field is left', async () => {
         const root = render();
         await settle();
         pickSection(root, 'general');
         await settle();
         root.querySelector<HTMLButtonElement>('.oc-ptab[data-tab="paths"]')!.click();
         await settle();
-        const save = root.querySelector<HTMLButtonElement>('.st-footer [data-settings-save]')!;
-        expect(save.disabled).toBe(true);
+        expect(root.querySelector('.st-footer')).toBeNull();
+        expect(root.querySelector('[data-settings-save], [data-settings-discard]')).toBeNull();
         const input = root.querySelector<HTMLInputElement>('#setting-input-default_editor')!;
         input.value = 'vim';
         input.dispatchEvent(new Event('input', { bubbles: true }));
         flushSync();
-        expect(save.disabled).toBe(false);
-        expect(root.querySelector('.st-footer')?.textContent).toContain('1 unsaved change');
-        expect(root.querySelector('[data-setting-id="default_editor"] .st-mark .oc-tag--accent')?.textContent).toBe('unsaved');
-        root.querySelector<HTMLButtonElement>('.st-footer [data-settings-discard]')!.click();
-        flushSync();
-        expect(save.disabled).toBe(true);
-        expect(root.querySelector('.st-footer')?.textContent).not.toContain('unsaved');
+        expect(settingsDoc.drafts['default_editor']).toBe('vim');
+        expect(root.querySelector('[data-setting-id="default_editor"] .st-mark .oc-tag')).toBeNull();
+        expect(vi.mocked(fetch).mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')).toHaveLength(0);
     });
 
     test('search filters across sections and Enter jumps to the best hit', async () => {

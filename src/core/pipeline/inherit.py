@@ -9,9 +9,10 @@ from src.core.transcript_contract import RangeLine
 COPY = "copy"
 OWN = "own"
 NEUTRAL = "neutral"
+NEUTRAL_MARKER_TYPES: frozenset = frozenset({"history-suppression", "session-owner", "api-request-route"})
 
 
-def classify(line: RangeLine, own_conversation_id: str) -> str:
+def classify(line: RangeLine, own_conversation_id: str, leading: bool = False) -> str:
     raw = line.parsed.raw
     if line.parsed.family != "claude" or not isinstance(raw, dict):
         return NEUTRAL
@@ -19,6 +20,8 @@ def classify(line: RangeLine, own_conversation_id: str) -> str:
         return COPY
     session = raw.get("sessionId")
     if not isinstance(session, str) or not session:
+        return NEUTRAL
+    if leading and raw.get("type") in NEUTRAL_MARKER_TYPES:
         return NEUTRAL
     return OWN if session == own_conversation_id else COPY
 
@@ -28,7 +31,7 @@ def advance(state: str, inherited_start: int, inherited_end: int, lines: Iterabl
     for line in lines:
         if state == C.INHERIT_CLOSED:
             break
-        kind = classify(line, own_conversation_id)
+        kind = classify(line, own_conversation_id, leading=state == C.INHERIT_HEAD)
         if kind == COPY:
             if state == C.INHERIT_HEAD:
                 inherited_start = line.offset

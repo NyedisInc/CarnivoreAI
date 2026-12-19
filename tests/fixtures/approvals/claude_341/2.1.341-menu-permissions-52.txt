@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  rig-model[1m] · API Usage Billing
+ ▝▝   ▝▝   ~/project
+
+
+❯ 1. first thing to do
+
+⏺ rig: ok
+
+✻ Crunched for 0s · done 4:19 PM
+
+❯ /model
+  ⎿  Kept model as rig-model[1m] (default)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask
+               Deny   Auto mode   Workspace
+
+  Claude Code won't ask before using allowed
+  tools.
+
+  ⌕ type to search
+
+  ❯ Add a new rule…
+
+  ←/→ to switch · / to search · esc to close

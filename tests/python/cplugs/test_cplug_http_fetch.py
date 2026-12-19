@@ -228,6 +228,15 @@ def test_the_outgoing_tripwire_stops_a_detected_secret_in_the_query_header_or_bo
     rig.refused("https://api.example.com/repos", "secret_in_request", "POST", body=f"data {key}".encode())
 
 
+def test_the_tripwire_lets_ordinary_names_through_and_still_stops_a_vendor_key(rig):
+    value = "Zk4q" + "T9wL" + "m2Xv"
+    for name in ("pageToken", "next_page_token", "csrf_token", "client_secret"):
+        query = f"{name}={value}"
+        assert rig.get(f"https://api.example.com/repos?{query}").status == 200, query
+    rig.transport.calls.clear()
+    rig.refused("https://api.example.com/repos?pageToken=AKIAIOSFODNN7EXAMPLE", "secret_in_request")
+
+
 def test_header_injection_size_rate_and_a_missing_secret_are_refused(rig):
     rig.refused("https://api.example.com/repos", "bad_header", headers={"X-A": "v\r\nInjected: 1"})
     with pytest.raises(FetchRefused) as big:

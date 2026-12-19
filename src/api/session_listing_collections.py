@@ -7,6 +7,8 @@ from typing import Any, Dict, List, Optional
 from fastapi import HTTPException
 
 from src.api import peer_auth
+from src.core.attention import light_paint
+from src.core.listing_push import raw_lights
 from src.api.session_attach_routes import attachable_rows
 from src.api.session_companion_routes import companion_infos
 from src.api.session_crud_routes import build_owner_listing
@@ -37,7 +39,8 @@ def _names(context: Dict[str, Any]) -> set:
 async def build_list(app_state: Any, context: Dict[str, Any]) -> CollectionResult:
     infos = await build_owner_listing(app_state)
     infos = await peer_listing.for_caller(infos, is_peer=False, open_db=peer_auth.open_db)
-    rows = await _dump(infos)
+    raw_lights.remember(infos)
+    rows = await _dump(light_paint.for_browser(infos))
     _names(context).update(r.get("tmux_session") for r in rows if r.get("tmux_session"))
     context[LIVE_INFOS_KEY] = infos
     return CollectionResult(rows=rows)
@@ -45,7 +48,7 @@ async def build_list(app_state: Any, context: Dict[str, Any]) -> CollectionResul
 
 async def build_attachable(app_state: Any, context: Dict[str, Any]) -> CollectionResult:
     try:
-        rows = await asyncio.to_thread(attachable_rows, app_state.session_manager)
+        rows = await asyncio.to_thread(attachable_rows, app_state.session_manager, getattr(app_state, "run_service", None))
     except HTTPException as exc:
         return _failure(exc)
     rows = [dict(row) for row in rows]

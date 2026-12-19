@@ -11,7 +11,7 @@ from src.core.automations import contract, gates, schedule
 from src.core.automations import models as m
 from src.core.automations import run_title, scheduler_log
 from src.core.automations.store_host import StoreCore
-from src.core.automations.store_schema import Tx, next_number
+from src.core.automations.store_schema import Tx, closing, next_number, run_row
 from src.core.computers.this_label import this_label
 from src.core.resource_push import topics
 from src.core.timers.cron import parse_cron
@@ -62,6 +62,39 @@ class ClaimMixin:
         for event, fields in logged:
             scheduler_log.write(event, **fields)
         return [self.run(r) for r in claimed]
+
+    def next_due(self: StoreCore) -> Optional[float]:
+        with closing(self._read()) as conn:
+            row = conn.execute("SELECT MIN(MIN(COALESCE(next_fire_at, retry_due_at), COALESCE(retry_due_at, next_fire_at))) AS due "
+                               "FROM automations WHERE enabled = 1").fetchone()
+        return row["due"]
+
+    def live_runs(self: StoreCore) -> List[Dict[str, Any]]:
+        marks = ",".join("?" * len(m.LIVE_STATUSES))
+        with closing(self._read()) as conn:
+            return [{**run_row(r), "seq": r["seq"]}
+                    for r in conn.execute(f"SELECT * FROM runs WHERE status IN ({marks}) ORDER BY seq", m.LIVE_STATUSES)]
+
+    def pending_runs(self: StoreCore) -> List[Dict[str, Any]]:
+        with closing(self._read()) as conn:
+            return [run_row(r) for r in conn.execute("SELECT * FROM runs WHERE status = ? AND trigger != 'run_now' ORDER BY seq", (m.CLAIMED,))]
+
+    def begin_run(self: StoreCore, run_id: str, started_at: float, notes: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        with self._write(topics.AUTOMATION_RUNS) as tx:
+            changed = tx.execute("UPDATE runs SET status = ?, started_at = ?, reason = NULL, notes = COALESCE(?, notes) "
+                                 "WHERE run_id = ? AND status = ?",
+                                 (m.RUNNING, started_at, json.dumps(notes) if notes else None, run_id, m.CLAIMED)).rowcount
+        return self.run(run_id) if changed else None
+
+    def waiting_runs(self: StoreCore) -> List[Dict[str, Any]]:
+        with closing(self._read()) as conn:
+            return [run_row(r) for r in conn.execute("SELECT * FROM runs WHERE status = ? AND reason = ? ORDER BY seq",
+                                                     (m.CLAIMED, m.R_TWO_RUNNING))]
+
+    def mark_waiting(self: StoreCore, run_id: str) -> bool:
+        with self._write(topics.AUTOMATION_RUNS, nudge=False) as tx:
+            return tx.execute("UPDATE runs SET reason = ? WHERE run_id = ? AND status = ? AND reason IS NULL",
+                              (m.R_TWO_RUNNING, run_id, m.CLAIMED)).rowcount > 0
 
     @staticmethod
     def _insert_claimed(tx: Tx, automation_id: str, trigger: str, slot: Optional[float], boot_id: str, now: float,

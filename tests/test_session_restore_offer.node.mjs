@@ -148,5 +148,29 @@ test('each row goes queued, restoring, then opened or failed with the reason', (
     assert.match(M.progressHeader(s), /^all 3 settled/);
 });
 
+test('the interruption tick has its container and only a measured mid-work row wears the mark (#3475)', () => {
+    const row = (uuid, was) => ({ session_uuid: uuid, selectable: true, was_working: was, folder: '/a', wrapper_options: [] });
+    const html = M.panelHtml({ id: 'x', reason: 'reboot' }, [row('W', true), row('I', false), row('U', null), row('N', undefined)], 0, () => 'now');
+    assert.match(html, /id="restore-offer-notify"/, 'the container the compiled base checkbox mounts into');
+    assert.equal((html.match(/restore-offer__working"/g) || []).length, 1, 'one mark: idle and unmeasured rows carry none');
+    assert.match(html, /was working/);
+});
+
+test('a redraw of the same offer keeps an unticked interruption tick; a new offer starts ticked (#3475)', () => {
+    const off = { checked: () => false };
+    assert.equal(M.keptNotify(off, 'o1', 'o1'), false);
+    assert.equal(M.keptNotify(off, 'o1', 'o2'), true);
+    assert.equal(M.keptNotify(null, null, 'o1'), true);
+});
+
+test('a row whose agent is unknown wears no agent chip, and a row that can be reopened keeps its picker (#3519)', () => {
+    const opts = [{ id: 'claude', label: 'claude' }];
+    const row = (o) => M.panelHtml({ id: 'x', reason: 'reboot' }, [{ session_uuid: 'A', folder: '/a', wrapper_options: opts, wrapper_default: 'claude', ...o }], 0, () => 'now');
+    assert.doesNotMatch(row({ selectable: false, wrapper_source: 'inferred_default_no_evidence' }), /restore-offer__wrapper/);
+    assert.doesNotMatch(row({ selectable: false, wrapper_source: 'none' }), /restore-offer__wrapper/);
+    assert.match(row({ selectable: false, wrapper_source: 'row_only' }), /restore-offer__wrapper/);
+    assert.match(row({ selectable: true, wrapper_source: 'inferred_default_no_evidence' }), /restore-offer__wrapper/);
+});
+
 if (failures) { console.log(`${failures} FAILED`); process.exit(1); }
 console.log('ALL PASS');

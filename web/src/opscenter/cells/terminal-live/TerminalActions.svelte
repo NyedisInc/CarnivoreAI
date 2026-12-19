@@ -1,38 +1,37 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { auth } from '../../api/auth.svelte';
-  import Button from '../../../lib/base/Button.svelte';
   import IconButton from '../../../lib/base/IconButton.svelte';
   import Icon from '../../ui/Icon.svelte';
   import { icons } from '../../ui/icons';
   import type { ValidSlotEntry } from '../../../lib/cplug-ui/slots';
   import { resolveActiveSlots, runSlotDescriptorAction } from '../../../lib/plugins/slot-actions';
   import { pluginsStore } from '../../../lib/plugins/store.svelte';
-  import TerminalSoundButton from '../../../lib/terminal-sound/TerminalSoundButton.svelte';
   import { sessions, asleep, sleepSession } from '../../api';
   import { primarySessionId, openSettings } from '../../api/host';
   import { rowFor } from '../terminal-viewer/meta';
   import { terminalAction, toolShowing } from './actions';
   import { splitToolbar, planFolds, menuItems, itemApplies, KEY_BAR_KEYS, STRIP_ITEMS, TOOLBAR_ITEMS, type ToolbarItem, type ToolbarSplit } from './toolbar';
-  import { isKeptAwake } from '../../../lib/auto-sleep/auto-sleep-store.svelte';
-  import { notesAreOpen, toggleSessionNotes } from '../../../lib/notes-header/mount-notes';
+  import { autoSleepActivity, isKeptAwake, setKeepAwake, SLEEPABLE_FAMILIES } from '../../../lib/auto-sleep/auto-sleep-store.svelte';
+  import { sleepHoldParts, sleepVerdictLine } from '../../../lib/auto-sleep/sleep-hold';
+  import { openSessionBookmarks } from '../../../lib/bookmarks/row-actions';
   import { inputFocus } from '../../lib/input-focus.svelte';
-  import { activeTerminalSlot } from '../../lib/active-terminal';
   import { shiftKey, watchShift } from '../../lib/shift-held.svelte';
   import { layoutZoom } from '../../engine/layout-zoom.svelte';
   import { t } from '../../../lib/i18n/index.svelte';
   import TerminalBackgroundButton from '../../../lib/terminal-background/TerminalBackgroundButton.svelte';
   import SizeMasterCrown from './SizeMasterCrown.svelte';
   import { setPendingTheme } from './pending-theme.svelte';
-  import { closeRowMenu, openRowMenu, uuidOfTmuxName } from './row-menu';
-  import Glyph from '../../../lib/Glyph.svelte';
-  import { sizeMasterRole, toggleSizeMaster } from '../../api/size-master.svelte';
+  import { closeRowMenu, openRowMenu, openTerminalFallbackMenu, refreshRowMenu, uuidOfTmuxName } from './row-menu';
+  import { sizeMasterRefused, sizeMasterRole, toggleSizeMaster } from '../../api/size-master.svelte';
   import { useFrameHeader } from '../../shell/frame-header.svelte';
   import { declareWidgetActions } from '../../widgets/menu/declared-actions.svelte';
   import { tabMenuActions, widgetMenuActions, type TerminalMenuInput } from './terminal-menu-actions';
-  import { claimOpenMenu } from '../../../lib/drawer-tabs/open-menu';
+  import type { MenuHeaderAction, MenuNode } from '../../../lib/drawer-tabs/add-component-menu';
   import { canOpenInTerminal, openInTerminal } from '../../../lib/desktop-menu/open-in-terminal';
   import { canPopOutSession, popOutSession } from '../../../lib/desktop-menu/pop-out-session';
+  import { activePaneFace, choosePaneFace, offeredPaneFace } from '../../../lib/session-faces/pane-face.svelte';
+  import { TERMINAL_FACE } from '../../../lib/session-faces/registry.svelte';
   let { slot, sessionId, width = 0, utilities, groupSlot = null, sessionName = null, getPalette, inHeader = false, appRows = false, agentFamily = null }: {
     slot: string; sessionId: string; width?: number; utilities?: Snippet; groupSlot?: string | null;
     inHeader?: boolean;
@@ -42,12 +41,9 @@
     getPalette?: () => Record<string, string> | undefined;
   } = $props();
   let expanded = $state(false);
-  let options = $state<HTMLDivElement | null>(null);
   let menuAnchor = $state<HTMLButtonElement | null>(null);
-  let actionsItem = $state<HTMLButtonElement | null>(null);
-  let foldOpen = $state(false);
-  let foldFromHover = false;
   const row = $derived(rowFor(sessions.data, sessionId));
+  const effectiveFamily = $derived(agentFamily ?? row?.agent_family ?? null);
 
   let step = $state('');
   const ladder = $derived(splitToolbar(width, step));
@@ -63,7 +59,26 @@
     return pressed(item);
   }
 
-  const applies = (item: ToolbarItem): boolean => itemApplies(item.id, agentFamily) && !(appRows && KEY_BAR_KEYS.has(item.id));
+  const applies = (item: ToolbarItem): boolean => itemApplies(item.id, agentFamily) && !(appRows && KEY_BAR_KEYS.has(item.id)) && (item.id !== 'face' || faceOffered);
+
+  const faceOffered = $derived(!appRows && offeredPaneFace(row) !== null && row?.session_row_id != null);
+  const faceOn = $derived(activePaneFace(row) !== null);
+
+  function toggleFace(): void {
+    const face = offeredPaneFace(row);
+    if (!face || row?.session_row_id == null) return;
+    void choosePaneFace(row.session_row_id, faceOn ? TERMINAL_FACE : face.id);
+  }
+
+  function ignoreRepeat(event: KeyboardEvent): void {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+  }
+
+  function onVisibleTerminal(act: () => void): void {
+    const rowId = row?.session_row_id;
+    if (!faceOn || rowId == null) { act(); return; }
+    void choosePaneFace(rowId, TERMINAL_FACE).then(act);
+  }
 
   const split = $derived.by((): ToolbarSplit => {
     if (!fit) return { ...ladder, bar: ladder.bar.filter(applies), overflow: ladder.overflow.filter(applies) };
@@ -101,15 +116,13 @@
       : pluginToolbarEntries,
   );
 
-  const kebabHolds = $derived(split.overflow.length > 0 || !!row?.tmux_session || appRows || pluginMenuItems.length > 0);
+  const kebabHolds = $derived(TOOLBAR_ITEMS.some(applies) || !!row?.tmux_session || appRows || pluginMenuItems.length > 0);
 
   function logout(): void {
-    options?.hidePopover();
     void (globalThis as { App?: { logout?: () => Promise<void> } }).App?.logout?.();
   }
 
   function settings(): void {
-    options?.hidePopover();
     openSettings();
   }
 
@@ -175,13 +188,13 @@
     return () => { resize.disconnect(); mutate.disconnect(); };
   });
 
-  let sound: TerminalSoundButton | undefined = $state();
+  let background: TerminalBackgroundButton | undefined = $state();
 
   let themeOpen = $state(false);
 
   function pressed(item: ToolbarItem): boolean {
     if (item.id === 'theme') return themeOpen;
-    if (item.id === 'notes') return notesAreOpen() && activeTerminalSlot() === slot;
+    if (item.id === 'face') return faceOn;
     return item.action ? toolShowing(slot, item.action) : false;
   }
 
@@ -192,8 +205,9 @@
   }
 
   function ready(item: ToolbarItem): boolean {
-    if (item.id === 'theme' || item.id === 'sound') return !!row?.tmux_session;
+    if (item.id === 'theme') return !!row?.tmux_session;
     if (item.id === 'sleep') return !!sleepUuid();
+    if (item.id === 'face') return faceOffered;
     return !!sessionId;
   }
 
@@ -207,9 +221,9 @@
     downShowing = undefined;
     inputFocus.select(slot);
     if (item.id === 'theme') { chooseTheme(anchor); return; }
-    if (item.id === 'sound') { options?.hidePopover(); sound?.toggleAt(anchor); return; }
-    if (item.id === 'notes') { runNotes(showing); return; }
+    if (item.id === 'background') { background?.toggleAt(anchor); return; }
     if (item.id === 'sleep') { void sleepThis(); return; }
+    if (item.id === 'face') { toggleFace(); return; }
     if (item.action) runTool(item.action, anchor, showing);
   }
 
@@ -227,40 +241,158 @@
     run(item, anchor);
   }
 
-  let releaseHandle: () => void = () => {};
+  function keepAwakeLabel(kept: boolean | null): string {
+    if (kept === null) return t('auto_sleep.keep_awake.unknown');
+    if (kept === true) return t('auto_sleep.keep_awake.on', { name: sessionName ?? '' });
+    const verdict = sessionName ? sleepVerdictLine(row, Date.now()) : null;
+    if (verdict) return t('auto_sleep.keep_awake.off_verdict', { line: verdict });
+    const held = sessionName ? sleepHoldParts(row, Date.now()) : null;
+    if (held) return t('auto_sleep.keep_awake.off_held', { reason: held });
+    return t('auto_sleep.keep_awake.off', { name: sessionName ?? '' });
+  }
+
+  function buildHeaderActions(): MenuHeaderAction[] {
+    const out: MenuHeaderAction[] = [];
+    for (const item of TOOLBAR_ITEMS.filter(applies)) {
+      if (item.id === 'background') {
+        out.push({
+          id: 'background',
+          icon: 'image',
+          label: t('terminal.background.open'),
+          run: () => { if (menuAnchor) { inputFocus.select(slot); background?.toggleAt(menuAnchor); } },
+        });
+        continue;
+      }
+      if (item.id === 'utilities') {
+        if (effectiveFamily === 'claude') {
+          const hasRowId = typeof row?.session_row_id === 'number';
+          out.push({
+            id: 'bookmarks',
+            icon: 'bookmark',
+            label: hasRowId ? t('bookmarks.open') : t('bookmarks.not_loaded'),
+            disabled: !hasRowId || !sessionName,
+            run: () => { if (sessionName) { inputFocus.select(slot); void openSessionBookmarks(sessionName); } },
+          });
+        }
+        if (!appRows && effectiveFamily && SLEEPABLE_FAMILIES.includes(effectiveFamily)) {
+          const kept = isKeptAwake(sessionName);
+          const known = kept !== null;
+          const on = kept === true;
+          out.push({
+            id: 'keep-awake',
+            icon: 'coffee',
+            label: keepAwakeLabel(kept),
+            pressed: known ? on : undefined,
+            disabled: !known || autoSleepActivity.busy !== null,
+            tone: on ? 'violet' : undefined,
+            keepOpen: true,
+            run: () => {
+              if (!sessionName) return;
+              inputFocus.select(slot);
+              void setKeepAwake(sessionName, !on).then(() => refreshRowMenu());
+            },
+          });
+        }
+        continue;
+      }
+      if (item.id === 'size-master') {
+        const role = sizeMasterRole(sessionId);
+        const refused = role !== 'master' && sizeMasterRefused(sessionId);
+        out.push({
+          id: 'size-master',
+          icon: 'crown',
+          label: t(refused ? 'terminal.size_master.covered' : `terminal.size_master.${role}`),
+          pressed: role === 'master',
+          disabled: !sessionId || refused,
+          tone: role === 'master' ? 'gold' : role === 'watcher' ? 'gold-dim' : undefined,
+          keepOpen: true,
+          run: () => { inputFocus.select(slot); void toggleSizeMaster(sessionId); },
+        });
+        continue;
+      }
+      const armed = zoomArmed(item);
+      out.push({
+        id: item.id,
+        icon: armed ? 'expand' : (item.icon ?? ''),
+        label: labelFor(item, armed),
+        pressed: item.id === 'sleep' ? undefined : pressed(item),
+        disabled: !ready(item),
+        tone: armed ? 'cyan' : undefined,
+        onPointerDown: () => { downShowing = pressed(item); },
+        run: (event) => { if (menuAnchor) runOrZoom(item, menuAnchor, event); },
+      });
+      if (item.id === 'search' && groupSlot !== null && layoutZoom.isZoomed(groupSlot)) {
+        out.push({
+          id: 'leave-fullscreen',
+          icon: 'shrink',
+          label: t('opscenter.tabs.leave_fullscreen'),
+          run: () => layoutZoom.restore(),
+        });
+      }
+    }
+    return out;
+  }
+
+  function buildExtraNodes(hasSessionRows: boolean): MenuNode[] {
+    const nodes: MenuNode[] = [];
+    pluginMenuItems.forEach((pItem, idx) => {
+      nodes.push({
+        id: `cplug:${pItem.entry.plugin_id}:${pItem.id}`,
+        label: pItem.label,
+        icon: pItem.icon && pItem.icon in icons ? pItem.icon : 'cube',
+        keyless: true,
+        sep: idx === 0 && hasSessionRows,
+        ...(pItem.disabled ? { blocked: pItem.tooltip ?? t('opscenter.tabs.not_ready') } : {}),
+        ...(pItem.tooltip && !pItem.disabled ? { title: pItem.tooltip } : {}),
+        run: () => { closeRowMenu(); runPluginToolbarItem(pItem); },
+      });
+    });
+    if (appRows) {
+      nodes.push(
+        {
+          id: 'app-settings',
+          label: t('header.menu.settings'),
+          icon: 'settings',
+          sep: hasSessionRows || nodes.length > 0,
+          run: () => { closeRowMenu(); settings(); },
+        },
+        {
+          id: 'app-logout',
+          label: t('header.menu.logout'),
+          icon: 'log-out',
+          run: () => { closeRowMenu(); logout(); },
+        },
+      );
+    }
+    return nodes;
+  }
 
   function showOptions(): void {
-    if (!options || !menuAnchor) return;
-    if (!options.togglePopover()) return;
-    releaseHandle();
-    releaseHandle = claimOpenMenu(() => options?.hidePopover());
-    options.style.maxHeight = `${Math.max(0, (window.visualViewport?.height ?? innerHeight) - 16)}px`;
-    const placement = (globalThis as { AnchorPopover?: {
-      place(el: HTMLElement, anchor: HTMLElement): unknown;
-    } }).AnchorPopover;
-    placement?.place(options, menuAnchor);
-    options.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    if (!menuAnchor) return;
+    if (expanded) {
+      closeRowMenu();
+      return;
+    }
+    const onClose = (): void => { expanded = false; };
+    const hasRow = !!row?.tmux_session;
+    const extraNodes = buildExtraNodes(hasRow);
+    const opened = hasRow
+      ? openRowMenu(row!, sleepUuid(), menuAnchor, {
+          alignEnd: true,
+          headerActions: buildHeaderActions,
+          extraNodes,
+          onClose,
+        })
+      : openTerminalFallbackMenu(t('terminal.options.label'), menuAnchor, {
+          alignEnd: true,
+          headerActions: buildHeaderActions,
+          extraNodes,
+          onClose,
+        });
+    if (opened) expanded = true;
   }
-  function closeOptions(): void {
-    options?.hidePopover();
-    menuAnchor?.focus();
-  }
-  function onOptionsKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') { closeOptions(); return; }
-    if (event.key === 'ArrowRight' && document.activeElement === actionsItem) { event.preventDefault(); openFold(); return; }
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    event.preventDefault();
-    const items = options
-      ? [...options.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((item) => item.closest('[role="menu"]') === options)
-      : [];
-    if (!items.length) return;
-    const at = items.findIndex((item) => item === document.activeElement);
-    const step = event.key === 'ArrowDown' ? 1 : -1;
-    const next = items[(at + step + items.length) % items.length];
-    next?.focus();
-  }
+
   function chooseTheme(anchor: HTMLElement | null = menuAnchor): void {
-    options?.hidePopover();
     const picker = (globalThis as { SessionThemeMenu?: {
       open(anchor: HTMLElement, context: Record<string, unknown>): void;
       close?(): void;
@@ -279,14 +411,12 @@
     themeOpen = true;
   }
   function runTool(action: TerminalActionId, anchor: HTMLElement, showing?: boolean): void {
-    options?.hidePopover();
-    terminalAction(slot, action, anchor, showing);
+    if (action === 'search') onVisibleTerminal(() => terminalAction(slot, action, anchor, showing));
+    else terminalAction(slot, action, anchor, showing);
   }
   function runPluginToolbarItem(
     entry: Extract<ValidSlotEntry, { kind: 'descriptor' }>,
-    closeMenu = false,
   ): void {
-    if (closeMenu) options?.hidePopover();
     inputFocus.select(slot);
     if (!entry.action || entry.disabled) return;
     const sessionRef = uuidOfTmuxName(row?.tmux_session) || sessionId || row?.tmux_session || null;
@@ -299,43 +429,12 @@
       console.error('[TerminalActions] plugin toolbar action failed:', entry.entry.plugin_id, entry.id, err);
     });
   }
-  function runNotes(showing?: boolean): void {
-    options?.hidePopover();
-    const mine = showing ?? (notesAreOpen() && activeTerminalSlot() === slot);
-    // there is nothing
-    if (!mine && notesAreOpen()) return;
-    toggleSessionNotes();
-  }
-  function openFold(fromHover = false): void {
-    if (foldOpen || !row || !actionsItem || !options) return;
-    foldOpen = openRowMenu(row, sleepUuid(), actionsItem, {
-      host: options, onClose: () => { foldOpen = false; foldFromHover = false; },
-    });
-    foldFromHover = foldOpen && fromHover;
-  }
-
-  function hoverFold(): void {
-    openFold(true);
-  }
-
-  function toggleFold(): void {
-    if (foldOpen && foldFromHover) foldFromHover = false;
-    else if (foldOpen) closeRowMenu();
-    else openFold();
-  }
-
-  function retractFold(event: PointerEvent): void {
-    if (!foldOpen) return;
-    const item = (event.target as Element | null)?.closest<HTMLElement>('[role="menuitem"]');
-    if (item && item !== actionsItem && item.closest('[role="menu"]') === options) closeRowMenu();
-  }
   type TerminalActionId = Parameters<typeof terminalAction>[1];
 
   /* too rather than */
   const PRIMARY_SESSION_GONE_EVENT = 'cloude:primary-session-gone';
 
   async function sleepThis(): Promise<void> {
-    options?.hidePopover();
     const uuid = sleepUuid();
     if (!uuid) return;
     try {
@@ -366,7 +465,11 @@
         return item ? ready(item) : false;
       },
       zoom: zoomable ? { label: t(layoutZoom.isZoomed(groupSlot!) ? 'opscenter.tabs.leave_fullscreen' : 'opscenter.tabs.zoom'), run: () => (layoutZoom.isZoomed(groupSlot!) ? layoutZoom.restore() : layoutZoom.toggle(groupSlot!)) } : null,
-      sizeMaster: sessionId ? { on: sizeMasterRole(sessionId) === 'master', run: () => void toggleSizeMaster(sessionId) } : null,
+      sizeMaster: sessionId ? {
+        on: sizeMasterRole(sessionId) === 'master', run: () => void toggleSizeMaster(sessionId),
+        blocked: sizeMasterRole(sessionId) !== 'master' && sizeMasterRefused(sessionId) ? t('terminal.size_master.covered') : undefined,
+      } : null,
+      face: faceOffered ? { on: faceOn, run: toggleFace } : null,
       sleepLabel: labelFor(TOOLBAR_ITEMS.find((one) => one.id === 'sleep')!, false),
       notReady: t('opscenter.tabs.not_ready'),
       applies: (id) => itemApplies(id, agentFamily),
@@ -381,7 +484,7 @@
   });
 
 </script>
-<TerminalSoundButton bind:this={sound} sessionName={row?.tmux_session} />
+<TerminalBackgroundButton bind:this={background} {sessionName} {getPalette} headless />
 <div class="cell-tools" bind:this={tools} role="group" aria-label={t('terminal.tools.label')} data-toolbar-state={split.state}>
   {#each split.bar as item (item.id)}
     {#if item.id === 'utilities'}
@@ -397,7 +500,7 @@
         title={labelFor(item, armed)}
         aria-label={labelFor(item, armed)}
         aria-pressed={pressed(item)} disabled={!ready(item)}
-        onpointerdown={() => { downShowing = pressed(item); }}
+        onpointerdown={() => { downShowing = pressed(item); }} onkeydown={ignoreRepeat}
         onclick={(event) => runOrZoom(item, event.currentTarget, event)}
         >{#if armed}<Icon name="expand" size={15} />{:else}<Icon name={item.icon ?? ''} size={15} />{/if}</button>
       {#if item.id === 'search' && groupSlot !== null && layoutZoom.isZoomed(groupSlot)}
@@ -428,82 +531,6 @@
     aria-haspopup="menu" aria-expanded={expanded} data-tool="overflow" data-motion-grab onclick={showOptions}><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></button>
   {/if}
 </div>
-
-<div class="cell-options popup-focus" bind:this={options} popover="auto" role="menu" tabindex="-1"
-  aria-label={t('terminal.options.label')}
-  ontoggle={(event) => {
-    expanded = event.newState === 'open';
-    if (expanded) return;
-    releaseHandle();
-    if (foldOpen) closeRowMenu();
-  }}
-  onpointerover={retractFold}
-  onkeydown={onOptionsKeyDown}>
-  {#each split.overflow as item (item.id)}
-    {#if item.id === 'background'}
-      
-      <div role="none" data-tool="background">
-        <TerminalBackgroundButton {sessionName} {getPalette} asMenuItem />
-      </div>
-    {:else if item.id === 'utilities'}
-      {#if utilities}
-        <div class="overflow-utilities" role="group" aria-label={t('terminal.keep_awake.label')} data-tool="utilities">
-          {@render utilities()}
-        </div>
-      {/if}
-    {:else if item.id === 'size-master'}
-      
-      {@const role = sizeMasterRole(sessionId)}
-      <button type="button" role="menuitem" data-tool="size-master" data-size-master={role} aria-pressed={role === 'master'}
-        disabled={!sessionId}
-        onclick={() => { void toggleSizeMaster(sessionId); }}>
-        <Glyph name="crown" size={15} />{t(`terminal.size_master.${role}`)}
-      </button>
-    {:else}
-      {@const armed = zoomArmed(item)}
-      <button type="button" role="menuitem" data-tool={item.id} class:tool-zoom-armed={armed} disabled={!ready(item)}
-        aria-pressed={pressed(item)}
-        onpointerdown={() => { downShowing = pressed(item); }}
-        onclick={(event) => { if (menuAnchor) runOrZoom(item, menuAnchor, event); }}>
-        {#if armed}<Icon name="expand" size={15} />{:else}<Icon name={item.icon ?? ''} size={15} />{/if}{labelFor(item, armed)}
-      </button>
-      {#if item.id === 'search' && groupSlot !== null && layoutZoom.isZoomed(groupSlot)}
-        <button type="button" role="menuitem" data-tool="leave-fullscreen"
-          onclick={() => layoutZoom.restore()}>
-          <Icon name="shrink" size={15} />{t('opscenter.tabs.leave_fullscreen')}
-        </button>
-      {/if}
-    {/if}
-  {/each}
-  {#each pluginMenuItems as pItem (`${pItem.entry.plugin_id}:${pItem.id}`)}
-    <Button
-      variant="row"
-      size="auto"
-      role="menuitem"
-      disabled={pItem.disabled}
-      title={pItem.tooltip ?? pItem.label}
-      data-cplug-tool={`${pItem.entry.plugin_id}:${pItem.id}`}
-      onmousedown={(e: MouseEvent) => e.preventDefault()}
-      onclick={() => runPluginToolbarItem(pItem, true)}
-    >
-      <Icon name={pItem.icon && pItem.icon in icons ? pItem.icon : 'cube'} size={15} />{pItem.label}
-    </Button>
-  {/each}
-  
-  <button type="button" role="menuitem" data-tool="actions" class:after-tools={split.overflow.length > 0} disabled={!row?.tmux_session}
-    bind:this={actionsItem} aria-haspopup="menu" aria-expanded={foldOpen}
-    onpointerenter={hoverFold} onclick={toggleFold}>
-    <span style="flex:1">{t('terminal.actions.open')}</span><Icon name="chevron-right" size={12} />
-  </button>
-  {#if appRows}
-    <button type="button" role="menuitem" data-btn="row" data-size="auto" data-tool="app-settings" class="after-tools" onclick={settings}>
-      <Icon name="settings" size={15} />{t('header.menu.settings')}
-    </button>
-    <button type="button" role="menuitem" data-btn="row" data-size="auto" data-tool="app-logout" onclick={logout}>
-      <Icon name="log-out" size={15} />{t('header.menu.logout')}
-    </button>
-  {/if}
-</div>
 <style>
   @layer components {
     .cell-tools { display:flex; align-items:center; gap:2px; }
@@ -522,35 +549,13 @@
 
     button:disabled { opacity:.4; cursor:default; }
 
-    .cell-tools button[aria-pressed='true'], .cell-options button[aria-pressed='true'], .cell-tools :global(.tbg-open[aria-expanded='true']) { color:var(--oc-orange); }
+    .cell-tools button[aria-pressed='true'], .cell-tools :global(.tbg-open[aria-expanded='true']) { color:var(--oc-orange); }
 
-    .cell-options button.tool-zoom-armed,
-    .cell-options button.tool-zoom-armed:hover { color:var(--oc-cyan); }
-
-    .cell-options { position:fixed; inset:8px auto auto 8px; margin:0; padding:5px; width:190px; max-width:calc(100vw - 16px); box-sizing:border-box; overflow:auto; border-radius:var(--oc-radius-sm); color:var(--oc-text-primary); }
-
-    .cell-options button {
-      display:flex; align-items:center; gap:var(--oc-space-2); width:100%; padding:6px var(--oc-space-2);
-      border:1px solid transparent; border-radius:var(--oc-radius-sm);
-      background:transparent; color:var(--oc-text-secondary); font:inherit;
-      font-size:var(--oc-fs-label); text-align:left; cursor:pointer;
-    }
-
-    .cell-options button:hover, .cell-options button:focus-visible {
-      border-color:transparent; background:var(--oc-ground-hover); color:var(--oc-text-bright);
-    }
-
-    .cell-options button:disabled { opacity:.45; cursor:default; }
-
-    .cell-options button:disabled:hover { background:transparent; }
-
-    .overflow-utilities { display:flex; align-items:center; gap:var(--oc-space-3); padding:6px var(--oc-space-2); }
-
-    .cell-options button.after-tools { margin-top:var(--oc-space-1); box-shadow:inset 0 var(--oc-border) 0 0 var(--oc-line-rule); }
+    .cell-tools button.tool-zoom-armed,
+    .cell-tools button.tool-zoom-armed:hover { color:var(--oc-cyan); }
 
     @media (pointer: coarse) {
       .cell-tools button, .cell-tools :global(.tbg-open) { width:44px; height:44px; }
-      .cell-options button { min-height:44px; }
-  }
+    }
   }
 </style>

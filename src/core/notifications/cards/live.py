@@ -28,7 +28,11 @@ class LiveSources:
         inbox = getattr(self._state, "approvals_inbox", None)
         if inbox is None:
             return None
-        return next((i for i in await inbox.list_items() if i.get("source") == "dialog" and i.get("session_id") == session_id), None)
+        items = await inbox.list_items()
+        dlg = next((i for i in items if i.get("source") == "dialog" and i.get("session_id") == session_id), None)
+        if dlg is not None:
+            return dlg
+        return next((i for i in items if i.get("source") == "response_question" and i.get("session_id") == session_id), None)
 
     def details_on(self, dest_id: str) -> bool:
         from src.core.notifications.destinations.service import get_service  # noqa: PLC0415

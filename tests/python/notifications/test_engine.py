@@ -173,7 +173,7 @@ async def test_pause_and_unregistered_type_and_untick_and_disabled():
     r = Rig([dest()])
     await r.send(ev("not.a.type"))
     assert r.sender.calls == []
-    r = Rig([dest()], ticks={("d_000000000001", "session.finished"): False})
+    r = Rig([dest()], ticks={("d_000000000001", "session.died"): False})
     await r.send(ev())
     assert r.sender.calls == []
     r = Rig([dest(enabled=False)])

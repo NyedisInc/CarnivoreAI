@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from contextlib import closing
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, Optional, Set
@@ -51,7 +52,7 @@ def snapshot_from(conn: sqlite3.Connection) -> ChainSnapshot:
             raise SessionChainsUnreadable("the lineage tables are not there")
         rows = conn.execute(
             "SELECT session_uuid, title, project_id, host_key, lifecycle, lifecycle_source, archived_at, claude_session_uuid, "
-            "last_work_at, last_seen_running_at, created_at, working_dir FROM sessions").fetchall()
+            "last_work_at, last_seen_running_at, created_at, working_dir, tmux_name FROM sessions").fetchall()
         marks = ",".join("?" for _ in K.CONTINUATION_KINDS)
         edges = conn.execute(
             f"SELECT parent_id, child_type, child_id FROM {K.EDGES_TABLE} WHERE parent_type = ? AND child_type IN (?, ?) "
@@ -62,7 +63,8 @@ def snapshot_from(conn: sqlite3.Connection) -> ChainSnapshot:
         SessionFacts(session_uuid=str(r[0]), title=r[1], project_id=int(r[2]) if r[2] is not None else None, host_key=str(r[3] or "local"),
                      lifecycle=str(r[4] or "unknown"), lifecycle_source=r[5], archived=r[6] is not None,
                      asleep=_is_asleep(str(r[4] or "unknown"), r[5], r[7]), claude_session_uuid=r[7] or None,
-                     last_active_epoch=_last_active(r[8], r[9], r[10]), working_dir=r[11] or None) for r in rows)
+                     last_active_epoch=_last_active(r[8], r[9], r[10]), working_dir=r[11] or None,
+                     tmux_name=r[12] or None, created_epoch=_epoch(r[10])) for r in rows)
     by_conv: Dict[str, Set[str]] = {}
     by_session: Dict[str, Set[str]] = {}
     for parent, child_type, child in edges:
@@ -116,6 +118,7 @@ def running_from(directories: Iterable[Path]) -> RunningScan:
 
 def read_running() -> RunningScan:
     from src.core.claude_config.profile_roots import claude_registry_roots  # noqa: PLC0415
+    from src.plugins.host.current_conversations import read_current_by_tmux  # noqa: PLC0415
 
-    return running_from(claude_registry_roots())
+    return replace(running_from(claude_registry_roots()), current_by_tmux=read_current_by_tmux())
 

@@ -3,6 +3,7 @@ import { resourcePush } from '../sdk';
 import { familyOf, LIVENESS } from '../sdk';
 import { onEventFrame } from '../sdk/terminal';
 import { t } from '../sdk';
+import { ownNotice } from './notice-owner.svelte';
 import { untrack } from 'svelte';
 import { taskManagerUi, markTaskManagerSeen } from './task-manager-ui.svelte';
 import {
@@ -444,7 +445,7 @@ export function pushIsLive(): boolean {
   return resourcePush().isLive?.(`${TASK_MANAGER_FAMILY}:${ALL_LIST}`) === true;
 }
 
-export async function write(run: () => Promise<unknown>, undo?: Undo): Promise<boolean> {
+export async function write(run: () => Promise<unknown>, undo?: Undo, itemId?: number): Promise<boolean> {
   huddle.notice = '';
   let accepted = false;
   try {
@@ -452,7 +453,9 @@ export async function write(run: () => Promise<unknown>, undo?: Undo): Promise<b
     accepted = true;
   } catch (error) {
     undo?.();
-    huddle.notice = explain(error);
+    const words = explain(error);
+    huddle.notice = words;
+    ownNotice(words, itemId);
   }
   if (!accepted || !undo || !pushIsLive()) void refreshTaskManager();
   return accepted;
@@ -493,7 +496,7 @@ export function setApproved(item: HuddleItem, approved: boolean): Promise<boolea
   const undo = applyTick(findItem(item.id) ?? item, approved);
   return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, {
     method: 'PATCH', body: JSON.stringify({ approved, expected_revision: item.revision }),
-  }), undo);
+  }), undo, item.id);
 }
 
 function staleRevision(error: unknown): number | null {
@@ -516,40 +519,40 @@ export function approveWithNote(item: HuddleItem, note: string): Promise<boolean
         revision = current;
       }
     }
-  }, undo);
+  }, undo, item.id);
 }
 
 export function setReviewCheck(item: HuddleItem, checkId: string, checked: boolean): Promise<boolean> {
   const undo = applyReviewCheck(findItem(item.id) ?? item, checkId, checked);
   return write(() => authFetch(`/cplugs/huddle/items/${item.id}/review-checks/${seg(checkId)}`, {
     method: 'PATCH', body: JSON.stringify({ checked }),
-  }), undo);
+  }), undo, item.id);
 }
 
 export function setBackBurner(item: HuddleItem, on: boolean): Promise<boolean> {
   return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, {
     method: 'PATCH', body: JSON.stringify({ state: on ? 'todo' : 'open', expected_revision: item.revision }),
-  }));
+  }), undefined, item.id);
 }
 
 export function saveSchedule(item: HuddleItem, change: { fire_at?: string; repeat?: TaskManagerRepeat | ''; paused?: boolean }): Promise<boolean> {
   return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, {
     method: 'PATCH', body: JSON.stringify({ ...change, expected_revision: item.revision }),
-  }));
+  }), undefined, item.id);
 }
 
 export function saveNote(item: HuddleItem, note: string): Promise<boolean> {
   if (note.trim() === item.note.trim()) return Promise.resolve(true);
   return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, {
     method: 'PATCH', body: JSON.stringify({ note, expected_revision: item.revision }),
-  }));
+  }), undefined, item.id);
 }
 
 export function saveTitle(item: HuddleItem, title: string): Promise<boolean> {
   if (title.trim() === (item.title ?? '').trim()) return Promise.resolve(true);
   return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, {
     method: 'PATCH', body: JSON.stringify({ title, expected_revision: item.revision }),
-  }));
+  }), undefined, item.id);
 }
 
 export function nudgeInboxEntry(entry: TaskManagerInboxEntry): Promise<boolean> {
@@ -557,11 +560,11 @@ export function nudgeInboxEntry(entry: TaskManagerInboxEntry): Promise<boolean> 
 }
 
 export function deleteItem(item: HuddleItem): Promise<boolean> {
-  return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, { method: 'DELETE' }));
+  return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, { method: 'DELETE' }), undefined, item.id);
 }
 
 /* the server did not answer */
-export async function reply(item: HuddleItem, text: string, files: readonly string[] = [], tells = true, comment = false): Promise<boolean | 'kept'> {
+export async function reply(item: HuddleItem, text: string, files: readonly string[] = [], tells = true, comment = false, onAnswer?: (answer: unknown) => void): Promise<boolean | 'kept'> {
   const ackThrough = boundaryOf(findItem(item.id) ?? item);
   const body = { text, ...(files.length ? { files } : {}), ...(comment ? { kind: 'comment' } : {}), ...(!comment && ackThrough !== undefined ? { ack_through: ackThrough } : {}) };
   const undo = comment ? () => {} : applyReply(findItem(item.id) ?? item, text);
@@ -571,22 +574,24 @@ export async function reply(item: HuddleItem, text: string, files: readonly stri
       kind: 'reply', path: `/cplugs/huddle/items/${item.id}/messages`, body, idempotent: true, sendList: tells && !comment ? item.list : null,
       where: itemWhere(item), text, list: item.list, item: item.id,
     });
-    if (out.kept) { kept = true; undo(); }
-  }, undo);
+    if (out.kept) { kept = true; undo(); } else onAnswer?.(out.answer);
+  }, undo, item.id);
   if (landed && kept) {
-    huddle.notice = t(keptNoticeKey());
+    const words = t(keptNoticeKey());
+    huddle.notice = words;
+    ownNotice(words, item.id);
     return 'kept';
   }
   return landed;
 }
 
 export function acceptSchedule(item: HuddleItem, messageId: number): Promise<boolean> {
-  return write(() => authFetch(`/cplugs/huddle/items/${item.id}/messages/${messageId}/schedule`, { method: 'POST' }));
+  return write(() => authFetch(`/cplugs/huddle/items/${item.id}/messages/${messageId}/schedule`, { method: 'POST' }), undefined, item.id);
 }
 
 export function moveToList(item: HuddleItem, list: string, group?: number): Promise<boolean> {
   const body = group === undefined ? { list } : { list, group };
-  return write(() => authFetch(`/cplugs/huddle/items/${item.id}/move`, { method: 'POST', body: JSON.stringify(body) }));
+  return write(() => authFetch(`/cplugs/huddle/items/${item.id}/move`, { method: 'POST', body: JSON.stringify(body) }), undefined, item.id);
 }
 
 export function moveItem(from: number, to: number, list: string = huddle.selected): Promise<boolean> {

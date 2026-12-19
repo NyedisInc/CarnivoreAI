@@ -2,12 +2,13 @@
   import { t } from '../sdk';
   import type { TaskManagerMessage } from './huddle-model';
   import { findItem } from './huddle.svelte';
-  import { formAnswerRows } from './task-manager-form-answer';
+  import { answerSourceLabel, formAnswerRows } from './task-manager-form-answer';
 
   let { message }: { message: TaskManagerMessage } = $props();
 
   const form = $derived(findItem(message.item_id)?.thread.find((m) => m.id === message.answers_to)?.form ?? []);
   const rows = $derived(formAnswerRows(message, t, form));
+  const sourceLabel = $derived(answerSourceLabel(message, t));
 </script>
 
 <dl class="hdfa" data-task-manager-form-answers={message.id}>
@@ -18,6 +19,9 @@
       {#if row.note}<dd class="hdfa-note">{row.note}</dd>{/if}
     </div>
   {/each}
+  {#if sourceLabel}
+    <div class="hdfa-row" data-task-manager-form-answer-source={message.source}><dd class="hdfa-prompt">{sourceLabel}</dd></div>
+  {/if}
 </dl>
 
 <style>

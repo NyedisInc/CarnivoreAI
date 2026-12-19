@@ -4,18 +4,15 @@ import type { CellSize } from '../../engine/types';
 import type { TerminalAction } from './actions';
 import { showsStatusLight } from '../../../lib/sessions/agent-marks';
 
+/* the session name */
 export const TOOLBAR_STEPS: readonly CellSize[] = [
   { name: 'none', min: 0 },
+  { name: 'face', min: 200 },
   { name: 'search', min: 260 },
-  { name: 'files', min: 300 },
-  { name: 'notes', min: 340 },
   { name: 'sleep', min: 380 },
   { name: 'theme', min: 420 },
-  { name: 'sound', min: 440 },
   { name: 'size-master', min: 460 },
   { name: 'utilities', min: 500 },
-  { name: 'skills', min: 540 },
-  { name: 'plugins', min: 580 },
   { name: 'background', min: 620 },
 ];
 
@@ -29,22 +26,18 @@ export interface ToolbarItem {
 
 /* nothing at all */
 export const TOOLBAR_ITEMS: readonly ToolbarItem[] = [
-  { id: 'skills', action: 'skills', icon: 'skill', label: 'terminal.strip.skills', from: 'skills' },
-  { id: 'plugins', action: 'plugins', icon: 'cube', label: 'terminal.strip.plugins', from: 'plugins' },
-  { id: 'files', action: 'files', icon: 'folder', label: 'terminal.strip.files', from: 'files' },
   { id: 'search', action: 'search', icon: 'search', label: 'terminal.strip.search', from: 'search' },
-  { id: 'notes', action: null, icon: 'docs', label: 'terminal.strip.notes', from: 'notes' },
   { id: 'theme', action: null, icon: 'palette', label: 'terminal.strip.theme', from: 'theme' },
-  { id: 'sound', action: null, icon: 'bell', label: 'terminal.strip.sound', from: 'sound' },
-  { id: 'background', action: null, icon: null, label: null, from: 'background' },
+  { id: 'background', action: null, icon: 'image', label: 'terminal.background.open', from: 'background' },
   { id: 'utilities', action: null, icon: null, label: null, from: 'utilities' },
   { id: 'sleep', action: null, icon: 'moon', label: 'opscenter.tabs.sleep', from: 'sleep' },
+  { id: 'face', action: null, icon: 'chat', label: 'terminal.strip.face_chat', from: 'face' },
   { id: 'size-master', action: null, icon: 'crown', label: 'terminal.strip.size_master', from: 'size-master' },
 ];
 
-export const MENU_HOME: ReadonlySet<string> = new Set(['skills', 'plugins', 'files', 'notes', 'theme', 'sound', 'background']);
+export const MENU_HOME: ReadonlySet<string> = new Set(['theme', 'background']);
 
-export const KEY_BAR_KEYS: ReadonlySet<string> = new Set(['search', 'notes', 'files', 'sleep']);
+export const KEY_BAR_KEYS: ReadonlySet<string> = new Set(['search', 'sleep']);
 
 export const AGENT_ONLY: ReadonlySet<string> = new Set(['skills', 'plugins']);
 

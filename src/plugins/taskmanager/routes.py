@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
-from src.plugins.taskmanager import client_writes, item_marker, completed_view, focus, held, lane, lineage, lists_read, owner_read, push_delta, question_cancel, swarm_tell, progress, reply, review, schedule, scheduled, service, slim, steps, send_queue, sending
+from src.plugins.taskmanager import client_writes, closures, item_marker, completed_view, focus, held, lane, lineage, lists_read, owner_read, push_delta, question_cancel, swarm_tell, progress, reply, review, schedule, scheduled, service, slim, steps, send_queue, sending
 from src.plugins.taskmanager.groups import UNSET
 from src.plugins.taskmanager.rules import JOE, OPEN, TaskManagerError, check_list_key
 from src.plugins.sdk import CplugContext
@@ -191,8 +191,9 @@ async def get_aggregate(threads: bool = Query(False), hide_completed: bool = Que
 
 @router.get("/items/{item_id}")
 async def get_item(item_id: int, ctx: CplugContext = Ctx) -> Dict[str, Any]:
-    """One live item with its whole thread (the aggregate's slim threads are completed from it). 404 ``task_manager_not_found``."""
-    return await run_store(lambda: service.store(ctx).item(item_id))
+    """One live item with its whole thread (the aggregate's slim threads are completed from it) and its ``closure`` (``closures.closure_of``: when, by whom
+    and how it closed; null while it is open, which the pop-over draws). 404 ``task_manager_not_found``."""
+    return await run_store(lambda: closures.item_with_closure(service.store(ctx), item_id))
 
 
 @router.get("/scheduled")

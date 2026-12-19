@@ -5,7 +5,7 @@
 
 :is(#sessions-screen, #plugins-screen,
     #themes-screen, #warez-screen, #elite-screen, #settings-screen, #widgets-screen, #account-screen, #ledger-screen, #blueprints-screen,
-    #docs-screen, #changelog-screen, #logs-screen, #warroom-screen, #dashboards-screen, #automations-screen, #mods-screen, #hosts-screen, #huddle-agent-screen, #huddle-swarm-screen) {
+    #docs-screen, #changelog-screen, #logs-screen, #runs-screen, #warroom-screen, #dashboards-screen, #automations-screen, #mods-screen, #hosts-screen, #huddle-agent-screen, #huddle-swarm-screen) {
     --overlay-top: var(--desktop-inset-top, 0px);
 }
 
@@ -16,7 +16,7 @@
 body.menu-page-open:not(.session-sidebar-pinned):not(.session-sidebar-railed)
     :is(#sessions-screen, #plugins-screen,
         #themes-screen, #warez-screen, #elite-screen, #settings-screen, #widgets-screen, #account-screen, #ledger-screen, #blueprints-screen,
-    #docs-screen, #changelog-screen, #logs-screen, #warroom-screen, #dashboards-screen, #automations-screen, #mods-screen, #hosts-screen, #huddle-agent-screen, #huddle-swarm-screen) {
+    #docs-screen, #changelog-screen, #logs-screen, #runs-screen, #warroom-screen, #dashboards-screen, #automations-screen, #mods-screen, #hosts-screen, #huddle-agent-screen, #huddle-swarm-screen) {
     --overlay-top: calc(var(--menu-page-bar-h) + var(--desktop-inset-top, 0px));
 }
 
@@ -49,7 +49,7 @@ body.menu-page-open:not(.session-sidebar-pinned):not(.session-sidebar-railed) #m
     body.menu-page-open.ps-page-back
         :is(#sessions-screen, #plugins-screen,
             #themes-screen, #warez-screen, #elite-screen, #settings-screen, #widgets-screen, #account-screen, #ledger-screen, #blueprints-screen,
-            #docs-screen, #changelog-screen, #logs-screen, #warroom-screen, #dashboards-screen, #automations-screen, #mods-screen, #hosts-screen, #huddle-agent-screen, #huddle-swarm-screen) {
+            #docs-screen, #changelog-screen, #logs-screen, #runs-screen, #warroom-screen, #dashboards-screen, #automations-screen, #mods-screen, #hosts-screen, #huddle-agent-screen, #huddle-swarm-screen) {
         --overlay-top: var(--desktop-inset-top, 0px) !important;
     }
 }

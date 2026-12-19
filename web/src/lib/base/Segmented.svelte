@@ -26,13 +26,14 @@
     size?: 'sm' | 'md';
     fill?: boolean;
     iconOnly?: boolean;
+    quiet?: boolean;
     caption?: string;
     disabled?: boolean;
     onchange?: (value: string) => void;
     onreselect?: (value: string) => void;
   }
 
-  let { options, value = $bindable(''), label, labelledby, size = 'sm', fill = false, iconOnly = false, caption, disabled = false, onchange, onreselect, ...rest }: Props = $props();
+  let { options, value = $bindable(''), label, labelledby, size = 'sm', fill = false, iconOnly = false, quiet = false, caption, disabled = false, onchange, onreselect, ...rest }: Props = $props();
 
   let group = $state<HTMLDivElement | undefined>();
 
@@ -71,7 +72,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div {...rest} bind:this={group} class="oc-segmented" role="radiogroup" aria-label={label} aria-labelledby={labelledby}
-  data-fill={fill || undefined} data-icon-only={iconOnly || undefined} onkeydown={key}>
+  data-fill={fill || undefined} data-icon-only={iconOnly || undefined} data-quiet={quiet || undefined} onkeydown={key}>
   {#if caption}<span class="oc-segmented__caption" aria-hidden="true">{caption}</span>{/if}
   {#each options as option (option.value)}
     <Button {...option.attrs} variant="quiet" size={size === 'sm' ? 'sm' : 'md'} role="radio" aria-checked={option.value === value}

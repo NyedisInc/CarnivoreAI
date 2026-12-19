@@ -309,3 +309,115 @@ test('a measured terminal_size frame makes a lone voter show the pane grid, not 
     sandbox.TerminalSizeVote.onTerminalSize(ctl, { type: 'terminal_size', cols: 120, rows: 40, clients: 1 });
     assert.deepEqual([ctl.term.cols, ctl.term.rows], [160, 47]);
 });
+
+
+test('pageGrid and adoptGrid send nothing while a face covers the page pane, and the terminal face is unchanged', () => {
+    const sandbox = makeSandbox();
+    sandbox.TerminalMetrics = { currentGrid: () => ({ cols: 44, rows: 46 }) };
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.pageGrid() }, { cols: 44, rows: 46 }, 'no probe: the measured grid');
+    let covered = false;
+    sandbox.TerminalSizeVote.setFaceCover(() => covered);
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.pageGrid() }, { cols: 44, rows: 46 }, 'terminal face: unchanged');
+    covered = true;
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.pageGrid() }, {}, 'a chat covers the pane: nothing');
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.adoptGrid(null, sandbox.document) }, {}, 'a page adopt sends nothing either');
+});
+
+test('the grid follows the TARGET session: the probe is asked about it, and an unknown target is asked as null', () => {
+    const sandbox = makeSandbox();
+    sandbox.TerminalMetrics = { currentGrid: () => ({ cols: 44, rows: 46 }) };
+    const asked = [];
+    const coveredNames = new Set(['claude_one']);
+    sandbox.TerminalSizeVote.setFaceCover((target) => { asked.push(target); return target === null || coveredNames.has(target); });
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.pageGrid('claude_one') }, {}, 'a claude target: nothing');
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.pageGrid('a_shell') }, { cols: 44, rows: 46 }, 'a shell target gets the grid, whatever the page shows');
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.pageGrid() }, {}, 'no target is a new session, asked as null');
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.adoptGrid(null, sandbox.document, 'a_shell') }, { cols: 44, rows: 46 }, 'an adopt of a shell');
+    assert.deepEqual({ ...sandbox.TerminalSizeVote.adoptGrid(null, sandbox.document, 'claude_one') }, {}, 'an adopt of a claude session');
+    assert.deepEqual(asked, ['claude_one', 'a_shell', null, 'a_shell', 'claude_one']);
+    asked.length = 0;
+    sandbox.TerminalSizeVote.faceCovered();
+    assert.deepEqual(asked, [undefined], 'the focus gate still asks about the page itself');
+});
+
+test('faceCovered answers the registered probe, and false with none', () => {
+    const sandbox = makeSandbox();
+    assert.equal(sandbox.TerminalSizeVote.faceCovered(), false);
+    sandbox.TerminalSizeVote.setFaceCover(() => true);
+    assert.equal(sandbox.TerminalSizeVote.faceCovered(), true);
+});
+
+
+test('insertText of the page pane goes to the covering face, never to the terminal; a cell and the terminal face are unchanged', () => {
+    const sandbox = makeSandbox();
+    const P = realTerminalClass(sandbox);
+    const pasted = [];
+    const page = { _wiring: {}, _m: P._m, insertText: P.insertText, term: { paste: (t) => pasted.push(t) } };
+    const cell = { _wiring: {}, _m: P._m, insertText: P.insertText, term: { paste: (t) => pasted.push('cell:' + t) } };
+    sandbox.TerminalController = page;
+    const taken = [];
+    page.insertText('before');
+    assert.deepEqual(pasted, ['before'], 'no face: the terminal takes the text');
+    sandbox.TerminalSizeVote.setFaceText((text) => { taken.push(text); return true; });
+    page.insertText('from the mic');
+    assert.deepEqual(taken, ['from the mic']);
+    assert.deepEqual(pasted, ['before'], 'a covered terminal is never typed into');
+    cell.insertText('into a cell');
+    assert.deepEqual(pasted, ['before', 'cell:into a cell'], 'only the page pane is covered');
+    sandbox.TerminalSizeVote.setFaceText(null);
+    page.insertText('after');
+    assert.deepEqual(pasted.at(-1), 'after', 'the terminal face is back');
+});
+
+test('a desktop cell whose pane a face covers takes the text through its own sink, and gives it back when the sink goes (review 2026-12-12)', () => {
+    const sandbox = makeSandbox();
+    const P = realTerminalClass(sandbox);
+    const pasted = [];
+    const cell = { _wiring: {}, _m: P._m, insertText: P.insertText, term: { paste: (t) => pasted.push(t) } };
+    const other = { _wiring: {}, _m: P._m, insertText: P.insertText, term: { paste: (t) => pasted.push('other:' + t) } };
+    const taken = [];
+    cell._faceText = (text) => { taken.push(text); return true; };
+    cell.insertText('/compact ');
+    other.insertText('to the other pane');
+    assert.deepEqual(taken, ['/compact '], 'the covered cell hands its text to the face');
+    assert.deepEqual(pasted, ['other:to the other pane'], 'a pane with no face is untouched, and the covered terminal is never typed into');
+    cell._faceText = null;
+    cell.insertText('after');
+    assert.deepEqual(pasted.at(-1), 'after');
+});
+
+test('a stale ticket drops the text BEFORE any face takes it: a late upload path never lands in another session\'s message box (review 2026-12-12)', () => {
+    const sandbox = makeSandbox();
+    const P = realTerminalClass(sandbox);
+    const pasted = [];
+    const pills = [];
+    sandbox.TerminalInputOwnership = {
+        deliver(term, ticket) {
+            if (ticket !== 'stale') return true;
+            pills.push('dropped');
+            return false;
+        },
+    };
+    const page = { _wiring: {}, _m: P._m, insertText: P.insertText, term: { paste: (t) => pasted.push(t) } };
+    const cell = { _wiring: {}, _m: P._m, insertText: P.insertText, term: { paste: (t) => pasted.push('cell:' + t) } };
+    sandbox.TerminalController = page;
+    const taken = [];
+    sandbox.TerminalSizeVote.setFaceText((text) => { taken.push('page:' + text); return true; });
+    cell._faceText = (text) => { taken.push('cell:' + text); return true; };
+    page.insertText('/tmp/late-upload', 'stale');
+    cell.insertText('/tmp/late-upload', 'stale');
+    assert.deepEqual(taken, [], 'no face box got the stale text');
+    assert.deepEqual(pasted, [], 'and the terminal did not either');
+    assert.equal(pills.length, 2, 'both refusals were told');
+    page.insertText('/tmp/fresh', 'fresh');
+    cell.insertText('/tmp/fresh', 'fresh');
+    assert.deepEqual(taken, ['page:/tmp/fresh', 'cell:/tmp/fresh'], 'a current ticket still reaches the face');
+});
+
+test('pageTerminalInert says whether the page terminal sits under an inert subtree, so no focus is sent after it', () => {
+    const sandbox = makeSandbox();
+    const host = { closest: (sel) => (sel === '[inert]' ? {} : null) };
+    assert.equal(sandbox.TerminalSizeVote.pageTerminalInert({ getElementById: () => host }), true);
+    assert.equal(sandbox.TerminalSizeVote.pageTerminalInert({ getElementById: () => ({ closest: () => null }) }), false);
+    assert.equal(sandbox.TerminalSizeVote.pageTerminalInert({ getElementById: () => null }), false);
+});

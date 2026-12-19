@@ -21,13 +21,12 @@ and never take input meant for the terminal.</p>
         entirely once the tool icon group moved off this row - see "tools" below), and spans the
         row's full content width, since it no longer shares the row with anything else.</dd>
     <dt>tools</dt>
-    <dd><code>TerminalActions.svelte</code> and <code>TerminalUtilities.svelte</code>: session skills, session plugins,
-        files, search, notes, theme, the background picture (<code>.tbg-open</code>), bookmarks and keep awake, sleep and the
-        size crown as 15px icons in the bar (<code>toolbar.ts</code>'s width ladder), folding into the session kebab menu one at
-        a time as the cell narrows, least used first, search and files last (Joe (ccsliinc), 2026-10-21, reversing #959,
-        #1551 and the 2026-10-14 kebab moves). The kebab (<code>.cell-options</code>) matches
-        <code>CellMenu.svelte</code>'s look and behaviour - <code>role="menu"</code>/<code>menuitem</code>, arrow-key
-        navigation, focus-on-open, focus returned to the trigger on close - rather than a bespoke menu. In the tab strip
+    <dd><code>TerminalActions.svelte</code> and <code>TerminalUtilities.svelte</code>: search, theme, the background picture
+        (<code>.tbg-open</code>), bookmarks and keep awake, sleep, the chat switch and the size crown as 15px icons
+        (<code>toolbar.ts</code>'s width ladder; session skills, plugins, files, notes and notification sounds left the kebab in
+        #3563). The kebab opens the one session row menu directly (<code>CascadeMenu.svelte</code>) with all applicable terminal
+        icons always evenly distributed in <code>.acm-icon-row</code> across the top (never treated as an overflow, even when
+        already drawn on the strip), matching the left agent drawer menu with no first-layer popover. In the tab strip
         (<code>.oc-frame-strip</code>) every control, the bookmark key (<code>.oc-ibtn</code>) included, is exactly as tall as
         the tab body beside it. IN A TABBED COMPONENT
         THIS GROUP RENDERS IN THE TAB STRIP NOW, NOT THE HEAD ROW (Alex, 2026-09-25, #627, superseding "move all the icons
@@ -42,7 +41,11 @@ and never take input meant for the terminal.</p>
         it never resizes the pane. A plain shell gets <code>ShellFoot.svelte</code> instead (issue #623): folder (home as ~,
         truncated from the left), branch, running program and pane size from <code>GET /sessions/{id}/pane-facts</code>, in
         the same bar style; size, then program, then branch give way first. <code>.oc-tf-labels-measure</code> is the
-        foot's hidden measuring row: it sizes the full labels so the bar knows when to fold them, and is never shown.</dd>
+        foot's hidden measuring row: it sizes the full labels so the bar knows when to fold them, and is never shown.
+        Directly above the status bar sits <code>TerminalFootTray.svelte</code> (<code>.tf-tray</code>), hosting any enabled plugin
+        foot strips and the per-session staged attachment chips (<code>.tf-tray__attachments</code>, <code>.tf-tray__chip</code>,
+        <code>.tf-tray__chip-inner</code>, <code>.tf-tray__thumb</code>, <code>.tf-tray__ext</code>, <code>.tf-tray__name</code>);
+        empty and zero height when neither is present.</dd>
     <dt>search</dt>
     <dd><code>SearchPanel.svelte</code> and <code>search-globals.css</code> over the framework-free engine in
         <code>client/js/terminal-search-engine.js</code>: logic that renders nothing stays in <code>client/js</code>.</dd>

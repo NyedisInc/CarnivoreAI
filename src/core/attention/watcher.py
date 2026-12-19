@@ -4,15 +4,14 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 import structlog
 
 from src.core.attention.evidence import (
     AttentionVerdict,
     Evidence, EvidenceIdentity,
-    REASON_INPUT,
     REASON_NO_EVIDENCE,
     REASON_EVIDENCE_DISAGREES,
     STATE_UNKNOWN,
@@ -29,13 +28,12 @@ from src.core.attention.resolve import resolve_attention
 from src.core.attention.settle_wake import settle_delay
 from src.core.attention.restart_floor import RestartFloors
 from src.core.attention.startup_quiet import StartupQuiet
+from src.core.attention.toast_kind import toast_kind_for
 from src.core.attention.wake import WakeSources
 from src.core.perf_hooks.monitor import PERF
-from src.core.session_activity import (
-    EVENT_NOTIFICATION,
-    EVENT_PERMISSION_REQUEST,
-    EVENT_STOP,
-)
+
+if TYPE_CHECKING:
+    from src.core.attention.light_hold import LightHold
 
 logger = structlog.get_logger()
 
@@ -69,21 +67,17 @@ class Observation:
     transcript_appended: bool
     revision: int = 0
     stale: bool = False
+    light_verdict: Optional[AttentionVerdict] = None
+    light_until: Optional[datetime] = None
     cycle: int = 0
 
     @property
     def observed_at(self) -> datetime:
         return self.evidence.now
 
-
-def _toast_kind_for(transition: Transition) -> Optional[str]:
-    if transition.state == STATE_DONE_IDLE:
-        return EVENT_STOP
-    if transition.state == STATE_NEEDS_USER:
-        if transition.reason == REASON_INPUT:
-            return EVENT_NOTIFICATION
-        return EVENT_PERMISSION_REQUEST
-    return None
+    @property
+    def painted(self) -> AttentionVerdict:
+        return self.light_verdict if self.light_verdict is not None else self.verdict
 
 
 class AttentionWatcher:
@@ -110,8 +104,10 @@ class AttentionWatcher:
         restart_floors: Optional[RestartFloors] = None,
         on_pass_end: Optional[Callable[[], None]] = None,
         hold_verdict: Optional[Callable[[WatchTarget, "Observation"], AttentionVerdict]] = None,
+        light_hold: Optional["LightHold"] = None,
     ) -> None:
         self._hold_verdict = hold_verdict
+        self._light_hold = light_hold
         self._list_targets = list_targets
         self._read_evidence = read_evidence
         self._raise_toast = raise_toast
@@ -244,6 +240,8 @@ class AttentionWatcher:
         self._observations = {
             key: value for key, value in self._observations.items() if key in live_ids
         }
+        if self._light_hold is not None:
+            self._light_hold.retain(live_keys)
         self._targets = {target.session_id: target for target in targets}
         return await self._read_and_apply(targets, self._now(), complete_cycle=True)
 
@@ -333,6 +331,8 @@ class AttentionWatcher:
         self, session_id: str, now: Optional[datetime] = None
     ) -> Optional[Observation]:
         observation = self._observations.get(session_id)
+        if observation is not None and observation.light_until is not None and (now or self._now()) >= observation.light_until:
+            observation = replace(observation, light_verdict=None, light_until=None, new_user_prompt_at=None, transcript_appended=False)
         if observation is None or observation.stale:
             return observation
         missed = self._cycles - observation.cycle
@@ -350,7 +350,7 @@ class AttentionWatcher:
                         else "no observation cycle completed within the stall backstop"),
             ),
             evidence=replace(observation.evidence, dialog=None, startup_screen=None),
-            stale=True, new_user_prompt_at=None, transcript_appended=False,
+            stale=True, new_user_prompt_at=None, transcript_appended=False, light_verdict=None, light_until=None,
         )
 
     def diagnostics(self, now: Optional[datetime] = None) -> List[ObservationDiagnostic]:
@@ -361,11 +361,14 @@ class AttentionWatcher:
     def _expire(self, target: WatchTarget, now: datetime) -> None:
         previous = self._observations.get(target.session_id)
         observation = self.observation_for(target.session_id, now)
-        if observation is None or not observation.stale or observation is previous:
+        released = previous is not None and previous.light_verdict is not None and observation is not None and observation.light_verdict is None
+        if observation is None or not (observation.stale or released) or observation is previous:
             return
         self._revision += 1
         observation = replace(observation, revision=self._revision)
         self._observations[target.session_id] = observation
+        if self._light_hold is not None:
+            self._light_hold.forget(target.key)
         if self._on_observation is not None:
             self._call("attention_observation_failed", target,
                        self._on_observation, target, observation)
@@ -445,7 +448,12 @@ class AttentionWatcher:
                                   self._revision, cycle=self._cycles)
         if self._hold_verdict is not None and (held := self._hold_verdict(target, observation)) is not verdict:
             verdict, observation = held, replace(observation, verdict=held)
+        if self._light_hold is not None and (bridged := self._light_hold.hold(target, observation)) is not None:
+            observation = replace(observation, light_verdict=bridged.verdict,
+                                  light_until=evidence.now + timedelta(seconds=bridged.left))
         self._observations[target.session_id] = observation
+        if observation.light_until is not None:
+            self._settle_wake(target.session_id)
         if new_prompt_at is not None:
             self._startup_quiet.end(target.session_id)
         transition = self._ledger.observe(
@@ -475,17 +483,18 @@ class AttentionWatcher:
                 transition,
             )
             return
+        attached, policy = policy_for(self._read_policy, target)
         if transition.state == STATE_DONE_IDLE:
-            self._call(
-                "attention_set_unread_failed", target, self._set_unread, target
-            )
+            if not bool(getattr(policy, "agent_managed", False)):
+                self._call(
+                    "attention_set_unread_failed", target, self._set_unread, target
+                )
             if self._on_done_edge is not None:
                 self._call("attention_done_edge_failed", target,
                            self._on_done_edge, target, transition)
-        kind = _toast_kind_for(transition)
+        kind = toast_kind_for(transition)
         if kind is None:
             return
-        attached, policy = policy_for(self._read_policy, target)
         gate = resolve_raise(kind, policy_store_attached=attached, policy=policy)
         if not gate.raises_toast:
             logger.info(

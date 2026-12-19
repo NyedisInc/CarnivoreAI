@@ -33,9 +33,10 @@ body.ps-drawer-open #header-icon {
 }
 
 @media (max-width: 640px) {
-    /* on the terminal screen the drawer toggle */
+    /* on the terminal screen the drawer toggle the session name */
     .header-icon--wordmark,
     .header-icon--wordmark img {
+        /* the session name */
         width: 26px;
         height: 26px;
     }

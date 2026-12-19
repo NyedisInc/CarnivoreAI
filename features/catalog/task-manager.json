@@ -40,7 +40,8 @@
     "PUT /api/v1/cplugs/huddle/lists/{key}/lead",
     "PUT /api/v1/cplugs/huddle/sessions/{session_uuid}/dnd",
     "POST /api/v1/cplugs/huddle/items/{id}/wait/resolve",
-    "GET /api/v1/cplugs/huddle/sent"
+    "GET /api/v1/cplugs/huddle/sent",
+    "GET /api/v1/cplugs/huddle/items/{id}"
   ],
   "area": "drawers",
   "description": "A two-way list you and claude both write to, in a tab of the left sidebar. There is one list per project and one shared all projects list. Claude adds items (done: this, need your call: that), marks them done and asks you a question on any item; you add items for claude, drag them into priority order, check the ones that are good, and leave a note where it is good but claude should read something. A checked item with a note reads good, read the note. Each item has a short thread: claude asks, you reply, and your reply answers its question. When claude posts, a notice fires and the tab's badge turns yellow while a question waits, without taking you away from the tab you are on; the tab sits in the strip while the show tab setting is on and has no close key. Tell carnivore in the tab's title row sends one line to a claude session of the project saying the list changed, picking the most recently active one or letting you choose. Claude reads only what changed through its task manager tools and can never approve, reorder or delete. The pop out key in the title row opens the task manager in its own window so it sits beside what you are working on.",
@@ -60,12 +61,14 @@
     "Claude flags three items purple with the reason needs a decision; you see the purple stripes and one legend entry, and the flags clear as you tick each item.",
     "Claude asks to rename the project 'api' to 'api-v2' for item 215; the row moves to needs you and says so, you press approve, the project is renamed and claude is told the result.",
     "You switch the nudge on for a project (the edit project modal or the bell on its bar); an open item goes quiet for an hour, carnivore wakes that project's idle agent about it, and after three nudges with no change the item asks you to unstick it.",
-    "You reply on a task, press tell, and see sent to carnivore 14:31 then reply received 14:31 under your message; ten minutes later a bell on another task's row shows the agent never fetched your reply."
+    "You reply on a task, press tell, and see sent to carnivore 14:31 then reply received 14:31 under your message; ten minutes later a bell on another task's row shows the agent never fetched your reply.",
+    "You press the open key on a chat line about a task you ticked yesterday; the list no longer holds it, so a pop-over opens with its whole discussion, you read the agent's last message and reply from the same box."
   ],
   "how_to": [
-    "The task manager is called swarm in the app. It ships on for a clean install and stays off on an existing install until you turn it on: open the plugins page from the menu tab, find swarm (marked plugin) and press its switch, which grants what it asks.",
+    "The task manager has its own switch in Settings, features, apart from the swarm switch: turning the swarm off leaves the task manager on, and a restart never turns the swarm on. Its agent tools (task_manager_*) and bundled skill have their own checkbox in Settings, Sessions & Agents, MCP Server (task manager tools for agents, off by default). Agents always ask you in the terminal and may also post a card, and an answer from either place counts, so you never have to open the task manager for an agent to move.",
     "Open the menu tab and choose swarm: the plugins page opens on the swarm plugin's side pane, at its settings (link: #plugins/huddle/settings). The show tab switch (on by default) keeps the swarm tab in the strip with no close key; switch it off to hide the tab, on any browser. The swarm look and page fields are in the same section, below the switches.",
     "Pick a list at the top: all projects or one project.",
+    "A question an agent asks in its terminal (a choice, a permission or a plan approval) also shows as one card on its project list while the swarm is on, and closes by itself when you answer it in the terminal or anywhere. Reply on the card with an option number or label to answer a choice question; any other reply is sent to the agent as a message.",
     "Type in the box at the bottom and press add to give claude an item.",
     "Drag a row by its dotted grip to change its priority, or focus the grip and press the up and down arrows.",
     "Check a row to approve it; press the note key to add a note, which makes it good, read the note.",
@@ -102,7 +105,8 @@
     "Open an item's move key and press move to todo to park it (the row reads todo and agents leave it alone unless you ask); take off todo brings it back.",
     "Send something to the Task Manager and the browser keeps a copy until the server takes it: if the server hiccups the copy is sent again on its own, and the developer widget's sent tab can copy it or download all of them. The same tab lists your recent sends with when the agent was told (told, waiting to tell, held while its session is busy, read by the agent).",
     "A task with subtasks (its forks) cannot be ticked until every subtask is done, and a task that still waits on its forks cannot be ticked at all: the tick stays empty and the list says why, naming each subtask and what it waits on. An agent cannot set such a task to review until each subtask is in review or done. Unticked review checks only warn.",
-    "Add the task manager widget (or all task managers) to a dashboard, a terminal page or a widget bar from edit layout: it is the one Task Manager widget (issue #2531). A layout saved with the original task manager, all task managers or the flat tasks list shows it in the same slot at the same size, and every open in task manager key opens it."
+    "Add the task manager widget (or all task managers) to a dashboard, a terminal page or a widget bar from edit layout: it is the one Task Manager widget (issue #2531). A layout saved with the original task manager, all task managers or the flat tasks list shows it in the same slot at the same size, and every open in task manager key opens it.",
+    "Open any task in a larger view, closed ones included: press \"open in a larger view\" in a row's right-click menu, or the expand key at the right end of an opened task's tab strip, or the open key on a chat line, a question or a bell row when the task is closed or no Task Manager widget is on the page. The pop-over shows the title once, then project, group and state (a closed task reads completed or canceled), then the same tabs as the Closed Tasks panel (action, discussion, details, subtasks) with the reply box fixed at the foot; the discussion opens at the newest message, an open question form is ready to answer, and details lists group, who made it and when, when and by whom it closed, schedule, marker, what the agent understood and the review summary and link; Escape closes it, an unsent reply is kept for next time, and show in the task manager brings the row up when the task is in the list."
   ],
   "id": "task-manager",
   "issues": [
@@ -112,7 +116,8 @@
     1805,
     2340,
     2531,
-    2660
+    2660,
+    3462
   ],
   "keywords": [
     "huddle",
@@ -141,12 +146,13 @@
     "src/plugins/taskmanager/routes.py",
     "src/plugins/taskmanager/mcp.py"
   ],
-  "updated": "2026-11-21",
+  "updated": "2026-12-12",
   "where": [
     "The left sidebar's tab strip: the swarm tab (the task manager), a chat bubble icon, beside questions.",
     "The menu tab: the swarm row.",
     "The task manager tab's title row: tell carnivore and pop out.",
     "The list bar, beside the view and density switches: the status filter, one funnel key at the right end, which opens a small card of icon keys, one per status the list shows.",
-    "The swarm panel: click an agent and its chat slides out as a drawer from under the Swarm drawer toward the right, with chat and tasks viewer tabs."
+    "The swarm panel: click an agent and its chat slides out as a drawer from under the Swarm drawer toward the right, with chat and tasks viewer tabs.",
+    "The Task Manager pop-over: opened from a row's right-click menu (open in a larger view), the expand key in an opened task's tab strip, and the open keys of the chat, the questions list and the bell."
   ]
 }

@@ -206,6 +206,26 @@ def test_p46_locality_self_pins_and_local_only_commands() -> None:
     assert locality.local_only_reason("scripts/refresh-local-install.sh", "/work/app", "/work/app") is not None
     assert locality.local_only_reason("scripts/custom-local.sh", "/work/app", "/work/app", local_only_globs=["scripts/custom-*.sh"]) is not None
     assert locality.local_only_reason("pytest -q tests/unit/test_ok.py", "/work/app", "/work/app") is None
+    assert locality.local_only_reason(
+        "/Applications/Blender.app/Contents/MacOS/Blender -b --python render.py -- --out ./renders",
+        "/work/app", "/work/app",
+    ) is None
+    assert locality.local_only_reason(
+        "python3 ~/.agents/skills/render-tool/scripts/run.py render.py --out ./renders",
+        "/work/app", "/work/app",
+    ) is None
+    assert locality.local_only_reason(
+        "CACHE=$HOME/Library/Caches/mytool pytest -q tests/unit/test_ok.py",
+        "/work/app", "/work/app",
+    ) is None
+    assert locality.local_only_reason(
+        "/Applications/Blender.app/Contents/MacOS/Blender -b --out /Users/demo/.renderTool/work/job",
+        "/work/app", "/work/app",
+    ) is not None
+    assert locality.local_only_reason(
+        "python3 run.py --out ~/Dropbox/scratch-out/out",
+        "/work/app", "/work/app",
+    ) is not None
     pol = policy_mod.Policy(project_uid=UID, auto_delegate=True)
     view = place.PlaceView(self_input=_mi("id-a", "host-a", s_host_a, is_self=True), peers=[], caps={"id-a": [CAP_JOBS]}, master_id="id-a")
     ans = place.place(workload.resolve({"kind": "suite"}), UID, pol, view, needs=[needs_mod.Need("label", "this-mac")], holds=Holds())

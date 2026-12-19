@@ -24,11 +24,14 @@ from src.core.attention.evidence import (
     REASON_REGISTRY_STALE,
     REASON_REGISTRY_UNREADABLE,
     REASON_SHAPE_UNRECOGNIZED,
+    REASON_NO_AGENT,
+    REASON_SHELL_ONLY,
     REASON_STARTING,
     REASON_STREAMING,
     REASON_SUBAGENTS,
     REASON_TOOL,
     STATE_BUSY,
+    STATE_DONE_IDLE,
     STATE_NEEDS_USER,
     STATE_UNKNOWN,
     TIER_NONE,
@@ -48,6 +51,7 @@ from src.core.attention.registry_record import (
     REG_STALE,
     REG_WAITING,
 )
+from src.core.attention.shell_only import FAMILY_SHELL
 from src.core.attention.question_part import with_question_hint
 from src.core.attention.process_scope import queued_reinvoke_is_current, transcript_predates_process
 from src.core.attention.resolve_rest import rest_reading, rest_refused, rung_8_turn_ended, rung_8b_streaming, rung_8c_unmeasured_agent
@@ -145,6 +149,12 @@ def _rung_other_family(evidence: Evidence) -> Optional[AttentionVerdict]:
                 evidence=evidence,
                 settle=True,
             )
+        if family == FAMILY_SHELL and evidence.shell_only is True:
+            return _verdict(STATE_UNKNOWN, REASON_SHELL_ONLY, TIER_TMUX,
+                            "the pane runs a shell and no agent", evidence=evidence)
+        if family == FAMILY_SHELL and evidence.no_agent is True:
+            return _verdict(STATE_UNKNOWN, REASON_NO_AGENT, TIER_TMUX,
+                            "no pane runs an agent", evidence=evidence)
         return _verdict(
             STATE_UNKNOWN,
             REASON_NO_EVIDENCE,

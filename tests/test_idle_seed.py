@@ -16,6 +16,7 @@ from src.core.auto_sleep.idle_seed import (
     SOURCE_CODEX_ROLLOUT,
     SOURCE_CODEX_STATUS,
     SOURCE_FALLBACK_NOW,
+    SOURCE_OWNER_READ,
     pick_idle_seed,
 )
 
@@ -154,5 +155,6 @@ def test_all_sources_are_exhaustively_named():
         SOURCE_CODEX_STATUS,
         SOURCE_AGY_TRANSCRIPT,
         SOURCE_AGY_STORE,
+        SOURCE_OWNER_READ,
         SOURCE_FALLBACK_NOW,
     }

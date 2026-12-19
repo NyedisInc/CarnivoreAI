@@ -53,19 +53,19 @@ def mgr(monkeypatch, tmp_path) -> SessionManager:
 
 
 def test_one_toast_emits_exactly_one_event_with_id_and_version_in_the_key(mgr, captured) -> None:
-    toast = mgr.record_toast("ses_a", "Stop", "Your turn", body="done", notify_type="session.finished")
+    toast = mgr.record_toast("ses_a", "Notification", "Agent note", body="done", notify_type="agent.message")
     assert len(captured) == 1
     event = captured[0]
-    assert event.type_id == "session.finished" and event.session_id == "ses_a"
+    assert event.type_id == "agent.message" and event.session_id == "ses_a"
     assert event.toast_id == toast.id and event.toast_version == toast.version == 1
     assert event.instance_key == f"toast:{toast.id}:1" and event.details == "done"
     assert event.open_item is False
 
 
 def test_a_superseded_stop_is_a_new_version_and_an_identical_reraise_keeps_the_key(mgr, captured) -> None:
-    mgr.record_toast("ses_a", "Stop", "Your turn", body="one", notify_type="session.finished")
-    mgr.record_toast("ses_a", "Stop", "Your turn", body="two", notify_type="session.finished")
-    mgr.record_toast("ses_a", "Stop", "Your turn", body="two", notify_type="session.finished")
+    mgr.record_toast("ses_a", "Stop", "Your turn", body="one", notify_type="agent.message")
+    mgr.record_toast("ses_a", "Stop", "Your turn", body="two", notify_type="agent.message")
+    mgr.record_toast("ses_a", "Stop", "Your turn", body="two", notify_type="agent.message")
     keys = [e.instance_key for e in captured]
     assert keys[0] != keys[1] and keys[1] == keys[2] and keys[1].endswith(":2")
 

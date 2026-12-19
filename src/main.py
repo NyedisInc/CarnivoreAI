@@ -12,6 +12,8 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import Receive, Scope, Send
 
 from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
+from src.core.launch_profiles.resume_origin import OwnerOriginMiddleware
+from src.core.launch_profiles.resume_refusal import ResumePrefixRefused
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIASGIMiddleware
@@ -160,6 +162,8 @@ app = FastAPI(
 app.add_exception_handler(PeerForwarded, lambda _request, exc: exc.response)
 app.add_exception_handler(AccountRequired, account_required_handler)
 app.add_exception_handler(ResumePrefixNotApproved, resume_prefix_card.refused)
+app.add_exception_handler(ResumePrefixRefused, resume_prefix_card.refused_http)
+app.add_middleware(OwnerOriginMiddleware)
 
 
 _VALIDATION_ERROR_KEYS = ("loc", "msg", "type")
@@ -296,6 +300,8 @@ if __name__ == "__main__":
 
     log_redaction.install_stdlib_routing()
 
+    from src.core.federation.peer_http import PEER_KEEP_ALIVE_SECONDS
+
     if settings.dev_reload:
         uvicorn.run(
             "src.main:app",
@@ -305,6 +311,7 @@ if __name__ == "__main__":
             log_level="info",
             log_config=None,
             ws_per_message_deflate=ws_deflate_for(exposure.bind_host),
+            timeout_keep_alive=PEER_KEEP_ALIVE_SECONDS,
             timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
         )
     else:
@@ -317,5 +324,6 @@ if __name__ == "__main__":
             log_level="info",
             log_config=None,
             ws_per_message_deflate=ws_deflate_for(exposure.bind_host),
+            timeout_keep_alive=PEER_KEEP_ALIVE_SECONDS,
             timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
         ))

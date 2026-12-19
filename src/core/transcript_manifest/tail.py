@@ -25,7 +25,7 @@ NO_LINE = LastLine(None, None, None)
 def line_serial(line: bytes) -> str:
     try:
         record = json.loads(line)
-    except ValueError:
+    except (ValueError, RecursionError):
         record = None
     return serial_of_record(record, line)
 

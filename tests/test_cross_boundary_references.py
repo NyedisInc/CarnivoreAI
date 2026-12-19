@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import importlib
+import importlib.util
 import os
 import pathlib
 import tempfile
@@ -71,7 +72,7 @@ def test_every_package_symbol_import_resolves():
     for module_name, symbol, path, line in _package_symbol_imports():
         module = importlib.import_module(module_name)
         checked += 1
-        if not hasattr(module, symbol):
+        if not hasattr(module, symbol) and importlib.util.find_spec(f"{module_name}.{symbol}") is None:
             rel = pathlib.Path(path).relative_to(SRC.parent)
             unresolved.append(f"{rel}:{line}: {module_name}.{symbol}")
 

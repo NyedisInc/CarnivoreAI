@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable, List, Optional, Sequence
+from typing import List, Optional, Sequence
 
 import structlog
 from fastapi import APIRouter, HTTPException
@@ -18,7 +18,6 @@ from src.plugins.sdk.blob_codec import Throttle
 logger = structlog.get_logger()
 
 RUNNER = RestoreBatchRunner()
-ID_MAX_LENGTH = 200
 
 
 def make_pace() -> Throttle:
@@ -68,32 +67,18 @@ def latest_out() -> Optional[RestoreBatchOut]:
     return to_out(found) if found is not None else None
 
 
-def _bad(detail: str) -> HTTPException:
-    return HTTPException(status_code=400, detail={"code": C.CODE_BAD_TARGETS, "detail": detail, "reasons": [], "stuck": []})
-
-
-def _ids(values: Iterable[str], what: str) -> List[str]:
-    out: List[str] = []
-    for raw in values:
-        text = str(raw).strip()
-        if not text or len(text) > ID_MAX_LENGTH:
-            raise _bad(f"each {what} must be 1 to {ID_MAX_LENGTH} characters")
-        out.append(text)
-    return list(dict.fromkeys(out))
-
-
 def plan_targets(session_uuids: Sequence[str], conversation_ids: Sequence[str]) -> List[Target]:
-    sessions, conversations = _ids(session_uuids, "session id"), _ids(conversation_ids, "conversation id")
+    sessions, conversations = batch_routes.clean_ids(session_uuids, "session id"), batch_routes.clean_ids(conversation_ids, "conversation id")
     for conversation in conversations:
         try:
             check_unit(conversation)
         except ManifestError as exc:
-            raise _bad(f"{conversation[:40]} is not a conversation id: {exc}") from exc
+            raise batch_routes.bad_targets(f"{conversation[:40]} is not a conversation id: {exc}") from exc
     targets = [Target(KIND_SESSION, s) for s in sessions] + [Target(KIND_CONVERSATION, c) for c in conversations]
     if not targets:
-        raise _bad("name at least one session or conversation to restore")
+        raise batch_routes.bad_targets("name at least one session or conversation to restore")
     if len(targets) > C.RESTORE_BATCH_MAX:
-        raise _bad(f"at most {C.RESTORE_BATCH_MAX} targets in one restore batch")
+        raise batch_routes.bad_targets(f"at most {C.RESTORE_BATCH_MAX} targets in one restore batch")
     return targets
 
 

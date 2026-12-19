@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 
@@ -89,7 +90,7 @@ function cmp(a, b) {
 
 const homeBarCss = read('client', 'css', 'home-bar.css');
 const iosCss = read('client', 'css', 'ios-chrome.css');
-const stylesCss = read('client', 'css', 'styles.css');
+const stylesCss = readAppCss();
 const indexHtml = read('client', 'index.html');
 // SLICE 7: `client/js/launchpad.js` is gone. The home screen's
 // markup and its wiring are the Svelte shell and the modules
@@ -178,7 +179,7 @@ test('the bare button hover reset is gone, and .home-bar__btn never opts into it
         .flatMap((r) => r.selector.split(',').map((s) => ({ selector: s.trim(), body: r.body })))
         .filter((r) => /^button:hover/.test(r.selector) && /transform:/.test(r.body));
     assert.deepEqual(reset, [],
-        'expected zero bare `button:hover` rules in styles.css - that reset '
+        'expected zero bare `button:hover` rules in app-*.css - that reset '
         + 'is now scoped to .btn-icon');
 
 
@@ -234,7 +235,7 @@ test('the screen stops being the scroll container', () => {
     const body = ruleBody(homeBarRules, '#launchpad-screen');
     assert.ok(body, 'home-bar.css must retire #launchpad-screen as a scroller');
     assert.match(body, /overflow:\s*hidden\s*;/,
-        '.screen in styles.css sets overflow: auto; if the screen still '
+        '.screen in app-*.css sets overflow: auto; if the screen still '
         + 'scrolls, the bar scrolls with the content and is not a bar');
     assert.match(body, /padding:\s*0\s+0\s+0\s+var\(--dock-offset,\s*0\)\s*;/,
         "the screen's 20px padding moves to the scroller, or the bar cannot "
@@ -312,7 +313,7 @@ test('no rule in home-bar.css can reach the terminal screen', () => {
     }
 });
 
-test('the retired .launchpad-footer is gone from styles.css', () => {
+test('the retired .launchpad-footer is gone from app-*.css', () => {
     const dead = styleRules.filter((r) => r.selector.includes('.launchpad-footer'));
     assert.deepEqual(dead.map((r) => r.selector), [],
         'the bar is a different box in a different place, not a restyle of '

@@ -22,6 +22,10 @@
 
     var MAX_ROWS_PER_GESTURE = 240;
 
+    var WHEEL_ROWS_PER_TICK = 2;
+
+    var MAX_WHEEL_TICKS = 24;
+
     function createAltScreenScroll(deps) {
         var wiring = deps || {};
 
@@ -39,6 +43,8 @@
 
         var getPaneAlternate = function () { return null; };
 
+        var getPaneMouseSgr = function () { return null; };
+
         var settleTimer = null;
 
         function visibleRows(term) {
@@ -46,7 +52,9 @@
             try {
                 var buf = term && term.buffer && term.buffer.active;
                 if (!buf) return out;
-                var top = buf.viewportY;
+                var top = (buf.type === 'normal' && getPaneAlternate() === true && typeof buf.baseY === 'number')
+                    ? buf.baseY
+                    : buf.viewportY;
                 var n = term.rows || 0;
                 for (var i = 0; i < n; i++) {
                     var line = buf.getLine(top + i);
@@ -93,7 +101,7 @@
             }
             if (typeof type !== 'string' || typeof baseY !== 'number') return 'unknown';
             if (type === 'normal' && getPaneAlternate() === false) return 'main';
-            if (baseY > 0) return 'main';
+            if (baseY > 0 && !(type === 'normal' && getPaneAlternate() === true)) return 'main';
 
             var rows = visibleRows(term);
             if (!rows.length) return 'unknown';
@@ -153,14 +161,45 @@
             }, OPEN_POLL_MS);
         }
 
+        function hasSgrMouseWheel(term) {
+            if (!term) return false;
+            var buf = term.buffer && term.buffer.active;
+            var onAlt = (buf && buf.type === 'alternate') || getPaneAlternate() === true;
+            if (!onAlt) return false;
+            var mt = term.modes && term.modes.mouseTrackingMode;
+            if (mt === 'vt200' || mt === 'drag' || mt === 'any') {
+                var enc = term._core && term._core.coreMouseService && term._core.coreMouseService.activeEncoding;
+                if (!enc || enc === 'SGR') return true;
+            }
+            return getPaneMouseSgr() === true;
+        }
+
+        function sgrWheelRun(term, rows) {
+            if (!rows) return '';
+            var btn = rows < 0 ? 64 : 65;
+            var col = Math.max(1, Math.floor(((term && term.cols) || 80) / 2));
+            var row = Math.max(1, Math.floor(((term && term.rows) || 24) / 3));
+            var ticks = Math.min(MAX_WHEEL_TICKS, Math.max(1, Math.round(Math.abs(rows) / WHEEL_ROWS_PER_TICK)));
+            return ('\x1b[<' + btn + ';' + col + ';' + row + 'M').repeat(ticks);
+        }
+
         function scrollByRows(rows) {
             var term = getTerm();
             if (!term) return false;
             var state = detectState(term);
             if (state === 'main') return false;
             if (!rows) return true;
-            // there is nothing to scroll
-            if (state === 'unknown') return true;
+            if (state === 'unknown') {
+                if (hasSgrMouseWheel(term)) {
+                    var activeBuf = term.buffer && term.buffer.active;
+                    if (activeBuf && activeBuf.type === 'normal' && activeBuf.viewportY < activeBuf.baseY
+                        && typeof term.scrollToBottom === 'function') {
+                        term.scrollToBottom();
+                    }
+                    sendKeys(sgrWheelRun(term, rows));
+                }
+                return true;
+            }
             if (state === 'live' && rows > 0) return true;
             if (openPending() && state !== 'transcript') return true;
             if (isTyping()) return true;
@@ -192,10 +231,11 @@
             return true;
         }
 
-        function init(termGetter, writer, paneAlternateGetter) {
+        function init(termGetter, writer, paneAlternateGetter, paneMouseSgrGetter) {
             if (typeof termGetter === 'function') getTerm = termGetter;
             if (typeof writer === 'function') sendKeys = writer;
             if (typeof paneAlternateGetter === 'function') getPaneAlternate = paneAlternateGetter;
+            if (typeof paneMouseSgrGetter === 'function') getPaneMouseSgr = paneMouseSgrGetter;
         }
 
         function _reset() {
@@ -205,6 +245,8 @@
             settleTimer = null;
             getTerm = function () { return null; };
             sendKeys = function () { };
+            getPaneAlternate = function () { return null; };
+            getPaneMouseSgr = function () { return null; };
         }
 
         return {

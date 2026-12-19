@@ -39,3 +39,11 @@ describe('an imported point', () => {
         expect(root.querySelectorAll('[data-label]').length).toBe(0);
     });
 });
+
+describe('an Antigravity point with no database', () => {
+    test('shows a quiet tag that says why; every other point shows none', () => {
+        expect(draw({ database_missing: true }).querySelector('[data-database-missing]')!.textContent).toBe(t('cplug.save.tab.database_missing'));
+        expect(draw({ database_missing: false }).querySelector('[data-database-missing]')).toBeNull();
+        expect(draw({}).querySelector('[data-database-missing]')).toBeNull();
+    });
+});

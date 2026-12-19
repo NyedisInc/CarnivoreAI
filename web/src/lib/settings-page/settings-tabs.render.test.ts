@@ -57,7 +57,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test('a deep link opens the named tab with only that group, and a draft on another tab keeps the bar, the dots and the name', async () => {
+test('a deep link opens the named tab with only that group, and an invalid draft on another tab keeps the dots and the name', async () => {
     const root = mountPage();
     (handle as unknown as { show(): void }).show();
     await settle();
@@ -74,7 +74,7 @@ test('a deep link opens the named tab with only that group, and a draft on anoth
 
     settingsView.setTab('sessions', 'auto_sleep');
     await settle();
-    settingsDoc.setDraft('auto_sleep_minutes', 30);
+    settingsDoc.setDraft('auto_sleep_minutes', 2);
     await settle();
     root.querySelector<HTMLButtonElement>('.oc-ptab[data-tab="agents"]')!.click();
     await settle();
@@ -83,11 +83,10 @@ test('a deep link opens the named tab with only that group, and a draft on anoth
     expect(root.querySelector('.oc-ptab[data-tab="auto_sleep"] .oc-ptab__dot')).not.toBeNull();
     expect(root.querySelector('.oc-ptab[data-tab="agents"] .oc-ptab__dot')).toBeNull();
     expect(root.querySelector('.st-nav button[data-section="sessions"] .oc-ptab__dot')).not.toBeNull();
-    expect(root.querySelector('.st-footer')).toBeNull();
     root.querySelector<HTMLButtonElement>('.oc-ptab[data-tab="auto_sleep"]')!.click();
     await settle();
     expect(root.querySelector('.oc-ptab[aria-selected="true"]')!.getAttribute('data-tab')).toBe('auto_sleep');
-    expect(root.querySelector('.st-footer')).not.toBeNull();
+    expect(root.querySelector('.st-footer')).toBeNull();
 });
 
 test('appearance has six tabs and no header shortcuts; a one-group section has no strip', async () => {
@@ -152,7 +151,7 @@ test('features is hosted by the settings page: one body, no second frame', async
     await hostedSection('features', 'features');
 });
 
-test('rows render in one column inside one frame; the footer save is dimmed until a draft, then saves; a nested row is inert while its parent is off', async () => {
+test('rows render in one column inside one frame; a typed value saves when its field is left, with no footer; a nested row is inert while its parent is off', async () => {
     window.location.hash = '#settings/sessions/auto_sleep';
     const root = mountPage();
     (handle as unknown as { show(): void }).show();
@@ -173,19 +172,19 @@ test('rows render in one column inside one frame; the footer save is dimmed unti
     expect(minutes.querySelector('.st-unit__suffix')!.textContent).toBe('min');
     expect(minutes.querySelector('.st-row__text .st-row__note')!.textContent).toBe('5 to 10,080 minutes');
 
-    const save = root.querySelector<HTMLButtonElement>('.st-footer [data-settings-save]')!;
-    expect(save.disabled).toBe(true);
+    expect(root.querySelector('.st-footer')).toBeNull();
+    expect(root.querySelector('[data-settings-save]')).toBeNull();
     const input = root.querySelector<HTMLInputElement>('#setting-input-auto_sleep_minutes')!;
     input.value = '90';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
-    expect(save.disabled).toBe(false);
     const fetchMock = vi.mocked(fetch);
-    save.click();
+    const putCount = (): number => fetchMock.mock.calls.filter(([url, init]) => String(url).includes('/auto-sleep') && (init as RequestInit | undefined)?.method === 'PUT').length;
+    expect(putCount()).toBe(0);
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await settle();
     await settle();
-    expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes('/auto-sleep') && (init as RequestInit | undefined)?.method === 'PUT')).toBe(true);
-    expect(save.disabled).toBe(true);
+    expect(putCount()).toBe(1);
 
     expect(minutes.classList.contains('st-row--child')).toBe(true);
     expect(isInert(minutes)).toBe(false);

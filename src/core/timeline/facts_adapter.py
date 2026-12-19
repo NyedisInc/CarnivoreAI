@@ -18,7 +18,9 @@ from src.core.attention.turn_counts import KIND_WORKFLOW, TURN_END_COUNTED_KINDS
 from src.core.attention.usage_limit import UsageLimit, active_usage_limit
 from src.core.timeline.fold import ConvState
 from src.core.timeline.fold_types import LaunchRec
-from src.core.timeline.facts_window import Window, blocked_tool, choose_window, open_launches, toast_facts, window_at
+from src.core.timeline.facts_window import (
+    Window, blocked_tool, choose_window, open_launches, open_tool_call, toast_facts, window_at,
+)
 
 class WholeFileUnavailableError(ValueError):
     pass
@@ -80,9 +82,19 @@ def _turn_fields(state: ConvState, win: Window) -> TurnFields:
     return fields
 
 
+def _in_window_turn(turn: TurnFields, win: Window) -> TurnFields:
+    if turn.kind in (None, TURN_END_NO_MODEL_TURN):
+        return turn
+    if win.view.kind is None:
+        return TurnFields(turn.kind, None, None, False, None)
+    if win.view.outside:
+        return turn._replace(pending=None, present=False, workflows=None)
+    return turn
+
+
 def _window_fields(state: ConvState, win: Window, turn: TurnFields, now: Optional[datetime], notes: List[str]) -> WindowFields:
     blocked = blocked_tool(state, win.bound, notes)
-    enqueue_at = state.newest_enqueue.within(win.bound)
+    enqueue_at = state.pending_queue.newest_notice_stamp(win.bound)
     limit = active_usage_limit(state.usage_limit_hit.within(win.bound), now or datetime.now(timezone.utc))
     if limit is not None:
         enqueue_at = None
@@ -122,9 +134,11 @@ def facts_from_window(
 ) -> TranscriptFacts:
     turn = _turn_fields(state, win)
     notes: List[str] = list(state.machine.notes)
-    fields = _window_fields(state, win, turn, now, notes)
+    read_turn = _in_window_turn(turn, win)
+    fields = _window_fields(state, win, read_turn, now, notes)
     if fields.limit is not None:
         turn = turn._replace(pending=None, workflows=None)
+        read_turn = read_turn._replace(pending=None, workflows=None)
     opened = open_launches(state, win.bound)
     counted = [launch for launch in opened if launch.kind in TURN_END_COUNTED_KINDS]
     background = [launch for launch in opened if launch.kind not in TURN_END_COUNTED_KINDS]
@@ -133,14 +147,15 @@ def facts_from_window(
         state.mcp_log.forget_history()
     facts = TranscriptFacts(
         verdict=FACTS_NO_RECORD if turn.kind is None else FACTS_FOUND,
-        pending_background_agents=turn.pending,
-        pending_field_present=turn.present,
-        pending_workflows=turn.workflows,
+        pending_background_agents=read_turn.pending,
+        pending_field_present=read_turn.present,
+        pending_workflows=read_turn.workflows,
         turn_end_at=turn.at,
         newest_assistant_at=win.assistant_at,
         newest_append_at=state.newest_append.within(win.bound),
         newest_activity_at=state.newest_activity.within(win.bound),
         blocked_on_tool=fields.blocked,
+        open_tool_call=open_tool_call(state, win.bound),
         queued_reinvoke=fields.queued,
         queued_reinvoke_at=fields.enqueue_at if fields.queued else None,
         open_async_agents=len(counted),
@@ -149,13 +164,14 @@ def facts_from_window(
         open_background_task_ids=tuple(launch.task_id for launch in background),
         open_workflows=sum(1 for launch in counted if launch.kind == KIND_WORKFLOW),
         newest_user_prompt_at=state.newest_prompt.within(win.bound),
-        detail="; ".join([_head_sentence(turn.kind, turn.pending, turn.workflows)] + notes),
+        detail="; ".join([_head_sentence(read_turn.kind, read_turn.pending, read_turn.workflows)] + notes),
         turn_end_kind=turn.kind,
         turn_end_outside_window=win.outside,
         toast_facts=toast_facts(state, win.bound),
         mcp_events=state.mcp_log.joined(win.bound, state.cursor if file_size is None else file_size),
         mcp_window_from=state.earliest_main.within(win.bound),
         usage_limit=fields.limit,
+        login_expired=state.login_hit.within(win.bound),
     )
     return with_problems(facts, state.shape.problems_within(win.bound), FACTS_SHAPE_UNRECOGNIZED)
 

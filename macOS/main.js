@@ -117,7 +117,7 @@ useRegularActivation();
 applyDevDockIcon({ app, nativeImage });
 installDialogActivation();
 installWindowActivation();
-const dockVisibility = require('./dock-visibility').createDockVisibility({ app, BrowserWindow, log: console.warn });
+const dockVisibility = require('./dock-visibility').createDockVisibility({ app, BrowserWindow, log: console.warn, onShown: () => applyDevDockIcon({ app, nativeImage }) });
 dockVisibility.install();
 
 
@@ -448,7 +448,7 @@ app.whenReady().then(async () => {
   startStatsPolling(health);
 
   // once per launch
-  rebindAfterPair.maybeAutoOpenFirstRun({ serverManager, appWindow, waitForServerHealth, settle: () => rebindAfterPair.settleBeforeFirstWindow(rebindDeps()) });
+  rebindAfterPair.maybeAutoOpenFirstRun({ serverManager, appWindow, waitForServerHealth, settle: () => rebindAfterPair.settleBeforeFirstWindow(rebindDeps()) }); // the first window
   if (!engineHostModule.getHost().serviceOwnsEngine() || unitRestartEngine()) rebindAfterPair.startWatch(rebindDeps());
   openWindowForThisLaunch();
 

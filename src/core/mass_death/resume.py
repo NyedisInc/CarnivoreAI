@@ -8,6 +8,7 @@ from typing import Any, List, Sequence
 import structlog
 from fastapi import HTTPException
 
+from src.core.launch_profiles import resume_refusal
 from src.core.keymap.catalog_text import catalog_text
 
 logger = structlog.get_logger()
@@ -61,7 +62,7 @@ async def _resume_one(app_state: Any, session_uuid: str, text: str, gate: asynci
             answer = await _wake(app_state, session_uuid)
         except HTTPException as exc:
             logger.info("mass_death_wake_refused", session_uuid=session_uuid, status_code=exc.status_code)
-            return SessionOutcome(session_uuid, "refused", str(exc.detail))
+            return SessionOutcome(session_uuid, "refused", resume_refusal.plain(exc) if isinstance(exc, resume_refusal.ResumePrefixRefused) else str(exc.detail))
     if answer.status != "started" or not answer.tmux_session:
         return SessionOutcome(session_uuid, "refused", str(getattr(answer, "code", None) or answer.status))
     _schedule_note(app_state, answer.tmux_session, text)

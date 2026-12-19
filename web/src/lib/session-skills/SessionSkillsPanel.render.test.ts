@@ -176,3 +176,21 @@ test('the pure rules: targets, on and the state to send', () => {
     expect(stateFor(skill({ name: 'a', state: 'off', state_source: 'user' }), t, true)).toBe('on');
     expect(stateFor(skill({ name: 'a' }), t, true)).toBeUndefined();
 });
+
+test('an agy session lists its skills read only with the no-switch note', async () => {
+    skillsReply = {
+        state: 'ok',
+        family: 'agy',
+        working_dir: '/work/lab',
+        skills: [skill({ name: 'mine', location_id: 'ag-1:mine' }), skill({ name: 'bundled', scope: 'system', location_id: 'ag-2:bundled' })],
+        budget_tokens_est: 80,
+        tokens_label: 'est.',
+        restart_required: null,
+        reload_hint: null,
+    };
+    const root = await panel();
+    expect(Array.from(root.querySelectorAll('[data-session-skill]')).map((r) => (r as HTMLElement).dataset.sessionSkill)).toEqual(['mine', 'bundled']);
+    expect(root.querySelector('[data-session-skill-switch]')).toBeNull();
+    expect(root.querySelector('[data-session-skills-agy]')?.textContent).toContain('no per-skill switch');
+    expect(root.querySelector('[data-session-skills-writes]')).toBeNull();
+});

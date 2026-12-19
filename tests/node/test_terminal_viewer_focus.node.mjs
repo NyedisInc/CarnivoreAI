@@ -24,4 +24,36 @@ assert.deepEqual(decideFocus({ ...base, clients: [c('a')], lastFocusedKey: null 
 assert.deepEqual(decideFocus({ ...base, windowFocused: false, clients: [c('a')], lastFocusedKey: 'a' }), { a: false });
 assert.deepEqual(decideFocus({ ...base, visible: false, clients: [c('a')], lastFocusedKey: 'a' }), { a: false });
 assert.deepEqual(decideFocus({ ...base, clients: [c('a', true), c('b')], lastFocusedKey: 'a' }), { a: false, b: true });
+
+const cleared = [];
+ctx.ListingPush = { clearUnreadAtRest: (sid) => cleared.push(sid) };
+ctx.document = {
+  hasFocus: () => true,
+  visibilityState: 'visible',
+  activeElement: null,
+  addEventListener: () => {},
+};
+ctx.addEventListener = () => {};
+const makeCtl = (sid) => {
+  const sent = [];
+  return {
+    _sessionId: () => sid,
+    _disposed: false,
+    ws: { readyState: 1, send: (m) => sent.push(JSON.parse(m)) },
+    term: null,
+    sent,
+  };
+};
+const ctlA = makeCtl('ses_a');
+const ctlB = makeCtl('ses_b');
+ctx.TerminalViewerFocus.attach(ctlA);
+ctx.TerminalViewerFocus.attach(ctlB);
+ctx.TerminalViewerFocus.claim(ctlB);
+assert.deepEqual(ctlB.sent.at(-1), { type: 'viewer_focus', focused: true });
+assert.deepEqual(cleared, ['ses_a', 'ses_b']);
+ctx.TerminalViewerFocus.claim(ctlB);
+assert.equal(cleared.length, 2);
+ctx.TerminalViewerFocus.claim(ctlA);
+assert.deepEqual(ctlA.sent.at(-1), { type: 'viewer_focus', focused: true });
+assert.deepEqual(cleared, ['ses_a', 'ses_b', 'ses_a']);
 console.log('ok');

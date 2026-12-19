@@ -11,6 +11,8 @@ from typing import Any, FrozenSet, Iterator, Optional, Tuple
 import structlog
 import uvicorn
 
+from src.core.federation.peer_http import PEER_KEEP_ALIVE_SECONDS
+
 logger = structlog.get_logger()
 
 SOCKET_NAME_PREFIX = "peer-"
@@ -62,7 +64,7 @@ class PeerListener:
         self.path = path
         self._server = _NoSignalServer(uvicorn.Config(
             PeerLinkTag(app), uds=path, lifespan="off", log_level="warning", access_log=False,
-            proxy_headers=False, ws="websockets",
+            proxy_headers=False, ws="websockets", timeout_keep_alive=PEER_KEEP_ALIVE_SECONDS,
             log_config=None))
         self._task: Optional["asyncio.Task[None]"] = None
 

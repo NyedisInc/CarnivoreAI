@@ -6,7 +6,7 @@ import sqlite3
 import threading
 from pathlib import Path
 from collections import OrderedDict
-from typing import Iterator, List, Optional, Sequence, Tuple
+from typing import Iterator, List, Optional, Sequence, Set, Tuple
 
 import structlog
 
@@ -14,7 +14,7 @@ from src.core.pipeline import contract as C
 from src.core.timeline import index
 from src.core.timeline.context import ExtractContext
 from src.core.timeline.extract import MAX_LINE_BYTES, extract_line
-from src.core.timeline.model import FILE_KEY_MAIN, Kind, TimelineEvent, is_ident
+from src.core.timeline.model import FILE_KEY_MAIN, TimelineEvent, is_ident
 from src.core.transcript_contract.lines import RangeLine
 from src.core.transcript_manifest.tail import line_serial, read_last_line, serial_of_record
 
@@ -71,23 +71,29 @@ def _disk_lines(path: str, start: int, stop: int, budget: Optional[int] = None) 
             offset += len(raw)
 
 
-def _extract(ctx: ExtractContext, raw: bytes, offset: int, conv: str, serial: Optional[str] = None) -> List[TimelineEvent]:
+def _in_head(head: Tuple[int, int], offset: int) -> bool:
+    return head[0] <= offset < head[1]
+
+
+def _extract(ctx: ExtractContext, raw: bytes, offset: int, conv: str, serial: Optional[str] = None,
+             copied_head: bool = False) -> List[TimelineEvent]:
     body = raw[:-1] if raw.endswith(b"\n") else raw
     if serial is None and len(body) > MAX_LINE_BYTES:
         serial = line_serial(body)
     try:
-        return extract_line(ctx, body, offset + len(raw), serial=serial)
+        return extract_line(ctx, body, offset + len(raw), serial=serial, copied_head=copied_head)
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         log.warning("timeline_extract_failed", conv=conv, file_key=ctx.file_key, offset=offset, error=type(exc).__name__,
                     detail=str(exc)[:300])
         return []
 
 
-def _replay(ctx: ExtractContext, path: str, start: int, upto: int, budget: Optional[int] = None) -> Tuple[int, int]:
+def _replay(ctx: ExtractContext, path: str, start: int, upto: int, budget: Optional[int] = None,
+            head: Tuple[int, int] = (0, 0)) -> Tuple[int, int]:
     reached = start
     try:
         for offset, raw in _disk_lines(path, start, upto, budget):
-            _extract(ctx, raw, offset, ctx.conv)
+            _extract(ctx, raw, offset, ctx.conv, None, _in_head(head, offset))
             reached = offset + len(raw)
     except OSError as exc:
         log.warning("timeline_replay_unreadable", conv=ctx.conv, path_tail=os.path.basename(path), error=type(exc).__name__)
@@ -148,13 +154,9 @@ def catch_up(conn: sqlite3.Connection, event: C.Appended, limit: int) -> C.Catch
     if held is not None and held[0] == indexed_to:
         return C.CatchUp(True)
     start, ctx = (held[0], held[1]) if held is not None and held[0] < indexed_to else (0, _new_context(event))
-    read, reached = _replay(ctx, event.path, start, indexed_to, limit)
+    read, reached = _replay(ctx, event.path, start, indexed_to, limit, (event.inherited_start, event.inherited_end))
     _keep_context(real, reached, ctx)
     return C.CatchUp(reached >= indexed_to, read)
-
-
-def _fork_marker_only(events: List[TimelineEvent]) -> List[TimelineEvent]:
-    return [event.model_copy(update={"turn": None}) for event in events if event.kind is Kind.CONVERSATION_SWITCH]
 
 
 def _restart_stale(conn: sqlite3.Connection, real: str, row: tuple) -> None:
@@ -173,18 +175,20 @@ def _appended(conn: sqlite3.Connection, event: C.Appended) -> None:
     indexed_to = row[2] if row else 0
     if event.end <= indexed_to:
         return
+    head = (event.inherited_start, event.inherited_end)
     ctx = _take_context(real, indexed_to)
     if ctx is None:
         ctx = _new_context(event)
-        _replay(ctx, event.path, 0, indexed_to)
+        _replay(ctx, event.path, 0, indexed_to, None, head)
     last: Optional[Tuple[bytes, Optional[str]]] = None
+    touched: Set[str] = set()
     for offset, raw, serial in _lines_to_index(event, indexed_to):
-        events = _extract(ctx, raw, offset, event.conversation_id, serial)
-        if event.inherited_start <= offset < event.inherited_end:
-            events = _fork_marker_only(events)
-        index.apply_events(conn, conv_id, file_id, events, offset)
+        inherited = _in_head(head, offset)
+        events = _extract(ctx, raw, offset, event.conversation_id, serial, inherited)
+        index.apply_events(conn, conv_id, file_id, events, offset, inherited, touched)
         last = (raw, serial)
-    index.advance(conn, file_id, event.end, _last_serial(last))
+    index.resolve_agents(conn, conv_id, touched, file_id)
+    index.advance(conn, file_id, event.end, _last_serial(last), event.inherited_start, event.inherited_end)
     _keep_context(real, event.end, ctx)
 
 

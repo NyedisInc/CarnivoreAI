@@ -7,6 +7,7 @@
     import CellDimPanel from '../cell-dim/CellDimPanel.svelte';
     import CometPanel from '../comet/CometPanel.svelte';
     import TimeZonePanel from '../time-zone/TimeZonePanel.svelte';
+    import OwnerIdentityPanel from '../owner-identity/OwnerIdentityPanel.svelte';
     import SettingRow from './SettingRow.svelte';
     import TextControl from './controls/TextControl.svelte';
     import EnvControl from './controls/EnvControl.svelte';
@@ -77,7 +78,7 @@
         <MinutesControl {t} {inputId} settingId="auto_sleep_minutes" field="idle_minutes" />
     {:else if def.control.kind === 'auto-sleep-unread-minutes'}
         <MinutesControl {t} {inputId} settingId="auto_sleep_unread_minutes" field="unread_idle_minutes" />
-    {:else if def.control.kind === 'config-toggle' || def.control.kind === 'crosstalk-card' || def.control.kind === 'auto-sleep' || def.control.kind === 'auto-sleep-unread' || def.control.kind === 'quiet-watched' || def.control.kind === 'row-lights' || def.control.kind === 'rail-dock-names' || def.control.kind === 'sidebar-waiting-row' || def.control.kind === 'sidebar-waiting-group' || def.control.kind === 'bell-group' || def.control.kind === 'sidebar-section'}
+    {:else if def.control.kind === 'config-toggle' || def.control.kind === 'crosstalk-card' || def.control.kind === 'auto-sleep' || def.control.kind === 'auto-sleep-unread' || def.control.kind === 'auto-sleep-leads' || def.control.kind === 'quiet-watched' || def.control.kind === 'optional-alerts' || def.control.kind === 'row-lights' || def.control.kind === 'rail-dock-names' || def.control.kind === 'sidebar-waiting-row' || def.control.kind === 'sidebar-waiting-group' || def.control.kind === 'bell-group' || def.control.kind === 'sidebar-section'}
         <SwitchControl {def} {t} />
     {:else if def.control.kind === 'animations'}
         <MotionPanel {def} {t} />
@@ -91,6 +92,8 @@
         <CellDimPanel />
     {:else if def.control.kind === 'screen-reader'}
         <div class="st-legacy"><ScreenReaderPanel /></div>
+    {:else if def.control.kind === 'owner-identity'}
+        <OwnerIdentityPanel {t} />
     {:else if def.control.kind === 'time-zone'}
         <TimeZonePanel {t} />
     {:else if def.control.kind === 'row-icons'}

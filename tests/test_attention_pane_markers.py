@@ -4,7 +4,6 @@ from __future__ import annotations
 from src.core.attention.pane_markers import (
     BLOCK_MAX_LINES,
     BLOCK_SEPARATOR_BLANK_LINES,
-    QUESTION_DIALOG_MARKERS,
     classify_pane_tail,
     last_text_block,
 )
@@ -46,14 +45,14 @@ def test_permission_dialog_on_the_pane_is_matched() -> None:
 
 
 def test_ask_user_question_footer_is_matched() -> None:
-    verdict = classify_pane_tail(["   What should I do next?", "   " + QUESTION_FOOTER])
+    verdict = classify_pane_tail(["   What should I do next?", "   ❯ 1. Red", "     2. Blue", "   " + QUESTION_FOOTER])
     assert verdict.question_dialog is True
     assert verdict.permission_dialog is False
 
 
 def test_question_footer_tolerates_a_different_separator() -> None:
     swapped = "Enter to select | Tab/Arrow keys to navigate | Esc to cancel"
-    assert classify_pane_tail([swapped]).question_dialog is True
+    assert classify_pane_tail(["What next?", "❯ 1. Red", "  2. Blue", swapped]).question_dialog is True
 
 
 def test_question_footer_is_anchored_to_its_own_line() -> None:
@@ -123,7 +122,10 @@ def test_trailing_blanks_are_dropped_before_the_block_is_taken() -> None:
     assert last_text_block(["live", "", "", ""]) == ["live"]
 
 
-def test_every_question_marker_is_compiled_and_anchored() -> None:
-    for marker in QUESTION_DIALOG_MARKERS:
-        assert hasattr(marker, "search"), marker
-        assert marker.pattern.startswith("^")
+def test_the_question_footer_is_a_list_of_known_hints_not_a_substring() -> None:
+    from src.core.attention.ask_footer import footer_segments
+
+    assert footer_segments("↑/↓ to navigate · enter to select · esc to cancel") is not None
+    assert footer_segments("press enter to select, then esc to cancel") is None
+    assert footer_segments("enter to select · esc to close") is None
+    assert footer_segments("enter to select · s to use this session only · esc to cancel") is None

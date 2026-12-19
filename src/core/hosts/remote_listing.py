@@ -192,6 +192,8 @@ def remote_session_info(manager: Any, session_id: str,
     status, source, hint = _status(manager, session_id, name, family=family_name,
                                    liveness=liveness, unread=unread, tmux_status=tmux_status)
     uptime = seconds_since(sess.created_at)
+    policy = manager.notification_policy_for(session_id)
+    effective_unread = False if policy.agent_managed else unread
     return SessionInfo(
         **host_fields(manager, backend),
         session=sess.model_copy(update={"pty_pid": None, "tmux_created_epoch": epoch}),
@@ -215,12 +217,13 @@ def remote_session_info(manager: Any, session_id: str,
         agent_wrapper_label=wrapper.label,
         agent_wrapper_icon=wrapper.icon,
         pinned_theme=manager._theme_store.get_pin(key),
-        activity_status=derive_read_state(status, unread=unread),
+        activity_status=derive_read_state(status, unread=effective_unread),
         status_source=source,
         activity_hint=hint,
-        unread=unread,
+        unread=effective_unread,
         startup_gate=GATE_UNKNOWN,
-        notifications_muted=manager.notification_policy_for(session_id).muted,
+        notifications_muted=policy.muted,
+        agent_managed=policy.agent_managed,
         created_by_cloude=True,
     )
 

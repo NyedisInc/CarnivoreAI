@@ -13,6 +13,8 @@ STATUS_SOURCE_SEED_ROW: str = "seed_row"
 
 STATUS_SOURCE_TMUX: str = "tmux"
 
+STATUS_SOURCE_SHELL: str = "shell"
+
 STATUS_SOURCE_NONE: str = "none"
 
 ALL_STATUS_SOURCES: frozenset[str] = frozenset(
@@ -22,6 +24,7 @@ ALL_STATUS_SOURCES: frozenset[str] = frozenset(
         STATUS_SOURCE_TRANSCRIPT,
         STATUS_SOURCE_SEED_ROW,
         STATUS_SOURCE_TMUX,
+        STATUS_SOURCE_SHELL,
         STATUS_SOURCE_NONE,
     }
 )

@@ -74,7 +74,7 @@ SPECS: dict[str, EventSpec] = {
             "type": "object",
             "properties": {
                 "message_id": {"type": "string"},
-                "source": {"type": "string", "enum": ["crosstalk", "notify"]},
+                "source": {"type": "string", "enum": ["crosstalk", "notify", "approval"]},
                 "thread_id": {"type": ["string", "null"]},
                 "in_reply_to": {"type": ["string", "null"]},
                 "sender_id": {"type": "string"},
@@ -82,6 +82,8 @@ SPECS: dict[str, EventSpec] = {
                 "session_id": {"type": ["string", "null"]},
                 "project": {"type": ["string", "null"]},
                 "summary": {"type": "string"},
+                "text": {"type": "string", "description": "Plain-text version of an approval request, readable aloud."},
+                "approval": {"type": "object", "description": "source=approval: an owner request with a one-time link; only the owner's signed-in click on the link decides it."},
             },
             "required": ["message_id", "source", "sender_id", "sender_name", "summary"],
             "additionalProperties": False,
@@ -167,11 +169,26 @@ SPECS: dict[str, EventSpec] = {
 def list_events_for_caller(caller: AgentCaller) -> list[dict[str, Any]]:
     if not caller.current_session_id:
         return []
-    return [spec.to_rpc() for spec in SPECS.values()]
+    principal = principal_id_for(caller)
+    out = []
+    for spec in SPECS.values():
+        wire = spec.to_rpc()
+        if is_bridge_event(spec.name, principal):
+            wire["description"] = (
+                spec.description + " One bridge per account: subscribe once with no arguments and "
+                "correlate each reply by its thread_id and session_id."
+            )
+            wire["inputSchema"] = {"type": "object", "properties": {}, "additionalProperties": False}
+        out.append(wire)
+    return out
 
 
 def canonical_arguments(arguments: Mapping[str, Any]) -> str:
     return json.dumps(dict(arguments), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def is_bridge_event(event_name: str, principal_id: str) -> bool:
+    return event_name == EVENT_AGENT_MESSAGE and principal_id.startswith(TOKEN_ID_PREFIX)
 
 
 def _clean_filter_string(key: str, value: Any) -> str:

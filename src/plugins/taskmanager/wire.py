@@ -5,7 +5,8 @@ import sqlite3
 from typing import Dict, Mapping, Sequence
 
 from src.plugins.taskmanager.cards.columns import CARD_COLS
-from src.plugins.taskmanager import answers, artifacts, blockers, board, card_line, corrections, waits, files, fork, from_project, github_issue, inbox, item_marker, item_owner, kinds, lifecycle, nudges, quotes, review, review_checks, rich_ask, rules, schedule_offer, status_lines, structured, title as titles, triggers
+from src.plugins.taskmanager.cards.projection import WAITS_ON_COL
+from src.plugins.taskmanager import answers, artifacts, blockers, board, card_line, corrections, waits, files, fork, from_project, github_issue, inbox, item_marker, item_owner, kinds, lifecycle, nudges, quotes, review, review_checks, rich_ask, rules, schedule_offer, status_lines, structured, title as titles, triggers, wait_stuck_form
 
 ITEM_COLS = ("id, list_key, text, note, position, created_by, created_key, swarm_ref, state, claude_done, created_at, "
               "updated_at, revision, created_seq, seq, deleted, kind, attention_seq, seen_seq, joe_seq, claude_read_seq, "
@@ -21,7 +22,7 @@ ITEM_COLS = ("id, list_key, text, note, position, created_by, created_key, swarm
               "AND m.parts LIKE '{\"quote\"%') AS answer_unread, "
               f"(SELECT COUNT(*) FROM work_messages m WHERE m.item_id = work_items.id AND {kinds.unread_sql(kinds.INFO)} "
               f"AND m.seq > COALESCE((SELECT MAX(s.seq) FROM work_messages s WHERE s.item_id = work_items.id AND s.author_key = '{status_lines.KEY}'), 0)) AS info_pending, "
-              f"{fork.SELECT_COLS}, {from_project.SELECT_COLS}, {inbox.SELECT_COLS}, {triggers.SELECT_COLS}, {CARD_COLS}, {nudges.SELECT_COLS}")
+              f"{fork.SELECT_COLS}, {from_project.SELECT_COLS}, {inbox.SELECT_COLS}, {triggers.SELECT_COLS}, {CARD_COLS}, {WAITS_ON_COL}, {nudges.SELECT_COLS}")
 MSG_COLS = f"id, item_id, author, author_key, kind, text, answered, created_at, seq, seen, parts, category"
 
 
@@ -87,7 +88,7 @@ def message_dict(row: sqlite3.Row) -> dict:
     raw = row["parts"] if "parts" in row.keys() else ""
     form = rich_ask.form_of(raw)
     if form is not None:
-        out["form"] = form
+        out["form"] = wait_stuck_form.upgrade(form, row["category"] if "category" in row.keys() else "")
     given = answers.wire(raw)
     if given is not None:
         out.update(given)

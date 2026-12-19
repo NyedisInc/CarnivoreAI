@@ -441,12 +441,12 @@ export const REVIEW_KINDS = new Set([
 export const REVIEW_BLOCKING_KINDS = new Set([
     'prompt_injection',
     'credential_access',
-    'settings_write',
 ]);
 
 export const REVIEW_LEGACY_BLOCKING_KINDS = new Set([
     'obfuscation',
     'opaque_payload',
+    'settings_write',
 ]);
 
 export const REVIEW_INSTRUCTIONS_WRITE_KIND = 'instructions_write';

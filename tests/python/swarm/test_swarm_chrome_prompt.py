@@ -52,7 +52,7 @@ def test_the_chrome_prompt_gets_one_card_across_two_refusals_and_the_answer_goes
 
     _set_rank(world, pane, "task")
 
-    async def refuse(request, session_id, text):
+    async def refuse(request, session_id, text, **kw):
         raise HTTPException(status_code=409, detail={"code": "pane_dialog_open"})
 
     monkeypatch.setattr(one_shot, "paste_through_gates", refuse)
@@ -145,7 +145,7 @@ def test_a_choice_card_closes_when_the_prompt_is_answered_elsewhere_with_no_wake
         reading = SimpleNamespace(verdict=SimpleNamespace(reason="idle"), evidence=SimpleNamespace(dialog=None))
         watch.on_observation(SimpleNamespace(key="cloude_a@1"), reading)
         for _ in range(50):
-            if pane.cards()[0]["state"] != "open":
+            if pane.cards()[0]["state"] != "open" and not delivery.has_dialog_cards(pane.agent["id"]):
                 break
             await asyncio.sleep(0.1)
 

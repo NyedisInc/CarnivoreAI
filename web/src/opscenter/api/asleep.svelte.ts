@@ -65,8 +65,8 @@ export function wakeOrPick(sessionUuid: string, name: string, label: string): Pr
 const wakesInFlight = new Map<string, Promise<WakeResult | null>>();
 
 async function wakeOrPickOnce(sessionUuid: string, name: string, label: string): Promise<WakeResult | null> {
-  const host = globalThis as { NavigationGeneration?: { begin(t: string): unknown }; WakeFocus?: { afterWake(u: string, n: unknown, id?: string | null): unknown } };
-  const nav = host.NavigationGeneration ? host.NavigationGeneration.begin(`wake:${name}`) : null;
+  const host = globalThis as { NavigationGeneration?: { begin(t: string, options: { gesture: boolean }): unknown }; WakeFocus?: { afterWake(u: string, n: unknown, id?: string | null): unknown } };
+  const nav = host.NavigationGeneration ? host.NavigationGeneration.begin(`wake:${name}`, { gesture: true }) : null;
   let answer: WakeResult | null;
   try {
     answer = await wakeResolved(sessionUuid, name, label);

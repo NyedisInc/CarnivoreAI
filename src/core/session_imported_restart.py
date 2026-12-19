@@ -58,12 +58,14 @@ class ResumeDirectory:
 def _codex_resume_directory(
     working_dir: str, thread_uuid: str, codex_home: Optional[str] = None
 ) -> ResumeDirectory:
+    from src.core.attention.codex_pane_home import codex_home_for_thread
     from src.core.session_transcript_presence import (
         CONVERSATION_PRESENT,
         family_conversation_presence,
     )
 
-    presence = family_conversation_presence(FAMILY_CODEX, thread_uuid, codex_home=codex_home)
+    resolved_home = codex_home if codex_home is not None else codex_home_for_thread(thread_uuid)
+    presence = family_conversation_presence(FAMILY_CODEX, thread_uuid, codex_home=resolved_home)
     if presence.outcome == CONVERSATION_PRESENT:
         return ResumeDirectory(
             outcome=DIRECTORY_MEASURED,
@@ -100,6 +102,13 @@ def resume_directory(
     if family == FAMILY_CODEX:
         return _codex_resume_directory(working_dir, claude_session_uuid, codex_home)
     if family == FAMILY_CUSTOM:
+        from src.core.agy import presence
+        from src.core.backup_health import offload_guard
+
+        if presence.offloaded_absence(claude_session_uuid, None) is not None:
+            off = offload_guard.lookup(claude_session_uuid)
+            if off is not None:
+                return ResumeDirectory(outcome=DIRECTORY_NOT_FOUND, detail=off.detail, offloaded=True)
         return ResumeDirectory(
             outcome=DIRECTORY_UNCHECKED, detail="a custom agent's conversation is not in claude's transcript store, so it was not checked")
     if corpus_root is not None:
@@ -196,6 +205,7 @@ def plan_imported_restart(
     choice_detail: str = "",
     agent_type: Optional[str] = None,
     directory: Optional[ResumeDirectory] = None,
+    resume_outcome: Optional[str] = None,
 ) -> ImportedRestartPlan:
     if not row_read_ok or row is None:
         return ImportedRestartPlan(
@@ -232,7 +242,7 @@ def plan_imported_restart(
             ),
         )
 
-    conversation = continuity_from_command(choice_command)
+    conversation = (resume_outcome if resume_outcome and choice_command else None) or continuity_from_command(choice_command)
     working_dir = measured.working_dir or _str(row.get("working_dir"))
     title = _str(row.get("title")) or _str(row.get("claude_title"))
     return ImportedRestartPlan(

@@ -39,11 +39,13 @@ class PeerLink:
                  heartbeat: float = HEARTBEAT_SECONDS, delay: Callable[[int], float] = backoff_delay,
                  renew: Optional[Callable[[PeerClient], Awaitable[None]]] = None,
                  settle: Optional[Callable[[], Awaitable[None]]] = None,
-                 on_beat: Optional[Callable[[PeerClient], Awaitable[None]]] = None) -> None:
+                 on_beat: Optional[Callable[[PeerClient], Awaitable[None]]] = None,
+                 reset: Optional[Callable[[], Awaitable[None]]] = None) -> None:
         self.peer_install_id = peer_install_id
         self._establish, self._make_client, self._on_state = establish, make_client, on_state
         self._heartbeat, self._delay, self._renew, self._settle = heartbeat, delay, renew, settle
         self._on_beat = on_beat
+        self._reset = reset
         self.capabilities: list = []
         self.state = DISCONNECTED
         self.protocol: Optional[int] = None
@@ -58,12 +60,31 @@ class PeerLink:
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._run(), name=f"peer-link-{self.peer_install_id[:8]}")
 
+    async def _close_client(self) -> None:
+        client, self.client = self.client, None
+        if client is not None:
+            close_fn = getattr(client, "close", None)
+            if callable(close_fn):
+                with contextlib.suppress(Exception):
+                    await close_fn()
+
+    async def _reset_transport(self) -> None:
+        if self._reset is None:
+            return
+        try:
+            await self._reset()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("peer_link_reset_failed", peer=self.peer_install_id[:8])
+
     async def stop(self) -> None:
         task, self._task = self._task, None
         if task is not None:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+        await self._close_client()
         self._set(DISCONNECTED)
 
     def _set(self, state: str, protocol: Optional[int] = None) -> None:
@@ -109,16 +130,19 @@ class PeerLink:
         attempt = 0
         while True:
             wait = self._delay(attempt)
+            drop_transport = False
             try:
                 if self._settle is not None:
                     await self._settle()
                 self._set(CONNECTING)
+                await self._close_client()
                 client = self.client = self._make_client(await self._establish())
                 verdict = await self._hello(client)
                 if verdict is None:
                     attempt = 0
                     await self._exchange(client)
                     await self._beat(client)
+                    drop_transport = True
                 else:
                     wait = SLOW_RECHECK_SECONDS
             except PeerRefused as exc:
@@ -132,10 +156,16 @@ class PeerLink:
                 wait = SLOW_RECHECK_SECONDS
             except (PeerUnreachable, LinkDown) as exc:
                 logger.info("peer_link_down", peer=self.peer_install_id[:8], reason=str(exc)[:120])
+                drop_transport = True
             except asyncio.CancelledError:
+                await self._close_client()
                 raise
             except Exception:  # noqa: BLE001
                 logger.exception("peer_link_failed", peer=self.peer_install_id[:8])
+                drop_transport = True
+            await self._close_client()
+            if drop_transport:
+                await self._reset_transport()
             if self.state not in (UNPAIRED, INCOMPATIBLE, IDENTITY_CHANGED, REFUSED):
                 self._set(DISCONNECTED)
             attempt += 1

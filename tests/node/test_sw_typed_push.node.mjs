@@ -104,4 +104,16 @@ await (async () => {
 assert.equal(JSON.stringify(askCalls), JSON.stringify([['focus'], ['message', { type: 'carnivore.open-approval', session_id: 'ses_1' }]]));
 assert.deepEqual(await click([], { path: askPath }), [['open', askPath]]);
 
+n = await push(load(), { title: 't', body: 'b', path: '/#chat/u-1' });
+assert.equal(n.options.data.path, '/#chat/u-1');
+assert.deepEqual(await click([], { path: '/#chat/u-1' }), [['open', '/#chat/u-1']]);
+const chatCalls = [];
+await (async () => {
+    const env = load([win(chatCalls)]);
+    let waited;
+    env.listeners.notificationclick({ notification: { close() {}, data: { path: '/#chat/u-1' } }, waitUntil: (p) => { waited = p; } });
+    await waited;
+})();
+assert.deepEqual(chatCalls, [['focus'], ['navigate', '/#chat/u-1']]);
+
 console.log('ok test_sw_typed_push');

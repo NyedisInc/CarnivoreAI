@@ -12,7 +12,14 @@ from src.core.claude_folder_trust import TRUST_UNKNOWN, folder_trust, load_trust
 from src.core.session_restore_offer import NEVER_OFFERED
 from src.core.agent_families import get_family
 from src.core.session_agent_infer import strip_per_run_flags
-from src.core.session_restore_rules import choose_wrapper, missing_flags, pick_conversation
+from src.core.session_restore_rules import (
+    WRAPPER_FROM_ROW,
+    WRAPPER_INFERRED_DEFAULT,
+    WRAPPER_NONE,
+    choose_wrapper,
+    missing_flags,
+    pick_conversation,
+)
 
 logger = structlog.get_logger()
 
@@ -61,6 +68,53 @@ def _is_shell_row(row: Mapping[str, Any]) -> bool:
     return str(row.get("agent_family") or "").strip().lower() == SHELL_FAMILY
 
 
+def _wrapper_family(wrapper: Any) -> str:
+    raw = wrapper.get("family") if isinstance(wrapper, dict) else getattr(wrapper, "family", None)
+    name = str(raw).strip().lower() if raw else ""
+    return name or "claude"
+
+
+def _choose_non_claude_wrapper(
+    row: Mapping[str, Any],
+    all_wrappers: Optional[List[Any]] = None,
+) -> Optional[Tuple[Optional[str], str, str, List[Dict[str, str]]]]:
+    from src.config import wrapper_reader
+
+    row_family = str(row.get("agent_family") or "").strip().lower()
+    row_type = str(row.get("agent_type") or "").strip()
+    if row_family == "claude":
+        return None
+    configured = all_wrappers if all_wrappers is not None else list(wrapper_reader.configured_wrappers())
+    by_id = {getattr(w, "id", None): w for w in configured if getattr(w, "id", None)}
+    direct = by_id.get(row_type) if row_type else None
+    direct_family = _wrapper_family(direct) if direct is not None else ""
+
+    if not row_family:
+        if not direct_family or direct_family == "claude":
+            return None
+        target_family = direct_family
+    else:
+        target_family = row_family
+
+    if target_family == "custom":
+        if direct is not None and direct_family == "custom":
+            wid = str(getattr(direct, "id"))
+            label = str(getattr(direct, "label", None) or wid)
+            return wid, WRAPPER_FROM_ROW, "the recorded custom launch profile", [{"id": wid, "label": label}]
+        return None, WRAPPER_NONE, f"configured wrapper {row_type or 'custom'!r} is not installed", []
+
+    matched = [w for w in configured if getattr(w, "id", None) and _wrapper_family(w) == target_family]
+    opts = [{"id": str(getattr(w, "id")), "label": str(getattr(w, "label", None) or getattr(w, "id"))} for w in matched]
+    if not opts:
+        return None, WRAPPER_NONE, f"no configured {target_family} wrapper is installed", []
+    ids = {o["id"] for o in opts}
+    if row_type in ids:
+        return row_type, WRAPPER_FROM_ROW, f"the recorded {target_family} wrapper", opts
+    default_w = next((w for w in matched if getattr(w, "default", False)), matched[0])
+    chosen = str(getattr(default_w, "id"))
+    return chosen, WRAPPER_INFERRED_DEFAULT, f"the default {target_family} wrapper", opts
+
+
 def _name_held_by_other_instance(row: Mapping[str, Any], m: Measurement) -> bool:
     from src.core.session_recreate_presence import epoch_marks_other_instance
 
@@ -101,6 +155,7 @@ def evaluate_candidate(
     wrappers: Tuple[Dict[str, FrozenSet[str]], Optional[str], List[Dict[str, str]]],
     *,
     trust_map: Optional[Mapping[str, Any]] = None,
+    all_wrappers: Optional[List[Any]] = None,
 ) -> Optional[Dict[str, Any]]:
     from src.core.session_imported_restart import resume_directory
 
@@ -113,9 +168,16 @@ def evaluate_candidate(
         "group": candidate.get("group"),
         "last_seen_live": candidate.get("last_seen_live"),
         "last_work_at": (row or {}).get("last_work_at") or candidate.get("last_work_at"),
+        "was_working": candidate.get("was_working"),
         "source": candidate.get("source"),
         "lost_reason": candidate.get("reason"),
         "wrapper_options": options,
+        "agent_type": (row or {}).get("agent_type") or candidate.get("agent_type"),
+        "argv": candidate.get("argv"),
+        "conversation_measured": candidate.get("conversation_measured"),
+        "conversation_recorded": candidate.get("conversation_recorded"),
+        "observed_flags": candidate.get("observed_flags"),
+        "plain_terminal_measured": candidate.get("plain_terminal_measured"),
     }
     if row is None:
         return {**base, "kind": KIND_GONE, "selectable": False, "blocked": BLOCK_ROW_MISSING,
@@ -132,6 +194,7 @@ def evaluate_candidate(
     raw_flags = candidate.get("observed_flags")
     observed = strip_per_run_flags(raw_flags) if raw_flags is not None else None
     shell = _is_shell_row(row)
+    non_claude = False
     if shell:
         shell_wrapper = get_family(SHELL_FAMILY).default_wrapper_id
         chosen, wsource, wdetail = (
@@ -141,17 +204,23 @@ def evaluate_candidate(
         options = [*options, {"id": shell_wrapper, "label": SHELL_FAMILY}]
         base["wrapper_options"] = options
     else:
-        chosen, wsource, wdetail = choose_wrapper(row.get("agent_type"), observed, sigs, default_id)
+        non_claude_pick = _choose_non_claude_wrapper(row, all_wrappers=all_wrappers)
+        if non_claude_pick is not None:
+            non_claude = True
+            chosen, wsource, wdetail, options = non_claude_pick
+            base["wrapper_options"] = options
+        else:
+            chosen, wsource, wdetail = choose_wrapper(row.get("agent_type"), observed, sigs, default_id)
     folder = candidate.get("folder") or row.get("working_dir")
     out = {
         **base, "kind": kind, "where": where,
         "conversation": conversation, "conversation_source": conv_source,
         "conversation_recorded": recorded, "conversation_measured": measured,
         "conversation_agree": agree,
-        "folder": folder, "observed_flags": sorted(observed) if observed is not None else None,
+        "shell": shell, "folder": folder, "observed_flags": sorted(observed) if observed is not None else None,
         "wrapper_default": chosen, "wrapper_source": wsource, "wrapper_detail": wdetail,
         "wrapper_drops": {
-            o["id"]: [] if shell else sorted(missing_flags(observed, sigs.get(o["id"])))
+            o["id"]: [] if (shell or non_claude) else sorted(missing_flags(observed, sigs.get(o["id"])))
             for o in options
         },
     }
@@ -177,9 +246,22 @@ def evaluate_candidate(
     return out
 
 
+def has_agent_sign(item: Mapping[str, Any]) -> bool:
+    return bool(item.get("conversation") or item.get("conversation_measured") or item.get("conversation_recorded")
+                or item.get("argv") or item.get("agent_type") or item.get("observed_flags")
+                or item.get("plain_terminal_measured") is False)
+
+
+def worth_opening(items: List[Mapping[str, Any]]) -> bool:
+    return any(i.get("selectable") or has_agent_sign(i) for i in items)
+
+
 def evaluate_offer(offer: Mapping[str, Any], m: Measurement) -> List[Dict[str, Any]]:
+    from src.config import wrapper_reader
+
     rows = {r.get("session_uuid"): r for r in m.rows} if m.rows_ok else {}
     wrappers = wrapper_table()
+    all_wrappers = list(wrapper_reader.configured_wrappers())
     trust_map = load_trust_map()
     out = []
     for c in offer.get("candidates") or []:
@@ -187,7 +269,8 @@ def evaluate_offer(offer: Mapping[str, Any], m: Measurement) -> List[Dict[str, A
         if row is not None and row.get("lifecycle_source") in NEVER_OFFERED:
             continue
         item = evaluate_candidate(c, row, m, wrappers,
-                                  trust_map=trust_map)
+                                  trust_map=trust_map,
+                                  all_wrappers=all_wrappers)
         if item is not None and item.get("kind") != KIND_HUSK:
             out.append(item)
     out.sort(key=lambda i: 0 if i.get("selectable") else 1)

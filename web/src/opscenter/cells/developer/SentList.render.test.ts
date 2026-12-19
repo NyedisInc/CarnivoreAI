@@ -124,4 +124,32 @@ describe('the sent tab', () => {
     const target = await render();
     expect(target.querySelector('[data-sent-note="unknown"]')?.getAttribute('data-tone')).toBe('bad');
   });
+
+  test('a refused answer says whether a newer question replaced it, was answered, or (an old entry) either (#3544)', async () => {
+    const refused = (id: string, reason?: string): OutboxEntry => kept(id, { kind: 'answer', state: 'failed', next_at: WAIT_FOR_TRIGGER, error: { status: 409, code: 'task_manager_answered', message: 'task_manager_answered', ...(reason ? { reason } : {}) } });
+    putEntry(refused('old-0001-oooo'));
+    putEntry(refused('ans-0001-aaaa', 'answered'));
+    putEntry(refused('rep-0001-rrrr', 'replaced'));
+    const target = await render();
+    const words = (id: string): string => target.querySelector(`[data-outbox-row="${id}"] [data-rq-time]`)?.textContent ?? '';
+    expect(words('rep-0001-rrrr')).toBe('not sent: a newer question replaced this one');
+    expect(words('ans-0001-aaaa')).toBe('not sent: this question was already answered');
+    expect(words('old-0001-oooo')).toBe('not sent: this question was already answered or a newer one replaced it');
+  });
+
+  test('clear not sent shows only when a refused copy exists, clears them all and keeps the retrying one', async () => {
+    putEntry(kept('wait-0003-aaaa'));
+    const waitingOnly = await render();
+    expect(waitingOnly.querySelector('[data-sent-key="clear"]')).toBeNull();
+    putEntry(kept('fail-0002-aaaa', { state: 'failed', next_at: WAIT_FOR_TRIGGER, error: { status: 422, code: 'task_manager_invalid', message: 'text too long' } }));
+    putEntry(kept('fail-0003-bbbb', { state: 'failed', next_at: WAIT_FOR_TRIGGER, error: { status: 409, code: 'task_manager_answered', message: 'task_manager_answered', reason: 'replaced' } }));
+    await settle();
+    const key = waitingOnly.querySelector('[data-sent-key="clear"]') as HTMLButtonElement;
+    expect(key.textContent).toBe('clear not sent');
+    key.click();
+    await settle();
+    expect([...waitingOnly.querySelectorAll('[data-outbox-row]')].map((r) => r.getAttribute('data-outbox-row'))).toEqual(['wait-0003-aaaa']);
+    expect(waitingOnly.querySelector('[data-sent-key="clear"]')).toBeNull();
+    expect(JSON.parse(globalThis.localStorage.getItem('carnivore.outbox.v1') ?? '[]').map((e: OutboxEntry) => e.id)).toEqual(['wait-0003-aaaa']);
+  });
 });

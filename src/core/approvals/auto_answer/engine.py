@@ -56,7 +56,7 @@ async def will_answer(dialog: Any, info: Any) -> bool:
     if rule is None:
         return False
     if rule.needs_pid:
-        return answers_own_dev_channels(dialog)
+        return await rule.expects(info) if rule.expects is not None else answers_own_dev_channels(dialog)
 
     async def read(_session_id: str) -> Any:
         return info
@@ -92,6 +92,8 @@ class AutoAnswerEngine:
         session_id = str(getattr(target, "session_id", "") or "")
         evidence = getattr(observation, "evidence", None)
         dialog = getattr(evidence, "dialog", None)
+        if dialog is None and not getattr(observation, "stale", False):
+            self._note_quiet_reading(evidence, observation)
         if not self._enabled or not session_id or dialog is None or getattr(observation, "stale", False):
             return None
         if session_id.startswith(("adopted:", "remote:")):
@@ -138,20 +140,49 @@ class AutoAnswerEngine:
                 return
             entry[1] += 1
             label = rule.label_for(ctx.dialog)
+            if not await self._hook(rule.before_press, ctx, rule, "before_press"):
+                return
+            pressed = False
             try:
                 if verdict.options:
                     await self._answer(session_id, ctx.dialog.fingerprint, label, options=verdict.options)
                 else:
                     await self._answer(session_id, ctx.dialog.fingerprint, label)
+                pressed = True
             except AckRefused as exc:
                 logger.info("auto_answer_refused", session_id=session_id, rule=rule_id, reason=exc.reason, attempt=entry[1])
                 return
+            finally:
+                if not pressed:
+                    await self._hook(rule.undo_press, ctx, rule, "undo_press")
             entry[2] = True
             logger.info("auto_answer_pressed", session_id=session_id, rule=rule_id, risk=rule.info.risk, label=label,
                         evidence=verdict.evidence, fingerprint=ctx.dialog.fingerprint[:12])
+            await self._hook(rule.after_press, ctx, rule, "after_press")
             await self._announce(session_id, ctx, rule, label, verdict.evidence)
         finally:
             self._inflight.discard(key)
+
+    @staticmethod
+    def _note_quiet_reading(evidence: Any, observation: Any) -> None:
+        from src.core.account_switch import copy_prompt  # noqa: PLC0415
+        from src.core.attention.evidence import STATE_BUSY, STATE_DONE_IDLE  # noqa: PLC0415
+
+        identity = tuple(getattr(evidence, "identity", None) or ())
+        if len(identity) > 1 and identity[1]:
+            state = getattr(getattr(observation, "verdict", None), "state", None)
+            copy_prompt.launch_seen_running(str(identity[1]), state in (STATE_BUSY, STATE_DONE_IDLE))
+
+    @staticmethod
+    async def _hook(hook: Optional[Callable[..., Any]], ctx: rules.Ctx, rule: rules.ScreenRule, name: str) -> bool:
+        if hook is None:
+            return True
+        try:
+            await hook(ctx)
+        except Exception as exc:  # noqa: BLE001
+            logger.error("auto_answer_hook_failed", session_id=ctx.session_id, rule=rule.info.id, hook=name, error_type=type(exc).__name__)
+            return False
+        return True
 
     async def _announce(self, session_id: str, ctx: rules.Ctx, rule: rules.ScreenRule, label: str, evidence: str) -> None:
         if self._on_pressed is None:

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -10,13 +11,20 @@ from fastapi import HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from src.api import recreate_routes as rr
+from src.core.account_switch import copy_prompt_launch
+from src.core.backup_health import offload_autorestore
+from src.core.launch_profiles import resume_refusal
+from src.core.launch_profiles import resume_preflight
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.pack.identity import home as project_home
 from src.core.pack.move import account as account_launch
 from src.core.session_recreate import RECREATE
+from src.core.session_recreate_presence import TMUX_GONE
 from src.core.session_respawn import RESPAWN_OFFLOADED, RESPAWN_TRANSCRIPT_MISSING
 from src.api.error_response import api_error
 from src.core.db import DatastoreUnreadableError
 from src.core.session_ops import row_probe
+from src.core.session_agent_choice import CHOICE_ACCEPTED
 
 TRANSCRIPT_MISSING_CODE = "transcript_missing"
 OFFLOADED_CODE = "offloaded"
@@ -24,6 +32,7 @@ OFFLOADED_CODE = "offloaded"
 logger = structlog.get_logger()
 
 
+@resume_refusal.as_http
 async def recreate_by_uuid(session_uuid: str, agent_type: str, **kwargs: Any) -> "rr.RecreateResponse":
     from src.core import restart_inflight
 
@@ -32,6 +41,16 @@ async def recreate_by_uuid(session_uuid: str, agent_type: str, **kwargs: Any) ->
             return await _recreate_claimed(session_uuid, agent_type, **kwargs)
     except restart_inflight.RestartInFlightError as exc:
         raise api_error(409, restart_inflight.IN_PROGRESS_CODE, exc) from exc
+
+
+async def _assemble_extra_args(facts: Dict[str, Any], session_uuid: str, *, fork: bool, fresh: bool, swarm_args: Optional[List[str]]) -> bool:
+    if not fork and not fresh and facts.get("extra_args"):
+        fork = await _share_fork_due(session_uuid, facts["row"])
+    if fork and facts["extra_args"]:
+        facts["extra_args"] = [*facts["extra_args"], "--fork-session"]
+    if swarm_args:
+        facts["extra_args"] = [*swarm_args, *(facts["extra_args"] or [])]
+    return fork
 
 
 async def _recreate_claimed(
@@ -57,20 +76,18 @@ async def _recreate_claimed(
     config_dir = (extra_env or {}).get("CLAUDE_CONFIG_DIR")
     corpus = Path(config_dir) / "projects" if config_dir else None
     facts = await run_in_threadpool(rr._gather, session_uuid, row_overrides, fresh=fresh, corpus_root=corpus)
+    auto = offload_autorestore.NOT_ATTEMPTED
     if fresh_if_transcript_absent and not fresh and facts["directory"].refuses and not facts["directory"].offloaded:
         fresh = True
         facts = await run_in_threadpool(rr._gather, session_uuid, row_overrides, fresh=True, corpus_root=corpus)
-    if not fork and not fresh and facts.get("extra_args"):
-        fork = await _share_fork_due(session_uuid, facts["row"])
-    if fork and facts["extra_args"]:
-        facts["extra_args"] = [*facts["extra_args"], "--fork-session"]
-    if swarm_args:
-        facts["extra_args"] = [*swarm_args, *(facts["extra_args"] or [])]
+    fork = await _assemble_extra_args(facts, session_uuid, fork=fork, fresh=fresh, swarm_args=swarm_args)
     row = facts["row"]
     name = facts["name"]
     presence = facts["presence"]
     session_uuid = str(row.get("session_uuid"))
     await project_home.require_active(row.get("working_dir"))
+    if getattr(presence, "outcome", None) == TMUX_GONE:
+        resume_preflight.refuse_unapproved(settings, agent_type, facts["extra_args"], name)
 
     choice = rr.validate_agent_choice(
         settings,
@@ -78,16 +95,22 @@ async def _recreate_claimed(
         model=row.get("model"),
         extra_args=facts["extra_args"],
     )
-    plan = rr.plan_recreate(
-        row,
-        row_read_ok=True,
-        presence=presence,
-        choice_verdict=choice.verdict,
-        choice_command=choice.command,
-        choice_detail=choice.detail,
-        agent_type=agent_type,
-        directory=facts["directory"],
-    )
+    def make_plan() -> Any:
+        return rr.plan_recreate(
+            row, row_read_ok=True, presence=presence, choice_verdict=choice.verdict, choice_command=choice.command,
+            choice_detail=choice.detail, agent_type=agent_type, directory=facts["directory"],
+            resume_outcome=resume_preflight.custom_resume_outcome(settings, agent_type, facts["extra_args"]),
+        )
+
+    plan = make_plan()
+    if plan.kind == RESPAWN_OFFLOADED and choice.verdict == CHOICE_ACCEPTED and not fresh and corpus is None:
+        auto = await offload_autorestore.restore(row.get("claude_session_uuid"))
+        if auto.ok:
+            facts = await run_in_threadpool(rr._gather, session_uuid, row_overrides, fresh=False, corpus_root=corpus)
+            fork = await _assemble_extra_args(facts, session_uuid, fork=fork, fresh=False, swarm_args=swarm_args)
+            row, name, presence = facts["row"], facts["name"], facts["presence"]
+            choice = rr.validate_agent_choice(settings, agent_type, model=row.get("model"), extra_args=facts["extra_args"])
+            plan = make_plan()
     if plan.kind != RECREATE or not plan.actionable:
         missing = plan.kind == RESPAWN_TRANSCRIPT_MISSING
         offloaded = plan.kind == RESPAWN_OFFLOADED
@@ -106,7 +129,7 @@ async def _recreate_claimed(
             conversation=plan.conversation,
             command=plan.command,
             working_dir=plan.working_dir,
-            detail=plan.detail,
+            detail=auto.refusal_detail(plan.detail),
             **({"code": TRANSCRIPT_MISSING_CODE, "codes": [TRANSCRIPT_MISSING_CODE]} if missing
                else {"code": OFFLOADED_CODE, "codes": [OFFLOADED_CODE]} if offloaded
                else unknown_profile_codes(settings, agent_type, choice.verdict)),
@@ -128,7 +151,10 @@ async def _recreate_claimed(
         from src.core.account_switch import codex_follow, launch_env
 
         try:
-            kept = await run_in_threadpool(codex_follow.recorded_home, _config_path(), row.get("launch_record"))
+            kept = None if fresh else await run_in_threadpool(
+                codex_follow.rollout_home, _config_path(), row.get("claude_session_uuid"))
+            if kept is None:
+                kept = await run_in_threadpool(codex_follow.recorded_home, _config_path(), row.get("launch_record"))
             if kept is None:
                 await run_in_threadpool(codex_follow.follow_active_account, _config_path())
         except codex_follow.CodexAccountRefused as exc:
@@ -151,31 +177,35 @@ async def _recreate_claimed(
     from src.core.sessions.name_locks import hold_adopt
     from src.core.sessions.reuse_guard import ReuseRowTakenError
 
+    previous = None if fresh else await copy_prompt_launch.previous_login(row.get("launch_record"))
     manager = get_manager()
     try:
         async with hold_adopt(manager, plan.tmux_name):
             stale = await _refusal_if_no_longer_gone(session_uuid, row_overrides, corpus, fresh, plan)
             if stale is not None:
                 return stale
-            session = await manager.create_session(
-                session_id=f"ses_{_uuid.uuid4().hex[:8]}",
-                working_dir=plan.working_dir,
-                auto_start_claude=True,
-                project_name=plan.tmux_name,
-                agent_type=agent_type,
-                model=row.get("model"),
-                agent_extra_args=facts["extra_args"],
-                label=plan.label,
-                reuse_session_id=plan.reuse_session_id,
-                claude_account=account_plan.account_id,
-                extra_env=extra_env,
-            )
+            with copy_prompt_launch.resuming_from(previous) if previous is not None else nullcontext():
+                session = await manager.create_session(
+                    session_id=f"ses_{_uuid.uuid4().hex[:8]}",
+                    working_dir=plan.working_dir,
+                    auto_start_claude=True,
+                    project_name=plan.tmux_name,
+                    agent_type=agent_type,
+                    model=row.get("model"),
+                    agent_extra_args=facts["extra_args"],
+                    label=plan.label,
+                    reuse_session_id=plan.reuse_session_id,
+                    claude_account=account_plan.account_id,
+                    extra_env=extra_env,
+                )
     except ReuseRowTakenError as exc:
         logger.warning("recreate_refused_row_taken_over", name=name, session_uuid=session_uuid, held=exc.held_tmux_name)
         return rr.RecreateResponse(
             status="refused", session_uuid=session_uuid, session_name=name, presence=plan.presence,
             conversation=plan.conversation, command=plan.command, working_dir=plan.working_dir,
             detail=f"cannot recreate: the session came back on its own in {exc.held_tmux_name}. the new copy was stopped")
+    except ResumePrefixNotApproved:
+        raise
     except (OSError, ValueError, RuntimeError) as exc:
         raise api_error(500, "session_recreate_failed", exc, name=name, session_uuid=session_uuid) from exc
 

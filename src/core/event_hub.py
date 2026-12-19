@@ -26,11 +26,12 @@ EVENTS_OVERFLOW_CLOSE_CODE = OVERFLOW_CLOSE_CODE
 
 class EventClient:
 
-    def __init__(self, client_id: str, stream: BoundedStream, reduced: bool = False, family: Optional[str] = None) -> None:
+    def __init__(self, client_id: str, stream: BoundedStream, reduced: bool = False, family: Optional[str] = None, peer: bool = False) -> None:
         self.family = family
         self.client_id = client_id
         self.stream = stream
         self.reduced = reduced
+        self.peer = peer
 
 
 class EventHub:
@@ -48,14 +49,14 @@ class EventHub:
         self._listeners: List[Callable[[Optional[str]], None]] = []
 
 
-    def register(self, reduced: bool = False, family: Optional[str] = None, max_bytes: Optional[int] = None) -> EventClient:
+    def register(self, reduced: bool = False, family: Optional[str] = None, max_bytes: Optional[int] = None, peer: bool = False) -> EventClient:
         client_id = f"evt_{next(self._ids)}"
         stream = BoundedStream(
             max_items=self._max_items,
             max_bytes=self._max_bytes if max_bytes is None else max_bytes,
             label=f"events {client_id}",
         )
-        client = EventClient(client_id, stream, reduced, family)
+        client = EventClient(client_id, stream, reduced, family, peer)
         self._clients[client_id] = client
         logger.info("event_client_registered", client_id=client_id,
                     total_clients=len(self._clients))
@@ -88,7 +89,8 @@ class EventHub:
         return any(not c.reduced for c in self._clients.values())
 
 
-    def publish(self, frame: Dict[str, Any], reduced: Optional[Dict[str, Any]] = None, only_family: Optional[str] = None) -> int:
+    def publish(self, frame: Dict[str, Any], reduced: Optional[Dict[str, Any]] = None, only_family: Optional[str] = None,
+                peer_frame: Optional[Dict[str, Any]] = None, browsers_only: bool = False) -> int:
         if self._listeners:
             self._notify_listeners(frame)
         if not self._clients:
@@ -102,6 +104,7 @@ class EventHub:
                 logger.warning("event_frame_body_unencodable", frame_type=frame.get("type"))
                 frame, encoded = reduced, json.dumps(reduced, allow_nan=False)
             encoded_reduced = json.dumps(reduced, allow_nan=False) if reduced is not None else encoded
+            encoded_peer = json.dumps(peer_frame, allow_nan=False) if peer_frame is not None else None
         except (TypeError, ValueError) as exc:
             logger.error(
                 "event_frame_unencodable",
@@ -116,7 +119,12 @@ class EventHub:
         for client in list(self._clients.values()):
             if only_family is not None and client.family != only_family:
                 continue
-            result = client.stream.offer(encoded_reduced, size_reduced) if client.reduced else client.stream.offer(encoded, size)
+            if browsers_only and client.peer:
+                continue
+            if client.peer and encoded_peer is not None:
+                result = client.stream.offer(encoded_peer, len(encoded_peer.encode("utf-8")))
+            else:
+                result = client.stream.offer(encoded_reduced, size_reduced) if client.reduced else client.stream.offer(encoded, size)
             if result == OFFER_ACCEPTED:
                 delivered += 1
                 continue

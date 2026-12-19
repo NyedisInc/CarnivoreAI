@@ -62,6 +62,9 @@ _POST_V110_TABLES = (
     "pack_rollup_events",
     "pack_rollup_coverage",
     "pack_rollup_mcp",
+    "session_creators",
+    "agent_spawn_links",
+    "sessions",
 )
 
 
@@ -73,15 +76,26 @@ def _schema(conn: sqlite3.Connection) -> List[SchemaRow]:
     ))
 
 
-def _rows(conn: sqlite3.Connection) -> Dict[str, List[Tuple[object, ...]]]:
-    return {t: conn.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall()
-            for t in ("projects", "companies", "swarm_project_settings", "sessions", "work_items", "work_card_grants")}
+def _rows(conn: sqlite3.Connection, cols_by_table: Optional[Dict[str, List[str]]] = None) -> Dict[str, List[Tuple[object, ...]]]:
+    tables = ("projects", "companies", "swarm_project_settings", "sessions", "work_items", "work_card_grants")
+    out: Dict[str, List[Tuple[object, ...]]] = {}
+    for t in tables:
+        if cols_by_table and t in cols_by_table:
+            cols = ", ".join(cols_by_table[t])
+            out[t] = conn.execute(f"SELECT {cols} FROM {t} ORDER BY 1").fetchall()
+        else:
+            out[t] = conn.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall()
+    return out
 
 
 def test_the_migrator_backs_up_then_adds_autoincrement_and_seeds_above_every_reference(tmp_path: Path) -> None:
     path = _v109(tmp_path)
     with closing(sqlite3.connect(path)) as conn:
-        before_schema, before_rows = _schema(conn), _rows(conn)
+        v109_cols = {
+            t: [r[1] for r in conn.execute(f"PRAGMA table_info({t})").fetchall()]
+            for t in ("projects", "companies", "swarm_project_settings", "sessions", "work_items", "work_card_grants")
+        }
+        before_schema, before_rows = _schema(conn), _rows(conn, v109_cols)
         before_fks = conn.execute("PRAGMA foreign_key_list(projects)").fetchall()
     state = ensure_db_migrated(tmp_path)
     assert state.status == "ok" and CURRENT_SCHEMA_VERSION >= 110
@@ -90,7 +104,7 @@ def test_the_migrator_backs_up_then_adds_autoincrement_and_seeds_above_every_ref
         assert _schema(conn) == before_schema
     with closing(sqlite3.connect(path)) as conn:
         after_schema = _schema(conn)
-        assert _rows(conn) == before_rows
+        assert _rows(conn, v109_cols) == before_rows
         assert conn.execute("PRAGMA foreign_key_list(projects)").fetchall() == before_fks
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"

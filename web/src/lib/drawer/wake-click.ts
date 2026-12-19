@@ -25,7 +25,7 @@ export async function onAsleepClick<C extends WakeCtrl>(
     if (!row) return false;
     const name = row.name ?? '';
     if (sessionUuid && inflight.has(sessionUuid)) return true;
-    const nav = env.NavigationGeneration ? env.NavigationGeneration.begin('wake:' + name) : null;
+    const nav = env.NavigationGeneration ? env.NavigationGeneration.begin('wake:' + name, { gesture: true }) : null;
     if (sessionUuid) inflight.add(sessionUuid);
     let started = false;
     try {

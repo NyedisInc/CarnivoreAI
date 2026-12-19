@@ -16,6 +16,7 @@ OWNER_PREFIX = "/api/v1/cplug-owner/"
 SAFE_MODE_PATH = "/api/v1/cplugs/safe-mode"
 SECRETS_SEGMENT = "/secrets/"
 PLUGIN_FORWARD_MODULE = "src/plugins/host/sidecar_routes.py::"
+PLUGIN_SEAM_MODULE = "src/plugins/host/sidecar_task_manager_routes.py::"
 INSPECTOR_MODULE = "src/plugins/host/inspector_routes.py::"
 UI_ASSET_SEGMENTS = ("/ui/", "/preview", "/view/", "/slots", "/icon", "/screenshots/")
 
@@ -39,7 +40,7 @@ REASON_FITS: Dict[str, Callable[[Dict[str, str]], bool]] = {
     "owner-switch": lambda r: cp.first_ticked(r["Path"]).startswith(OWNER_PREFIX) or cp.first_ticked(r["Path"]) == SAFE_MODE_PATH,
     "credentials": lambda r: SECRETS_SEGMENT in cp.first_ticked(r["Path"]),
     "owner-only": lambda r: CONFIRM_FIELD in _inputs(r),
-    "plugin-owned": lambda r: cp.first_ticked(r["Where"]).startswith(PLUGIN_FORWARD_MODULE),
+    "plugin-owned": lambda r: cp.first_ticked(r["Where"]).startswith((PLUGIN_FORWARD_MODULE, PLUGIN_SEAM_MODULE)),
     "ui-asset": lambda r: any(s in cp.first_ticked(r["Path"]) for s in UI_ASSET_SEGMENTS) and cp.first_ticked(r["Inputs"]) == cp.NONE_CELL,
     "platform": lambda r: cp.first_ticked(r["Path"]).startswith(CATALOG_PREFIX),
     "webhook": lambda r: "/webhook/" in cp.first_ticked(r["Path"]),

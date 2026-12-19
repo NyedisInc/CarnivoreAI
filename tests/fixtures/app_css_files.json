@@ -1,0 +1,17 @@
+{
+  "_comment": "The old client/css/styles.css, split move-only (#2776 slice 18). Load order IS cascade order: pages link these in this order and tests read them concatenated in this order. The one place the list lives.",
+  "files": [
+    "app-root.css",
+    "app-header.css",
+    "app-header-controls.css",
+    "app-auth.css",
+    "app-launchpad.css",
+    "app-modals.css",
+    "app-folder-picker.css",
+    "app-session-rows.css",
+    "app-notices-fab.css",
+    "app-toasts-touch.css",
+    "app-settings.css",
+    "app-home-mechanics.css"
+  ]
+}

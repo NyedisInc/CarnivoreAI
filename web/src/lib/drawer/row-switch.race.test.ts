@@ -43,15 +43,15 @@ beforeEach(() => {
 afterEach(() => { for (const n of ['NavigationGeneration', 'CloudeTerminal', 'API', 'App']) delete win[n]; });
 
 test('POSITIVE CONTROL: one click, resolved in order, enters that session', async () => {
-    const run = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a'));
+    const run = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a'), { gesture: true });
     fetches.get('ses_a')!.resolve({ session: { id: 'ses_a' } });
     await run;
     expect(entered).toEqual(['ses_a']);
 });
 
 test('THE DECISIVE CASE: A resolving after B was clicked paints nothing', async () => {
-    const runA = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a'));
-    const runB = activateRow(ctrl as never, rowFor('cloude_b', 'ses_b'));
+    const runA = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a'), { gesture: true });
+    const runB = activateRow(ctrl as never, rowFor('cloude_b', 'ses_b'), { gesture: true });
     fetches.get('ses_b')!.resolve({ session: { id: 'ses_b' } });
     await runB;
     fetches.get('ses_a')!.resolve({ session: { id: 'ses_a' } });
@@ -60,8 +60,8 @@ test('THE DECISIVE CASE: A resolving after B was clicked paints nothing', async 
 });
 
 test('the LAST click wins even when it answers first', async () => {
-    const runA = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a'));
-    const runB = activateRow(ctrl as never, rowFor('cloude_b', 'ses_b'));
+    const runA = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a'), { gesture: true });
+    const runB = activateRow(ctrl as never, rowFor('cloude_b', 'ses_b'), { gesture: true });
     fetches.get('ses_a')!.resolve({ session: { id: 'ses_a' } });
     await runA;
     fetches.get('ses_b')!.resolve({ session: { id: 'ses_b' } });
@@ -70,11 +70,11 @@ test('the LAST click wins even when it answers first', async () => {
 });
 
 test('a click, a return to the same session, and the first is still refused', async () => {
-    const runA1 = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a'));
-    const runB = activateRow(ctrl as never, rowFor('cloude_b', 'ses_b'));
+    const runA1 = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a'), { gesture: true });
+    const runB = activateRow(ctrl as never, rowFor('cloude_b', 'ses_b'), { gesture: true });
     fetches.get('ses_b')!.resolve({ session: { id: 'ses_b' } });
     await runB;
-    const runA2 = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a2'));
+    const runA2 = activateRow(ctrl as never, rowFor('cloude_a', 'ses_a2'), { gesture: true });
     fetches.get('ses_a2')!.resolve({ session: { id: 'ses_a' } });
     await runA2;
     fetches.get('ses_a')!.resolve({ session: { id: 'ses_a_stale' } });

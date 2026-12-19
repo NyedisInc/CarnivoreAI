@@ -31,10 +31,10 @@ enum NotifyCategories {
         }
     }
 
-    static func action(_ a: NotifyAction, title: String) -> UNNotificationAction {
+    static func action(_ a: NotifyAction, title: String, forceForeground: Bool = false) -> UNNotificationAction {
         var options: UNNotificationActionOptions = []
         if a.faceId || lockScreenProtectedIds.contains(a.id) { options.insert(.authenticationRequired) }
-        if a.foreground { options.insert(.foreground) }
+        if a.foreground || forceForeground { options.insert(.foreground) }
         if a.textInput {
             return UNTextInputNotificationAction(identifier: a.id, title: title, options: options,
                                                  textInputButtonTitle: Strings.cardActReply, textInputPlaceholder: Strings.cardReplyPlaceholder)
@@ -51,11 +51,17 @@ enum NotifyCategories {
         return nil
     }
 
-    static func actions(kind: NotifyKind, acts: [[String]]) -> [UNNotificationAction] {
-        if acts.isEmpty { return (NotifyContract.actions[kind] ?? []).map { action($0, title: label($0.labelKey)) } }
+    static func actions(kind: NotifyKind, acts: [[String]], forceForegroundIds: Set<String> = []) -> [UNNotificationAction] {
+        if acts.isEmpty {
+            return (NotifyContract.actions[kind] ?? []).map {
+                action($0, title: label($0.labelKey), forceForeground: forceForegroundIds.contains($0.id))
+            }
+        }
         return acts.compactMap { pair in
             guard pair.count >= 2 else { return nil }
-            return contractAction(kind: kind, id: pair[0]).map { action($0, title: pair[1]) }
+            return contractAction(kind: kind, id: pair[0]).map {
+                action($0, title: pair[1], forceForeground: forceForegroundIds.contains($0.id))
+            }
         }
     }
 

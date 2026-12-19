@@ -16,7 +16,8 @@ def _row(row: scan.BoardRow) -> Dict[str, Any]:
     task = {"item_id": row.task_item_id, "computer": row.task_computer, "github_issue": row.github_issue} if row.task_item_id else None
     return {"slug": row.slug, "status": row.status, "title": row.title, "kind": row.kind, "task": task, "revisions": row.revisions,
             "latest": row.latest_file, "rounds": row.rounds, "last_round_at": row.last_round_at, "last_activity": row.last_activity,
-            "state": row.state, "etag": row.etag, "scratch": row.scratch, "project": row.project}
+            "state": row.state, "etag": row.etag, "scratch": row.scratch, "project": row.project,
+            "live_session": row.live_session}
 
 
 def _finding(finding: scan.Finding) -> Dict[str, str]:

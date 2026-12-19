@@ -31,11 +31,11 @@ export async function returnToActiveSession(
     sessionId: string | null,
     host: NavHost,
     t: Translate,
-    declared: NavToken = beginNav('session:' + String(sessionId ?? '')),
+    declared: NavToken = beginNav('session:' + String(sessionId ?? ''), { gesture: true }),
 ): Promise<void> {
     const nav = declared;
     try {
-        const { cols, rows } = await host.prepareTerminal();
+        const { cols, rows } = await host.prepareTerminal(sessionId);
         const info = await host.getSession(sessionId, {
             includeScrollback: true,
             parallelHistory: true,
@@ -54,7 +54,7 @@ export async function attachRunningSession(
     tmuxName: string,
     host: NavHost,
     t: Translate,
-    declared: NavToken = beginNav('attach:' + tmuxName),
+    declared: NavToken = beginNav('attach:' + tmuxName, { gesture: true }),
 ): Promise<void> {
     const nav = declared;
     try {
@@ -167,7 +167,7 @@ export async function selectProject(
     providerChoice: Record<string, unknown> | null | undefined = undefined,
 ): Promise<void> {
     const name = String(project?.name ?? '');
-    const nav = beginNav('project:' + name);
+    const nav = beginNav('project:' + name, { gesture: true });
     if (resolvingDeepLink) {
         const error = new Error(t(HOME_KEYS.deepLinkRefusesCreate, { name }));
         console.error('CloudeWeb: BLOCKED create-session during deep-link resolution:', error);
@@ -264,7 +264,7 @@ export async function detachAndCreateNew(
 }
 
 export async function connectToExistingSession(host: NavHost, t: Translate): Promise<void> {
-    const nav = beginNav('existing');
+    const nav = beginNav('existing', { gesture: false });
     try {
         updateStatus(t(HOME_KEYS.statusConnecting));
         const data = await host.getSession();

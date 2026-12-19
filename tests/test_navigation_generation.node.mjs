@@ -80,6 +80,26 @@ test('begin returns a value that is current until the next begin', () => {
         'a superseded token must stop being current, or the whole model is a no-op');
 });
 
+test('begin announces the request at the gesture, once per navigation (#3515: the keyboard landing notes what held focus then)', () => {
+    const { window: w } = makeSandbox();
+    const heard = [];
+    w.dispatchEvent = (event) => { heard.push(event.type); return true; };
+    w.NavigationGeneration.begin('a');
+    w.NavigationGeneration.begin('b');
+    assert.deepEqual(heard, ['carnivore:navigation-begin', 'carnivore:navigation-begin']);
+});
+
+test('begin says whether the owner\'s gesture began it; no options is AUTOMATIC, the safe side (#3515, review 3)', () => {
+    const { window: w } = makeSandbox();
+    const heard = [];
+    w.dispatchEvent = (event) => { heard.push(event.detail); return true; };
+    w.NavigationGeneration.begin('a');
+    w.NavigationGeneration.begin('b', { gesture: true });
+    w.NavigationGeneration.begin('c', { gesture: false });
+    w.NavigationGeneration.begin('d', { gesture: 'yes' });
+    assert.deepEqual(heard.map((detail) => detail.gesture), [false, true, false, false]);
+});
+
 test('two navigations to the SAME target are still two generations', () => {
     const { window: w } = makeSandbox();
     const NG = w.NavigationGeneration;

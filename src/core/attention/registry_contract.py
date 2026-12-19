@@ -32,6 +32,7 @@ REGISTRY_OPTIONAL: Mapping[str, Tuple[type, ...]] = {
     "startedAt": (int, _NULL),
     "statusUpdatedAt": (int, _NULL),
     "nameSince": (int, _NULL),
+    "sessionSince": (int, _NULL),
 }
 
 register_contract_source(

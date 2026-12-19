@@ -1,17 +1,22 @@
 {
   "api_routes": [
-    "GET /api/v1/dev/shape-alerts"
+    "DELETE /api/v1/sessions/{id}/stuck/expected/{item_id}",
+    "GET /api/v1/dev/shape-alerts",
+    "GET /api/v1/sessions/{id}/stuck",
+    "POST /api/v1/sessions/{id}/stuck/expected"
   ],
   "area": "status-notifications",
   "docs": [
     "docs/session-status.md",
     "docs/status-led-history.md",
     "docs/jsonl-shape-inventory.md",
-    "docs/debugging.md"
+    "docs/debugging.md",
+    "docs/stuck-monitor.md"
   ],
   "examples": [
     "See from across the room that one agent is waiting for a permission answer.",
-    "Know which sessions finished while you were away, by their unread ring."
+    "Know which sessions finished while you were away, by their unread ring.",
+    "Notice a sleep loop a finished sub-agent left running for hours, and stop it yourself."
   ],
   "how_to": [
     "Read the light: green is working, yellow is waiting on you, light blue wants attention, grey is idle, red is dead or disconnected.",
@@ -19,7 +24,8 @@
     "A ring around it marks an unread turn; hover for the exact state and where it came from.",
     "A moon means the session is asleep; a green moon means you flagged it unread to follow up.",
     "A red skull means the session hit its usage limit; hover for when it resets.",
-    "A session running another agent CLI (opencode, gemini, cursor, copilot, amp, droid, kilo or pi) lights up from that CLI's own screen; a screen no rule knows stays grey unknown."
+    "A session running another agent CLI (opencode, gemini, cursor, copilot, amp, droid, kilo or pi) lights up from that CLI's own screen; a screen no rule knows stays grey unknown.",
+    "A small amber square beside the light means something in that session looks stuck: a shell quiet for hours, a sleep loop an ended agent left behind, a parked agent waiting too long, a frozen screen. Click it for the list: each item has a \"this is expected\" button that silences its mark and alert in that session only, and a marked item can be undone from the same popup or from the session's \"looks stuck\" menu entry. Nothing is stopped for you."
   ],
   "id": "session-status-lights",
   "issues": [
@@ -53,7 +59,7 @@
   "surfaces": [
     "client/js/status-led.js"
   ],
-  "updated": "2026-10-30",
+  "updated": "2026-12-11",
   "where": [
     "On every session: drawer rows, tabs, the running sessions list."
   ]

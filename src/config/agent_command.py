@@ -5,14 +5,13 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence
 
-import structlog
-
 from src.config import mcp_launch
 from src.config.agents import AgentsConfig
 from src.config.launch_profiles import LAUNCH_PROFILES_KEY, LaunchProfile
 from src.core.account_switch.shared_mcp import mcp_config_args
 from src.core.agent_families import DEFAULT_FAMILY
 from src.core.agent_wrappers import WRAPPER_SCRIPT_MODE, wrapper_scripts_dir
+from src.core.session_titles import remote_control_launch
 from src.core.byoai.contracts import Connection
 from src.core.launch_profiles.plan import Purpose
 from src.core.launch_profiles.resolve import LaunchRequest, pick_profile, resolve_launch
@@ -65,6 +64,7 @@ def agent_command(
     agents: AgentsConfig,
     resolve_state_dir: Callable[[], str],
     disable_alternate_screen: Callable[[], bool],
+    codex_fold_commands: bool = False,
     model: Optional[str] = None,
     model_is_explicit: bool = False,
     extra_args: Optional[List[str]] = None,
@@ -78,6 +78,8 @@ def agent_command(
     launch_line: Optional[str] = None,
     permission_hook: bool = False,
     approved_resume_prefixes: Sequence[str] = (),
+    remote_control: bool = False,
+    working_dir: Optional[str] = None,
 ) -> str:
     profiles = profiles_for(profiles, agents)
     scripts_dir = wrapper_scripts_dir(resolve_state_dir())
@@ -85,6 +87,7 @@ def agent_command(
         profiles=profiles, agent_type=agent_type, explicit=explicit, model=model,
         model_is_explicit=model_is_explicit,
         scripts_dir=scripts_dir, disable_alternate_screen=disable_alternate_screen(), connections=tuple(connections),
+        codex_fold_commands=codex_fold_commands,
     )
     profile = pick_profile(base)
     harness = profile.harness
@@ -92,6 +95,10 @@ def agent_command(
     custom_resume_id = app_args[app_args.index("--resume") + 1] if harness == "custom" and "--resume" in app_args[:-1] else None
     if harness == DEFAULT_FAMILY:
         app_args = single_name_flag(app_args)
+        if remote_control and profile.custom_command is None:
+            app_args = remote_control_launch.add_to_args(
+                app_args, profile_flags=profile.flags, profile_env={r.name: r.value for r in profile.env},
+                project_dir=working_dir)
         app_args = mcp_config_args() + app_args
         if launch_line:
             from src.core.pack.jobs.launch_line import add_to_args
@@ -100,9 +107,15 @@ def agent_command(
             from src.core.beast_prompts.launch_hooks import add_hooks
             app_args = add_hooks(app_args, delegate=bool(launch_line), permission=permission_hook)
         if carnivore_mcp_url:
-            app_args = mcp_launch.claude_args(channel=carnivore_mcp_channel) + app_args
+            app_args = _with_claude_registration(app_args, carnivore_mcp_channel, resolve_state_dir)
     elif harness == "codex" and carnivore_mcp_url:
-        app_args = mcp_launch.codex_args(carnivore_mcp_url) + app_args
+        from src.core.mcp.instructions import codex_developer_instructions
+
+        app_args = (
+            mcp_launch.codex_args(carnivore_mcp_url)
+            + mcp_launch.codex_instruction_args(codex_developer_instructions(launch_line=launch_line))
+            + app_args
+        )
     elif harness == "custom":
         from src.core.agy.identity import is_agy_profile
 
@@ -121,6 +134,16 @@ def agent_command(
     from src.core.agy.launch import wrap_command
 
     return wrap_command(profile, _custom_resume(profile, plan.command, custom_resume_id, approved_resume_prefixes), launch_line)
+
+
+def _with_claude_registration(app_args: List[str], channel: bool, resolve_state_dir: Callable[[], str]) -> List[str]:
+    if channel:
+        from src.core.channel_plugin import launch_choice
+
+        merged = launch_choice.plugin_args(app_args, Path(resolve_state_dir()))
+        if merged is not None:
+            return mcp_launch.with_registration_last(mcp_launch.claude_args(channel=True, plugin_channel=True), merged)
+    return mcp_launch.with_registration_last(mcp_launch.claude_args(channel=channel), app_args)
 
 
 _AGY_MODES = frozenset({"accept-edits", "auto", "plan"})
@@ -151,16 +174,12 @@ def _agy_safe_args(args: Sequence[str]) -> List[str]:
 
 
 def _custom_resume(profile: LaunchProfile, command: str, resume_id: Optional[str], approved: Sequence[str]) -> str:
-    from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved, resume_command
+    from src.core.launch_profiles.agent_resume import resume_command
     from src.core.shell_init import rc_prefixed
 
     if not resume_id or profile.agent is None:
         return command
-    try:
-        resumed = resume_command(profile.agent, resume_id, approved)
-    except ResumePrefixNotApproved as exc:
-        structlog.get_logger().warning("custom_resume_prefix_not_approved", profile=profile.id, prefix=exc.prefix)
-        return command
+    resumed = resume_command(profile.agent, resume_id, approved)
     if resumed is None:
         return command
     return rc_prefixed(resumed) if profile.shell_profile else resumed

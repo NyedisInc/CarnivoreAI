@@ -1,0 +1,40 @@
+
+⏺ rig: ok
+
+✻ Crunched for 0s · done 4:19 PM
+
+❯ /model
+  ⎿  Kept model as rig-model[1m] (default)
+
+❯ /agents
+  ⎿  The /agents wizard has been removed.
+
+     Ask Claude to create or update subagents for you (e.g. "create a code-reviewer subagent that
+     ..."),
+     or edit the files directly:
+       • .claude/agents/       (this project)
+       • ~/project     (all
+     projects)
+
+     Docs: https://code.claude.com/docs/en/sub-agents
+
+❯ /mcp
+  ⎿  No MCP servers loaded. If you just added one, restart Claude Code. If you declined a project's
+     server, run claude mcp reset-project-choices first. claude doctor finds config problems. To add
+     one, run claude mcp --help or see https://code.claude.com/docs/en/mcp
+
+❯ /resume
+  ⎿  Resume cancelled
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+  ❯ Auto-memory  on
+
+  ❯ User instructions
+    Saved in ~/project
+    Project instructions   Saved in ./CLAUDE.md
+    Open auto-memory folder
+
+  Learn more: https://code.claude.com/docs/en/memory
+
+  ↑/↓ to navigate · enter to select · esc to close

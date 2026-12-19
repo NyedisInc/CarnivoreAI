@@ -17,7 +17,10 @@ def session_ids_for_tmux_name(manager: SessionManagerSurface, tmux_name: str) ->
         return []
     from src.core.hosts.identity import instance_name
 
-    backends = manager._registry.backends
+    registry = getattr(manager, "_registry", None)
+    backends = getattr(registry, "backends", None) if registry is not None else None
+    if not backends:
+        return []
     return [
         sid
         for sid, backend in backends.items()

@@ -101,6 +101,18 @@ def test_a_recent_file_a_missing_point_and_a_grown_file_each_block(world: World)
     assert ev.session("G").reasons == (C.REASON_VAULT_BEHIND,)  # type: ignore[union-attr]
 
 
+def test_a_point_holding_extra_deleted_files_covers_the_disk_but_a_missing_file_still_blocks(world: World) -> None:
+    settle(world, [ID["c1"], ID["c2"]])
+    deleted = world.transcript(ID["c1"]).parent / ID["c1"] / "tool-results" / "t0.txt"
+    deleted.unlink()
+    added = world.transcript(ID["c2"]).parent / ID["c2"] / "tool-results" / "new.txt"
+    added.write_bytes(b"after the point")
+    os.utime(added, (LONG_AGO, LONG_AGO))
+    ev = evaluator(world, ChainSnapshot(sessions=(facts("A", ID["c1"]), facts("B", ID["c2"]))))
+    assert ev.session("A").reasons == ()  # type: ignore[union-attr]
+    assert ev.session("B").reasons == (C.REASON_VAULT_BEHIND,)  # type: ignore[union-attr]
+
+
 def test_a_placeholder_file_is_dataless(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     from src.plugins.sdk.transcript_files import dataless
 
@@ -116,11 +128,11 @@ def test_the_snapshot_reads_sessions_and_edges_and_counts_an_archived_sleep_as_a
 
     db = sqlite3.connect(tmp_path / "t.db")
     db.execute("CREATE TABLE sessions (session_uuid TEXT, title TEXT, project_id INT, host_key TEXT, lifecycle TEXT, lifecycle_source TEXT, archived_at TEXT, "
-               "claude_session_uuid TEXT, last_work_at TEXT, last_seen_running_at TEXT, created_at TEXT, working_dir TEXT)")
+               "claude_session_uuid TEXT, last_work_at TEXT, last_seen_running_at TEXT, created_at TEXT, working_dir TEXT, tmux_name TEXT)")
     db.execute(ddl.DDL_EDGES)
-    db.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", [
-        ("A", "a", 1, "local", "stopped", "slept_by_timer", "2026-01-02T00:00:00Z", "ca", None, "2026-01-01T00:00:00Z", "2025-12-01T00:00:00Z", "/Users/x/a"),
-        ("B", None, None, "local", "stopped", "closed_by_user", None, None, "2026-01-05T00:00:00Z", "2026-01-01T00:00:00Z", "2025-12-01T00:00:00Z", None)])
+    db.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+        ("A", "a", 1, "local", "stopped", "slept_by_timer", "2026-01-02T00:00:00Z", "ca", None, "2026-01-01T00:00:00Z", "2025-12-01T00:00:00Z", "/Users/x/a", "carnivore_a"),
+        ("B", None, None, "local", "stopped", "closed_by_user", None, None, "2026-01-05T00:00:00Z", "2026-01-01T00:00:00Z", "2025-12-01T00:00:00Z", None, None)])
     db.executemany("INSERT INTO lineage_edges (parent_type,parent_id,child_type,child_id,edge_kind,created_at) VALUES (?,?,?,?,?,?)", [
         ("conversation", ID["c1"], "conversation", ID["c2"], "clear", "t"), ("conversation", "c0", "session", "A", "fork", "t"),
         ("conversation", "x", "conversation", "y", "subagent", "t")])
@@ -128,6 +140,7 @@ def test_the_snapshot_reads_sessions_and_edges_and_counts_an_archived_sleep_as_a
     rows = {s.session_uuid: s for s in snap.sessions}
     assert rows["A"].asleep and rows["A"].archived and not rows["B"].asleep
     assert rows["A"].working_dir == "/Users/x/a" and rows["B"].working_dir is None
+    assert rows["A"].tmux_name == "carnivore_a" and rows["B"].tmux_name is None
     assert snap.conversation_parents == {ID["c2"]: frozenset({ID["c1"]})} and snap.session_parents == {"A": frozenset({"c0"})}
     assert rows["B"].last_active_epoch and rows["B"].last_active_epoch > rows["A"].last_active_epoch  # type: ignore[operator]
     db.execute("DROP TABLE lineage_edges")
@@ -220,11 +233,11 @@ def test_a_dead_pane_with_a_conversation_is_asleep_and_one_without_is_not(tmp_pa
 
     db = sqlite3.connect(tmp_path / "t.db")
     db.execute("CREATE TABLE sessions (session_uuid TEXT, title TEXT, project_id INT, host_key TEXT, lifecycle TEXT, lifecycle_source TEXT, archived_at TEXT, "
-               "claude_session_uuid TEXT, last_work_at TEXT, last_seen_running_at TEXT, created_at TEXT, working_dir TEXT)")
+               "claude_session_uuid TEXT, last_work_at TEXT, last_seen_running_at TEXT, created_at TEXT, working_dir TEXT, tmux_name TEXT)")
     db.execute(ddl.DDL_EDGES)
-    db.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", [
-        ("D1", None, None, "local", "stopped", "pane_dead", None, "conv", None, None, "2026-01-01T00:00:00Z", None),
-        ("D2", None, None, "local", "stopped", "pane_dead", None, None, None, None, "2026-01-01T00:00:00Z", None),
-        ("D3", None, None, "local", "running", "pane_dead", None, "conv", None, None, "2026-01-01T00:00:00Z", None)])
+    db.executemany("INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+        ("D1", None, None, "local", "stopped", "pane_dead", None, "conv", None, None, "2026-01-01T00:00:00Z", None, None),
+        ("D2", None, None, "local", "stopped", "pane_dead", None, None, None, None, "2026-01-01T00:00:00Z", None, None),
+        ("D3", None, None, "local", "running", "pane_dead", None, "conv", None, None, "2026-01-01T00:00:00Z", None, None)])
     rows = {s.session_uuid: s.asleep for s in host_chains.snapshot_from(db).sessions}
     assert rows == {"D1": True, "D2": False, "D3": False}

@@ -170,24 +170,25 @@ def last_beat(card: Dict[str, Any]) -> float:
 
 
 @pytest.mark.asyncio
-async def test_a_burst_of_cards_delivers_one_deal_request_listing_all_of_them_and_the_agent_answers_it(world):
+async def test_a_burst_of_cards_delivers_one_deal_request_listing_all_of_them_and_the_agent_answers_it(world, monkeypatch):
     w, boss = world, world.agents["boss"]
+    monkeypatch.setattr(dealer, "DEAL_DEBOUNCE_S", 0.25)
     await step(w)
     bring_up(w)
     cards = await asyncio.gather(*(make(w, f"burst {i}") for i in range(5)))
-    await settle()
+    await settle(0.6)
     assert len(requests(w)) == 1 and requests(w)[0]["agent"] == boss["id"] and requests(w)[0]["ref"] == "deal:16"
     assert all(f"card #{c['id']}: burst" in requests(w)[0]["text"] for c in cards)
     assert "Free agents: Fixer (agent" in requests(w)[0]["text"] and "Deal request for Zeta: card created" in requests(w)[0]["text"]
     first = await row(w)
     assert first["state"] == "delivered" and first["attempts"] == 1 and len(first["offered_ids"]) == 5
     await make(w, "sixth")
-    await settle()
+    await settle(0.6)
     assert len(requests(w)) == 1
     await ops.deal(w.state, None, {"hold": True}, by=f"agent:{boss['id']}")
     assert (await row(w))["state"] == "answered"
     await make(w, "after the answer")
-    await settle()
+    await settle(0.6)
     assert len(requests(w)) == 2 and (await row(w))["state"] == "delivered"
 
 
@@ -235,7 +236,7 @@ async def test_a_card_with_no_beat_for_600_s_lapses_and_fires_one_request(world)
     await settle()
     w.told.clear()
     base = last_beat(card)
-    assert (await sweep.run(w.state, base + LEASE_S - 1)) == {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0}
+    assert (await sweep.run(w.state, base + LEASE_S - 1)) == {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0, "unblocked": 0}
     assert (await view(card["id"]))["holder"]["agent_id"] == fixer["id"]
     counts = await sweep.run(w.state, base + LEASE_S + 1)
     assert counts["lapsed"] == 1
@@ -569,7 +570,7 @@ async def test_inside_the_boot_grace_nothing_lapses_asks_or_posts_for_a_card_tha
     monkeypatch.setattr(lease, "BOOT_AT", boot)
     lease.observe(fixer["id"], reading("busy", "tool", at=boot + sweep.REFRESH_S + 100))
     w.told.clear()
-    assert (await sweep.run(w.state, boot + LEASE_S - 1)) == {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0}
+    assert (await sweep.run(w.state, boot + LEASE_S - 1)) == {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0, "unblocked": 0}
     with closing(connect(db_path_for(w.tmp / "state"), create=False)) as conn:
         conn.execute("UPDATE swarm_agents SET state = 'torn_down', torn_down_at = '2026-10-07T00:00:00Z' WHERE id = ?", (fixer["id"],))
     assert (await sweep.run(w.state, boot + LEASE_S - 1))["stalled"] == 0
@@ -589,7 +590,7 @@ async def test_with_dealing_on_a_dead_holder_inside_the_boot_grace_lapses_nothin
         conn.execute("UPDATE swarm_agents SET state = 'torn_down', torn_down_at = '2026-10-07T00:00:00Z' WHERE id = ?", (fixer["id"],))
     w.told.clear()
     w.woke.clear()
-    assert (await sweep.run(w.state, boot + LEASE_S - 1)) == {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0}
+    assert (await sweep.run(w.state, boot + LEASE_S - 1)) == {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0, "unblocked": 0}
     await settle()
     assert not w.told and not w.woke and not requests(w)
     assert (await sweep.run(w.state, boot + LEASE_S + 1))["lapsed"] == 1

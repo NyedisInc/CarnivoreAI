@@ -346,21 +346,77 @@ class SshMaster:
         match = _CHECK_PID_RE.search(result.stderr_text) if result.returncode == 0 else None
         return int(match.group(1)) if match else None
 
-    async def _clear_control_path(self) -> None:
-        if not os.path.lexists(self.control_path):
+    @staticmethod
+    async def _terminate_pid(pid: int) -> None:
+        if pid <= 1 or pid == os.getpid():
             return
-        orphan = await self._check_pid()
-        if orphan is not None:
-            logger.warning("ssh_master_orphan_exited", host=self.host_key, slot=self.slot, pid=orphan)
-            await ssh_exec.run_process(
-                control_argv(self.dest, self.control_path, "exit", ssh_binary=self._ssh_binary),
-                timeout=5.0, verb="exit", host=self.host_key, env=self._child_env)
-            for _ in range(40):
-                if not os.path.lexists(self.control_path):
-                    return
-                await asyncio.sleep(0.05)
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(self.control_path)
+        with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
+            os.kill(pid, signal.SIGTERM)
+        for _ in range(40):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            except PermissionError:
+                return
+            await asyncio.sleep(0.05)
+        with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
+            os.kill(pid, signal.SIGKILL)
+
+    async def _sweep_stray_masters(self) -> None:
+        needle = f"ControlPath={self.control_path}"
+        current_pid = self._proc.pid if self._proc is not None else None
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "ps", "-eo", "pid=,comm=,args=",
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=3.0)
+        except (OSError, TimeoutError):
+            return
+        strays: list[int] = []
+        for raw_line in stdout.decode("utf-8", "replace").splitlines():
+            parts = raw_line.strip().split(None, 2)
+            if len(parts) < 3 or not parts[0].isdigit():
+                continue
+            pid = int(parts[0])
+            comm, args = parts[1], parts[2]
+            if pid in (os.getpid(), current_pid):
+                continue
+            if os.path.basename(comm) != "ssh":
+                continue
+            idx = args.find(needle)
+            if idx == -1:
+                continue
+            after = idx + len(needle)
+            if after < len(args) and not args[after].isspace():
+                continue
+            strays.append(pid)
+        for pid in strays:
+            logger.warning("ssh_master_stray_killed", host=self.host_key, slot=self.slot, pid=pid)
+            await self._terminate_pid(pid)
+
+    async def _clear_control_path(self) -> None:
+        if os.path.lexists(self.control_path):
+            orphan = await self._check_pid()
+            if orphan is not None:
+                logger.warning("ssh_master_orphan_exited", host=self.host_key, slot=self.slot, pid=orphan)
+                await ssh_exec.run_process(
+                    control_argv(self.dest, self.control_path, "exit", ssh_binary=self._ssh_binary),
+                    timeout=5.0, verb="exit", host=self.host_key, env=self._child_env)
+                exited = False
+                for _ in range(40):
+                    if not os.path.lexists(self.control_path):
+                        exited = True
+                        break
+                    await asyncio.sleep(0.05)
+                if not exited:
+                    await self._terminate_pid(orphan)
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(self.control_path)
+        await self._sweep_stray_masters()
 
     async def _stop_process(self) -> None:
         proc, self._proc = self._proc, None

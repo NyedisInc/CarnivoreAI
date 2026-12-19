@@ -4,6 +4,7 @@ import { loginExpiredLabel, usageLimitLabel } from '../led';
 import { hostDocument, hostWindow } from '../sessions/env';
 import { openTerminalSearchAt } from '../terminal-search/mount-search';
 import { transportFor, type AgentMarkFacts } from '../sessions/agent-marks';
+import type { NavBeginOptions } from '../launchpad/nav-generation';
 
 export interface ScrollbackMatch {
     line: number;
@@ -40,7 +41,7 @@ export interface SessionFacts extends AgentMarkFacts {
 export interface SessionsSearchHost {
     search(query: string, signal: AbortSignal): Promise<ScrollbackSearchResult>;
     sessionFacts(): Promise<Map<string, SessionFacts>>;
-    navigate(sessionId: string, tmuxName: string): Promise<boolean>;
+    navigate(sessionId: string, tmuxName: string, options: NavBeginOptions): Promise<boolean>;
     /* the current session */
     openFindAt(query: string, fromEnd: number): boolean;
 }
@@ -58,7 +59,7 @@ interface TerminalLike {
     _sessionId?(): string | null;
 }
 interface NavGenLike {
-    begin(label: string): unknown;
+    begin(label: string, options: { gesture: boolean }): unknown;
     keep(token: unknown, label: string): boolean;
 }
 interface Globals {
@@ -104,20 +105,20 @@ export function waitForSession(
     });
 }
 
-async function switchTo(sessionId: string, tmuxName: string, rejoin = false): Promise<void> {
+async function switchTo(sessionId: string, tmuxName: string, rejoin: boolean, options: NavBeginOptions): Promise<void> {
     const g = globals();
     const doc = hostDocument();
     const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(tmuxName) : tmuxName;
     const row = doc?.querySelector?.(`.session-sidebar-row[data-name="${escaped}"]`) ?? null;
     const ctl = drawerController();
     if (!rejoin && row && ctl) {
-        await activateRow(ctl, row);
+        await activateRow(ctl, row, { gesture: options.gesture });
         return;
     }
     if (!g.API?.getSession || !g.App?.returnToExistingTerminal) {
         throw new Error('the session switch is not available on this page');
     }
-    const nav = g.NavigationGeneration?.begin('session:' + tmuxName) ?? null;
+    const nav = g.NavigationGeneration?.begin('session:' + tmuxName, options) ?? null;
     const info = await g.API.getSession(sessionId, { includeScrollback: true });
     if (g.NavigationGeneration && !g.NavigationGeneration.keep(nav, 'search jump to ' + tmuxName)) return;
     if (info) await g.App.returnToExistingTerminal(info);
@@ -170,9 +171,9 @@ export function browserSessionsSearchHost(): SessionsSearchHost {
             }
             return out;
         },
-        async navigate(sessionId, tmuxName) {
+        async navigate(sessionId, tmuxName, options) {
             const attached = currentSessionId() === sessionId;
-            if (!attached || !terminalShown()) await switchTo(sessionId, tmuxName, attached);
+            if (!attached || !terminalShown()) await switchTo(sessionId, tmuxName, attached, options);
             return waitForSession(sessionId, NAVIGATE_TIMEOUT_MS);
         },
         openFindAt(query, fromEnd) {

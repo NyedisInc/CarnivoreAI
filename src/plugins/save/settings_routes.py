@@ -40,7 +40,7 @@ class Summary(BaseModel):
     root: str = Field("", description="the folder the vault is in now")
     available: bool = True
     error: str = ""
-    uncovered: Optional[int] = Field(None, description="conversations on disk with no vault copy; null until the first sweep")
+    uncovered: Optional[int] = Field(None, description="conversations on disk with no vault copy, or whose agy database could not be read; null until the first sweep")
     on_disk: Optional[int] = None
 
 

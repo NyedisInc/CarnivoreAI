@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { openModal } from '../../lib/modal';
+import { appCssPaths } from '../../test-support/app-css';
 
 const wire = vi.hoisted(() => ({
     rows: [] as Array<Record<string, unknown>>,
@@ -224,7 +225,7 @@ function definedClasses(source: string): Set<string> {
 
 describe('every button in the dialog wears a class the stylesheet defines', () => {
     const defined = definedClasses(
-        ['client/css/styles.css', 'web/src/lib/base/elements.css']
+        [...appCssPaths(repoRoot), 'web/src/lib/base/elements.css']
             .map((file) => fs.readFileSync(path.join(repoRoot, file), 'utf8'))
             .join('\n'),
     );
@@ -252,7 +253,7 @@ describe('every button in the dialog wears a class the stylesheet defines', () =
             expect(
                 button.hasAttribute('data-btn') || classes.some((name) => defined.has(name)),
                 `button "${button.textContent!.trim()}" carries no class any rule in ` +
-                    `styles.css or the base layer defines: [${classes.join(' ') || 'no class at all'}]`,
+                    `app-*.css or the base layer defines: [${classes.join(' ') || 'no class at all'}]`,
             ).toBe(true);
         }
         press('Escape');

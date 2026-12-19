@@ -216,7 +216,9 @@ def test_card_target_skips_spend_gates_and_concurrency_caps(env, monkeypatch):
         run = env.store.insert_run(item["automation_id"], "boot-1")
         env.store.update_run(run["run_id"], status="running")
     assert len(env.store.live_runs()) == 2
-    assert _tick(env, card["automation_id"])["reason"] == "two_runs_running"
+    waits = _tick(env, card["automation_id"])
+    assert (waits["status"], waits["reason"]) == ("claimed", "two_runs_running")
+    env.store.update_run(waits["run_id"], status="cancelled", ended_at=env.clock.now)
     own = env.store.insert_run(card["automation_id"], "boot-1")
     env.store.update_run(own["run_id"], status="running")
     assert _tick(env, card["automation_id"])["reason"] == "previous_run_still_running"

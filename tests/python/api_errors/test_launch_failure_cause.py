@@ -54,11 +54,13 @@ def test_profile_id_uses_resolved_harness_for_not_installed(monkeypatch):
 
 def test_locate_checks_codex_install_candidates(tmp_path, monkeypatch):
     from src.core.launch_profiles import installed
+    from src.core.sessions import codex_update
 
     fake_bin = tmp_path / ".local" / "bin" / "codex"
     fake_bin.parent.mkdir(parents=True)
     fake_bin.write_text("#!/bin/sh\n")
     fake_bin.chmod(0o755)
-    monkeypatch.setattr(installed.shutil, "which", lambda _name: None)
-    monkeypatch.setattr(installed, "CODEX_INSTALL_CANDIDATES", (str(fake_bin),))
+    monkeypatch.setattr(codex_update.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(codex_update, "codex_install_candidates", lambda home=None: (str(fake_bin),))
+    monkeypatch.setattr(installed, "find_installed_codex", lambda: codex_update.find_installed_codex(which=codex_update.shutil.which))
     assert installed._locate("codex") == str(fake_bin)

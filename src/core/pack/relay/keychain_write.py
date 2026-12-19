@@ -14,6 +14,7 @@ logger = structlog.get_logger()
 SECURITY_BIN = "/usr/bin/security"
 TIMEOUT_SECONDS = 10.0
 MAX_LINE = 3800
+MAX_PLAIN_LINE = 4096
 
 
 class KeychainWriteError(Exception):
@@ -33,8 +34,9 @@ def _quoted(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _run(command: str, service: str, security_bin: str) -> None:
-    if len(command) > MAX_LINE:
+def _run(command: str, service: str, security_bin: str, cap: int = MAX_LINE) -> None:
+    if len(command) > cap:
+        logger.warning("relay_keychain_write_too_large", service=service, length=len(command))
         raise KeychainWriteError("too_large")
     try:
         completed = subprocess.run([security_bin, "-i"], input=command, capture_output=True, text=True,
@@ -50,12 +52,14 @@ def _run(command: str, service: str, security_bin: str) -> None:
         raise KeychainWriteError("failed")
 
 
-def write_item(service: str, document: str, *, account: Optional[str] = None, update: bool = False,
+def write_item(service: str, document: str, *, account: Optional[str] = None, update: bool = False, plain: bool = False,
                security_bin: str = SECURITY_BIN) -> None:
     who = account or keychain_account()
     flag = "-U " if update else ""
-    _run(f"add-generic-password {flag}-s {_quoted(service)} -a {_quoted(who)} -X {document.encode('utf-8').hex()}\n",
-         service, security_bin)
+    as_word = plain and document.isascii() and document.isprintable()
+    value = f"-w {_quoted(document)}" if as_word else f"-X {document.encode('utf-8').hex()}"
+    _run(f"add-generic-password {flag}-s {_quoted(service)} -a {_quoted(who)} {value}\n",
+         service, security_bin, MAX_PLAIN_LINE if plain else MAX_LINE)
     if keychain.read_password(service, account=who) != document:
         logger.warning("relay_keychain_write_not_verified", service=service)
         raise KeychainWriteError("not_verified")

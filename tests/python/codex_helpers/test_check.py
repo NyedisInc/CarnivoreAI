@@ -6,7 +6,7 @@ import time
 
 from src.core.codex_helpers import constants as K
 from src.core.codex_helpers.check import identity_of, judge, run_check
-from src.core.codex_helpers.handshake import HandshakeResult, judge_reply, probe_host
+from src.core.codex_helpers.handshake import HandshakeResult, frame_header, judge_reply, probe_host
 from src.core.codex_helpers.quarantine import HelperFlag, parse_flag, read_flag
 from tests.python.codex_helpers import fakes
 
@@ -35,6 +35,16 @@ def test_an_answering_host_is_ok_even_with_a_0381_helper(tmp_path):
     assert check.verdict == K.OK and not check.failing
     assert check.handshake.outcome == K.HS_READY
     assert check.unapproved_names() == ["codex-exec-server"]
+
+
+@fakes.needs_xattr
+def test_a_grpc_host_shaped_like_0_173_is_ready_when_spoken_to_as_codex_does(tmp_path):
+    codex = fakes.make_install(tmp_path, host="answers")
+    check = run_check(identity_of(str(codex)), "0.173.0", reader=lambda p: None, prober=FAST)
+    assert check.handshake.outcome == K.HS_READY, check.handshake
+    assert check.verdict == K.OK
+    assert fakes.host_argv(codex) == "--listen grpc+stdio://"
+    assert not fakes.is_alive(fakes.host_pid(codex))
 
 
 @fakes.needs_xattr
@@ -73,10 +83,11 @@ def test_the_verdict_table_and_reply_judging_are_pure():
     assert judge([bad], ready) == K.OK
     assert judge([HelperFlag("h", "/h", "03c1", True)], timeout) == K.HOST_FAILED
     assert judge([], None) == K.NOT_APPLICABLE
-    import json
-    import struct
-    body = json.dumps({"type": "connection/ready"}).encode()
-    assert judge_reply(struct.pack("<I", len(body)) + body) == K.HS_READY
-    assert judge_reply(struct.pack("<I", len(body)) + body[:3]) is None
-    other = json.dumps({"type": "error"}).encode()
-    assert judge_reply(struct.pack("<I", len(other)) + other) == K.HS_BAD_REPLY
+    settings, ack = frame_header(0, 4, 0, 0), frame_header(0, 4, 1, 0)
+    window = frame_header(4, 8, 0, 0) + b"\x00\x3f\xff\x00"
+    assert judge_reply(settings + window + ack) == K.HS_READY
+    assert judge_reply(settings + window + ack[:5]) is None
+    assert judge_reply(settings) is None
+    assert judge_reply(ack) == K.HS_BAD_REPLY
+    assert judge_reply(settings + frame_header(8, 7, 0, 0)) == K.HS_BAD_REPLY
+    assert judge_reply(b"k\x00\x00\x00" + b"{" * 0x6b) == K.HS_BAD_REPLY

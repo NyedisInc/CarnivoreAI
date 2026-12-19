@@ -72,7 +72,7 @@ def _client(monkeypatch, tmp_path: Path, *, status: str, reply: str = "") -> tup
 
         async def get_session_info(self, session_id=None):
             return SimpleNamespace(
-                activity_status=status, startup_gate=GATE_READY, agent_family="claude", agent_type="claude",
+                activity_status=status, startup_gate=GATE_READY, agent_family="claude", agent_family_source="wrapper", agent_type="claude", label=None, activity_hint=None,
                 claude_session_uuid=None,
                 tmux_session=TMUX_NAME, session=SimpleNamespace(id=SID, working_dir=str(tmp_path)))
 

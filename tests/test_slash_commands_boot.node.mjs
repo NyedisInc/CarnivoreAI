@@ -87,7 +87,7 @@ test('THE SHOW GATE IS GONE BECAUSE THE THING IT GATED IS GONE', () => {
         'the show gate must be deleted, not left as a no-op');
     assert.ok(!/modal\.show\(/.test(code),
         'nothing here reveals a control any more');
-    assert.match(BOOT_SRC, /function start\(workingDir\) \{/,
+    assert.match(BOOT_SRC, /function start\(workingDir(, agentType)?\) \{/,
         'and the parameter went with it');
     const modalSrc = read('client/js/slash-commands.js');
     assert.match(modalSrc, /TerminalInputOwnership\s*\n?\s*\?\s*window\.TerminalInputOwnership\.claim\('command'\)/,

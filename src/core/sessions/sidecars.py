@@ -15,6 +15,8 @@ class AttachmentSidecars:
         self.pending_logins: Dict[str, str] = {}
         self.device_logins: set[str] = set()
         self.login_sessions: Dict[str, str] = {}
+        self.pending_installs: Dict[str, str] = {}
+        self.install_sessions: Dict[str, str] = {}
 
 
     def set_fifo_offset(self, session_id: str, offset: int) -> None:
@@ -47,6 +49,17 @@ class AttachmentSidecars:
         return self.login_sessions.get(account_id)
 
 
+    def set_pending_install(self, session_id: str, kind: str) -> None:
+        self.pending_installs[session_id] = kind
+        self.install_sessions[kind] = session_id
+
+    def take_pending_install(self, session_id: str) -> Optional[str]:
+        return self.pending_installs.pop(session_id, None)
+
+    def install_session_for(self, kind: str) -> Optional[str]:
+        return self.install_sessions.get(kind)
+
+
     def forget(self, session_id: str) -> None:
         self.adopt_fifo_offsets.pop(session_id, None)
         self.pending_logins.pop(session_id, None)
@@ -54,3 +67,7 @@ class AttachmentSidecars:
         for account_id, owner in list(self.login_sessions.items()):
             if owner == session_id:
                 del self.login_sessions[account_id]
+        self.pending_installs.pop(session_id, None)
+        for kind, owner in list(self.install_sessions.items()):
+            if owner == session_id:
+                del self.install_sessions[kind]

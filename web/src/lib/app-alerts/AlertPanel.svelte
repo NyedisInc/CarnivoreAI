@@ -3,6 +3,7 @@
   import '../ledger/ledger-chrome.css';
   import { t } from '../i18n/index.svelte';
   import Glyph from '../Glyph.svelte';
+  import { focusAlertBell } from './alert-panel.svelte';
   import { alertCenter, dismissAlert, dismissResolvedAlerts, refreshAlerts, runAlertAction, snoozeAlert } from './alerts.svelte';
   import { kindOf, panelSections, primaryAction, senderText, type AlertAction, type AppAlert } from './alerts-model';
   import ApprovalReview from '../approvals/ApprovalReview.svelte';
@@ -66,8 +67,9 @@
   async function runAction(alert: AppAlert, action: AlertAction): Promise<void> {
     notes[alert.id] = action.id === 'recheck' ? t('app_alert.row.rechecking') : '';
     try {
-      await runAlertAction(action);
-      notes[alert.id] = action.id === 'recheck' ? t('app_alert.row.rechecked') : action.done_key ? t(action.done_key) : '';
+      const outcome = await runAlertAction(action);
+      const doneKey = action.done_keys?.[outcome ?? ''] ?? action.done_key;
+      notes[alert.id] = action.id === 'recheck' ? t('app_alert.row.rechecked') : doneKey ? t(doneKey) : '';
       await recheckAfter(alert, action);
     } catch (error) {
       const refusalKey = action.refusals?.[(error as { code?: string | null }).code ?? ''];
@@ -83,6 +85,7 @@
   }
 
   async function openRow(row: AttentionRow): Promise<void> {
+    focusAlertBell();
     const outcome = await openAttention(row.target);
     openFailed = outcome.failedKey ? t(outcome.failedKey) : outcome.failedText;
     if (!openFailed && row.source !== 'alert') onClose();

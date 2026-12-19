@@ -9,6 +9,7 @@ import {
   thisTabId,
 } from './size-master.svelte';
 import { primarySessionId } from './host';
+import { coveredSessions } from './covered-sessions.svelte';
 import { sessions } from './sessions.svelte';
 import { terminalLayout } from '../engine/layout.svelte';
 import { instancesOf } from '../engine/model';
@@ -60,7 +61,7 @@ export function attachedSessionIds(): string[] {
     const name = sessionForSlot(id, sessions.data);
     if (name && !name.startsWith('row:')) ids.add(name);
   }
-  return [...ids];
+  return [...ids].filter((id) => !coveredSessions.has(id));
 }
 
 const claimsInFlight = new Set<string>();
@@ -136,6 +137,7 @@ export function startMasterAll(): () => void {
     $effect(() => {
       void terminalLayout.state.layout;
       void sessions.data;
+      void coveredSessions.size;
       untrack(syncMasterAll);
     });
   });

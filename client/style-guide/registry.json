@@ -566,6 +566,7 @@
         "sidebar-help__lightbox-bar",
         "sidebar-help__lightbox-body",
         "sidebar-help__lightbox-caption",
+        "sidebar-help__lightbox-detail",
         "sidebar-help__lightbox-grip",
         "sidebar-help__lightbox-img",
         "sidebar-help__lightbox-stage"
@@ -645,6 +646,10 @@
         "restart-picker__why"
       ]
     },
+    "web/src/lib/restore-offer/NotifyTick.svelte": {
+      "section": "dialogs",
+      "classes": []
+    },
     "client/css/session-restore-offer.css": {
       "section": "dialogs",
       "classes": [
@@ -675,6 +680,7 @@
         "restore-offer__summary",
         "restore-offer__trust",
         "restore-offer__verb",
+        "restore-offer__working",
         "restore-offer__wrapper"
       ]
     },
@@ -687,6 +693,7 @@
         "session-row-menu-trigger",
         "session-row-menu-trigger--dim",
         "session-row-menu-trigger--mcp",
+        "session-row-menu-trigger--rotate",
         "session-row-menu-trigger--update",
         "session-row-menu__chevron",
         "session-row-menu__icon",
@@ -1043,6 +1050,12 @@
         "status-led"
       ]
     },
+    "client/css/stuck-mark.css": {
+      "section": "status-led",
+      "classes": [
+        "stuck-mark"
+      ]
+    },
     "client/css/subagent-count.css": {
       "section": "pills",
       "classes": [
@@ -1060,177 +1073,6 @@
         "timer-chip--button",
         "timer-chip__glyph"
       ]
-    },
-    "client/css/styles.css": {
-      "classes_by_section": {
-        "principles": [
-          "active",
-          "connected",
-          "danger",
-          "error",
-          "filter-hidden",
-          "hidden",
-          "is-on",
-          "keyboard-active",
-          "status",
-          "version",
-          "visible"
-        ],
-        "home": [
-          "adopt-disclosure",
-          "adopt-disclosure-body",
-          "adopt-disclosure__icon",
-          "launchpad-archived-toggle",
-          "launchpad-container",
-          "launchpad-empty",
-          "launchpad-error-card",
-          "launchpad-error-dismiss",
-          "launchpad-error-text",
-          "new-fab",
-          "new-fab--open",
-          "new-fab__backdrop",
-          "new-fab__icon",
-          "new-fab__icon-img",
-          "new-fab__item",
-          "new-fab__label",
-          "new-fab__menu",
-          "new-fab__plus",
-          "new-fab__trigger",
-          "project-archived-badge",
-          "project-item",
-          "project-list",
-          "project-name",
-          "recent-session-lifecycle",
-          "running-session-name",
-          "running-session-rename",
-          "running-session-rename-unavailable",
-          "running-session-row",
-          "running-session-top",
-          "running-sessions-attention__head",
-          "session-row-action",
-          "session-row-action-restart"
-        ],
-        "terminal": [
-          "all-commands-list",
-          "all-commands-section",
-          "cloude-touch-copy",
-          "command-category",
-          "command-description",
-          "command-filter-input",
-          "command-item",
-          "command-more",
-          "command-name",
-          "common-commands-section",
-          "slash-commands-modal-content",
-          "terminal-container",
-          "xterm",
-          "xterm-host",
-          "xterm-viewport"
-        ],
-        "chrome": [
-          "auth-body",
-          "auth-button",
-          "auth-container",
-          "auth-description",
-          "auth-error",
-          "auth-head",
-          "auth-info",
-          "auth-input",
-          "auth-input-group",
-          "auth-input-label",
-          "auth-prompt",
-          "auth-wordmark",
-          "controls",
-          "controls--folded",
-          "header",
-          "header--home",
-          "header-home-spacer",
-          "header-icon",
-          "header-rename-error",
-          "header-rename-input",
-          "header-rename-pencil",
-          "header-row",
-          "home-header-active",
-          "home-subheader",
-          "screen"
-        ],
-        "pills": [
-          "badge",
-          "badge-external",
-          "badge-tmux"
-        ],
-        "buttons": [
-          "btn-icon",
-          "modal-btn"
-        ],
-        "menus": [
-          "cloude-attach-menu",
-          "cloude-attach-menu__item"
-        ],
-        "feedback": [
-          "fab-menu-notice"
-        ],
-        "dialogs": [
-          "folder-picker-empty",
-          "folder-picker-empty--unknown",
-          "folder-picker-icon",
-          "folder-picker-item",
-          "folder-picker-item-active",
-          "folder-picker-list",
-          "folder-picker-modal",
-          "folder-picker-name",
-          "folder-picker-path",
-          "folder-picker-status",
-          "folder-picker-status--error",
-          "folder-picker-status--success",
-          "folder-picker-toolbar",
-          "modal",
-          "modal-body",
-          "modal-close",
-          "modal-content",
-          "modal-description",
-          "modal-footer",
-          "modal-header",
-          "modal-input",
-          "modal-input-group",
-          "modal-label",
-          "modal-message",
-          "modal-overlay"
-        ],
-        "settings": [
-          "provider-family-heading",
-          "provider-item-name",
-          "settings-advanced",
-          "settings-advanced-summary",
-          "settings-field",
-          "settings-field-checkbox",
-          "settings-field-effective",
-          "settings-field-hint",
-          "settings-field-label",
-          "settings-legacy-actions",
-          "settings-legacy-status",
-          "settings-save-status",
-          "settings-section",
-          "settings-section-description",
-          "settings-section-title",
-          "settings-wrapper-actions-row",
-          "settings-wrapper-badge",
-          "settings-wrapper-badge-model",
-          "settings-wrapper-editor",
-          "settings-wrapper-editor-actions",
-          "settings-wrapper-family",
-          "settings-wrapper-family-count",
-          "settings-wrapper-family-title",
-          "settings-wrapper-list",
-          "settings-wrapper-row",
-          "settings-wrapper-row-actions",
-          "settings-wrapper-row-desc",
-          "settings-wrapper-row-head",
-          "settings-wrapper-row-main",
-          "settings-wrapper-script-input",
-          "settings-wrapper-security-note"
-        ]
-      }
     },
     "client/css/terminal-carnivore.css": {
       "section": "terminal",
@@ -1370,6 +1212,9 @@
         "toast__body",
         "toast__count",
         "toast__dismiss",
+        "toast__media",
+        "toast__media-badge",
+        "toast__media-img",
         "toast__session",
         "toast__thumb",
         "toast__thumb-btn",
@@ -1396,6 +1241,10 @@
       "classes": []
     },
     "web/src/lib/StatusLed.svelte": {
+      "section": "status-led",
+      "classes": []
+    },
+    "web/src/lib/stuck/StuckMark.svelte": {
       "section": "status-led",
       "classes": []
     },
@@ -2616,8 +2465,12 @@
         "acm-heading__sub",
         "acm-hint",
         "acm-icon",
+        "acm-icon-glyph",
+        "acm-icon-row",
+        "acm-icon-row--only",
         "acm-item",
         "acm-item--danger",
+        "acm-item--rotate",
         "acm-item--update",
         "acm-label",
         "acm-lock",
@@ -2822,6 +2675,24 @@
         "pc-pop__square"
       ]
     },
+    "web/src/lib/stuck/StuckPopup.svelte": {
+      "section": "dialogs",
+      "classes": [
+        "stuck-pop",
+        "stuck-pop__act",
+        "stuck-pop__body",
+        "stuck-pop__detail",
+        "stuck-pop__error",
+        "stuck-pop__head",
+        "stuck-pop__hint",
+        "stuck-pop__kind",
+        "stuck-pop__label",
+        "stuck-pop__note",
+        "stuck-pop__row",
+        "stuck-pop__sub",
+        "stuck-pop__text"
+      ]
+    },
     "web/src/lib/dialog-frame/AnchoredPopup.svelte": {
       "section": "menus",
       "classes": [
@@ -3021,12 +2892,31 @@
         "ledger-tpick__readout"
       ]
     },
-    "web/src/lib/ledger/LedgerAccountsEditor.svelte": {
+    "web/src/lib/ledger/guide/GuideAccountForm.svelte": {
       "section": "ledger-catalog",
       "classes": [
-        "ledger-editor__form",
-        "ledger-editor__help",
-        "oc-form-field"
+        "guide-form",
+        "guide-form__actions"
+      ]
+    },
+    "web/src/lib/ledger/guide/GuideTerminal.svelte": {
+      "section": "ledger-catalog",
+      "classes": [
+        "guide-term",
+        "guide-term__pane"
+      ]
+    },
+    "web/src/lib/ledger/guide/GuidedAdd.svelte": {
+      "section": "ledger-catalog",
+      "classes": [
+        "guide",
+        "guide__actions",
+        "guide__body",
+        "guide__head",
+        "guide__help",
+        "guide__step",
+        "guide__steps",
+        "guide__title"
       ]
     },
     "web/src/lib/ledger/LedgerCards.svelte": {
@@ -3712,6 +3602,10 @@
         "prompt-rail-tooltip"
       ]
     },
+    "web/src/lib/owner-identity/OwnerIdentityPanel.svelte": {
+      "section": "settings",
+      "classes": []
+    },
     "web/src/lib/time-zone/TimeZonePanel.svelte": {
       "section": "settings",
       "classes": []
@@ -3836,6 +3730,18 @@
       "section": "terminal",
       "classes": [
         "terminal-foot-host"
+      ]
+    },
+    "web/src/lib/terminal-foot-bar/TerminalFootTray.svelte": {
+      "section": "terminal",
+      "classes": [
+        "tf-tray",
+        "tf-tray__attachments",
+        "tf-tray__chip",
+        "tf-tray__chip-inner",
+        "tf-tray__ext",
+        "tf-tray__name",
+        "tf-tray__thumb"
       ]
     },
     "web/src/lib/terminal-notice/TerminalSizeNotice.svelte": {
@@ -5037,15 +4943,18 @@
         "size-crown"
       ]
     },
+    "web/src/opscenter/cells/terminal-live/PaneFaceLayer.svelte": {
+      "section": "cells",
+      "classes": [
+        "oc-tl-face"
+      ]
+    },
     "web/src/opscenter/cells/terminal-live/TerminalActions.svelte": {
       "section": "cells",
       "classes": [
-        "after-tools",
         "bar-utilities",
-        "cell-options",
         "cell-tools",
         "oc-frame-strip",
-        "overflow-utilities",
         "tbg-open",
         "tool-zoom-armed"
       ]
@@ -5234,6 +5143,10 @@
       "section": "tabs",
       "classes": []
     },
+    "web/src/opscenter/phone/PhoneFaceBar.svelte": {
+      "section": "tabs",
+      "classes": []
+    },
     "web/src/opscenter/phone/PhoneTabs.svelte": {
       "section": "tabs",
       "classes": []
@@ -5382,6 +5295,11 @@
     "web/src/opscenter/ui/DataTable.svelte": {
       "section": "tables",
       "classes": [
+        "oc-table-cell-title",
+        "oc-table-label",
+        "oc-table-row-band",
+        "oc-table-row-stacked",
+        "oc-table-value",
         "oc-table",
         "oc-table-cell",
         "oc-table-head",
@@ -5564,6 +5482,16 @@
       "classes": [
         "bp-modal__error",
         "bp-modal__ok"
+      ]
+    },
+    "web/src/lib/approval-link/ApprovalLinkModal.svelte": {
+      "section": "dialogs",
+      "classes": [
+        "al-choices",
+        "al-effect",
+        "al-error",
+        "al-line",
+        "al-q"
       ]
     },
     "web/src/lib/blueprints/ImportModal.svelte": {
@@ -6302,15 +6230,10 @@
         "sf__error",
         "st-content",
         "st-content--phone",
-        "st-copy",
-        "st-copy__value",
         "st-env",
         "st-env__row",
         "st-env__value",
         "st-facts",
-        "st-footer",
-        "st-footer__error",
-        "st-footer__text",
         "st-group",
         "st-highlight-flash",
         "st-legacy",
@@ -6436,10 +6359,6 @@
       "classes": [
         "plp-region"
       ]
-    },
-    "web/src/lib/settings-page/SettingsFooter.svelte": {
-      "section": "settings",
-      "classes": []
     },
     "web/src/lib/settings-page/SettingsSearchResults.svelte": {
       "section": "settings",
@@ -7449,6 +7368,7 @@
       "section": "chrome",
       "classes": [
         "ak",
+        "ak--bare",
         "ak-body",
         "ak-body--preview",
         "ak-foot",
@@ -7492,12 +7412,14 @@
         "ap-actions",
         "ap-bar",
         "ap-card",
+        "ap-card--bare",
         "ap-card--lg",
         "ap-card__notice",
         "ap-foot",
         "ap-foot--pinned",
         "ap-input",
         "ap-note",
+        "ap-note__desc",
         "ap-note__label",
         "ap-notes",
         "ap-opt-label",
@@ -8707,7 +8629,8 @@
         "hcb-lang",
         "hcb-copy",
         "hcb-copy--done",
-        "hcb-live"
+        "hcb-live",
+        "hcb-actions"
       ]
     },
     "web/src/plugins/sdk/Markdown.svelte": {
@@ -9341,7 +9264,10 @@
     },
     "web/src/lib/settings-page/CopyField.svelte": {
       "section": "settings",
-      "classes": []
+      "classes": [
+        "st-copy",
+        "st-copy__value"
+      ]
     },
     "web/src/opscenter/colhead.css": {
       "section": "settings",
@@ -9945,6 +9871,12 @@
         "sbg-fill",
         "sbg-half",
         "sbg-ring"
+      ]
+    },
+    "web/src/lib/swarm-board/SwarmBoardPage.svelte": {
+      "section": "swarm-page",
+      "classes": [
+        "pkg-body"
       ]
     },
     "web/src/lib/swarm-board/SwarmBoard.svelte": {
@@ -10574,7 +10506,10 @@
         "hdf-thumb",
         "hdf-chip",
         "hdf-name",
-        "hdf-size"
+        "hdf-size",
+        "hdf--large",
+        "hdf-thumb--large",
+        "hdf-pending"
       ]
     },
     "web/src/plugins/taskmanager/TaskManagerScheduleOffer.svelte": {
@@ -11495,33 +11430,33 @@
         "oc-fold__panel",
         "oc-fold__toggle",
         "oc-list__row",
-        "sc-body",
-        "sc-cell",
-        "sc-details",
-        "sc-details__head",
-        "sc-details__line",
-        "sc-details__line--bad",
-        "sc-details__line--dim",
-        "sc-details__name",
-        "sc-details__path",
-        "sc-details__scope",
-        "sc-details__scope--plugin",
-        "sc-details__scope--project",
-        "sc-details__top",
-        "sc-filter",
-        "sc-row__body",
-        "sc-row__lines",
-        "sc-row__lines-long",
-        "sc-row__lines-short",
-        "sc-row__name",
-        "sc-row__scope",
-        "sc-row__scope--plugin",
-        "sc-row__scope--project",
-        "sc-section",
-        "sc-strip",
-        "sc-sub",
-        "sc-sub__controls",
-        "sc-sub__who"
+        "scon-body",
+        "scon-cell",
+        "scon-details",
+        "scon-details__head",
+        "scon-details__line",
+        "scon-details__line--bad",
+        "scon-details__line--dim",
+        "scon-details__name",
+        "scon-details__path",
+        "scon-details__scope",
+        "scon-details__scope--plugin",
+        "scon-details__scope--project",
+        "scon-details__top",
+        "scon-filter",
+        "scon-row__body",
+        "scon-row__lines",
+        "scon-row__lines-long",
+        "scon-row__lines-short",
+        "scon-row__name",
+        "scon-row__scope",
+        "scon-row__scope--plugin",
+        "scon-row__scope--project",
+        "scon-section",
+        "scon-strip",
+        "scon-sub",
+        "scon-sub__controls",
+        "scon-sub__who"
       ]
     },
     "web/src/lib/task-status-list/ListRow.svelte": {
@@ -11543,14 +11478,6 @@
         "hl-who--claude"
       ]
     },
-    "web/src/lib/task-status-list/MissingPopup.svelte": {
-      "section": "cells",
-      "classes": [
-        "hl-warn",
-        "hl-warn__line",
-        "hl-warn__row"
-      ]
-    },
     "web/src/lib/task-status-list/ListRowOpen.svelte": {
       "section": "cells",
       "classes": [
@@ -11564,6 +11491,22 @@
     "web/src/lib/sessions-page/SessionsPage.svelte": {
       "section": "sessions-page",
       "classes": []
+    },
+    "web/src/lib/sessions-page/DataSummary.svelte": {
+      "section": "sessions-page",
+      "classes": []
+    },
+    "web/src/lib/sessions-page/DataView.svelte": {
+      "section": "sessions-page",
+      "classes": []
+    },
+    "web/src/lib/sessions-page/sessions-data.css": {
+      "section": "sessions-page",
+      "classes": [
+        "sd-band",
+        "sd-body",
+        "sd-state"
+      ]
     },
     "web/src/lib/sessions-page/FleetSummary.svelte": {
       "section": "sessions-page",
@@ -13462,6 +13405,10 @@
       "section": "ledger-catalog",
       "classes": []
     },
+    "web/src/lib/cplug-ui/ViewRunBlock.svelte": {
+      "section": "ledger-catalog",
+      "classes": []
+    },
     "web/src/lib/cplug-ui/Input.svelte": {
       "section": "ledger-catalog",
       "classes": []
@@ -13609,6 +13556,8 @@
         "cu-progress__pct",
         "cu-progress__track",
         "cu-root",
+        "cu-run",
+        "cu-run__body",
         "cu-section",
         "cu-section__title",
         "cu-slot",
@@ -14401,6 +14350,7 @@
         "tm-resource-viewer",
         "tm-shared-item",
         "tm-shared-list",
+        "tm-shared-picture",
         "tm-shared-open",
         "tm-thumbnail",
         "tn-chat",
@@ -14420,7 +14370,8 @@
         "tn-status-line",
         "tn-subtle",
         "tn-tabbody",
-        "tn-tag"
+        "tn-tag",
+        "mk2-reply"
       ]
     },
     "web/src/plugins/taskmanager/mk2/Mk2TaskTabs.svelte": {
@@ -14432,7 +14383,34 @@
         "mk2-rows",
         "mk2-sched-keys",
         "mk2-worker",
-        "mk2-worker--stale"
+        "mk2-worker--stale",
+        "mk2-peek-head",
+        "mk2-peek-title",
+        "mk2-peek-facts",
+        "mk2-peek-text"
+      ]
+    },
+    "web/src/plugins/taskmanager/screens/OpenTask.svelte": {
+      "section": "chrome",
+      "classes": [
+        "tms-open",
+        "tms-open--large"
+      ]
+    },
+    "web/src/plugins/taskmanager/peek/PeekHeadKeys.svelte": {
+      "section": "chrome",
+      "classes": [
+        "pk",
+        "pk-check",
+        "pk-undo",
+        "pk-line"
+      ]
+    },
+    "web/src/plugins/taskmanager/peek/PeekReplacedAnswers.svelte": {
+      "section": "chrome",
+      "classes": [
+        "pra",
+        "pra-words"
       ]
     },
     "web/src/plugins/taskmanager/mk2/Mk2ReviewChecks.svelte": {
@@ -15178,6 +15156,18 @@
         "sb-avatar__face"
       ]
     },
+    "web/src/lib/sidebar-shell/GhostFoldRow.svelte": {
+      "section": "chrome",
+      "classes": [
+        "sb-ghost-fold",
+        "sb-ghost-fold__chev",
+        "sb-ghost-fold__chev--open",
+        "sb-ghost-fold__count",
+        "sb-ghost-fold__icon",
+        "sb-ghost-fold__tip-icon",
+        "sb-ghost-fold__tip-row"
+      ]
+    },
     "web/src/lib/sidebar-shell/SleepFoldRow.svelte": {
       "section": "chrome",
       "classes": [
@@ -15189,6 +15179,336 @@
         "sb-sleep-fold__tip-icon",
         "sb-sleep-fold__tip-row"
       ]
+    },
+    "web/src/lib/runs/RunsScreen.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/lib/runs/RunRow.svelte": {
+      "section": "cells",
+      "classes": [
+        "rr-block",
+        "rr-label",
+        "rr-pre"
+      ]
+    },
+    "web/src/opscenter/cells/runs/Cell.svelte": {
+      "section": "cells",
+      "classes": [
+        "rw",
+        "rw-label",
+        "rw-row",
+        "rw-row__length",
+        "rw-row__title"
+      ]
+    },
+    "web/src/lib/runs/FootRuns.svelte": {
+      "section": "cells",
+      "classes": [
+        "oc-tfr",
+        "oc-tfr-num",
+        "oc-tfr-seg"
+      ]
+    },
+    "web/src/lib/runs/RunTerminal.svelte": {
+      "section": "cells",
+      "classes": [
+        "run-pane",
+        "run-term",
+        "run-term__body",
+        "run-term__ended",
+        "run-term__tail"
+      ]
+    },
+    "web/src/lib/runs/RunTerminalModal.svelte": {
+      "section": "dialogs",
+      "classes": [
+        "run-head",
+        "run-head__closing",
+        "run-head__error"
+      ]
+    },
+    "web/src/lib/runs/StartRunModal.svelte": {
+      "section": "dialogs",
+      "classes": [
+        "rs-form"
+      ]
+    },
+    "client/css/app-header.css": {
+      "classes_by_section": {
+        "chrome": [
+          "controls",
+          "controls--folded",
+          "header",
+          "header--home",
+          "header-home-spacer",
+          "header-icon",
+          "header-rename-error",
+          "header-rename-input",
+          "header-rename-pencil",
+          "header-row",
+          "home-header-active",
+          "home-subheader"
+        ],
+        "principles": [
+          "hidden",
+          "version"
+        ],
+        "home": [
+          "running-session-rename",
+          "running-session-rename-unavailable"
+        ]
+      }
+    },
+    "client/css/app-header-controls.css": {
+      "classes_by_section": {
+        "buttons": [
+          "btn-icon"
+        ],
+        "principles": [
+          "connected",
+          "danger",
+          "error",
+          "status"
+        ],
+        "chrome": [
+          "controls",
+          "header"
+        ],
+        "terminal": [
+          "terminal-container",
+          "xterm",
+          "xterm-host",
+          "xterm-viewport"
+        ]
+      }
+    },
+    "client/css/app-auth.css": {
+      "classes_by_section": {
+        "principles": [
+          "active"
+        ],
+        "chrome": [
+          "auth-body",
+          "auth-button",
+          "auth-container",
+          "auth-description",
+          "auth-error",
+          "auth-head",
+          "auth-info",
+          "auth-input",
+          "auth-input-group",
+          "auth-input-label",
+          "auth-prompt",
+          "auth-wordmark",
+          "screen"
+        ]
+      }
+    },
+    "client/css/app-launchpad.css": {
+      "classes_by_section": {
+        "home": [
+          "adopt-disclosure",
+          "adopt-disclosure-body",
+          "adopt-disclosure__icon",
+          "launchpad-archived-toggle",
+          "launchpad-container",
+          "launchpad-empty",
+          "project-archived-badge",
+          "project-item",
+          "project-list",
+          "project-name"
+        ],
+        "buttons": [
+          "btn-icon"
+        ],
+        "chrome": [
+          "controls",
+          "header",
+          "home-subheader"
+        ],
+        "principles": [
+          "hidden",
+          "is-on",
+          "status"
+        ],
+        "terminal": [
+          "terminal-container"
+        ]
+      }
+    },
+    "client/css/app-modals.css": {
+      "classes_by_section": {
+        "principles": [
+          "active",
+          "filter-hidden",
+          "keyboard-active"
+        ],
+        "terminal": [
+          "all-commands-list",
+          "all-commands-section",
+          "command-category",
+          "command-description",
+          "command-filter-input",
+          "command-item",
+          "command-more",
+          "command-name",
+          "common-commands-section",
+          "slash-commands-modal-content"
+        ],
+        "dialogs": [
+          "modal",
+          "modal-body",
+          "modal-close",
+          "modal-content",
+          "modal-description",
+          "modal-footer",
+          "modal-header",
+          "modal-input",
+          "modal-input-group",
+          "modal-label",
+          "modal-message",
+          "modal-overlay"
+        ]
+      }
+    },
+    "client/css/app-folder-picker.css": {
+      "classes_by_section": {
+        "terminal": [
+          "all-commands-section",
+          "command-item",
+          "slash-commands-modal-content"
+        ],
+        "dialogs": [
+          "folder-picker-empty",
+          "folder-picker-icon",
+          "folder-picker-item",
+          "folder-picker-item-active",
+          "folder-picker-list",
+          "folder-picker-modal",
+          "folder-picker-name",
+          "folder-picker-path",
+          "folder-picker-status",
+          "folder-picker-status--error",
+          "folder-picker-status--success",
+          "folder-picker-toolbar",
+          "modal-body"
+        ],
+        "settings": [
+          "provider-item-name"
+        ]
+      }
+    },
+    "client/css/app-session-rows.css": {
+      "classes_by_section": {
+        "home": [
+          "running-session-name",
+          "running-session-row",
+          "running-session-top",
+          "running-sessions-attention__head",
+          "session-row-action",
+          "session-row-action-restart"
+        ]
+      }
+    },
+    "client/css/app-notices-fab.css": {
+      "classes_by_section": {
+        "pills": [
+          "badge",
+          "badge-external",
+          "badge-tmux"
+        ],
+        "principles": [
+          "hidden"
+        ],
+        "home": [
+          "launchpad-error-card",
+          "launchpad-error-dismiss",
+          "launchpad-error-text",
+          "new-fab",
+          "new-fab--open",
+          "new-fab__backdrop",
+          "new-fab__icon",
+          "new-fab__item",
+          "new-fab__label",
+          "new-fab__menu",
+          "new-fab__plus",
+          "new-fab__trigger",
+          "recent-session-lifecycle"
+        ]
+      }
+    },
+    "client/css/app-toasts-touch.css": {
+      "classes_by_section": {
+        "menus": [
+          "cloude-attach-menu",
+          "cloude-attach-menu__item"
+        ],
+        "terminal": [
+          "cloude-touch-copy",
+          "xterm"
+        ],
+        "feedback": [
+          "fab-menu-notice"
+        ],
+        "principles": [
+          "visible"
+        ]
+      }
+    },
+    "client/css/app-settings.css": {
+      "classes_by_section": {
+        "buttons": [
+          "modal-btn"
+        ],
+        "settings": [
+          "provider-family-heading",
+          "settings-advanced",
+          "settings-advanced-summary",
+          "settings-field",
+          "settings-field-checkbox",
+          "settings-field-effective",
+          "settings-field-hint",
+          "settings-field-label",
+          "settings-legacy-actions",
+          "settings-legacy-status",
+          "settings-save-status",
+          "settings-section",
+          "settings-section-description",
+          "settings-section-title",
+          "settings-wrapper-actions-row",
+          "settings-wrapper-badge",
+          "settings-wrapper-badge-model",
+          "settings-wrapper-editor",
+          "settings-wrapper-editor-actions",
+          "settings-wrapper-family",
+          "settings-wrapper-family-count",
+          "settings-wrapper-family-title",
+          "settings-wrapper-list",
+          "settings-wrapper-row",
+          "settings-wrapper-row-actions",
+          "settings-wrapper-row-desc",
+          "settings-wrapper-row-head",
+          "settings-wrapper-row-main",
+          "settings-wrapper-script-input",
+          "settings-wrapper-security-note"
+        ]
+      }
+    },
+    "client/css/app-home-mechanics.css": {
+      "classes_by_section": {
+        "home": [
+          "adopt-disclosure",
+          "new-fab__icon-img"
+        ],
+        "dialogs": [
+          "folder-picker-empty--unknown",
+          "folder-picker-item"
+        ],
+        "chrome": [
+          "header--home"
+        ]
+      }
     }
   }
 }

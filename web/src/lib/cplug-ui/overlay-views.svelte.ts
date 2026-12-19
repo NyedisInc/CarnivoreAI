@@ -55,6 +55,6 @@ export function startOverlays(): void {
     if (following) return;
     following = true;
     stopRows = pluginsStore.onRows(applyRows);
-    stopAcquire = pluginsStore.acquire();
+    stopAcquire = pluginsStore.acquire({ includeSlots: true });
     if (pluginsStore.read) applyRows(pluginsStore.rows);
 }

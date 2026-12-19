@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import copy
 import os
 from pathlib import Path
 
@@ -23,6 +24,57 @@ def open_modal(page, sid: str) -> None:
     expect(page.locator("[data-ask-form]")).to_be_visible()
 
 
+class _PreviewsUnsupported(Exception):
+    pass
+
+
+class _PreviewAwareModel(ScriptedModel):
+
+    def __init__(self, steps: list[Step]) -> None:
+        super().__init__([Step(s.marker, s.tool, copy.deepcopy(s.input), s.once) for s in steps])
+        self.supports_preview: bool = True
+
+    def _answer(self, h, path: str, body: dict) -> None:
+        if path == "/v1/messages" and body.get("tools"):
+            for tool in body["tools"]:
+                if tool.get("name") == "AskUserQuestion":
+                    props = (
+                        tool.get("input_schema", {})
+                        .get("properties", {})
+                        .get("questions", {})
+                        .get("items", {})
+                        .get("properties", {})
+                        .get("options", {})
+                        .get("items", {})
+                        .get("properties", {})
+                    )
+                    self.supports_preview = "preview" in props
+                    if not self.supports_preview:
+                        for step in self.steps:
+                            if step.tool == "AskUserQuestion":
+                                for q in step.input.get("questions", []):
+                                    for opt in q.get("options", []):
+                                        opt.pop("preview", None)
+                    break
+        return super()._answer(h, path, body)
+
+
+def _wait_question_or_preview_error(rig_slot: RigSlot, name: str, model: ScriptedModel, first_question: str) -> None:
+    import time
+
+    deadline = time.monotonic() + 60.0
+    folded = " ".join(first_question.split()).lower()
+    pane = ""
+    while time.monotonic() < deadline:
+        if "not previews" in tool_results(model):
+            raise _PreviewsUnsupported()
+        pane = rig_slot.capture(name)
+        if first_question in pane or (folded and folded in " ".join(pane.split()).lower()):
+            return
+        time.sleep(1.0)
+    raise AssertionError(f"{name}: {first_question!r} never appeared; last pane:\n{pane}")
+
+
 def stage_ask(rig_slot: RigSlot, tmp_path, model: ScriptedModel, tag: str, first_question: str, count: int) -> tuple[str, str]:
     cdir, cwork = tmp_path / "ccfg", tmp_path / "cw"
     cwork.mkdir()
@@ -33,7 +85,7 @@ def stage_ask(rig_slot: RigSlot, tmp_path, model: ScriptedModel, tag: str, first
     name = rig_slot.create_session("rigmodal", "rigclaude", cwork)
     rig_slot.wait_for(name, "❯")
     rig_slot.type_line(name, f"{tag} go")
-    rig_slot.wait_for(name, first_question)
+    _wait_question_or_preview_error(rig_slot, name, model, first_question)
     wait_for(lambda: call(rig_slot, "GET", "/api/v1/approvals")[1]["items"], "server never listed the dialog", timeout=30)
     wait_for(lambda: call(rig_slot, "GET", "/api/v1/approvals")[1]["items"][0]["questions_state"] == "matched",
              "the server never matched the transcript's questions to the pane: "
@@ -112,7 +164,7 @@ TEXTY = {"questions": [
 def test_other_text_multi_select_and_notes_reach_the_model(rig_slot: RigSlot, tmp_path) -> None:
     if binary_missing("claude"):
         pytest.skip(binary_missing("claude"))
-    with ScriptedModel([Step("RIG:texty", "AskUserQuestion", TEXTY)]) as model, sync_playwright() as pw:
+    with _PreviewAwareModel([Step("RIG:texty", "AskUserQuestion", TEXTY)]) as model, sync_playwright() as pw:
         name, sid = stage_ask(rig_slot, tmp_path, model, "RIG:texty", "Name the box?", 3)
         browser = pw.chromium.launch()
         ctx = browser.new_context(storage_state=rig_slot.slot.auth, viewport={"width": 1440, "height": 900})
@@ -126,9 +178,11 @@ def test_other_text_multi_select_and_notes_reach_the_model(rig_slot: RigSlot, tm
         page.locator("[data-ask-other]").fill("/exit later")
         page.locator(".ak-tabs [data-tab='2']").click()
         page.locator("[data-ask-option='Tall']").click()
-        page.locator("[data-ask-notes]").fill("1 note")
+        if model.supports_preview:
+            page.locator("[data-ask-notes]").fill("1 note")
         page.locator("[data-ask-submit]").click()
-        wait_for(lambda: all(w in tool_results(model) for w in ("2 fish", "fast", "safe", "/exit later", "Tall", "1 note")),
+        expected = ("2 fish", "fast", "safe", "/exit later", "Tall", "1 note") if model.supports_preview else ("2 fish", "fast", "safe", "/exit later", "Tall")
+        wait_for(lambda: all(w in tool_results(model) for w in expected),
                  "the model never saw every typed answer: " + tool_results(model) + "\n" + rig_slot.capture(name), 90)
         assert "alpha" not in tool_results(model) and "beta" not in tool_results(model)
         expect(page.locator(MODAL)).to_have_count(0, timeout=20000)
@@ -158,7 +212,10 @@ def test_lone_single_select_text_reaches_the_model_exactly(rig_slot: RigSlot, tm
     tag = f"RIG:lone{case}"
     ask = _lone(preview)
     with ScriptedModel([Step(tag, "AskUserQuestion", ask)]) as model, sync_playwright() as pw:
-        name, sid = stage_ask(rig_slot, tmp_path, model, tag, ask["questions"][0]["question"], 1)
+        try:
+            name, sid = stage_ask(rig_slot, tmp_path, model, tag, ask["questions"][0]["question"], 1)
+        except _PreviewsUnsupported:
+            pytest.skip("installed claude CLI rejects AskUserQuestion option previews")
         browser = pw.chromium.launch()
         ctx = browser.new_context(storage_state=rig_slot.slot.auth, viewport={"width": 1440, "height": 900})
         page = ctx.new_page()

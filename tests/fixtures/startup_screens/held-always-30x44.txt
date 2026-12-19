@@ -1,0 +1,44 @@
+  master and run the
+  approvals tests» —
+  not delivered to
+  Claude (1 held). The
+  sending session's
+  permission mode
+  class doesn't match
+  this session's.
+  Review it below, or
+  set "crossSessionInb
+  ound" to "accept".
+
+──────────────────────────────
+ Always deliver held
+ messages?
+ This message is from an
+ unidentified session (peer
+ claims name: sender-a).
+
+ Messages will reach Claude
+ without your review, and
+ some modes edit files or run
+ commands without asking. A
+ session that has read
+ something malicious could
+ pass instructions on.
+
+ You can turn it off in
+ /config.
+
+ ❯ No, go back
+   Yes, in this session, from
+   any sender
+   Yes, in every session on
+   this computer, from any
+   sender ›
+
+ esc to go back
+
+
+
+
+
+

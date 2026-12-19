@@ -12,7 +12,7 @@ import pytest
 CLIENT = Path(__file__).resolve().parents[3] / "client"
 
 PAGE = """<!DOCTYPE html><html><head>
-<link rel="stylesheet" href="/css/layers.css"><link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/layers.css"><link rel="stylesheet" href="/css/app-root.css"><link rel="stylesheet" href="/css/app-header.css"><link rel="stylesheet" href="/css/app-header-controls.css"><link rel="stylesheet" href="/css/app-auth.css"><link rel="stylesheet" href="/css/app-launchpad.css"><link rel="stylesheet" href="/css/app-modals.css"><link rel="stylesheet" href="/css/app-folder-picker.css"><link rel="stylesheet" href="/css/app-session-rows.css"><link rel="stylesheet" href="/css/app-notices-fab.css"><link rel="stylesheet" href="/css/app-toasts-touch.css"><link rel="stylesheet" href="/css/app-settings.css"><link rel="stylesheet" href="/css/app-home-mechanics.css">
 <link rel="stylesheet" href="/dist/app.css">
 <link rel="stylesheet" href="/css/session-row-menu.css"><link rel="stylesheet" href="/css/session-sidebar.css">
 <link rel="stylesheet" href="/css/session-sidebar-rows.css"><link rel="stylesheet" href="/css/session-sidebar-density.css">

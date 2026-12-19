@@ -28,8 +28,8 @@ def test_press_restarts_only_the_sessions_the_toast_names(monkeypatch):
     monkeypatch.setattr("src.core.attention.fresh_observation.watcher_of", lambda _m: watcher)
     toast = SimpleNamespace(id="toast1", kind="Notification", title="t", body="b", session_id="ses_A", session_label="", version=1,
                             notify_type="agent.update_ready")
-    other = SimpleNamespace(id="toast2", kind="Notification", title="t", body="b", session_id="ses_A", session_label="", version=1,
-                            notify_type="session.finished")
+    other = SimpleNamespace(id="toast2", kind="PermissionRequest", title="t", body="b", session_id="ses_A", session_label="", version=1,
+                            notify_type="session.permission")
     monkeypatch.setattr("src.core.toast_history.buckets_from_inbox", lambda _i: {"ses_A": [toast, other]})
     monkeypatch.setattr(toast_source.common, "session_fields", lambda _m, _s: {})
     toast_source.remember_hint("toast1", {"ids": ["ses_A"], "sessions": ["A"], "to": "2.0"})

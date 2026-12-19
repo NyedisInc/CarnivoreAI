@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 
@@ -66,7 +67,7 @@ function decl(body, prop) {
     return m ? m[1].replace(/!important/i, '').trim() : null;
 }
 
-const styles = read('client', 'css', 'styles.css');
+const styles = readAppCss();
 const cssRules = rules(styles);
 // SLICE 7: `client/js/launchpad.js` is gone. The home screen's
 // markup and its wiring are the Svelte shell and the modules
@@ -200,7 +201,7 @@ test('every pill row is 44px at every breakpoint', () => {
 test('no comment places the speed-dial in the recent projects heading', () => {
     for (const [name, src] of [
         ['index.html', indexHtml],
-        ['styles.css', styles],
+        ['app-*.css', styles],
     ]) {
         const near = src.split('\n').filter((l, i, all) => {
             const window2 = all.slice(Math.max(0, i - 2), i + 3).join(' ');

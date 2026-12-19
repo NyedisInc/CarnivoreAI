@@ -50,7 +50,9 @@ export function sleepVerdictLine(row: SleepHoldFields | null | undefined, nowMs:
   const v = row?.sleep_verdict;
   if (!v || v.code === 'not_agent') return null;
   let why: string;
-  if (v.code === 'idle_waiting' || v.code === 'due') {
+  if (v.code === 'idle_waiting' && v.detail === 'boot_grace') {
+    why = t('auto_sleep.verdict.boot_grace');
+  } else if (v.code === 'idle_waiting' || v.code === 'due') {
     const since = v.idle_since ? Date.parse(v.idle_since) : NaN;
     const idle = Number.isFinite(since) ? Math.max(0, Math.floor((nowMs - since) / 60000)) : 0;
     why = t(`auto_sleep.verdict.${v.code}`, { idle, limit: v.threshold_minutes ?? 0 });

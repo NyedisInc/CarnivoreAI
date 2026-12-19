@@ -336,7 +336,7 @@ def _collect_stats_sections(
             clean_prov = _clean_text(provider, 32)
             if not clean_conv or not clean_prov:
                 continue
-            proj_label = groups.conversation_label(c["project"]) if groups else other_label(1)
+            proj_label = groups.conversation_label(c["project"], conv_id, allowed=allow) if groups else other_label(1)
             top_model = max(c["models"], key=lambda m: (c["models"][m], m)) if c["models"] else ""
             hot_entry: Dict[str, Any] = {
                 "conversation_id": clean_conv,

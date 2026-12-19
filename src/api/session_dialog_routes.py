@@ -8,13 +8,16 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from src.api.peer_auth import require_peer_sessions
 from src.api.remote_route_guard import refuse_remote
+from src.core.approvals import response_questions
 from src.core.approvals.answer import AnswerRefused, Choice
 from src.core.approvals.answer_all import QuestionAnswer
 from src.core.approvals.ask_questions import served_fields
 from src.core.approvals.deliver import (
     SOURCE_OWNER, SOURCE_OWNER_BANNER, SOURCE_OWNER_PHONE, deliver_answer, deliver_answers)
+from src.core.sessions import guarded_paste
 from src.models.dialogs import (
-    DialogAnswerRequest, DialogAnswerResponse, DialogResponse, QuestionsAnswerRequest, QuestionsAnswerResponse)
+    DialogAnswerRequest, DialogAnswerResponse, DialogResponse, QuestionsAnswerRequest, QuestionsAnswerResponse,
+    ResponseQuestionActionResponse, ResponseQuestionDismissRequest, ResponseQuestionReplyRequest)
 
 logger = structlog.get_logger()
 router = APIRouter()
@@ -101,3 +104,47 @@ async def answer_session_questions(request: Request, session_id: str,
     except AnswerRefused as exc:
         raise _refuse(session_id, exc.reason) from exc
     return QuestionsAnswerResponse(count=len(answers), via=via, questions_fingerprint=body.questions_fingerprint)
+
+
+@router.post("/sessions/{session_id}/response-question/reply", response_model=ResponseQuestionActionResponse,
+             dependencies=[Depends(require_peer_sessions)])
+async def reply_response_question(request: Request, session_id: str,
+                                  body: ResponseQuestionReplyRequest) -> ResponseQuestionActionResponse:
+    """Deliver the owner's reply to a JEV-detected conversational question and clear the card (#3562)."""
+    _, info = await _info(request, session_id)
+    row_id = info.session.id
+    store = response_questions.get_store()
+    rq = store.get(row_id)
+    if rq is None or rq.fingerprint != body.fingerprint:
+        raise _refuse(session_id, "stale")
+    store.clear(row_id, dismiss=False, fingerprint=body.fingerprint)
+    try:
+        await guarded_paste.paste_through_gates(
+            request.app.state,
+            row_id,
+            body.text,
+            guarded_paste.GateOptions(fresh_dialog_check=True, owner_words=True),
+        )
+    except guarded_paste.PasteRefused as exc:
+        if exc.code != guarded_paste.DELIVERY_UNCERTAIN:
+            store.set(rq)
+        raise _refuse(session_id, exc.code) from exc
+    store.clear(row_id, dismiss=True, fingerprint=body.fingerprint)
+    logger.info("response_question_replied", session_id=row_id, fingerprint=body.fingerprint[:12])
+    return ResponseQuestionActionResponse(ok=True, fingerprint=body.fingerprint)
+
+
+@router.post("/sessions/{session_id}/response-question/dismiss", response_model=ResponseQuestionActionResponse,
+             dependencies=[Depends(require_peer_sessions)])
+async def dismiss_response_question(request: Request, session_id: str,
+                                    body: ResponseQuestionDismissRequest) -> ResponseQuestionActionResponse:
+    """Dismiss a JEV-detected conversational question without sending anything to the pane (#3562)."""
+    _, info = await _info(request, session_id)
+    row_id = info.session.id
+    store = response_questions.get_store()
+    rq = store.get(row_id)
+    if rq is None or rq.fingerprint != body.fingerprint:
+        raise _refuse(session_id, "stale")
+    store.clear(row_id, dismiss=True, fingerprint=body.fingerprint)
+    logger.info("response_question_dismissed", session_id=row_id, fingerprint=body.fingerprint[:12])
+    return ResponseQuestionActionResponse(ok=True, fingerprint=body.fingerprint)

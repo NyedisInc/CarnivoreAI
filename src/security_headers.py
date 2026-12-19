@@ -10,6 +10,7 @@ CSP_DIRECTIVES: tuple[tuple[str, str], ...] = (
     ("style-src", "'self' 'unsafe-inline'"),
     ("connect-src", "'self' ws: wss:"),
     ("img-src", "'self' data: blob:"),
+    ("media-src", "'self' blob:"),
     ("font-src", "'self' data:"),
     ("frame-ancestors", "'none'"),
 )

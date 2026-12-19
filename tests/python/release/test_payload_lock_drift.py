@@ -14,7 +14,7 @@ PAYLOAD = ROOT / "macOS" / "payload"
 LOCK = PAYLOAD / "runtime.lock"
 BUILD = PAYLOAD / "build-payload.sh"
 DROPPED = {"pytest", "pytest-asyncio", "playwright", "pillow"}
-MUST_BE_LOCKED = {"fastapi", "starlette", "uvicorn", "backports-zstd", "orjson"}
+MUST_BE_LOCKED = {"fastapi", "starlette", "uvicorn", "backports-zstd", "pydantic-core", "opentelemetry-api"}
 PAYLOAD_PYTHON = {"python_version": "3.12", "python_full_version": "3.12.15", "sys_platform": "darwin", "platform_machine": "arm64"}
 
 
@@ -54,6 +54,9 @@ def test_every_runtime_requirement_is_locked():
     assert {canonicalize_name(r.name) for r in reqs} >= MUST_BE_LOCKED
     assert drift(reqs, locked_versions()) == []
     assert MUST_BE_LOCKED <= set(locked_versions())
+    for lock in (LOCK, ROOT / "requirements.lock", ROOT / "hosted/runner/requirements-app.lock"):
+        pins = locked_versions(lock)
+        assert "pydantic-core" in pins and "orjson" not in pins, lock
 
 
 def test_removing_backports_zstd_from_a_lock_copy_goes_red(tmp_path):

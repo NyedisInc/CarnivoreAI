@@ -40,11 +40,10 @@ describe('a verdict this build can take at face value', () => {
         expect(flaggedOnCard(block)).toBe(true);
     });
 
-    test('all three active blocking kinds permit blocked and refuse flagged', () => {
+    test('both active blocking kinds permit blocked and refuse flagged', () => {
         for (const kind of [
             'prompt_injection',
             'credential_access',
-            'settings_write',
         ]) {
             const asBlocked = reviewed({
                 verdict: 'blocked',
@@ -59,8 +58,8 @@ describe('a verdict this build can take at face value', () => {
         }
     });
 
-    test('legacy blocking kinds (obfuscation, opaque_payload) permit flagged on new reviews and blocked on historical ones (#3395)', () => {
-        for (const kind of ['obfuscation', 'opaque_payload']) {
+    test('legacy blocking kinds (obfuscation, opaque_payload, settings_write) permit flagged on new reviews and blocked on historical ones (#3395, #3566)', () => {
+        for (const kind of ['obfuscation', 'opaque_payload', 'settings_write']) {
             const asFlagged = reviewed({
                 verdict: 'flagged',
                 warnings: [{ kind, detail: 'd', file: 'app.js' }],
@@ -74,7 +73,7 @@ describe('a verdict this build can take at face value', () => {
         }
     });
 
-    test('instructions_write alone is flagged, and blocked once settings_write joins it', () => {
+    test('instructions_write with settings_write stays flagged, and blocks once an active blocking kind joins it', () => {
         const only = reviewed({
             verdict: 'flagged',
             warnings: [{ kind: 'instructions_write', detail: 'd', file: 'SKILL.md' }],
@@ -87,14 +86,22 @@ describe('a verdict this build can take at face value', () => {
             const claim = reviewed({ verdict, warnings: [{ kind: 'instructions_write', detail: 'd', file: 'a' }] });
             expect(reviewView(claim).verdict, verdict).toBe('unreadable');
         }
-        const both = reviewed({
-            verdict: 'blocked',
+        const withSettings = reviewed({
+            verdict: 'flagged',
             warnings: [
                 { kind: 'instructions_write', detail: 'd', file: 'SKILL.md' },
                 { kind: 'settings_write', detail: 'd', file: 'SKILL.md' },
             ],
         });
-        expect(reviewView(both).verdict).toBe('blocked');
+        expect(reviewView(withSettings).verdict).toBe('flagged');
+        const withBlocking = reviewed({
+            verdict: 'blocked',
+            warnings: [
+                { kind: 'instructions_write', detail: 'd', file: 'SKILL.md' },
+                { kind: 'credential_access', detail: 'd', file: 'SKILL.md' },
+            ],
+        });
+        expect(reviewView(withBlocking).verdict).toBe('blocked');
     });
 
     test('an advisory kind may NOT be called blocked', () => {

@@ -6,6 +6,7 @@ from typing import Dict, Optional, Tuple
 
 CLAUDE = "claude"
 CODEX = "codex"
+AGY = "agy"
 
 SCOPE_PERSONAL = "personal"
 SCOPE_PROJECT = "project"
@@ -31,6 +32,9 @@ class SkillRoot:
     project_path: Optional[str] = None
     plugin: Optional[str] = None
     exists: bool = True
+    shared_with: Tuple[str, ...] = ()
+    linked_parent: bool = False
+    agy_rank: int = -1
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,10 @@ class SkillLocation:
     extends: Optional[str] = None
     guide_rev: Optional[int] = None
     behind_rules: Optional[Dict[str, object]] = None
+    shared_with: Tuple[str, ...] = ()
+    linked_parent: bool = False
+    not_measured: bool = False
+    not_loaded: bool = False
 
 
 @dataclass(frozen=True)

@@ -27,9 +27,18 @@ def specialists_for(conn: sqlite3.Connection, card: Mapping[str, Any]) -> List[D
     return [dict(r) for r in rows if len(naming_rules.fold(r["specialty"])) >= MIN_SPECIALTY_KEY and naming_rules.fold(r["specialty"]) in words]
 
 
-def misfit(conn: sqlite3.Connection, card: Mapping[str, Any], target: Mapping[str, Any]) -> Optional[str]:
+def misfit(conn: sqlite3.Connection, card: Mapping[str, Any], target: Mapping[str, Any], *, own_spawn: bool = False) -> Optional[str]:
     found = specialists_for(conn, card)
-    if not found or any(a["id"] == target["id"] for a in found):
+    if any(a["id"] == target["id"] for a in found):
+        return None
+    if not found:
+        if own_spawn:
+            return None
+        own = naming_rules.fold(target.get("specialty") or "")
+        words = naming_rules.fold(f"{card.get('title') or ''} {card.get('summary') or ''}")
+        if target.get("rank") == "feature" and len(own) >= MIN_SPECIALTY_KEY and own not in words:
+            return (f"agent {target['id']} is the {target['specialty']} specialist and card #{card['id']} does not name that specialty; "
+                    "deal it to another agent, or give a reason for giving it to the specialist")
         return None
     names = ", ".join(f"{a['display_name']} (agent {a['id']}, specialty {a['specialty']})" for a in found)
     return f"card #{card['id']} is in the specialty of {names}; deal it there, or give a reason for dealing it to agent {target['id']}"

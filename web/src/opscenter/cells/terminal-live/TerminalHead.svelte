@@ -24,6 +24,7 @@
     measured = true,
     tail,
     agentFamily = null,
+    statusSource = null,
   }: {
     sessionId: string;
     controller: unknown;
@@ -36,6 +37,7 @@
     measured?: boolean;
     tail?: Snippet;
     agentFamily?: string | null;
+    statusSource?: string | null;
   } = $props();
 
   const frameHeader = useFrameHeader();
@@ -95,7 +97,21 @@
     if (search) lastSearch = search;
     return lastSearch;
   });
-  const rowHasContent = $derived(!!tail || (barSearch?.rail.prompts.length ?? 0) > 0);
+  let latchedPromptSession = $state('');
+  let seenPrompt = $state(false);
+  $effect(() => {
+    const id = sessionId;
+    const hasNow = (barSearch?.rail.prompts.length ?? 0) > 0;
+    untrack(() => {
+      if (latchedPromptSession !== id) {
+        latchedPromptSession = id;
+        seenPrompt = hasNow;
+      } else if (hasNow && !seenPrompt) {
+        seenPrompt = true;
+      }
+    });
+  });
+  const rowHasContent = $derived(!!tail || seenPrompt || (barSearch?.rail.prompts.length ?? 0) > 0);
   $effect(() => {
     const hosted = search;
     if (!hosted) return;
@@ -133,7 +149,7 @@
 
 {#snippet statusDot()}
   
-  {#if showsStatusLight(agentFamily)}
+  {#if showsStatusLight(agentFamily, statusSource)}
     <span
       class="oc-tl-dot"
       class:oc-tl-dot-hollow={hue === 'grey' && !measured}
@@ -143,7 +159,7 @@
 {/snippet}
 
 {#snippet statusText()}
-  {#if statusWord && showsStatusLight(agentFamily)}
+  {#if statusWord && showsStatusLight(agentFamily, statusSource)}
     {#if showsStatusWord}
       <span class="oc-tl-status">{statusWord}</span>
     {:else}

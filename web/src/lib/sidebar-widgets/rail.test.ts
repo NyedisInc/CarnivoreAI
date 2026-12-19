@@ -28,6 +28,8 @@ import { redirectTabToFlyout } from './rail-layout.svelte';
 import { FLYOUT_CONTAINER_ID, RAIL_BODY_CLASS, RAIL_CONTAINER_ID, REGION_ID } from './rail-dom';
 import { MENU_FLYOUT, QUESTIONS_FLYOUT, SESSION_LIST_WIDGET, SWARM_FLYOUT } from './widget-ids';
 import FlyoutBodyFixture from './fixtures/FlyoutBodyFixture.svelte';
+import FlyoutActionsFixture from './fixtures/FlyoutActionsFixture.svelte';
+import { registerTab, tabRegistry } from '../dynamic-tabs/registry';
 import { tabFlags } from './fixtures/tab-flags.svelte';
 import { CLOSABLE_TAB, FLOW_TAB, closedTabs, HUDDLE, REPO, askOne, flyout, press, rail, railBtn, railOn, setupRail, unpinRail, settle, teardownRail } from './fixtures/rail-harness';
 
@@ -116,26 +118,30 @@ test('T05: questions stays open while you press and work in the main pane', asyn
   expect(flyout().querySelector('.sbr-flyout__name')!.textContent).toBe('questions');
 });
 
-test('T06: with questions open, swarm swaps in directly: one slide-out, never agents in between', async () => {
+test('T06: with questions open, another slide-out swaps in directly: one slide-out, never agents in between', async () => {
   await railOn();
   await askOne();
+  tabFlags.closable = true;
+  await settle();
+  const other = tabFlyoutId(CLOSABLE_TAB);
   await press(QUESTIONS_FLYOUT);
   const seen: (string | null)[] = [];
   const observer = new MutationObserver(() => seen.push(flyout().classList.contains('sbr-flyout--open') ? flyout().dataset.flyout ?? null : null));
   observer.observe(flyout(), { attributes: true });
-  await press(SWARM_FLYOUT);
+  await press(other);
   observer.disconnect();
-  expect(activeFlyout()).toBe(SWARM_FLYOUT);
+  expect(activeFlyout()).toBe(other);
   expect(seen).not.toContain(null);
   expect(document.querySelectorAll(`#${FLYOUT_CONTAINER_ID} .sbr-flyout`).length).toBe(1);
-  expect(flyout().querySelector('[data-fixture-dropdown]'), 'swarm is the huddle tab\'s own body').not.toBeNull();
-  expect(flyoutShowsTab(HUDDLE)).toBe(true);
+  expect(flyout().querySelector('[data-fixture-dropdown]'), 'slide-out draws the tab\'s own body').not.toBeNull();
+  expect(flyoutShowsTab(CLOSABLE_TAB)).toBe(true);
 });
 
-test('T07: Escape in an unpinned swarm slide-out returns to agents without changing the route', async () => {
+test('T07: Escape in an unpinned slide-out returns to agents without changing the route', async () => {
   await railOn();
+  await askOne();
   await unpinRail();
-  await press(SWARM_FLYOUT);
+  await press(QUESTIONS_FLYOUT);
   const before = location.href;
   const close = flyout().querySelector<HTMLElement>('[data-flyout-close]')!;
   close.focus();
@@ -147,8 +153,11 @@ test('T07: Escape in an unpinned swarm slide-out returns to agents without chang
 
 test('T08: Escape closes an inner dropdown before the slide-out', async () => {
   await railOn();
+  tabFlags.closable = true;
+  await settle();
+  const id = tabFlyoutId(CLOSABLE_TAB);
   await unpinRail();
-  await press(SWARM_FLYOUT);
+  await press(id);
   const dropdown = flyout().querySelector<HTMLButtonElement>('[data-fixture-dropdown]')!;
   dropdown.click();
   await settle();
@@ -156,7 +165,7 @@ test('T08: Escape closes an inner dropdown before the slide-out', async () => {
   dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await settle();
   expect(dropdown.getAttribute('aria-expanded'), 'the dropdown closed first').toBe('false');
-  expect(activeFlyout(), 'the slide-out stays').toBe(SWARM_FLYOUT);
+  expect(activeFlyout(), 'the slide-out stays').toBe(id);
   dropdown.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await settle();
   expect(activeFlyout()).toBeNull();
@@ -171,8 +180,9 @@ test('Escape closes the slide-out while a hidden menu sits in the document (the 
   inHiddenParent.innerHTML = '<div role="menu"></div>';
   document.body.append(closedPanel, inHiddenParent);
   await railOn();
+  await askOne();
   await unpinRail();
-  await press(SWARM_FLYOUT);
+  await press(QUESTIONS_FLYOUT);
   const close = flyout().querySelector<HTMLElement>('[data-flyout-close]')!;
   const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
   close.dispatchEvent(key);
@@ -186,20 +196,28 @@ test('an open menu anywhere still takes the first Escape', async () => {
   openMenu.setAttribute('role', 'menu');
   document.body.append(openMenu);
   await railOn();
-  await press(SWARM_FLYOUT);
+  await askOne();
+  await press(QUESTIONS_FLYOUT);
   flyout().querySelector<HTMLElement>('[data-flyout-close]')!
     .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await settle();
-  expect(activeFlyout()).toBe(SWARM_FLYOUT);
+  expect(activeFlyout()).toBe(QUESTIONS_FLYOUT);
 });
 
 test('a widget\'s own toolbar goes on a row below the title row, never over the icon, title and X', async () => {
+  let showActions = true;
+  if (!tabRegistry.get('actions-fixture')) {
+    registerTab({
+      id: 'actions-fixture', labelKey: 'drawer.tabs.edit_layout', icon: 'activity', order: 49, persist: false,
+      present: () => showActions, widgetArea: 'closed', body: { component: FlyoutBodyFixture, titleActions: FlyoutActionsFixture },
+    });
+  }
   await railOn();
-  await press(SWARM_FLYOUT);
+  await press(tabFlyoutId('actions-fixture'));
   const title = flyout().querySelector<HTMLElement>('.sbr-flyout__title')!;
   const name = title.querySelector<HTMLElement>('.sbr-flyout__name');
   const close = title.querySelector<HTMLElement>('[data-flyout-close]');
-  expect(name?.textContent?.trim()).toBe('swarm');
+  expect(name?.textContent?.trim()).toBe('edit layout');
   expect(close).not.toBeNull();
   expect(title.querySelector('.sbr-flyout__icon')).not.toBeNull();
   for (const el of [title, name!, close!]) expect(el.closest('[hidden], [inert]'), el.className).toBeNull();
@@ -208,12 +226,15 @@ test('a widget\'s own toolbar goes on a row below the title row, never over the 
   expect(title.contains(actions), 'the toolbar is not in the title row').toBe(false);
   const row = actions.closest<HTMLElement>('.sbr-flyout__actions')!;
   expect(row.previousElementSibling, 'its row sits right under the title row').toBe(title);
+  showActions = false;
 });
 
 test('T09: pressing the active icon again returns to agents, for each slide-out', async () => {
   await railOn();
   await askOne();
-  for (const id of [MENU_FLYOUT, QUESTIONS_FLYOUT, SWARM_FLYOUT]) {
+  tabFlags.closable = true;
+  await settle();
+  for (const id of [MENU_FLYOUT, QUESTIONS_FLYOUT, tabFlyoutId(CLOSABLE_TAB)]) {
     await press(id);
     if (id !== MENU_FLYOUT) expect(railBtn(id).getAttribute('aria-pressed')).toBe('true'); // the menu has no key
     await press(id);
@@ -225,7 +246,9 @@ test('T09: pressing the active icon again returns to agents, for each slide-out'
 test('T10: the agents icon returns to agents from any slide-out', async () => {
   await railOn();
   await askOne();
-  for (const id of [MENU_FLYOUT, QUESTIONS_FLYOUT, SWARM_FLYOUT]) {
+  tabFlags.closable = true;
+  await settle();
+  for (const id of [MENU_FLYOUT, QUESTIONS_FLYOUT, tabFlyoutId(CLOSABLE_TAB)]) {
     await press(id);
     await press(SESSION_LIST_WIDGET);
     expect(activeFlyout(), id).toBeNull();
@@ -269,8 +292,9 @@ test('every slide-out declares an --oc-* tint and its title row is washed in it,
   const tints = Object.fromEntries(registry.all().filter((w) => w.surface === 'flyout').map((w) => [w.id, w.tint]));
   expect(tints).toEqual({ [MENU_FLYOUT]: '--oc-text-muted', [QUESTIONS_FLYOUT]: '--oc-yellow', [SWARM_FLYOUT]: '--oc-green' });
   await railOn();
-  await press(SWARM_FLYOUT);
-  expect(flyout().style.getPropertyValue('--sbr-tint')).toBe('var(--oc-green)');
+  await askOne();
+  await press(QUESTIONS_FLYOUT);
+  expect(flyout().style.getPropertyValue('--sbr-tint')).toBe('var(--oc-yellow)');
   const source = fs.readFileSync(path.join(REPO, 'web', 'src', 'lib', 'sidebar-widgets', 'SidebarFlyoutHost.svelte'), 'utf8');
   const titleCss = fs.readFileSync(path.join(REPO, 'web', 'src', 'lib', 'sidebar-widgets', 'flyout-title.css'), 'utf8');
   expect(source).toContain("import './flyout-title.css'");
@@ -287,16 +311,20 @@ test('Escape is never claimed with no slide-out open', async () => {
   expect(key.defaultPrevented).toBe(false);
 });
 
-test('a pick of the questions or huddle tab elsewhere opens its slide-out; the shell\'s move to menu does not', async () => {
+test('a pick of the questions tab elsewhere opens its slide-out; menu and swarm do not open a sidebar flyout (#3559)', async () => {
   await railOn();
+  await askOne();
   sidebarTabs.select('menu');
   expect(redirectTabToFlyout('menu')).toBe(true);
   expect(sidebarTabs.active()).toBe('agents');
   expect(activeFlyout()).toBeNull();
+  sidebarTabs.select('questions');
+  redirectTabToFlyout('questions');
+  expect(sidebarTabs.active()).toBe('agents');
+  expect(activeFlyout()).toBe(QUESTIONS_FLYOUT);
   sidebarTabs.select(HUDDLE);
   redirectTabToFlyout(HUDDLE);
   expect(sidebarTabs.active()).toBe('agents');
-  expect(activeFlyout()).toBe(SWARM_FLYOUT);
   // the Task Manager
   expect(railHostsTab(HUDDLE)).toBe(true);
 });
@@ -371,22 +399,23 @@ function escapeFrom(target: EventTarget): KeyboardEvent {
 
 test('Escape closes an open slide-out only while focus is inside it or on the rail, never from the main pane or the terminal (Joe, 2026-10-19)', async () => {
   await railOn();
+  await askOne();
   const term = document.createElement('textarea');
   term.className = 'xterm-helper-textarea';
   const screen = document.createElement('div');
   screen.className = 'xterm';
   screen.append(term);
   document.body.append(screen);
-  await press(SWARM_FLYOUT);
+  await press(QUESTIONS_FLYOUT);
   for (const from of [document.getElementById('main-target')!, term, document.body]) {
     const key = escapeFrom(from);
     await settle();
-    expect(activeFlyout(), `Escape from ${from.tagName}.${from.className} leaves it open`).toBe(SWARM_FLYOUT);
+    expect(activeFlyout(), `Escape from ${from.tagName}.${from.className} leaves it open`).toBe(QUESTIONS_FLYOUT);
     expect(key.defaultPrevented, 'and does not claim the key').toBe(false);
   }
   escapeFrom(flyout().querySelector<HTMLElement>('[data-flyout-close]')!);
   await settle();
-  expect(activeFlyout(), 'a PINNED rail keeps its slide-out on an Escape from inside it').toBe(SWARM_FLYOUT);
+  expect(activeFlyout(), 'a PINNED rail keeps its slide-out on an Escape from inside it').toBe(QUESTIONS_FLYOUT);
   await unpinRail();
   escapeFrom(flyout().querySelector<HTMLElement>('[data-flyout-close]')!);
   await settle();
@@ -395,8 +424,9 @@ test('Escape closes an open slide-out only while focus is inside it or on the ra
 
 test('with a slide-out and a menu page both open, Escape from the page closes the page and from the slide-out closes the slide-out', async () => {
   await railOn();
+  await askOne();
   await unpinRail();
-  await press(SWARM_FLYOUT);
+  await press(QUESTIONS_FLYOUT);
   const closePage = vi.fn();
   const stop = initMenuPageEscape(document, { pageOpen: () => true, close: closePage });
   const inside = escapeFrom(flyout().querySelector<HTMLElement>('[data-flyout-close]')!);
@@ -404,15 +434,16 @@ test('with a slide-out and a menu page both open, Escape from the page closes th
   expect(activeFlyout()).toBeNull();
   expect(closePage, 'the slide-out took the Escape that came from it').not.toHaveBeenCalled();
   expect(inside.defaultPrevented).toBe(true);
-  await press(SWARM_FLYOUT);
+  await press(QUESTIONS_FLYOUT);
   escapeFrom(document.getElementById('main-target')!);
   expect(closePage, 'the page takes an Escape from the main pane').toHaveBeenCalledTimes(1);
-  expect(activeFlyout(), 'and the slide-out stays').toBe(SWARM_FLYOUT);
+  expect(activeFlyout(), 'and the slide-out stays').toBe(QUESTIONS_FLYOUT);
   stop();
 });
 
 test('a PINNED rail: Escape from a page slide-out (a tab with a main view) takes the page down; a plain slide-out stays (#3396, Joe 2026-10-20 item 1081)', async () => {
   await railOn(); // pinned
+  await askOne();
   tabFlags.flow = true;
   await settle();
   const stop = initMenuPageEscape(document, { pageOpen: () => false, close: vi.fn() });
@@ -423,10 +454,10 @@ test('a PINNED rail: Escape from a page slide-out (a tab with a main view) takes
   expect(activeFlyout(), 'a screen the sidebar opened into the main area closes even when its sidebar is pinned').toBeNull();
   expect(key.defaultPrevented, 'and the key is claimed').toBe(true);
   expect(document.getElementById('plugin-main-view')!.childElementCount, 'the main view went with it').toBe(0);
-  await press(SWARM_FLYOUT);
+  await press(QUESTIONS_FLYOUT);
   escapeFrom(flyout().querySelector<HTMLElement>('[data-flyout-close]')!);
   await settle();
-  expect(activeFlyout(), 'a pinned slide-out with no main view still stays').toBe(SWARM_FLYOUT);
+  expect(activeFlyout(), 'a pinned slide-out with no main view still stays').toBe(QUESTIONS_FLYOUT);
   stop();
 });
 
@@ -521,14 +552,15 @@ test('gap 3: the rail keys are one tab stop (roving), and the arrows, Home and E
 
 test('gap 3: Enter or Space (a click with no pointer) opens the focused key and moves focus into the slide-out; a pinned rail\'s Escape leaves it open', async () => {
   await railOn();
-  railBtn(SWARM_FLYOUT).focus();
-  railBtn(SWARM_FLYOUT).click();
+  await askOne();
+  railBtn(QUESTIONS_FLYOUT).focus();
+  railBtn(QUESTIONS_FLYOUT).click();
   await settle();
-  expect(activeFlyout()).toBe(SWARM_FLYOUT);
+  expect(activeFlyout()).toBe(QUESTIONS_FLYOUT);
   expect((document.activeElement as HTMLElement).hasAttribute('data-flyout-close')).toBe(true);
   const esc = await keyOn(document.activeElement!, 'Escape');
   expect(esc.defaultPrevented, 'a pinned rail\'s slide-out keeps its Escape (Joe (ccsliinc), 2026-10-20)').toBe(false);
-  expect(activeFlyout()).toBe(SWARM_FLYOUT);
+  expect(activeFlyout()).toBe(QUESTIONS_FLYOUT);
 });
 
 test('gap 3: the menu hotkeys fire from any rail key (the menu has no key of its own, #2047)', async () => {

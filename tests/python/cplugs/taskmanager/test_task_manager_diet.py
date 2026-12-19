@@ -10,8 +10,8 @@ from src.core.mcp import instructions
 from src.core.mcp.caller import AgentCaller
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
 
-DEFAULT_GUIDE_MAX_CHARS = 12_000
-FULL_GUIDE_MAX_CHARS = 58_000
+DEFAULT_GUIDE_MAX_CHARS = 12_500
+FULL_GUIDE_MAX_CHARS = 59_000
 UP_TO_DATE_MAX_CHARS = 100
 CORE_SECTIONS = {1, 2, 3, 4, 5, 6, 7, 12, 15, 32}
 

@@ -4,9 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(__dirname, '..');
-const css = fs.readFileSync(path.join(repoRoot, 'client', 'css', 'styles.css'), 'utf8');
+const css = readAppCss();
 const indexHtml = fs.readFileSync(path.join(repoRoot, 'client', 'index.html'), 'utf8');
 const cellSvelte = fs.readFileSync(
     path.join(repoRoot, 'web', 'src', 'opscenter', 'cells', 'terminal-viewer', 'Cell.svelte'),

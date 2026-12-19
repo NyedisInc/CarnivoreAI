@@ -59,7 +59,7 @@ REASONS = frozenset({
     "superseded",
     "forks-session",
 })
-DEFERRED_RATCHET = 162
+DEFERRED_RATCHET = 161
 _ROUTE_REF = re.compile(r"(src\.[a-z_.]+):([A-Za-z_0-9]+)")
 _ROW = re.compile(r"^(tool|retired|out|deferred):(.+)$")
 

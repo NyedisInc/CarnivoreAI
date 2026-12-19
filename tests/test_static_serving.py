@@ -27,7 +27,7 @@ from src.api.shell.static import client_dir
 CLIENT = TestClient(app)
 
 JS_ASSET = "/static/js/api.js"
-CSS_ASSET = "/static/css/styles.css"
+CSS_ASSET = "/static/css/app-root.css"
 
 
 def test_text_asset_served_compressed_when_accepted() -> None:

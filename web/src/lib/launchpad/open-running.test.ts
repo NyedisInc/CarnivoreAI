@@ -27,10 +27,22 @@ it('the token read right after the call is the navigation the flow completes und
     load,
     rejoin: (id, nav) => returnToActiveSession(id, host, ((k: string) => k) as never, nav),
     attach: async () => {},
-  });
+  }, { gesture: false });
   const claimed = currentNav();
   loaded();
   await done;
   expect(entered).toHaveBeenCalledTimes(1);
   expect(keepNav(claimed, 'test')).toBe(true);
+});
+
+it('a caller that says gesture is the owner\'s own click; one that says false, or an untyped caller that says nothing, is automatic (#3515, review 3)', async () => {
+  const heard: Array<boolean | undefined> = [];
+  const listen = (event: Event): void => { heard.push((event as CustomEvent<{ gesture?: boolean }>).detail?.gesture); };
+  window.addEventListener('carnivore:navigation-begin', listen);
+  const deps = { rows: () => [{ session_id: 'ses_a', is_active: true }], load: async () => {}, rejoin: async () => {}, attach: async () => {} };
+  await openRunning('ses_a', 'carnivore_a', deps, { gesture: true });
+  await openRunning('ses_a', 'carnivore_a', deps, { gesture: false });
+  await openRunning('ses_a', 'carnivore_a', deps, undefined as never);
+  window.removeEventListener('carnivore:navigation-begin', listen);
+  expect(heard).toEqual([true, false, false]);
 });

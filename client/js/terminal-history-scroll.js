@@ -1,3 +1,4 @@
+/* a session switch */
 (function (global) {
     'use strict';
 

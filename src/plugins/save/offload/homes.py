@@ -8,7 +8,7 @@ from typing import Callable, Dict, Optional, Sequence
 
 from src.plugins.save.vault import constants as K
 from src.plugins.save.vault import restore
-from src.plugins.save.vault.manifest import HOME_CLAUDE, FileEntry, Manifest
+from src.plugins.save.vault.manifest import HOME_AGY, HOME_CLAUDE, FileEntry, Manifest
 from src.plugins.save.vault.units import PlannedFile
 
 PROJECTS_PREFIX: str = "projects/"
@@ -20,10 +20,13 @@ class NoProjectsFolder(LookupError):
     pass
 
 
-def claude_homes(roots: Sequence[Path]) -> Dict[str, Path]:
+def claude_homes(roots: Sequence[Path], agy_home: Optional[Path] = None) -> Dict[str, Path]:
     if not roots:
         raise NoProjectsFolder("no Claude projects folder is known")
-    return {HOME_CLAUDE: Path(roots[0]).parent, HOME_CLAUDE_PROJECTS: Path(roots[0])}
+    homes = {HOME_CLAUDE: Path(roots[0]).parent, HOME_CLAUDE_PROJECTS: Path(roots[0])}
+    if agy_home is not None:
+        homes[HOME_AGY] = Path(agy_home)
+    return homes
 
 
 def misplaced(files: Sequence[PlannedFile], homes: Dict[str, Path]) -> Optional[str]:

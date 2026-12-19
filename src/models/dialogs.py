@@ -15,6 +15,10 @@ def is_plain_line(text: str) -> bool:
     return not any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in text)
 
 
+def is_plain_multiline(text: str) -> bool:
+    return not any(c not in ("\n", "\t") and unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in text)
+
+
 class AnswerChoice(BaseModel):
     """Exactly one of: ``option`` (a label), ``options`` (labels, multi-select),
     ``other`` (free text, single line), ``dismiss`` (true), ``plain`` ("yes" | "no": the permission
@@ -172,3 +176,35 @@ class QuestionsAnswerResponse(BaseModel):
     count: int
     via: str
     questions_fingerprint: str
+
+
+class ResponseQuestionReplyRequest(BaseModel):
+    """``POST /sessions/{id}/response-question/reply`` body: reply to a detected conversational question (#3562)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fingerprint: str = Field(pattern=HEX64)
+    text: str = Field(min_length=1, max_length=OTHER_MAX_CHARS)
+
+    @model_validator(mode="after")
+    def _validate_text(self) -> "ResponseQuestionReplyRequest":
+        if not self.text.strip():
+            raise ValueError("reply text must not be blank")
+        if not is_plain_multiline(self.text):
+            raise ValueError("reply text must not contain control characters")
+        return self
+
+
+class ResponseQuestionDismissRequest(BaseModel):
+    """``POST /sessions/{id}/response-question/dismiss`` body: dismiss a detected conversational question (#3562)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fingerprint: str = Field(pattern=HEX64)
+
+
+class ResponseQuestionActionResponse(BaseModel):
+    """Response for response-question reply or dismiss."""
+
+    ok: bool = True
+    fingerprint: str

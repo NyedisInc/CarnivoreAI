@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -34,10 +35,12 @@ class RpcError(RuntimeError):
     pass
 
 
-async def _request(ws: Any, method: str, params: dict, number: int) -> dict:
+async def _request(ws: Any, method: str, params: dict, number: int, *, timeout: float = 8) -> dict:
     await ws.send(json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": params}))
+    deadline = time.monotonic() + timeout
     while True:
-        row = json.loads(await asyncio.wait_for(ws.recv(), timeout=8))
+        remaining = max(0.001, deadline - time.monotonic())
+        row = json.loads(await asyncio.wait_for(ws.recv(), timeout=remaining))
         if row.get("id") != number:
             continue
         if "error" in row:

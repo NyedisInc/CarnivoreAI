@@ -1,7 +1,7 @@
 import { t } from '../i18n/index.svelte';
 import { consequenceLines, headline as actionHeadline, inUseLine } from './approval-display';
 import {
-  canApprove, hostName, isRemote, isStartupDialog, isStartupPrompt, itemSessionName, optionRows, optionTone, sessionNameFor,
+  canApprove, hostName, isRemote, isResponseQuestion, isStartupDialog, isStartupPrompt, itemSessionName, optionRows, optionTone, sessionNameFor,
   startupKindKey, startupReadOnlyReason, targetNameFor, type ApprovalDetailRow, type ApprovalItem, type NamedListingRow,
 } from './approvals-model';
 import { dialogCode, CLAUDE_HEADER } from '../code-review/dialog-code';
@@ -10,6 +10,8 @@ import { itemCode, lineRisks, type RiskId } from '../code-review/risk';
 export type CardKind = 'startup' | 'bash' | 'edit' | 'permission' | 'question' | 'plan' | 'agent' | 'codex' | 'unreadable' | 'dialog' | 'waiting';
 
 export type CardTone = 'startup' | 'perm' | 'ask' | 'plan' | 'agent' | 'codex' | 'raw';
+
+export const FACTS_SAID_BY_CHAT: ReadonlySet<FactId> = new Set<FactId>(['answer', 'choices']);
 
 export type CardChip = 'beast' | 'beast_off' | 'waits' | 'mcp' | 'read_only' | 'none';
 
@@ -293,6 +295,16 @@ export function cardContract(item: ApprovalItem, ctx: CardContext = {}): CardCon
   let card: Pick<CardContract, 'kind' | 'tone' | 'headline' | 'facts' | 'raw'> & Partial<Pick<CardContract, 'who' | 'chip'>>;
   if (item.source === 'waiting') {
     card = waitingCard(item);
+  } else if (isResponseQuestion(item)) {
+    const hlKind = item.kind === 'decision' || item.kind === 'manual_action' ? item.kind : 'question';
+    const body = item.body?.trim() ?? '';
+    const ask = item.question?.trim() ?? '';
+    card = {
+      kind: 'question', tone: 'ask', chip: 'waits',
+      headline: { key: `approvals.card.hl.response_${hlKind}`, params: { who } },
+      facts: [{ id: 'answer', value: [{ key: 'approvals.card.v.reply_below' }] }],
+      raw: body && body !== ask ? { kind: 'text', text: body } : null,
+    };
   } else if (item.source === 'agent_action') {
     card = agentCard(item, rows);
   } else if (isStartupPrompt(item)) {

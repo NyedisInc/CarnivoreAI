@@ -39,7 +39,7 @@
         }
 
         var nav = window.NavigationGeneration
-            ? window.NavigationGeneration.begin('toast:' + sessionId) : null;
+            ? window.NavigationGeneration.begin('toast:' + sessionId, { gesture: true }) : null;
         return window.API.listSessions()
             .then(function (sessions) {
                 if (!Array.isArray(sessions)) {

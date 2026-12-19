@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -67,7 +68,7 @@ function decl(r, prop) {
     return m ? m[1].trim() : null;
 }
 
-const styles = read('client', 'css', 'styles.css');
+const styles = readAppCss();
 const styleRules = rules(styles);
 
 // ---------------------------------------------------------------------

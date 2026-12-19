@@ -113,6 +113,13 @@ final class NotifyCardTests: XCTestCase {
         XCTAssertTrue(actions.allSatisfy { $0.options.contains(.authenticationRequired) })
     }
 
+    func testVideoPlayActionCanPromoteToForegroundWhenNoInlinePlayer() {
+        let actions = NotifyCategories.actions(kind: .video, acts: [["play", "play"], ["open", "open"]], forceForegroundIds: ["play"])
+        XCTAssertEqual(actions.map(\.identifier), ["play", "open"])
+        XCTAssertTrue(actions[0].options.contains(.foreground))
+        XCTAssertTrue(actions[0].options.contains(.authenticationRequired))
+    }
+
 
     func testQuestionKindsDrawQuestionGlyphNotIdleMinus() {
         XCTAssertEqual(CardGlyphs.name(for: .yesno), "question")

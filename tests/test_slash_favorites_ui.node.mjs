@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -49,7 +50,7 @@ function ruleBody(source, selector) {
 }
 
 const chipsCss = read('client', 'css', 'slash-command-chips.css');
-const baseCss = read('client', 'css', 'styles.css');
+const baseCss = readAppCss();
 const favJs = read('client', 'js', 'slash-favorites.js');
 const modalJs = read('client', 'js', 'slash-commands.js');
 const filterJs = read('client', 'js', 'slash-command-filter.js');

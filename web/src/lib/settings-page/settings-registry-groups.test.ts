@@ -66,7 +66,7 @@ describe('settings groups', () => {
         expect(groupOfSlug('sessions', 'time_machine')).toBeNull();
         expect(groupOfSlug('sessions', 'conversation_index')).toBeNull();
         expect(settingsInGroup('sessions.auto_sleep').map((s) => s.id)).toEqual([
-            'auto_sleep', 'auto_sleep_minutes', 'auto_sleep_unread_blocks', 'auto_sleep_unread_minutes',
+            'auto_sleep', 'auto_sleep_minutes', 'auto_sleep_unread_blocks', 'auto_sleep_unread_minutes', 'auto_sleep_leads',
         ]);
         expect(settingsInGroup('sessions.agents').map((s) => s.id)).toEqual(['agent_commands', 'agent_gate', 'mcp_server']);
     });
@@ -78,6 +78,7 @@ describe('settings groups', () => {
         expect(settingsInGroup('notifications.delivery').map((s) => s.id)).toEqual([
             'toast_style',
             'quiet_watched',
+            'optional_alerts',
         ]);
         expect(settingsInGroup('notifications.channels').map((s) => s.id)).toEqual([
             'notification_destinations',

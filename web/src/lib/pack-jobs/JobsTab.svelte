@@ -78,7 +78,7 @@
 
   function openByUuid(uuid: string): void {
     const row = findListingRow(uuid);
-    if (row?.session?.id && row.tmux_session) void openSession(row.session.id, row.tmux_session);
+    if (row?.session?.id && row.tmux_session) void openSession(row.session.id, row.tmux_session, { gesture: true });
   }
 
   function askStop(job: JobView): void {

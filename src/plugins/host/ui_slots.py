@@ -11,6 +11,7 @@ from typing import Any, Callable, Deque, Dict, List, Mapping, Optional, Sequence
 
 from src.core.resource_push import topics
 from src.plugins.host import activity_log, inspector_telemetry, risk, state as owner_state, ui_doc
+from src.plugins.host.menu_badge import MENU_BADGE_SLOT, validate_menu_badge_items
 from src.plugins.host.sidecar_registry import SidecarDefinition
 from src.plugins.sdk._manifest_v2_sections import MAX_SLOTS
 
@@ -26,6 +27,7 @@ CORE_UI_SLOTS = frozenset({
     "project.panels",
     "project_panels",
     "popout",
+    MENU_BADGE_SLOT,
 })
 
 SLOT_ALIASES: Dict[str, str] = {
@@ -290,6 +292,8 @@ class UiSlotRegistry:
         )
 
     def _validate_items(self, d: Any, slot: str, raw_items: Sequence[Any]) -> Tuple[Dict[str, Any], ...]:
+        if slot == MENU_BADGE_SLOT:
+            return validate_menu_badge_items(raw_items, path=f"/ui/contribute/{slot}")
         routes, tools, macros = _declared_actions(d)
         cleaned: List[Dict[str, Any]] = []
         for idx, item in enumerate(raw_items):
@@ -313,11 +317,10 @@ class UiSlotRegistry:
         supervisor: Any = None,
     ) -> Dict[str, str]:
         owners: Dict[str, str] = {}
-        active_by_id: Dict[str, Any] = {}
+        by_id: Dict[str, Any] = {d.id: d for d in definitions}
         for d in definitions:
             if not _is_active(host, self.state_dir, d, safe_mode_active=safe_mode_active, supervisor=supervisor):
                 continue
-            active_by_id[d.id] = d
             for slot in getattr(d.manifest, "ui_slots", ()) or ():
                 slot_name = canonical_slot(str(slot))
                 if slot_name not in CORE_UI_SLOTS and slot_name not in owners:
@@ -327,7 +330,7 @@ class UiSlotRegistry:
             self._owners = owners
             for key in list(self._dynamic):
                 pid, slot_name = key
-                d = active_by_id.get(pid)
+                d = by_id.get(pid)
                 if d is None:
                     self._dynamic.pop(key, None)
                     removed += 1
@@ -480,6 +483,8 @@ class UiSlotRegistry:
                                 "declared_slot": declared_slot,
                                 "item": dict(item),
                             })
+                    continue
+                if canon == MENU_BADGE_SLOT:
                     continue
                 for declared_slot, raw_items in contrib_by_canon[canon]:
                     if not isinstance(raw_items, (list, tuple)):

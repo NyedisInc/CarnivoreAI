@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Optional, Pattern, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Pattern, Sequence, Tuple
 
 from src.config.mcp_launch import CLAUDE_DEV_CHANNELS_FLAG, SERVER_NAME
 from src.core.approvals.extract import DEV_CHANNELS_ACCEPT, DEV_CHANNELS_TITLE, FAMILY_CLAUDE, KIND_OTHER, ROLE_OPTION
@@ -54,13 +54,19 @@ def _descends(pid: int, ancestor: int, parents: Dict[int, int]) -> bool:
     return False
 
 
-def launched_with_our_flag(pane_pid: Optional[int], rows: Optional[Sequence[Any]]) -> Optional[bool]:
+def claude_rows_under(pane_pid: Optional[int], rows: Optional[Sequence[Any]]) -> Optional[List[Any]]:
     if pane_pid is None or rows is None:
         return None
     parents = {int(r.pid): int(r.ppid) for r in rows}
-    agents = [r for r in rows
-              if (r.command or "").split(" ", 1)[0].rsplit("/", 1)[-1] == CLAUDE_EXECUTABLE
-              and _descends(int(r.pid), pane_pid, parents)]
+    return [r for r in rows
+            if (r.command or "").split(" ", 1)[0].rsplit("/", 1)[-1] == CLAUDE_EXECUTABLE
+            and _descends(int(r.pid), pane_pid, parents)]
+
+
+def launched_with_our_flag(pane_pid: Optional[int], rows: Optional[Sequence[Any]]) -> Optional[bool]:
+    agents = claude_rows_under(pane_pid, rows)
+    if agents is None:
+        return None
     flagged = [r for r in agents if _FLAG_ANY.search(r.command)]
     if not flagged:
         return False

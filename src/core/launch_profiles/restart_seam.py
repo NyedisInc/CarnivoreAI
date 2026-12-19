@@ -115,6 +115,8 @@ async def replay_for_restart(
         recorded = _record_profile(replayed.record) or _record_profile((row or {}).get("launch_record")) if replayed else None
         return await _with_agent_resume(settings, replayed, name, recorded or "", conversation_uuid) if replayed else replayed
     except agent_resume.ResumePrefixNotApproved as exc:
+        if picked:
+            return None
         exc.tmux_name, exc.ask = name, not preview
         raise
     except LaunchProfileNotFound:

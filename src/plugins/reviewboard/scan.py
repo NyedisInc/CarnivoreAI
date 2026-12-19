@@ -56,6 +56,7 @@ class BoardRow:
     scratch: bool = False
     project: Optional[str] = None
     last_revision_at: Optional[str] = None
+    live_session: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -249,7 +250,8 @@ def inspect_board(folder: Path) -> Inspected:
                    last_round_at=sidecar.rounds[-1].sent_at if sidecar.rounds else None,
                    last_activity=state.last_activity(sidecar), state=state.board_state(sidecar), etag=tag,
                    scratch=scratch_files.is_scratch(sidecar), project=project,
-                   last_revision_at=last.created_at if last else None)
+                   last_revision_at=last.created_at if last else None,
+                   live_session=sidecar.live.by.session if sidecar.live else None)
     return Inspected(row, board.findings, sidecar=sidecar, raw=raw, data=data)
 
 

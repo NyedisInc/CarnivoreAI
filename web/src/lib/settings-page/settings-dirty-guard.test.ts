@@ -31,8 +31,9 @@ const profiles: ProfileList = {
 
 beforeEach(() => {
     resetPageDirty();
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
+        if (init?.method === 'PATCH' && url.includes('/config/settings')) return new Response(JSON.stringify({ detail: 'refused' }), { status: 400 });
         if (url.includes('/launch-profiles') && !url.includes('/usage') && !url.includes('/preview')) return new Response(JSON.stringify(profiles), { status: 200 });
         if (url.includes('/usage')) return new Response(JSON.stringify({ total: 0, counts: {} }), { status: 200 });
         if (url.includes('/provider-ledger') || url.includes('/connections')) return new Response('[]', { status: 200 });
@@ -50,13 +51,23 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test('a setting typed and not yet saved makes the settings page dirty; discarding makes it clean', async () => {
+test('a valid draft whose write is merely pending does not make the settings page dirty', async () => {
+    const target = document.createElement('div');
+    document.body.append(target);
+    handle = mount(SettingsScreen, { target, props: { embedded: true } }) as Record<string, unknown>;
+    await settle();
+    settingsDoc.setDraft('development_root', '/tmp/somewhere');
+    expect(isPageDirty('settings')).toBe(false);
+});
+
+test('a setting the server refused makes the settings page dirty; discarding makes it clean', async () => {
     const target = document.createElement('div');
     document.body.append(target);
     handle = mount(SettingsScreen, { target, props: { embedded: true } }) as Record<string, unknown>;
     await settle();
     expect(isPageDirty('settings')).toBe(false);
-    settingsDoc.setDraft('development_root', '/tmp/somewhere');
+    settingsDoc.setDraft('development_root', '/tmp/refused');
+    await settingsDoc.commit('development_root');
     expect(isPageDirty('settings')).toBe(true);
     expect(isPageDirty('projects')).toBe(false);
     settingsDoc.discard();
@@ -68,13 +79,14 @@ test('confirming "discard and close" drops the drafts the page was holding', asy
     document.body.append(target);
     handle = mount(SettingsScreen, { target, props: { embedded: true } }) as Record<string, unknown>;
     await settle();
-    settingsDoc.setDraft('development_root', '/tmp/somewhere');
+    settingsDoc.setDraft('development_root', '/tmp/refused');
+    await settingsDoc.commit('development_root');
     const keep: ConfirmFn = async () => false;
     expect(await mayClosePage('settings', keep)).toBe(false);
-    expect(settingsDoc.dirtyIds).toEqual(['development_root']);
+    expect(settingsDoc.unresolvedIds).toEqual(['development_root']);
     const discard: ConfirmFn = async () => true;
     expect(await mayClosePage('settings', discard)).toBe(true);
-    expect(settingsDoc.dirtyIds).toEqual([]);
+    expect(settingsDoc.unresolvedIds).toEqual([]);
 });
 
 test('an edit in the launch profile editor makes the settings page dirty, and opening a profile does not', async () => {

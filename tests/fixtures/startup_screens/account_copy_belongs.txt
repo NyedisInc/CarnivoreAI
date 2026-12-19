@@ -1,0 +1,21 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  This session belongs to another account
+
+  Started as    another account
+  Logged in as  alice.smith@company.example.com
+
+  ❯ Exit Claude Code
+    Change login
+    Copy to alice.smith@company.example.com and continue
+
+  enter to confirm · esc to exit
+
+
+
+
+
+
+
+
+
+

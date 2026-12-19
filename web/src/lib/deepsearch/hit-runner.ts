@@ -42,7 +42,7 @@ export class HitRunner {
     if (!group.sessionUuid || !hit.entryUuid) return false;
     try {
       const made = await branchAt(group.sessionUuid, hit.entryUuid, group.conversationId);
-      if (made.sessionId) await openSession(made.sessionId, made.tmuxName);
+      if (made.sessionId) await openSession(made.sessionId, made.tmuxName, { gesture: true });
       return true;
     } catch (err) {
       this.#host.say(t('deepsearch.action.branch_failed', { error: reason(err) }));

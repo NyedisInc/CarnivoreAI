@@ -1,4 +1,5 @@
 import type { SessionInfo } from '../../api';
+import type { MenuHeaderAction, MenuNode } from '../../../lib/drawer-tabs/add-component-menu';
 import { browserMenuContext } from '../../../lib/sidebar-shell/row-plan';
 import { contextFromRow, type RowMenuCtx } from '../../../lib/item-menu/row-context';
 import type { ItemMenuOpenOptions } from '../../../lib/item-menu/open.svelte';
@@ -8,8 +9,11 @@ interface RowMenuGlobals {
   CloudeWeb?: {
     rowMenu?: {
       openRow(ctx: RowMenuCtx, anchor: Element, at: { x: number; y: number } | null, opts: ItemMenuOpenOptions): boolean;
+      openCustom?(label: string, nodes: MenuNode[], anchor: Element, opts: ItemMenuOpenOptions): boolean;
       isOpen(): boolean;
       closeRow(): void;
+      closeAny?(): void;
+      refresh?(): void;
     };
   };
   SessionSidebarGroupMembership?: { uuidOfName(tmuxName: string): string | null };
@@ -20,6 +24,9 @@ export interface RowMenuOptions {
   point?: { x: number; y: number };
   host?: HTMLElement;
   onClose?: () => void;
+  alignEnd?: boolean;
+  headerActions?: MenuHeaderAction[] | (() => MenuHeaderAction[]);
+  extraNodes?: MenuNode[];
 }
 
 function menuRow(row: SessionInfo, uuid: string | null): Record<string, unknown> {
@@ -54,7 +61,26 @@ const bridge = (): NonNullable<NonNullable<RowMenuGlobals['CloudeWeb']>['rowMenu
   (globalThis as unknown as RowMenuGlobals).CloudeWeb?.rowMenu;
 
 export function closeRowMenu(): void {
-  bridge()?.closeRow();
+  const menu = bridge();
+  if (!menu) return;
+  if (menu.closeAny) menu.closeAny();
+  else menu.closeRow();
+}
+
+export function refreshRowMenu(): void {
+  bridge()?.refresh?.();
+}
+
+export function openTerminalFallbackMenu(
+  label: string, anchor: HTMLElement, options: RowMenuOptions = {},
+): boolean {
+  const menu = bridge();
+  if (!menu?.openCustom) return false;
+  return menu.openCustom(label, options.extraNodes ?? [], anchor, {
+    onClose: options.onClose,
+    alignEnd: options.alignEnd,
+    headerActions: options.headerActions,
+  });
 }
 
 export function openRowMenu(row: SessionInfo, uuid: string | null, anchor: HTMLElement, options: RowMenuOptions = {}): boolean {
@@ -82,5 +108,12 @@ export function openBrowserItemMenu(
 function openContextMenu(ctx: RowMenuCtx, anchor: HTMLElement, options: RowMenuOptions, pinnedTheme: string | null | undefined): boolean {
   const menu = bridge();
   if (!menu) return false;
-  return menu.openRow(ctx, anchor, options.point ?? null, { nestedIn: options.host ?? null, onClose: options.onClose, pinnedTheme });
+  return menu.openRow(ctx, anchor, options.point ?? null, {
+    nestedIn: options.host ?? null,
+    onClose: options.onClose,
+    pinnedTheme,
+    alignEnd: options.alignEnd,
+    headerActions: options.headerActions,
+    extraNodes: options.extraNodes,
+  });
 }

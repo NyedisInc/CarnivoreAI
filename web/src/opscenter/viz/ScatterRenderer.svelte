@@ -75,7 +75,7 @@
     open.chart.on('click', (info) => {
       const id = (info.data as { id?: string } | null)?.id;
       const session = id ? target(id) : null;
-      if (session) openSession(session.session.id, session.tmux_session);
+      if (session) openSession(session.session.id, session.tmux_session, { gesture: true });
     });
     draw();
     return () => { stop(); open?.dispose(); open = null; };

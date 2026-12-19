@@ -107,7 +107,7 @@ JWT = re.compile(JWT_SOURCE)
 VENDOR_MARKER_RE = re.compile(
     r"ops_|gh[pousr]_|github_"
     r"|AKIA|ASIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|AROA"
-    r"|AIza|xox[abprs]-|sk-|-----BEGIN|minisign|eyJ|(?i:bearer)|cak_"
+    r"|AIza|xox[abprs]-|sk-|-----BEGIN|minisign|eyJ|(?i:bearer)|cak_|cmcp_"
     r"|(?i:aws|cloudflare|cf)[A-Za-z0-9_.\-]{0,64}(?i:secret|access|token|key)"
 )
 
@@ -115,7 +115,7 @@ SPAN_MARKER_RE = re.compile(
     r"ops_|gh[pousr]_|github_pat_"
     r"|AKIA|ASIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|AROA"
     r"|AIza|xox[abprs]-|sk-ant-(?:api|admin|oat|ort)[0-9]{2}-"
-    r"|sk-(?:proj|svcacct|admin)-|cak_"
+    r"|sk-(?:proj|svcacct|admin)-|cak_|cmcp_"
 )
 
 STAND_IN_BODY: str = "Q7W2E9R4T6Y1U8I3O5P0ZXCVBNMLKJHGFDSA"

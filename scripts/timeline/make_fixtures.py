@@ -26,6 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from census import record_key  # noqa: E402
+from fixtures_t14x import t14x_cases, t14x_spawner  # noqa: E402
 
 DEFAULT_OUT = Path(__file__).resolve().parents[2] / "tests" / "python" / "fixtures" / "timeline"
 EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -328,6 +329,14 @@ def long_text_cases() -> List[Rec]:
     return c.records
 
 
+def t14x_main() -> List[Rec]:
+    return t14x_cases(Convo, sid(17))
+
+
+def t14x_agent() -> List[Rec]:
+    return t14x_spawner(Convo, sid(17))
+
+
 FIXTURES: Dict[str, Tuple[str, Callable[[], List[Rec]]]] = {
     "basic_turns": ("%s.jsonl" % sid(1), basic_turns), "queue_cases": ("%s.jsonl" % sid(2), queue_cases),
     "paste_cases": ("%s.jsonl" % sid(3), paste_cases), "compaction_cases": ("%s.jsonl" % sid(4), compaction_cases),
@@ -338,6 +347,8 @@ FIXTURES: Dict[str, Tuple[str, Callable[[], List[Rec]]]] = {
     "unknown_kinds": ("%s.jsonl" % sid(11), unknown_kinds), "delivery_cases": ("%s.jsonl" % sid(13), delivery_cases),
     "meta_cases": ("%s.jsonl" % sid(14), meta_cases), "long_text_cases": ("%s.jsonl" % sid(15), long_text_cases),
     "continue_cases": ("%s.jsonl" % sid(16), continue_cases),
+    "t14x_cases": ("%s.jsonl" % sid(17), t14x_main),
+    "t14x_spawner": ("%s/subagents/agent-a4spawn.jsonl" % sid(17), t14x_agent),
 }
 
 

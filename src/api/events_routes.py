@@ -184,7 +184,7 @@ async def websocket_events(websocket: WebSocket) -> None:
             logger.info("peer_listing_feed_member_refused", reason="one_listing_socket_per_member")
             caps = feed = None
     try:
-        client: EventClient = hub.register(reduced=peer or bool(websocket.scope.get("via_link") or websocket.scope.get("via_peer_link")), family=family,
+        client: EventClient = hub.register(reduced=peer or bool(websocket.scope.get("via_link") or websocket.scope.get("via_peer_link")), family=family, peer=bool(peer),
                                            **({"max_bytes": caps[0]} if caps else {}))
         hello = json.dumps({"type": WSMessageType.EVENTS_HELLO,
                             "client_id": client.client_id,

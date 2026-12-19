@@ -1,3 +1,4 @@
+/* from the first */
 import { harnessState } from './state';
 import { isShellRoute } from '../opscenter/widgets/fixtures/app-world';
 import { IDLE_SPAN_MS, idleVerdict, installVirtualTimers, trackTimers, type IdleTotals, type TimerTracker } from './idle-traffic';

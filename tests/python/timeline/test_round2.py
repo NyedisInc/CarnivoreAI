@@ -29,9 +29,10 @@ def test_a_channel_and_a_peer_delivery_are_prompts_that_open_a_turn(manifest: Di
     assert [r.turn for r in replies[:2]] == [p.pos.offset for p in prompts_seen[:2]]
 
 
-def test_a_bare_meta_user_record_is_still_nothing() -> None:
+def test_a_bare_meta_user_record_opens_no_turn_and_is_a_harness_prompt() -> None:
     record = {"type": "user", "isMeta": True, "message": {"role": "user", "content": "caveat text here"}}
-    assert extract_line(ExtractContext(conv="c"), json.dumps(record).encode(), 10, serial="s") == []
+    events = extract_line(ExtractContext(conv="c"), json.dumps(record).encode(), 10, serial="s")
+    assert [(e.kind, e.turn, e.data) for e in events] == [(Kind.HARNESS_PROMPT, None, {"chars": len("caveat text here"), "shape": "other"})]
 
 
 @pytest.mark.parametrize("fields, origin", [
@@ -71,7 +72,8 @@ def test_a_thinking_only_record_with_a_stop_reason_does_not_end_the_turn() -> No
 
 def test_a_bare_meta_record_that_drives_a_turn_gets_a_turn_with_no_prompt(manifest: Dict[str, Dict[str, Any]]) -> None:
     events = _events(manifest, "meta_cases")
-    assert [e.kind for e in events if e.kind is not Kind.REPLY] == [Kind.TURN_END] * 3
+    assert [e.kind for e in events if e.kind not in (Kind.REPLY, Kind.HARNESS_PROMPT)] == [Kind.TURN_END] * 3
+    assert [e.turn for e in events if e.kind is Kind.HARNESS_PROMPT] == [None] * 3
     replies = [e for e in events if e.kind is Kind.REPLY]
     assert len(replies) == 3 and all(r.turn == r.pos.offset for r in replies)
     assert len({r.turn for r in replies}) == 3

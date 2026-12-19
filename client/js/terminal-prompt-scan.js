@@ -122,6 +122,7 @@
         return out.length > MAX_TEXT ? out.slice(0, MAX_TEXT) : out;
     }
 
+    /* an older prompt */
     function inLiveBox(buf, line, baseY, rows, isRule) {
         if (typeof isRule !== 'function') return false;
         if (line < baseY) return false;

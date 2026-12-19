@@ -6,7 +6,7 @@ import sqlite3
 from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import structlog
 
@@ -15,7 +15,10 @@ from src.core import conversation_writers as cw
 from src.core.claude_resume_argv import SHARED_TABLE_MAX_AGE_SECONDS
 from src.core.companion_shell.rows import exclude_clause
 from src.core.hosts.ddl import LOCAL_HOST_KEY, host_scope
+from src.core.agent_manifests.engine import cli_name, known_cli_names
+from src.core.background_work.tree import is_agent_command
 from src.core.session_journal_observe import PaneFacts
+from src.core.session_restore_rules import is_plain_terminal_row
 
 logger = structlog.get_logger()
 
@@ -24,7 +27,7 @@ ROW_COLUMNS: Tuple[str, ...] = (
     "origin", "agent_type", "agent_family", "agent_family_source", "model",
     "claude_session_uuid", "working_dir", "title", "pinned_theme",
     "lifecycle", "lifecycle_source", "last_seen_running_at", "last_work_at",
-    "archived_at",
+    "archived_at", "activity_state",
 )
 
 
@@ -51,6 +54,15 @@ class Measurement:
     def dead_instances(self) -> set:
         return {(p.name, p.epoch) for p in self.panes if p.dead}
 
+    def plain_terminal_names(self) -> Set[str]:
+        if not self.writers_ok:
+            return set()
+        rows = self.rows_by_instance()
+        alive = {p.name for p in self.panes if not p.dead}
+        agents = {p.name for p in self.panes if p.claude_pid or p.argv
+                  or not is_plain_terminal_row(rows.get((p.name, p.epoch)) or {})}
+        return alive - agents
+
     def rows_by_instance(self) -> Dict[Tuple[str, Optional[int]], Dict[str, Any]]:
         return {(r.get("tmux_name"), r.get("tmux_created_epoch")): r for r in self.rows}
 
@@ -76,6 +88,26 @@ def read_rows(db_path: Path) -> Tuple[bool, List[Dict[str, Any]], Dict[str, str]
         return False, [], {}
 
 
+REMOTE_AGENT_CARRIERS: frozenset = frozenset({"ssh", "mosh", "mosh-client", "docker", "podman", "kubectl", "tmux", "screen"})
+
+
+def _is_agent_or_carrier(command: str) -> Tuple[bool, bool]:
+    name = cli_name(command) or ""
+    return is_agent_command(command) or name in known_cli_names(), name in REMOTE_AGENT_CARRIERS
+
+
+def _plain_measured(pane: Dict[str, Any], table: Optional[cw.ProcessTable], row: Optional[Dict[str, Any]],
+                    dead: bool) -> Optional[bool]:
+    if table is None or dead or not pane.get("pid") or int(pane["pid"]) not in table.rows:
+        return None
+    flags = [_is_agent_or_carrier(p.command) for p in table.descendants(int(pane["pid"]))]
+    if any(agent for agent, _ in flags):
+        return False
+    if any(carrier for _, carrier in flags):
+        return None
+    return is_plain_terminal_row(row or {})
+
+
 def _pane_facts(pane: Dict[str, Any], table: Optional[cw.ProcessTable], by_pid: Dict[int, cw.Writer],
                 row: Optional[Dict[str, Any]], is_claude, flag_signature) -> PaneFacts:
     dead = str(pane.get("pane_dead")) == "1"
@@ -87,6 +119,8 @@ def _pane_facts(pane: Dict[str, Any], table: Optional[cw.ProcessTable], by_pid: 
     if cwd is None and row and row.get("working_dir"):
         cwd = os.path.realpath(row["working_dir"])
     return PaneFacts(
+        plain_terminal=_plain_measured(pane, table, row, dead),
+        plain_terminal_carry=table is None or dead,
         name=pane["name"],
         epoch=pane.get("created_at_epoch"),
         dead=dead,

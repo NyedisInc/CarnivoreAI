@@ -29,7 +29,8 @@ from src.core.skill_manager.overrides_apply import apply_override
 from src.core.skill_manager.remove import remove_location
 from src.core.skill_manager.roots import configured_profiles, profile_groups
 from src.core.skill_manager.session_resolver import resolve_session_skills
-from src.core.skill_manager.types import OverrideError, Profile
+from src.core.agy.identity import info_is_agy
+from src.core.skill_manager.types import AGY, OverrideError, Profile
 from src.core.skills.installer import trash_stamp
 from src.core.skills.ledger_types import SCOPE_GLOBAL, SCOPE_PROJECT
 from src.core.skills.project_scope import ProjectPathRefused, known_project_roots
@@ -279,7 +280,7 @@ async def get_session_skills(request: Request, session_id: str) -> Dict[str, Any
     id and an ``adopted:<tmux-name>`` id both work), reads the family from the
     WRAPPER and ``working_dir`` from the nested ``.session`` (gotcha 1), and
     the pane's own ``CLAUDE_CONFIG_DIR`` / ``CODEX_HOME`` one variable at a
-    time. Read only. A family that is neither claude nor codex answers
+    time. Read only. An agy row (a ``custom`` row on an agy launch profile) reads agy's roots; a family that is none of claude, codex and agy answers
     ``{"state": "unsupported"}`` with no ``skills`` key.
     Inputs: session_id (str) - a session row id.
     Output: see ``resolve_session_skills`` and ``docs/skills-manager.md``.
@@ -292,7 +293,7 @@ async def get_session_skills(request: Request, session_id: str) -> Dict[str, Any
     if info is None:
         raise HTTPException(status_code=404, detail=f"No session with id {session_id!r}")
     session = info.session
-    family = info.agent_family or session.agent_type
+    family = AGY if info_is_agy(info) else (info.agent_family or session.agent_type)
     home = Path.home()
     config_dir: Optional[str] = None
     codex_home = _codex_home(home)

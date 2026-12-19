@@ -193,6 +193,7 @@
   --oc-fs-tab-numeral: calc(var(--oc-fs-figure) * 2);
   --oc-fs-control: var(--oc-fs-status);
   --oc-fs-heading: 16px;
+  --oc-fs-field-touch: 16px;
   --oc-fs-run-title: 14px;
   --oc-fs-drawer-name: 18px;
   --oc-lh-tight: 1.2;
@@ -243,6 +244,7 @@
   --oc-z-tooltip: 20000;
   --oc-z-modal: var(--oc-z-drawer);
   --oc-terminal-inset: 8px;
+  --oc-terminal-embed-h: 280px;
   --oc-stats-h: 69px;
   --oc-titlerow-h: 37px;
   --oc-titlerow-h-short: 31px;
@@ -432,6 +434,7 @@
   --oc-series-7: oklch(from var(--color-bg, #02161e) calc(0.8 - 0.3 * clamp(0, (l - 0.3) * 2, 1)) 0.14 295);
   --oc-series-8: oklch(from var(--color-bg, #02161e) calc(0.8 - 0.3 * clamp(0, (l - 0.3) * 2, 1)) 0.14 340);
   --oc-scheduled: var(--oc-series-8);
+  --oc-stuck: oklch(from var(--color-bg, #02161e) calc(0.8 - 0.3 * clamp(0, (l - 0.3) * 2, 1)) 0.15 65);
   --oc-stat-1: var(--oc-green);
   --oc-stat-2: var(--oc-text-primary);
   --oc-stat-3: var(--oc-green);

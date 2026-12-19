@@ -1,4 +1,5 @@
 
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -193,6 +194,7 @@ class Settings(BaseSettings):
         purpose: str = "pane",
         launch_line: Optional[str] = None,
         permission_hook: bool = False,
+        working_dir: Optional[str] = None,
     ) -> str:
         auth = None
         try:
@@ -211,11 +213,13 @@ class Settings(BaseSettings):
         profiles = tuple(block.profiles) if block is not None else None
         byoai = auth.byoai if auth is not None else None
         connections = tuple(to_connection(c) for c in byoai.connections) if byoai is not None else ()
+        workspace = getattr(auth, "workspace", None)
         return _agent_command.agent_command(
             agent_type,
             agents=agents,
             resolve_state_dir=lambda: str(self.get_state_dir()),
             disable_alternate_screen=lambda: session_cfg.disable_alternate_screen,
+            codex_fold_commands=bool(workspace.codex_fold_commands) if workspace is not None else False,
             model=model,
             model_is_explicit=model_is_explicit,
             extra_args=extra_args,
@@ -228,6 +232,8 @@ class Settings(BaseSettings):
             purpose=purpose,
             launch_line=launch_line,
             permission_hook=permission_hook,
+            remote_control=pane_launch and purpose != "headless",
+            working_dir=working_dir,
             approved_resume_prefixes=tuple(block.approved_resume_prefixes) if block is not None else (),
         )
 
@@ -240,15 +246,19 @@ class Settings(BaseSettings):
         model_is_explicit: bool = False,
         plan_sink: Optional[list] = None,
         working_dir: Optional[str] = None,
+        claude_account: Optional[str] = None,
     ) -> str:
         from src.core.beast_prompts import launch_hooks as _launch_hooks
         from src.core.pack.jobs import launch_line as _launch_line
+        from src.core.session_titles import remote_control_launch
 
-        return self.get_agent_command(
-            agent_type, model=model, extra_args=extra_args, model_is_explicit=model_is_explicit,
-            pane_launch=True, plan_sink=plan_sink, launch_line=_launch_line.line_for(working_dir),
-            permission_hook=_launch_hooks.permission_hook_wanted(),
-        )
+        scope = remote_control_launch.launching_on(claude_account) if claude_account is not None else nullcontext()
+        with scope:
+            return self.get_agent_command(
+                agent_type, model=model, extra_args=extra_args, model_is_explicit=model_is_explicit,
+                pane_launch=True, plan_sink=plan_sink, launch_line=_launch_line.line_for(working_dir),
+                working_dir=working_dir, permission_hook=_launch_hooks.permission_hook_wanted(),
+            )
 
     def get_launch_profiles(self) -> tuple:
         try:

@@ -11,6 +11,7 @@ import structlog
 from src.core.companion_shell.ddl import COMPANION_OF_COLUMN
 from src.core.db import DatastoreError, column_exists, connect, db_path_for
 from src.core.hosts.identity import REMOTE_ID_PREFIX
+from src.core.sessions.registry import COMPANION_KIND
 
 logger = structlog.get_logger()
 
@@ -92,5 +93,5 @@ def install(registry: Any, state_dir: Path) -> CompanionIndex:
             index.load(conn)
     except (DatastoreError, sqlite3.Error, OSError) as exc:
         logger.warning("companion_index_load_failed", error=type(exc).__name__)
-    registry.hide_when(index.is_hidden_session)
+    registry.hide_kind(COMPANION_KIND, index.is_hidden_session)
     return index

@@ -132,13 +132,13 @@ class PluginFetch:
 
     @staticmethod
     def _scan(headers: List[Tuple[str, str]], t: Target, body: Optional[bytes]) -> None:
-        from src.core.message_model_secrets import scan_text  # noqa: PLC0415
+        from src.core.message_model_secrets import GATE_DETECTORS, scan_text  # noqa: PLC0415
 
         pieces = [f"{n}: {v}" for n, v in headers] + [t.query, t.path]
         if body:
             pieces.append(body.decode("utf-8", "replace"))
         for piece in pieces:
-            found = scan_text(piece, trust_vendor_marker=True)
+            found = scan_text(piece, GATE_DETECTORS, trust_vendor_marker=True)
             if found:
                 raise Refused("secret_in_request", f"detector {found[0].detector}")
 

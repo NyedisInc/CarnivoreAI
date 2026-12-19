@@ -2,6 +2,11 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import TerminalActions from './TerminalActions.svelte';
+import { rowMenuBridge } from '../../../lib/item-menu/row-bridge';
+import { closeItemMenu } from '../../../lib/item-menu/open.svelte';
+import { installPopoverPolyfill } from '../../../lib/popover-jsdom-polyfill';
+
+installPopoverPolyfill();
 
 vi.mock('./actions', () => ({ terminalAction: vi.fn(), toolShowing: () => false }));
 vi.mock('../../api', () => ({
@@ -9,44 +14,52 @@ vi.mock('../../api', () => ({
   asleep: { refresh: vi.fn() },
   sleepSession: vi.fn(),
 }));
-vi.mock('../../api/host', () => ({ primarySessionId: () => '' }));
+vi.mock('../../api/host', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/host')>()), primarySessionId: () => '' }));
 
 const mounted: ReturnType<typeof mount>[] = [];
 afterEach(async () => {
+  closeItemMenu();
   for (const component of mounted.splice(0)) await unmount(component);
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
 });
 
-function draw(width: number, agentFamily: string | null): { kebab: Element | null; menu: string[] } {
+function draw(width: number, agentFamily: string | null): { kebab: Element | null; icons: string[]; items: string[] } {
+  vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
   const target = document.createElement('div');
   document.body.append(target);
   mounted.push(mount(TerminalActions, {
     target, props: { slot: 'terminal:row:9', sessionId: 'sh1', width, sessionName: 'carnivore_console-1', agentFamily },
   }));
   flushSync();
-  return {
-    kebab: target.querySelector('.cell-tools [data-tool="overflow"]'),
-    menu: [...target.querySelectorAll('.cell-options [data-tool]')].map((el) => el.getAttribute('data-tool') ?? ''),
-  };
+  const kebab = target.querySelector<HTMLButtonElement>('.cell-tools [data-tool="overflow"]');
+  kebab?.click();
+  flushSync();
+  const icons = [...document.querySelectorAll('[data-menu-icon-row] [data-tool]')].map((el) => el.getAttribute('data-tool') ?? '');
+  const items = [...document.querySelectorAll('.acm-menu [role="menuitem"]')].map((el) => el.getAttribute('data-node') ?? '');
+  closeItemMenu();
+  return { kebab, icons, items };
 }
 
-test('a shell kebab lists files, notes, theme, background and actions, and no agent-only drawer', () => {
-  const { kebab, menu } = draw(1000, 'shell');
+test('a shell kebab always shows all shell terminal icons in the top icon row even at wide width, without notes or sound', () => {
+  const { kebab, icons, items } = draw(1000, 'shell');
   expect(kebab).not.toBeNull();
-  expect(menu).toEqual(['files', 'notes', 'theme', 'sound', 'background', 'actions']);
+  expect(icons).toEqual(['search', 'theme', 'background', 'sleep', 'size-master']);
+  expect(items.length).toBeGreaterThan(0);
 });
 
-test('a narrow shell strip folds its icons into the same kebab, never into nothing', () => {
-  const { kebab, menu } = draw(0, 'shell');
+test('a narrow shell strip shows the exact same top icon row, with no agent-only or removed icons', () => {
+  const { kebab, icons } = draw(0, 'shell');
   expect(kebab).not.toBeNull();
-  for (const id of ['files', 'notes', 'theme', 'sound', 'background', 'search', 'sleep', 'size-master', 'actions']) {
-    expect(menu, id).toContain(id);
+  expect(icons).toEqual(['search', 'theme', 'background', 'sleep', 'size-master']);
+  for (const absent of ['skills', 'plugins', 'files', 'notes', 'sound', 'bookmarks', 'keep-awake']) {
+    expect(icons).not.toContain(absent);
   }
-  expect(menu).not.toContain('skills');
-  expect(menu).not.toContain('plugins');
 });
 
-test('a claude session keeps its skills and plugins drawers in the kebab', () => {
-  const { menu } = draw(1000, 'claude');
-  expect(menu.slice(0, 2)).toEqual(['skills', 'plugins']);
+test('a claude session always includes all applicable icons (bookmarks and keep-awake too) at wide and narrow widths, without notes/sound', () => {
+  for (const width of [1000, 0]) {
+    const { icons } = draw(width, 'claude');
+    expect(icons).toEqual(['search', 'theme', 'background', 'bookmarks', 'keep-awake', 'sleep', 'size-master']);
+  }
 });

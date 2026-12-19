@@ -94,7 +94,7 @@ def rig(tmp_path, monkeypatch):
         return await real_run(self, *args, **kwargs)
 
     monkeypatch.setattr(TmuxBackend, "_run_tmux", counting_run)
-    manager = SimpleNamespace(send_input=send_input)
+    manager = SimpleNamespace(send_input=send_input, tmux_name_for=lambda _sid: TMUX_NAME)
     try:
         time.sleep(0.3)
         yield out, manager, spawns

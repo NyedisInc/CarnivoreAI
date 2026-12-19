@@ -178,6 +178,9 @@ def on_observation(target: Any, observation: Any) -> None:
     if agent_id is None:
         return
     lease.observe(agent_id, observation)
+    from src.core.swarm import lead_raw_input
+
+    lead_raw_input.on_reading(agent_id, name, observation)
     if not switch.is_on():
         return
     if reply_mirror.on_reading(agent_id, observation):

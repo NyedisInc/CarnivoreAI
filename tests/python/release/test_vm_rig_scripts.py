@@ -143,6 +143,12 @@ def test_reset_and_start_accept_a_named_clone_of_a_golden_guest(rig):
     assert "tart clone carnivore-macos14 carnivore-macos14-r2proof" in calls
     started, calls = run(rig, "vm-start.sh", "carnivore-macos26-r2proof", CARNIVORE_VM_LOG_DIR=str(rig[3]))
     assert started.returncode == 0, started.stderr
+    import time
+    for _ in range(40):
+        if "tart run --no-graphics carnivore-macos26-r2proof" in calls:
+            break
+        time.sleep(0.05)
+        calls = rig[1].read_text() if rig[1].exists() else ""
     assert "tart run --no-graphics carnivore-macos26-r2proof" in calls
     before = len(calls)
     stranger, calls = run(rig, "vm-reset.sh", "carnivore-macos99-run")

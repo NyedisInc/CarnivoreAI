@@ -5,9 +5,11 @@ import json
 import os
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 STATE_FOLDER = "agy-state"
+CLOSED = "closed"
+PROVEN = "proven"
 
 _CODES = {"working": "busy", "tool_use": "busy", "reviewing": "busy", "idle": "idle"}
 
@@ -61,16 +63,76 @@ def teamwork_active(state: Optional[Dict[str, Any]]) -> Optional[bool]:
     )
 
 
+def _bucket_exhausted(bucket: Dict[str, Any]) -> bool:
+    return bool(
+        bucket.get("disabled")
+        or bucket.get("remaining_fraction") == 0
+        or bucket.get("remaining_amount") == 0
+    )
+
+
+def _is_inactive_non_gemini_placeholder(bucket_id: str, bucket: Dict[str, Any]) -> bool:
+    if bucket_id.startswith("gemini-"):
+        return False
+    left = bucket.get("reset_in_seconds")
+    if isinstance(left, (int, float)) and not isinstance(left, bool) and left > 0:
+        return False
+    raw_reset = bucket.get("reset_time")
+    if raw_reset not in (None, "", 0, "1970-01-01T00:00:00Z"):
+        return False
+    return bucket.get("remaining_fraction") is None and bucket.get("remaining_amount") is None
+
+
 def quota_exhausted(state: Optional[Dict[str, Any]]) -> bool:
     quota = (state or {}).get("quota")
     if not isinstance(quota, dict):
         return False
-    for bucket in quota.values():
+    model = (state or {}).get("model")
+    model_text = ""
+    if isinstance(model, dict):
+        model_text = f"{model.get('id') or ''} {model.get('display_name') or ''}".lower()
+    has_gemini = any(isinstance(k, str) and k.startswith("gemini-") and isinstance(v, dict) for k, v in quota.items())
+    explicit_non_gemini = bool(model_text) and "gemini" not in model_text
+    for bucket_id, bucket in quota.items():
         if not isinstance(bucket, dict):
             continue
-        if bucket.get("disabled") or bucket.get("remaining_fraction") == 0 or bucket.get("remaining_amount") == 0:
+        key = str(bucket_id)
+        if has_gemini and not explicit_non_gemini and not key.startswith("gemini-"):
+            continue
+        if _is_inactive_non_gemini_placeholder(key, bucket):
+            continue
+        if _bucket_exhausted(bucket):
             return True
     return False
+
+
+def _close(path: Path) -> bool:
+    from src.core.agy.accounts import AgyAccountError, account_id_for_email
+
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        kept = path.parent / CLOSED / account_id_for_email(str(state.get("email") or ""))
+        kept.parent.mkdir(mode=0o700, exist_ok=True)
+        os.replace(path, kept)
+        os.utime(kept)
+    except (OSError, ValueError, AttributeError, AgyAccountError):
+        return False
+    return True
+
+
+def prove(state_dir: Path) -> None:
+    path = state_folder(state_dir) / PROVEN
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    path.touch(mode=0o600)
+    os.utime(path)
+
+
+def closed_since_proven(state_dir: Path) -> Set[str]:
+    folder = state_folder(state_dir)
+    proven = (folder / PROVEN).stat().st_mtime_ns if (folder / PROVEN).exists() else -1
+    if not (folder / CLOSED).exists():
+        return set()
+    return {entry.name for entry in os.scandir(folder / CLOSED) if entry.stat().st_mtime_ns > proven}
 
 
 def prune(state_dir: Path, live_pids: set) -> int:
@@ -88,6 +150,9 @@ def prune(state_dir: Path, live_pids: set) -> int:
         else:
             stem = ""
         if stem.isdigit() and int(stem) not in live_pids:
+            if name.endswith(".json") and _close(Path(entry.path)):
+                removed += 1
+                continue
             try:
                 os.unlink(entry.path)
                 removed += 1

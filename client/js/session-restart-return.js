@@ -14,7 +14,7 @@ console.log('[SessionRestartReturn Module] Loading...');
             return { status: 'reopened', detail: '' };
         }
         var nav = window.NavigationGeneration
-            ? window.NavigationGeneration.begin('restart:' + (name || sessionId)) : null;
+            ? window.NavigationGeneration.begin('restart:' + (name || sessionId), { gesture: false }) : null;
         var stillOurs = function () {
             return !window.NavigationGeneration
                 || window.NavigationGeneration.keep(nav, 'restart reopen');

@@ -1,10 +1,12 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Iterable, Mapping, Optional
 
 from src.core.attention.usage_limit import LimitStop, is_limit_stop, is_limit_text, parse_limit_stop
+from src.core.session_status_seed_records import parse_timestamp
 
 PANE_TAIL_LINES = 15
 
@@ -93,3 +95,57 @@ def pane_stop_label(screen: Optional[str]) -> Optional[str]:
 
 def is_pane_stop(stop: Optional[Any]) -> bool:
     return stop is not None and isinstance(stop.uuid, str) and stop.uuid.startswith(PANE_STOP_PREFIX)
+
+
+CODEX_MAX_LINE_BYTES = 64 * 1024
+
+_CODEX_PANE_LIMIT = re.compile(
+    r"(?:\u25a0\s*Usage limit reached\.|You['’]ve reached your usage limit\.)",
+    re.IGNORECASE,
+)
+
+
+def codex_last_limit_stop(lines: Iterable[str]) -> Optional[LimitStop]:
+    stop: Optional[LimitStop] = None
+    for raw in lines:
+        if not raw or len(raw) > CODEX_MAX_LINE_BYTES:
+            continue
+        if "event_msg" not in raw:
+            continue
+        try:
+            record = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(record, dict) or record.get("type") != "event_msg":
+            continue
+        payload = record.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        ptype = payload.get("type")
+        if ptype == "user_message":
+            stop = None
+        elif ptype == "task_complete":
+            error = payload.get("error")
+            if isinstance(error, dict) and error.get("codex_error_info") == "usage_limit_exceeded":
+                raw_ts = record.get("timestamp")
+                ts = parse_timestamp(raw_ts)
+                turn_id = payload.get("turn_id")
+                key = str(turn_id).strip() if isinstance(turn_id, str) and turn_id.strip() else str(raw_ts or "")
+                stop = LimitStop(
+                    uuid=f"codex:{key}" if key else None,
+                    timestamp=ts,
+                    resets_at=None,
+                    rate_limit_type=None,
+                )
+            else:
+                stop = None
+    return stop
+
+
+def codex_pane_stop_label(screen: Optional[str]) -> Optional[str]:
+    if not screen:
+        return None
+    lines = [line for line in screen.splitlines() if line.strip()]
+    if any(_CODEX_PANE_LIMIT.search(line) for line in lines[-PANE_TAIL_LINES:]):
+        return "codex-limit"
+    return None

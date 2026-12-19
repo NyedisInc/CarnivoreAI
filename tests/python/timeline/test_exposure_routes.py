@@ -38,11 +38,11 @@ def test_events_page_forward_by_cursor_and_filter_by_kind_and_level(api) -> None
     assert not any("prompt c" in json.dumps(e) for e in more["events"])
 
 
-def test_events_without_a_cursor_read_the_newest_window_and_say_the_index_has_not_run(api) -> None:
+def test_events_without_a_cursor_read_the_newest_window_of_a_file_the_index_has_not_reached(api) -> None:
     client, main = api
     append(main, turn(0, "a"))
     answer = client.get(_url("events")).json()
-    assert [e["kind"] for e in answer["events"]][:2] == ["prompt", "reply"] and answer["indexing"] == {"pct": None}
+    assert [e["kind"] for e in answer["events"]][:2] == ["prompt", "reply"] and answer["indexing"] is None
     assert answer["next"].startswith(f"{CONV}:main:")
     assert client.get(_url("turns")).json()["turns"] == [] and client.get(_url("threads")).json()["threads"] == []
 

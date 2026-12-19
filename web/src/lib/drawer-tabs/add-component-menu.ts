@@ -2,6 +2,18 @@ import type { ProjectResponse, SessionInfo } from '../../opscenter/api/types';
 import { t } from '../i18n/index.svelte';
 import { type AgentMarkFacts } from '../sessions/agent-marks';
 
+export interface MenuHeaderAction {
+  id: string;
+  icon: string;
+  label: string;
+  pressed?: boolean;
+  disabled?: boolean;
+  tone?: 'violet' | 'gold' | 'gold-dim' | 'cyan';
+  keepOpen?: boolean;
+  run: (event: MouseEvent) => void;
+  onPointerDown?: () => void;
+}
+
 export interface MenuNode {
   id: string;
   label: string;
@@ -22,7 +34,7 @@ export interface MenuNode {
   title?: string;
   keepOpen?: boolean;
   danger?: boolean;
-  tone?: 'update';
+  tone?: 'update' | 'rotate';
   flash?: { run: () => Promise<boolean>; done: string };
   toggle?: boolean;
   swatches?: { value: string; allowNone?: boolean; onPick: (key: string) => void; onPreview?: (hex: string | null) => void };

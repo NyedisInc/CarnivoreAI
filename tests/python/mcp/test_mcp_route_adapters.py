@@ -162,8 +162,15 @@ def test_custom_adapters_call_their_routes(world, monkeypatch):
     from src.models.background_work import InterruptResponse
     from src.models.dialogs import DialogAnswerResponse, DialogResponse
 
+    from src.core.mcp import held_peer_gate
+
     arm_beast(monkeypatch, lambda: True)
     seen: list = []
+
+    async def ordinary_pane(app, info):
+        return "just a prompt\n❯ "
+
+    monkeypatch.setattr(held_peer_gate, "pane_text", ordinary_pane)
 
     async def interrupt(request, session_id, body):
         seen.append(("interrupt", session_id, body.confirm))

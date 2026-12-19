@@ -38,7 +38,7 @@ from src.core.preferences_push import broadcast as prefs_broadcast
 from src.core.project_lineage.parents import parent_project_ids
 from src.core.relay_identity.device_key import DeviceKey, b64url
 from src.core.row_looks.registry import Look
-from src.core.stats import config as stats_config, pack_scope, project_groups, queries, rollup
+from src.core.stats import config as stats_config, dimensions, pack_scope, project_groups, queries, rollup
 from src.core.stats.plugin import live as stats_live, revision as stats_revision, rollup as stats_write
 from src.core.stats.store import StatsStore
 from src.core.ui_preferences_store import UiPreferencesStore
@@ -76,7 +76,7 @@ def clear_stats_caches() -> None:
     project_groups.forget()
     pack_scope._cache.clear()
     queries._COV_CACHE.clear()
-    queries._DIM_CACHE.clear()
+    dimensions._DIM_CACHE.clear()
     rollup.forget_index()
 
 

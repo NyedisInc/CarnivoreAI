@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -95,6 +97,56 @@ def _id_of(email: str) -> Optional[str]:
         return None
 
 
+ACCOUNT_SNAPSHOT_FOLDER = "accounts"
+
+_SNAPSHOT_FIELDS = ("email", "plan_tier", "quota", "written_at")
+
+
+def _account_snapshot_path(state_dir: Path, account_id: str) -> Path:
+    return state_folder(state_dir) / ACCOUNT_SNAPSHOT_FOLDER / f"{account_id}.json"
+
+
+def save_account_snapshot(state_dir: Path, account_id: str, state: Dict[str, Any]) -> None:
+    if not account_id or not isinstance(state, dict):
+        return
+    snap = {k: state[k] for k in _SNAPSHOT_FIELDS if k in state}
+    if not snap.get("email") and not snap.get("quota"):
+        return
+    path = _account_snapshot_path(state_dir, account_id)
+    new_ts = snap.get("written_at")
+    new_key = float(new_ts) if isinstance(new_ts, (int, float)) and not isinstance(new_ts, bool) else 0.0
+    try:
+        if path.is_file():
+            existing = json.loads(path.read_text(encoding="utf-8"))
+            old_ts = existing.get("written_at") if isinstance(existing, dict) else None
+            old_key = float(old_ts) if isinstance(old_ts, (int, float)) and not isinstance(old_ts, bool) else 0.0
+            if new_key and old_key >= new_key:
+                return
+            if not new_key and existing == snap:
+                return
+    except (OSError, ValueError):
+        pass
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(snap, handle, sort_keys=True)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def load_account_snapshot(state_dir: Path, account_id: str) -> Optional[Dict[str, Any]]:
+    if not account_id:
+        return None
+    try:
+        data = json.loads(_account_snapshot_path(state_dir, account_id).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def newest_state(state_dir: Path, account_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
     best: Optional[Dict[str, Any]] = None
     best_key = -1.0
@@ -108,14 +160,19 @@ def newest_state(state_dir: Path, account_id: Optional[str] = None) -> Optional[
             continue
         if key > best_key:
             best, best_key = data, key
+    if account_id is not None:
+        if best is not None:
+            save_account_snapshot(state_dir, account_id, best)
+        else:
+            return load_account_snapshot(state_dir, account_id)
     return best
 
 
-def reading_for(state_dir: Path, account_id: str, copy_exists: bool) -> Dict[str, Any]:
+def reading_for(state_dir: Path, account_id: str, copy_exists: Optional[bool]) -> Dict[str, Any]:
     state = newest_state(state_dir, account_id)
     stamp = (state or {}).get("written_at")
     return {
-        "credential_state": "ok" if copy_exists else "missing",
+        "credential_state": "error" if copy_exists is None else "ok" if copy_exists else "missing",
         "windows": windows_from_state(state),
         "identity": (state or {}).get("email"),
         "plan": (state or {}).get("plan_tier"),

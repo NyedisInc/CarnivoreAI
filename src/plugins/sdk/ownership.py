@@ -19,6 +19,8 @@ CONTRIBUTION_SEAMS = frozenset({
     "drawer.account_menu", "drawer.bar_indicator",
     "board.header_key",
     "page.row_action",
+    "taskmanager.command_action",
+    "terminal.foot_strip",
 })
 
 

@@ -1,0 +1,14 @@
+ Some earlier output the conversation left on screen
+ false in settings.json
+
+❯ 
+
+ Login
+
+ Browser didn't open? Use the URL below to sign in (c to copy)
+
+ https://example.invalid/login/authorize?code=true&client_id=00000000-0000-0000-0000-000000000000&redirect_uri=https%3A%2F%2Fexample.invalid%2Fcallback&state=EXAMPLESTATE
+
+ Paste code here if prompted
+ >
+ esc to cancel

@@ -1,0 +1,25 @@
+@layer components {
+  .sc-pane {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .sc-pane[data-sc-shown='false'] {
+    visibility: hidden;
+  }
+
+  .sc-pane-bar {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--oc-space-2);
+    min-height: 28px;
+    padding: 0 var(--oc-space-3);
+    background: var(--oc-ground-titlerow);
+    box-shadow: inset 0 -1px 0 var(--oc-line-chrome);
+  }
+}

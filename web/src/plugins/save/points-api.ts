@@ -13,6 +13,8 @@ export interface RestorePoint {
     readonly digest: Digest | null;
     readonly imported?: boolean;
     readonly labels?: readonly string[];
+    /* it cannot be resumed */
+    readonly databaseMissing?: boolean;
 }
 
 export interface Digest {
@@ -44,6 +46,9 @@ export interface RestoreResult {
     readonly sessionCode: string;
     readonly sessionUuid: string | null;
     readonly detail: string;
+    readonly database: string;
+    readonly databaseRows: number | null;
+    readonly backupRows: number | null;
 }
 
 export type Answer<T> =
@@ -82,6 +87,7 @@ interface RawPoint {
     digest?: unknown;
     imported?: unknown;
     labels?: unknown;
+    database_missing?: unknown;
 }
 
 interface RawSummary {
@@ -134,6 +140,7 @@ export function readPoint(raw: unknown): RestorePoint | null {
         digest: readDigest(point.digest),
         imported: point.imported === true,
         labels: strings(point.labels),
+        databaseMissing: point.database_missing === true,
     };
 }
 
@@ -196,6 +203,9 @@ export const pointsApi: PointsApi = {
                     sessionCode: str(session['code']) ?? '',
                     sessionUuid: str(session['session_uuid']),
                     detail: str(session['detail']) ?? '',
+                    database: str(bag['database']) ?? '',
+                    databaseRows: num(bag['database_rows']),
+                    backupRows: num(bag['backup_rows']),
                 };
             },
             false,

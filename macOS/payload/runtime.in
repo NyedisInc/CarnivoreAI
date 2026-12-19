@@ -8,13 +8,16 @@ fastapi>=0.141
 uvicorn>=0.32.0
 uvloop>=0.20.0
 httptools>=0.6.0
+# The attention index subscribes to changes without the rest of uvicorn[standard].
+watchfiles==1.3.0
 starlette>=1.3.1
 anyio>=4.14.2
 certifi>=2026.10.19
 python-multipart>=0.0.30
 urllib3>=2.8.0
-orjson>=3.10.0
+opentelemetry-api>=1.45.2
 pydantic>=2.10.0,<3
+pydantic-core>=2.27.0
 pydantic-settings>=2.6.0
 pyotp>=2.9.0
 qrcode>=7.4.2
@@ -26,8 +29,8 @@ structlog==23.2.0
 httpx==0.25.2
 pyyaml>=6.0
 websockets==15.0.1
-cryptography==50.0.0; platform_machine != "x86_64"
-cryptography==48.0.1; platform_machine == "x86_64"
+cryptography==50.0.0; platform_machine != "x86_64" or sys_platform != "darwin"
+cryptography==48.0.1; platform_machine == "x86_64" and sys_platform == "darwin"
 spake2==0.9
 textual==8.2.8
 rich==14.3.4
@@ -39,6 +42,6 @@ mdit-py-plugins==0.6.1
 linkify-it-py==2.2.0
 platformdirs==4.12.3
 backports.zstd>=1.0.0; python_version < "3.14"
-# DROPPED vs requirements.txt: pytest==7.4.3, pytest-asyncio==0.21.1 (tests), playwright==1.62.0 (lazy import in
+# DROPPED vs requirements.txt: pytest==9.0.3, pytest-asyncio==1.5.0 (tests), playwright==1.62.0 (lazy import in
 # src/core/browsers/manager.py, raises BrowserUnavailable; 45 MB driver; needs a Chromium anyway),
 # pillow==13.0.0 (D4 2026-11-21: runtime image ops use pure Python + macOS /usr/bin/sips; 13 MB/arch saved)

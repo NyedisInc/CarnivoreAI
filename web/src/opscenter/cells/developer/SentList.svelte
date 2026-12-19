@@ -13,7 +13,7 @@
   import { agoWords, columnsFor } from '../../lib/run-chart';
   import { compact } from '../../lib/format';
   import { outboxView } from '../../../lib/outbox/outbox.svelte';
-  import { discard, retryNow, startOutbox } from '../../../lib/outbox/outbox';
+  import { clearFailed, discard, retryNow, startOutbox } from '../../../lib/outbox/outbox';
   import { copyText, download, exportText } from '../../../lib/outbox/outbox-export';
   import { localRows, SENT_COLUMNS, sentRows, type SentRow } from './sent-model';
   import { MARK_KEYS } from './model';
@@ -90,6 +90,9 @@
   <div class="oc-rc-bar oc-rc-bar--split">
     <span class="oc-rc-line" data-sent-summary>{t('opscenter.sent.summary', { local: compact(local.length), failed: compact(failedCount) })}</span>
     <span class="oc-ob-keys">
+      {#if failedCount > 0}
+        <Button size="sm" variant="danger" data-sent-key="clear" onclick={() => clearFailed()}>{t('opscenter.sent.key.clear')}</Button>
+      {/if}
       <Button size="sm" data-sent-key="copy-all" disabled={local.length === 0} onclick={() => void copyOrShow(exportText(outboxView.entries))}>{t('opscenter.sent.key.copy_all')}</Button>
       <Button size="sm" data-sent-key="download" disabled={local.length === 0} onclick={() => download(outboxView.entries)}>{t('opscenter.sent.key.download')}</Button>
     </span>

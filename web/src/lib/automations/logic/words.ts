@@ -93,8 +93,18 @@ export function statusWord(status: string): string {
   return codeWords('automations.run.status', status);
 }
 
+export function isWaitingForPlace(run: { status: string; reason: string | null }): boolean {
+  return run.status === 'claimed' && run.reason === 'two_runs_running';
+}
+
+export function markStatus(run: { status: string; reason: string | null }): string {
+  return isWaitingForPlace(run) ? 'waiting_for_place' : run.status;
+}
+
 export function runStatusWord(run: { status: string; reason: string | null }): string {
-  return run.status === 'failed' && run.reason === 'cancelled_by_owner' ? statusWord('cancelled') : statusWord(run.status);
+  if (run.status === 'failed' && run.reason === 'cancelled_by_owner') return statusWord('cancelled');
+  if (isWaitingForPlace(run)) return statusWord('waiting_for_place');
+  return statusWord(run.status);
 }
 
 export function reasonWords(code: string | null | undefined): string {

@@ -101,6 +101,22 @@
     height: 100%;
 }
 
+.cu-run {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-width: 0;
+    box-shadow: inset 0 1px 0 0 var(--oc-line-rule);
+}
+
+.cu-run__body {
+    display: flex;
+    flex-direction: column;
+    height: 40vh;
+    min-height: 0;
+    min-width: 0;
+}
+
 .cu-box {
     position: relative;
     z-index: 0;

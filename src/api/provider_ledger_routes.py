@@ -12,6 +12,7 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import ValidationError
 
+from src.api.provider_setup import agy_switch_refusal
 from src.api.auth import require_auth
 from src.config import settings
 from src.config.provider_accounts import ProviderAccount, pointer_field_for, profile_dir_for
@@ -24,6 +25,7 @@ from src.core.provider_ledger.login_command import login_env_for, login_profile_
 from src.core.provider_ledger import login_kind
 from src.core.provider_ledger.login_guard import live_login_session
 from src.core.agy import accounts as agy_accounts
+from src.core.provider_setup.attempts import BOOK
 from src.core.account_switch import agy_rotate, auto_switch, ledger_hook, pane_account, profile_setup, shared_links, store
 from src.config.provider_account_switch import MIN_THRESHOLD_PERCENT
 from src.core.account_switch.active import PROVIDERS, effective_active, find_account, pointer_for
@@ -268,8 +270,14 @@ async def put_provider_account(
     except (FileNotFoundError, ValueError) as exc:
         logger.error("provider_accounts_unwritable", error=str(exc))
         raise _unreadable(exc) from exc
+    if stored is None and account.managed:
+        await asyncio.to_thread(BOOK.note_created, settings.get_state_dir(), account.provider, account.id)
 
     settings._auth_config_cache = None
+    if account.provider == "codex":
+        from src.core.launch_profiles.codex_setup import ensure_codex_profiles_best_effort
+
+        await asyncio.to_thread(ensure_codex_profiles_best_effort, _config_path())
     poller.poll_soon(account.id)
     return account
 
@@ -606,6 +614,11 @@ async def activate_provider_account(account_id: str, request: Request) -> Accoun
     not done would open every session on the sign-in screen, so the switch
     is refused with a 409 ``profile_needs_setup``.
 
+    AN ANTIGRAVITY SWITCH WAITS UNTIL NO agy RUNS (issue #3555). An open one
+    saves its own login back and would undo it, so the switch is refused with
+    a 409 ``agy_running`` naming the sessions to close, and nothing is closed
+    here. Its other refusals are in ``provider_setup/agy_switch_refusal.py``.
+
     THE LINKS COME FIRST, THE POINTER SECOND. A profile whose transcript
     directory cannot be linked to the shared one could not resume a
     conversation started elsewhere, so the switch is refused with a 409
@@ -618,7 +631,7 @@ async def activate_provider_account(account_id: str, request: Request) -> Accoun
 
     Raises:
         HTTPException(404): no account holds this id.
-        HTTPException(409): ``profile_needs_setup``, ``profile_not_shared``.
+        HTTPException(409): ``profile_needs_setup``, ``profile_not_shared``, ``agy_...``.
         HTTPException(500): config.json is missing or not readable JSON.
     """
     path = _config_path()
@@ -638,10 +651,7 @@ async def activate_provider_account(account_id: str, request: Request) -> Accoun
         try:
             await asyncio.to_thread(agy_rotate.activate_account, path, account.id)
         except agy_accounts.AgyAccountError as exc:
-            raise HTTPException(
-                status_code=409,
-                detail={"code": "agy_" + exc.code, "detail": "the stored login for this account could not be swapped into agy"},
-            ) from exc
+            raise await agy_switch_refusal.refusal(request, exc) from exc
         except (FileNotFoundError, ValueError) as exc:
             raise _unreadable(exc) from exc
         return AccountActivated(state=await _switch_state(), running_elsewhere=[])
@@ -654,8 +664,11 @@ async def activate_provider_account(account_id: str, request: Request) -> Accoun
             },
         )
     if account.provider == "codex":
-        if not relay_accounts.is_codex_relay_account(account):
-            raise HTTPException(status_code=409, detail={"code": "provider_not_switchable", "detail": "only a relayed codex login can be switched to"})
+        if not Path(profile_dir_for(account)).expanduser().is_dir():
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "profile_not_usable", "detail": "that codex account home does not exist on this computer"},
+            )
     else:
         default = shared_links.is_default_profile(account.provider, profile_dir_for(account))
         if not account.managed and not default:

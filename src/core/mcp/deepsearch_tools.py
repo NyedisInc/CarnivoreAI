@@ -27,9 +27,13 @@ async def conversation_search(manager: Any, caller: AgentCaller, args: dict) -> 
     project = args.get("project")
     if project is not None and not isinstance(project, (str, int)):
         raise ToolError("project must be a project name or id")
+    conversation_id = args.get("conversation_id")
+    if conversation_id is not None and (not isinstance(conversation_id, str) or not conversation_id.strip() or len(conversation_id) > 128):
+        raise ToolError("conversation_id must be a non-empty string (at most 128 characters)")
     try:
         answer = await service.search(reader.default_index(), q.strip(), kinds=kinds or None,
                                       project=str(project) if project is not None else None,
+                                      conversation_id=conversation_id.strip() if conversation_id is not None else None,
                                       limit=_int(args, "limit", service.LIMIT_DEFAULT, service.LIMIT_MAX),
                                       per_group=_int(args, "per_group", service.PER_GROUP_DEFAULT, service.PER_GROUP_MAX))
     except InvalidSearch as exc:
@@ -71,6 +75,8 @@ READ_TOOLS: dict = {
         {"q": {"type": "string", "minLength": 1, "maxLength": service.MAX_QUERY_CHARS},
          "kinds": {"type": "array", "items": {"type": "string", "enum": list(service.KINDS)}},
          "project": {"type": ["string", "integer"]},
+         "conversation_id": {"type": "string", "minLength": 1, "maxLength": 128,
+                             "description": "Restrict results to one conversation id."},
          "limit": {"type": "integer", "minimum": 1, "maximum": service.LIMIT_MAX},
          "per_group": {"type": "integer", "minimum": 1, "maximum": service.PER_GROUP_MAX}},
         ["q"], conversation_search,

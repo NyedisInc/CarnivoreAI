@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import shutil
+import time
 import sqlite3
 from contextlib import closing
 from dataclasses import replace
@@ -23,11 +24,20 @@ class SnapshotFailed(SourceError):
     pass
 
 
-def snapshot(source: Path, dest: Path) -> None:
+_BUSY, _LOCKED = 5, 6
+
+
+def snapshot(source: Path, dest: Path, *, deadline_seconds: Optional[float] = None) -> None:
+    started = time.monotonic()
+
+    def progress(status: int, _remaining: int, _total: int) -> None:
+        if status in (_BUSY, _LOCKED) and deadline_seconds is not None and time.monotonic() - started > deadline_seconds:
+            raise sqlite3.OperationalError(f"the copy took longer than {deadline_seconds:g} seconds (the database may be locked); it is tried again later")
+
     try:
-        with closing(connect_readonly(source, timeout=READONLY_TIMEOUT_LONG_S)) as live, \
-                closing(sqlite3.connect(str(dest))) as copy:
-            live.backup(copy, pages=-1)
+        busy = READONLY_TIMEOUT_LONG_S if deadline_seconds is None else min(READONLY_TIMEOUT_LONG_S, deadline_seconds)
+        with closing(connect_readonly(source, timeout=busy)) as live, closing(sqlite3.connect(str(dest))) as copy:
+            live.backup(copy, pages=-1, progress=None if deadline_seconds is None else progress, sleep=0.05 if deadline_seconds is not None else 0.25)
             verdict = copy.execute("PRAGMA integrity_check").fetchone()
     except sqlite3.Error as exc:
         dest.unlink(missing_ok=True)

@@ -130,6 +130,10 @@
         max-width: 17ch;
     }
 
+    .sp-g[data-g='sort'] select {
+        max-width: none;
+    }
+
     .sp-seg {
         display: inline-flex;
     }
@@ -193,6 +197,15 @@
     }
 
     @media (max-width: 700px) {
+        .sp-sum {
+            flex-wrap: wrap;
+        }
+
+        .sp-g,
+        .sp-seg {
+            flex-wrap: wrap;
+        }
+
         .sp-g,
         .sp-g select,
         .sp-seg > [data-btn],

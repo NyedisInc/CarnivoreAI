@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Callable, List, Optional
 
 import structlog
 
@@ -20,6 +20,16 @@ logger = structlog.get_logger()
 TAIL_BYTES: int = 8 * 1024 * 1024
 MAX_PROMPTS: int = 500
 MAX_PROMPT_CHARS: int = 20000
+
+
+def _shadow(conversation: str, call: Callable[[Any], Any]) -> Any:
+    try:
+        from src.core.timeline import shadow_prompts  # noqa: PLC0415
+
+        return call(shadow_prompts)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_prompts_shadow_failed", conversation=conversation, error=type(exc).__name__)
+        return None
 
 
 def prompts_from_records(records) -> List[str]:
@@ -45,8 +55,13 @@ def read_prompt_texts(
         claude_session_uuid, working_dir=working_dir, corpus_root=corpus_root)
     if presence.outcome != CONVERSATION_PRESENT or presence.path is None:
         return []
+    path = Path(presence.path)
+    snapshot = _shadow(path.stem, lambda shadow: shadow.begin(path))
     tail = read_tail_records(str(presence.path), tail_bytes=TAIL_BYTES)
     if not tail.readable:
         logger.info("prompt_texts_unreadable", detail=tail.detail)
+        _shadow(path.stem, lambda shadow: shadow.unreadable(path))
         return []
-    return prompts_from_records(tail.records)[-MAX_PROMPTS:]
+    answer = prompts_from_records(tail.records)[-MAX_PROMPTS:]
+    _shadow(path.stem, lambda shadow: shadow.submit(path, answer, tail.scanned_from, snapshot))
+    return answer

@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  rig-model[1m] · API Usage Billing
+ ▝▝   ▝▝   ~/project
+
+
+❯ RIG:multi go
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+  Ask  Delete ✔   Toppings   Fruit   Submit
+
+  Which toppings do you want?
+  ❯ 1. [ ] Cream
+           The Cream one.
+    2. [ ] Nuts
+           The Nuts one.
+    3. [ ] Honey
+           The Honey one.
+    4. [ ] Type something else
+       Next
+
+  ↑/↓ to navigate · ←/→ to switch · Space to toggle · Esc to cancel

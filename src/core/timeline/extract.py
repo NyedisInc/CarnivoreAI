@@ -9,16 +9,11 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 import structlog
 
 from src.core.attention.turn_counts import decode_turn_end_counts
-from src.core.timeline import mapping, prompts
+from src.core.timeline import extract_fork, extract_moved, mapping, prompts
 from src.core.timeline.context import ExtractContext, LineScope
-from src.core.timeline.extract_message import (
-    END_NORMAL,
-    assistant_record,
-    ident,
-    learn_inherited,
-    notification_events,
-    user_record,
-)
+from src.core.timeline.extract_ends import enqueue_ends, notification_events
+from src.core.timeline.extract_message import END_NORMAL, assistant_record, learn_inherited, user_record
+from src.core.timeline.identifiers import ident
 from src.core.timeline.model import Kind, Pos, TimelineEvent
 from src.core.timeline.oversize import OversizeSerialError, stub_events
 from src.core.transcript_manifest.tail import line_serial
@@ -111,7 +106,9 @@ def _queued_command(scope: LineScope) -> None:
     body, wrapped = prompts.unwrap_pasted(text)
     if scope.ctx.turn is None or scope.ctx.turn_ended:
         scope.open_turn()
-    scope.emit(Kind.PROMPT, {"origin": prompts.ORIGIN_QUEUED, "plain": prompts.is_plain(attachment, body),
+    origin = prompts.harness_origin(attachment) or prompts.ORIGIN_QUEUED
+    scope.emit(Kind.PROMPT, {"origin": origin, "origin_source": prompts.SOURCE_HARNESS,
+                             "plain": origin == prompts.ORIGIN_QUEUED and prompts.is_plain(attachment, body),
                              "wrapped": True if wrapped else None, "chars": len(body)})
 
 
@@ -132,11 +129,14 @@ def _structured_output(scope: LineScope) -> None:
 
 def _queue_operation(scope: LineScope) -> None:
     record = scope.record
-    body, wrapped = prompts.unwrap_pasted(prompts.text_of(record.get("content")))
+    content = record.get("content")
+    body, wrapped = prompts.unwrap_pasted(prompts.text_of(content))
     scope.emit(Kind.QUEUE, {"op": ident(record.get("operation")), "plain": prompts.is_plain({}, body) if body else None,
                             "wrapped": True if wrapped else None, "chars": len(body) if body else None,
                             "command_uuid": ident(record.get("command_uuid")),
                             "delivery_id": ident(record.get("delivery_id"))})
+    if record.get("operation") == "enqueue" and isinstance(content, str):
+        enqueue_ends(scope, content)
 
 
 def _continued_in(scope: LineScope) -> None:
@@ -178,8 +178,10 @@ def _unknown(scope: LineScope, key: str) -> None:
     })
 
 
-def extract_record(ctx: ExtractContext, record: Mapping[str, Any], pos: Pos) -> List[TimelineEvent]:
-    scope = LineScope(ctx, record, pos)
+def extract_record(ctx: ExtractContext, record: Mapping[str, Any], pos: Pos, raw: Optional[bytes] = None,
+                   copied_head: bool = False) -> List[TimelineEvent]:
+    extract_fork.note_line(ctx, record.get("type") if isinstance(record.get("type"), str) else None)
+    scope = LineScope(ctx, record, pos, raw)
     key = mapping.census_key(record)
     verdict = mapping.classify(key)
     if verdict == mapping.UNKNOWN_CLASS:
@@ -188,25 +190,32 @@ def extract_record(ctx: ExtractContext, record: Mapping[str, Any], pos: Pos) -> 
     elif verdict == mapping.MAPPED_CLASS:
         if record.get("forkedFrom") is not None:
             _fork_head(scope)
-        else:
+            if copied_head:
+                HANDLERS[key](scope)
+                extract_moved.settle(scope)
+        elif not extract_fork.copied(ctx, record):
             HANDLERS[key](scope)
+            extract_moved.settle(scope)
+    elif record.get("type") == extract_fork.FORK_REF_TYPE:
+        extract_fork.note_ref(ctx, record)
     return scope.events
 
 
 def extract_line(ctx: ExtractContext, raw: bytes, end_offset: int, *, serial: Optional[str] = None,
-                 max_bytes: int = MAX_LINE_BYTES) -> List[TimelineEvent]:
+                 max_bytes: int = MAX_LINE_BYTES, copied_head: bool = False) -> List[TimelineEvent]:
     oversize = len(raw) > max_bytes
     if oversize and not serial:
         raise OversizeSerialError(f"a line of {len(raw)} bytes needs the reader's serial (computing it parses it)")
     pos = Pos(conv=ctx.conv, file_key=ctx.file_key, offset=end_offset, serial=serial or line_serial(raw))
     if oversize:
-        return stub_events(ctx, raw, pos)
+        return [] if extract_fork.oversize(ctx) else stub_events(ctx, raw, pos)
     try:
         record = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         record = None
     if not isinstance(record, dict):
+        extract_fork.note_line(ctx, None)
         scope = LineScope(ctx, {}, pos)
         scope.emit(Kind.UNKNOWN, {"record_type": "not-json", "bytes": len(raw)})
         return scope.events
-    return extract_record(ctx, record, pos)
+    return extract_record(ctx, record, pos, raw, copied_head)

@@ -16,16 +16,19 @@ from src.config.provider_account_switch import ProviderAccountSwitchConfig
 from src.config.provider_accounts import ProviderAccount
 from src.core.account_switch import limit_detect, limit_rotate, pane_account, store
 from src.core.account_switch.rotate_state import RotationState
+from src.core.attention.codex_reader import HINT_CODEX_TURN_FAILED
 from src.core.attention.screen_read import capture_screen, read_screen, shared_screens
 from src.core.attention.screen_reuse import ScreenReuse
 from src.core.attention.usage_limit import LimitStop
 from src.core.hosts.identity import is_remote_info
+from src.core.launch_profiles import resume_refusal
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.launch_profiles.resolve import LaunchProfileNotFound
 from src.core.launch_profiles.secrets import SecretError
 from src.core.provider_ledger import accounts_store, poller_scan
 from src.core.provider_ledger.login_command import PROFILE_ENV_VARS
 from src.core.session_delivery import bring_up
-from src.core.sessions.guarded_paste import PasteRefused
+from src.core.sessions.guarded_paste import NOTHING_PASTED_CODES, PasteRefused
 from src.models.activity_status import RESTING
 from src.core.session_respawn import LIVE_RESTART_REASON_USAGE_LIMIT_ROTATION
 from src.core.session_resume_target import CONVERSATION_RESUMED
@@ -36,6 +39,7 @@ from src.models.provider_ledger import LedgerSnapshot
 logger = structlog.get_logger()
 
 PROVIDER = "claude"
+PROVIDERS = ("claude", "codex")
 
 RESTARTABLE_STATUSES = frozenset({"idle"})
 
@@ -115,6 +119,8 @@ class SessionEvidence:
         self._seen: Dict[str, Tuple[Path, Tuple[int, int], Optional[LimitStop]]] = {}
 
     async def limit_stop(self, info: Any, *, row: Optional[Dict[str, Any]] = None, force: bool = False) -> Optional[LimitStop]:
+        if getattr(info, "agent_family", None) == "codex":
+            return await self._codex_limit_stop(info, row=row, force=force)
         stop = await self._transcript_stop(info)
         if stop is not None:
             return stop
@@ -128,6 +134,49 @@ class SessionEvidence:
             uuid=f"{limit_detect.PANE_STOP_PREFIX}{conversation or info.tmux_session}:{label}:{now.date().isoformat()}",
             timestamp=now, resets_at=None, rate_limit_type=None,
         )
+
+    async def _codex_limit_stop(self, info: Any, *, row: Optional[Dict[str, Any]] = None, force: bool = False) -> Optional[LimitStop]:
+        stop = await self._codex_rollout_stop(info)
+        if stop is not None:
+            return stop
+        out = await self._pane_screen(info.tmux_session, row or {}, force)
+        label = limit_detect.codex_pane_stop_label(out)
+        if label is None:
+            return None
+        now = datetime.now(timezone.utc)
+        conversation = await asyncio.to_thread(self._manager.claude_uuid_for_tmux_name, info.tmux_session)
+        return LimitStop(
+            uuid=f"{limit_detect.PANE_STOP_PREFIX}codex:{conversation or info.tmux_session}:{label}:{now.date().isoformat()}",
+            timestamp=now, resets_at=None, rate_limit_type=None,
+        )
+
+    async def _codex_rollout_stop(self, info: Any) -> Optional[LimitStop]:
+        from src.core.attention import codex_gather, codex_pane_home, codex_stores
+
+        name = info.tmux_session
+        uuid = await asyncio.to_thread(self._manager.claude_uuid_for_tmux_name, name)
+        if not uuid:
+            return None
+        socket = self._manager.tmux_socket_name()
+        home = await asyncio.to_thread(codex_pane_home.codex_home_for_row, "codex", socket, name, thread_uuid=uuid)
+        rollout_str = await asyncio.to_thread(codex_gather.rollout_path_for, home, uuid)
+        if not rollout_str:
+            return None
+        rollout_path = Path(rollout_str)
+        try:
+            stat = await asyncio.to_thread(rollout_path.stat)
+        except OSError:
+            return None
+        signature = (stat.st_mtime_ns, stat.st_size)
+        cached = self._seen.get(name)
+        if cached is not None and cached[0] == rollout_path and cached[1] == signature:
+            return cached[2]
+        lines = await asyncio.to_thread(codex_stores._read_tail_lines, rollout_str)
+        stop = limit_detect.codex_last_limit_stop(lines or ())
+        if stop is not None and stop.uuid is None:
+            stop = None
+        self._seen[name] = (rollout_path, signature, stop)
+        return stop
 
     async def _pane_screen(self, name: str, row: Dict[str, Any], force: bool) -> Optional[str]:
         socket = self._manager.tmux_socket_name()
@@ -178,6 +227,10 @@ class SessionEvidence:
             return None
 
     async def body_pid(self, info: Any) -> Optional[int]:
+        if info.agent_family == "codex":
+            session = getattr(info, "session", None)
+            pid = getattr(session, "pty_pid", None)
+            return int(pid) if isinstance(pid, int) and pid > 0 else None
         watcher = getattr(self._manager, "_attention_watcher", None)
         observation = watcher.observation_for(info.session.id) if watcher is not None else None
         if observation is None:
@@ -237,10 +290,16 @@ async def restart_blocked_sessions(
         _RUNNING = False
 
 
+def _hint_clear_for_limit(info: Any) -> bool:
+    return info.activity_hint is None or (
+        getattr(info, "agent_family", None) == "codex" and info.activity_hint == HINT_CODEX_TURN_FAILED
+    )
+
+
 def _restartable(info: Any, stop: Optional[LimitStop]) -> bool:
     if info.activity_status == "dead":
         return False
-    return info.activity_hint is None or limit_detect.is_pane_stop(stop)
+    return _hint_clear_for_limit(info) or limit_detect.is_pane_stop(stop)
 
 
 async def _quiet_for(evidence: Any, name: str, stop: LimitStop, now: datetime) -> Optional[float]:
@@ -251,17 +310,17 @@ async def _quiet_for(evidence: Any, name: str, stop: LimitStop, now: datetime) -
 
 
 def _ready(info: Any) -> bool:
-    return info.activity_status in RESTING and info.activity_hint is None
+    return info.activity_status in RESTING and _hint_clear_for_limit(info)
 
 
 async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence, read_profile,
                 current_switch, rotation, state) -> List[Restart]:
-    rows = [row for row in snapshot.accounts if row.provider == PROVIDER]
+    rows_by_provider = {p: [row for row in snapshot.accounts if row.provider == p] for p in PROVIDERS}
     socket = manager.tmux_socket_name()
     made: List[Restart] = []
     jobs: List[_Job] = []
     seen: Set[str] = set()
-    names = {row.id: row.name for row in rows if row.name}
+    names = {row.id: row.name for row in snapshot.accounts if row.provider in PROVIDERS and row.name}
     infos = await manager.list_session_infos()
     panes = await asyncio.to_thread(manager._build_tmux_status_map)
     if not state.baselined():
@@ -273,11 +332,13 @@ async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence
     ))
     for info in infos:
         name = info.tmux_session
-        if info.agent_family != PROVIDER or not name or info.session is None:
+        provider = info.agent_family
+        if provider not in PROVIDERS or not name or info.session is None:
             continue
         if is_remote_info(info):
             continue
         seen.add(name)
+        rows = rows_by_provider[provider]
 
         def skip(gate: str, _name: str = name, **extra: Any) -> None:
             log_skip(_name, gate, monotonic(), **extra)
@@ -303,7 +364,7 @@ async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence
             skip("continue_owed")
             continue
         account_id = pane_account.account_for_profile(
-            accounts, PROVIDER, await read_profile(socket, name, PROFILE_ENV_VARS[PROVIDER])
+            accounts, provider, await read_profile(socket, name, PROFILE_ENV_VARS[provider])
         )
         if account_id is None:
             skip("account_unknown")
@@ -315,7 +376,7 @@ async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence
             skip("no_durable_key")
             continue
 
-        notice = _notifier(state, rotation, record_id, name, account_id, stop.kind, names)
+        notice = _notifier(state, rotation, record_id, name, account_id, stop.kind, names, provider=provider)
 
         try:
             pinned = await rotation.pin_for(session_uuid)
@@ -353,12 +414,12 @@ async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence
         in_place = stop.resets_at is not None and stop.resets_at <= now
         target_id = account_id if in_place else await limit_rotate.pick_target(
             rows, accounts, capped_id=account_id, threshold=switch.threshold_percent, now=now,
-            launchable=rotation.launchable, excluded=state.capped_accounts(),
+            launchable=rotation.launchable, excluded=state.capped_accounts(), provider=provider,
         )
         if target_id is None:
             skip("no_target")
             continue
-        jobs.append(_Job(info, name, stop, account_id, target_id, in_place, session_uuid, notice, skip, names))
+        jobs.append(_Job(info, name, stop, account_id, target_id, in_place, session_uuid, notice, skip, names, provider))
     results = await asyncio.gather(*(
         _rotate_one(manager, socket, evidence, rotation, state, read_profile, accounts, switch, current_switch, now, job)
         for job in jobs
@@ -373,7 +434,7 @@ async def _take_baseline(infos, evidence, state, now) -> None:
     records: Dict[str, Optional[float]] = {}
     scanned = False
     for info in infos:
-        if info.agent_family != PROVIDER or not info.tmux_session or info.session is None or is_remote_info(info):
+        if info.agent_family not in PROVIDERS or not info.tmux_session or info.session is None or is_remote_info(info):
             continue
         scanned = True
         stop = await evidence.limit_stop(info)
@@ -384,7 +445,7 @@ async def _take_baseline(infos, evidence, state, now) -> None:
         logger.info("limit_rotation_baseline_taken", records=len(records))
 
 
-async def _restart(manager, socket, name, accounts, target_id, read_profile, skip) -> bool:
+async def _restart(manager, socket, name, accounts, target_id, read_profile, skip, provider: str = PROVIDER) -> bool:
     try:
         result = await manager.respawn_session(
             name, live_restart_confirmed=True, require_agent_resume=True, account_id=target_id,
@@ -399,11 +460,15 @@ async def _restart(manager, socket, name, accounts, target_id, read_profile, ski
     except BodyHeld:
         skip("swarm_off")
         return False
+    except ResumePrefixNotApproved as exc:
+        logger.info("auto_restart_resume_prefix_refused", name=name, why=resume_refusal.notify(exc))
+        skip("resume_prefix_not_approved")
+        return False
     except ValueError:
         skip("target_not_launchable")
         return False
     after = pane_account.account_for_profile(
-        accounts, PROVIDER, await read_profile(socket, name, PROFILE_ENV_VARS[PROVIDER])
+        accounts, provider, await read_profile(socket, name, PROFILE_ENV_VARS[provider])
     )
     return (
         isinstance(result, dict)
@@ -431,6 +496,8 @@ async def _type_continue(rotation, state, info, record_id: str, session_uuid: Op
         await rotation.paste_continue(info, session_uuid)
     except PasteRefused as exc:
         logger.info("limit_rotation_continue_refused", tmux_session=info.tmux_session, code=exc.code)
+        if exc.code not in NOTHING_PASTED_CODES:
+            state.mark_continue_sent(record_id)
         return exc.code
     state.mark_continue_sent(record_id)
     return None
@@ -449,13 +516,16 @@ class _Job:
     notice: Callable[..., None]
     skip: Callable[..., None]
     names: Dict[str, str]
+    provider: str = PROVIDER
 
 
-def _notifier(state, rotation, record_id: str, name: str, from_id: str, kind: str, names: Dict[str, str]):
+def _notifier(state, rotation, record_id: str, name: str, from_id: str, kind: str, names: Dict[str, str],
+              *, provider: str = PROVIDER):
     def notice(outcome: str, to_id: str, moved: bool = False) -> None:
         if state.claim_notice(record_id, outcome):
+            extra = {"provider": provider} if provider != PROVIDER else {}
             rotation.notify(outcome, session=name, from_account_id=from_id, to_account_id=to_id, limit_kind=kind,
-                            moved=moved, from_name=names.get(from_id, ""), to_name=names.get(to_id, ""))
+                            moved=moved, from_name=names.get(from_id, ""), to_name=names.get(to_id, ""), **extra)
 
     return notice
 
@@ -492,10 +562,11 @@ async def _rotate_one(manager, socket, evidence, rotation, state, read_profile, 
     state.record_attempt(record_id)
     moved = False
     if not job.in_place:
-        moved = await rotation.move_pointer(accounts, switch, account_id, target_id)
-    ok = await _restart(manager, socket, name, accounts, target_id, read_profile, skip)
+        move_extra = {"provider": job.provider} if job.provider != PROVIDER else {}
+        moved = await rotation.move_pointer(accounts, switch, account_id, target_id, **move_extra)
+    ok = await _restart(manager, socket, name, accounts, target_id, read_profile, skip, provider=job.provider)
     logger.info(
-        "provider_account_auto_restarted", tmux_session=name, from_account_id=account_id,
+        "provider_account_auto_restarted", provider=job.provider, tmux_session=name, from_account_id=account_id,
         to_account_id=target_id, ok=ok, in_place=job.in_place,
     )
     restart = Restart(name, info.session.id, account_id, target_id, ok)
@@ -509,7 +580,7 @@ async def _rotate_one(manager, socket, evidence, rotation, state, read_profile, 
     state.owe_continue(record_id, {
         "tmux": name, "epoch": landed.session.tmux_created_epoch, "pid": None, "uuid": job.session_uuid,
         "outcome": limit_rotate.CONTINUED if job.in_place else limit_rotate.ROTATED, "from_id": account_id,
-        "to_id": target_id, "kind": stop.kind, "moved": moved,
+        "to_id": target_id, "kind": stop.kind, "moved": moved, "provider": job.provider,
     })
     if await rotation.wait_ready(info.session.id):
         ready = await manager.get_session_info(info.session.id)
@@ -521,7 +592,8 @@ async def _deliver_owed(manager, evidence, rotation, state, record_id: str, owed
                         info: Optional[Any], names: Dict[str, str]) -> None:
     if owed is None or state.continue_sent(record_id):
         return
-    notice = _notifier(state, rotation, record_id, owed["tmux"], owed["from_id"], owed["kind"], names)
+    notice = _notifier(state, rotation, record_id, owed["tmux"], owed["from_id"], owed["kind"], names,
+                       provider=owed.get("provider", PROVIDER))
 
     def abandon(reason: str) -> None:
         logger.warning("limit_rotation_continue_abandoned", tmux_session=owed["tmux"], reason=reason)
@@ -554,7 +626,7 @@ async def _deliver_owed(manager, evidence, rotation, state, record_id: str, owed
         notice(owed["outcome"], owed["to_id"], owed["moved"])
     elif code in bring_up.GONE_CODES:
         abandon(code)
-    elif code == "paste_not_submitted":
+    elif code not in NOTHING_PASTED_CODES:
         state.mark_continue_sent(record_id)
         abandon(code)
     elif state.owed_expired(record_id):

@@ -19,6 +19,7 @@ import { startSwarmSwitch } from '../../lib/swarm-switch/control.svelte';
 import { startSendQueue } from './task-manager-send-queue.svelte';
 import { chatWidget } from './chat';
 import { taskManagerCells } from './cells';
+import { registerPeek } from './peek/peek';
 import { roleActions } from './session-roles-action';
 import { startSessionNudge } from './task-manager-session-prefs';
 import './swarm/characters/characters.css';
@@ -50,6 +51,7 @@ export const taskmanagerCplug: CplugWeb = {
     registerSwarmFace(SwarmMemberFace);
     startTaskManager();
     registerSwarmRoster({ agents: () => swarmRoster.agents, refresh: refreshRoster });
+    registerPeek();
     registerSwarmAgentActions({ wake: wakeAgent, rename: renameAgent, turnOff: turnOffAgent, openTerminal: openAgentTerminal });
     startSwarmRoster();
     startFocus();

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from src.core.session_restart_preview import RestartPreview
     from src.core.session_resume_target import ResumeTarget
 
-from src.config import mcp_launch, settings
+from src.config import settings
 from src.models import (
     Session,
     SessionStatus,
@@ -40,9 +40,10 @@ from src.models.utc_time import seconds_since, utc_now
 from src.core import claude_hooks
 from src.core.pipeline import triggers as save_triggers
 from src.core.workspace_settings import build_spawn_env
+from src.core.session_titles import remote_control_launch
 from src.core.account_switch import launch_env, restart_account
 from src.core.session_backend import SessionBackend, build_backend
-from src.core.scrollback_replay import with_cursor_restore
+from src.core.scrollback_replay import restore_scrollback_cursor
 
 from src.core.live_ports import LiveSessionRecordStore, LiveSettings
 from src.core.sessions.agent_update_warn import warn_exc_once
@@ -51,7 +52,7 @@ from src.core.sessions.metadata_retire import retire_metadata_file
 from src.core.sessions.owned_tmux_ledger import OwnedTmuxLedger
 from src.core.sessions.pane_listing_cache import invalidate_pane_listing
 from src.core.sessions.rehold_after_respawn import rehold_respawned_session
-from src.core.sessions import remote_sessions, wrapper_source
+from src.core.sessions import pane_env, remote_sessions, wrapper_source
 from src.core.sessions.probe_health import ProbeHealth, ProbeHealthRecorder
 from src.core.sessions.registry import SessionRegistry
 from src.core.sessions.sidecars import AttachmentSidecars
@@ -70,7 +71,7 @@ from src.core.hosts.registry import HostRegistry
 from src.core.db_models import SESSION_CLAUDE_UUID_SOURCE_HOOK
 from src.core.product_identity import ENV_PREFIX
 from src.core.tmux_listing import TmuxListing, coerce_listing, kill_session_already_gone
-from src.core.launch_profiles import create_seam, restart_seam
+from src.core.launch_profiles import create_seam, restart_seam, resume_preflight, resume_refusal
 from src.core.launch_profiles.launched_with import launched_with_for_row
 from src.core.launch_record import launch_record
 from src.core.agent_family_display import resolve_family_for_display
@@ -125,7 +126,6 @@ from src.core import session_view_clears
 from src.core import toast_auto_ack
 from src.core.bounded_stream import OFFER_ACCEPTED, OFFER_OVERFLOWED
 from src.core import listing_attention
-from src.core.attention.display import activity_hint_for, status_source_for, to_display
 from src.core.sessions.attachable_project import stamp_project
 from src.core.unread_store import UnreadStore, live_session_row_ids
 from src.core.unique_tmp_path import unique_tmp_path
@@ -288,6 +288,9 @@ class SessionManager:
         self._startup_gate_ledger.forget(
             getattr(wiped_backend, "tmux_session", None)
         )
+        from src.core.session_titles.live_rename_wiring import forget_session
+
+        forget_session(session_id, wiped_backend)
         self._registry.forget(session_id)
         self._sidecars.forget(session_id)
         self._toast_inbox.drop_session(session_id)
@@ -300,6 +303,43 @@ class SessionManager:
 
     def attach_notification_policy_store(self, store) -> None:
         self._notification_policy_store = store
+
+    def _bind_notification_policy_instance(
+        self,
+        conn: Optional[sqlite3.Connection],
+        session_uuid: Optional[str],
+        *,
+        tmux_name: Optional[str],
+        tmux_created_epoch: Optional[int],
+    ) -> None:
+        store = getattr(self, "_notification_policy_store", None)
+        if store is None or not session_uuid or not tmux_name:
+            return
+        if conn is not None:
+            try:
+                row = conn.execute(
+                    "SELECT notifications_muted, notification_policy_generation, agent_managed "
+                    "FROM sessions WHERE session_uuid = ?",
+                    (str(session_uuid),),
+                ).fetchone()
+            except sqlite3.Error:
+                row = None
+            if row is not None:
+                muted = bool(row[0])
+                generation = int(row[1] or 0)
+                agent_managed = bool(row[2])
+                if muted or agent_managed or generation:
+                    store.apply(
+                        str(session_uuid),
+                        muted=muted,
+                        generation=generation,
+                        agent_managed=agent_managed,
+                    )
+        store.bind_instance(
+            str(session_uuid),
+            tmux_name=tmux_name,
+            tmux_created_epoch=tmux_created_epoch,
+        )
 
     def notification_policy_for(self, session_id: str):
         from src.core.session_notification_policy import UNKNOWN_VERDICT
@@ -377,7 +417,7 @@ class SessionManager:
             "CLOUDECODE_HOOK_URL": hook_url,
             f"{ENV_PREFIX}SESSION_ID": session_id,
             f"{ENV_PREFIX}HOOK_TOKEN": token,
-            f"{ENV_PREFIX}HOOK_URL": hook_url, **mcp_launch.spawn_env(port),
+            f"{ENV_PREFIX}HOOK_URL": hook_url, **pane_env.pane_env_extras(port),
         }
 
         try:
@@ -401,6 +441,11 @@ class SessionManager:
         finally:
             self._schedule_boot_readopt()
             remote_sessions.schedule_remote_readopt(self)
+
+    @property
+    def boot_readopt_finished(self) -> bool:
+        task = self._boot_readopt_task
+        return task is None or task.done()
 
     def _schedule_boot_readopt(self) -> Optional["asyncio.Task[None]"]:
         from src.core.session_boot_readopt import schedule_boot_readopt
@@ -859,7 +904,11 @@ class SessionManager:
         account_id = self._sidecars.take_pending_login(session_id)
         device_auth = self._sidecars.take_pending_login_device(session_id)
         if not account_id:
-            return "none"
+            from src.core.provider_setup.install_flush import type_install_command
+
+            return await type_install_command(
+                session_id, self._sidecars, self._registry.backends,
+                attempts=_TERMINAL_COMMAND_WRITE_ATTEMPTS, delay_seconds=_TERMINAL_COMMAND_WRITE_DELAY_SECONDS)
 
         from src.core.provider_ledger import login_flush
 
@@ -918,13 +967,6 @@ class SessionManager:
                 unsupported={"copy_templates": copy_templates, "model": model,
                              "reuse_session_id": reuse_session_id, "extra_env": extra_env})
         await project_home.require_active(working_dir)
-        if session_id in self._registry.sessions and (
-            session_id not in self._registry.backends
-            or not self._registry.backends[session_id].is_alive()
-        ):
-            logger.info("cleaning_up_zombie_session", session_id=session_id)
-            self._wipe_session_state(session_id)
-
         resolved_agent_type: Optional[str] = agent_type
         if not resolved_agent_type and project_name:
             try:
@@ -937,6 +979,14 @@ class SessionManager:
                 resolved_agent_type = None
         if not resolved_agent_type:
             resolved_agent_type = "claude"
+        resume_preflight.refuse_unapproved(settings, resolved_agent_type, agent_extra_args, project_name or label or "")
+
+        if session_id in self._registry.sessions and (
+            session_id not in self._registry.backends
+            or not self._registry.backends[session_id].is_alive()
+        ):
+            logger.info("cleaning_up_zombie_session", session_id=session_id)
+            self._wipe_session_state(session_id)
 
         if working_dir:
             work_path = Path(working_dir).expanduser()
@@ -1033,7 +1083,7 @@ class SessionManager:
             spawn_env = self.get_env_for_spawn(session_id)
             if auto_start_claude:
                 spawn_env = await launch_env.new_pane_env(
-                    spawn_env, claude_account=claude_account,
+                    spawn_env, claude_account=claude_account, tmux_name=tmux_session_name,
                     family=launch_record(resolved_agent_type, self._wrappers_reader()).family)
             if extra_env:
                 spawn_env = {**spawn_env, **dict(extra_env)}
@@ -1052,10 +1102,11 @@ class SessionManager:
                     wrappers=self._wrappers_reader(),
                 )
                 plan_sink: list = []
-                command = settings.pane_launch_command(
-                    resolved_agent_type, model=model, model_is_explicit=True, plan_sink=plan_sink,
-                    extra_args=(agent_extra_args or []) + name_args, working_dir=str(work_path),
-                )
+                with remote_control_launch.launching_in(spawn_env.get(remote_control_launch.CONFIG_DIR_ENV)):
+                    command = settings.pane_launch_command(
+                        resolved_agent_type, model=model, model_is_explicit=True, plan_sink=plan_sink,
+                        extra_args=(agent_extra_args or []) + name_args, working_dir=str(work_path), claude_account=claude_account,
+                    )
                 if plan_sink:
                     prepared = await create_seam.prepare(plan_sink[0], account_id=claude_account, overlay_ctx=create_seam.overlay_ctx_for(
                         plan_sink[0], tmux_session_name, str(work_path), label))
@@ -1163,6 +1214,9 @@ class SessionManager:
 
             return new_session
 
+        except resume_preflight.ResumePrefixNotApproved:
+            await self._cleanup_failed_create(session_id, backend)
+            raise
         except (PTYSessionError, OSError) as e:
             logger.error("session_creation_failed", error=str(e), error_type=type(e).__name__, session_id=session_id)
             await self._cleanup_failed_create(session_id, backend)
@@ -1390,8 +1444,11 @@ class SessionManager:
                     epoch=epoch,
                     label=label,
                 )
+            from src.core.session_titles.live_rename_wiring import route_rename
+
             if stored:
-                self._push_rename_to_claude(session_id, tmux_name, label)
+                route_rename(self._registry, self._push_rename_to_claude, session_id, tmux_name, label,
+                             wrappers=self._wrappers_reader())
             return stored
         except sqlite3.Error as exc:
             logger.warning(
@@ -1470,7 +1527,7 @@ class SessionManager:
             return "deferred"
 
     async def companion_infos(self) -> list[SessionInfo]:
-        ids = [sid for sid in list(self._registry.sessions) if self._registry.is_hidden(sid)]
+        ids = self._registry.companion_ids()
         if not ids:
             return []
         status_map = await asyncio.to_thread(self._status_map_for_listing)
@@ -1542,6 +1599,16 @@ class SessionManager:
 
         self._theme_store.rekey_pin(old_name, new_name)
         self.hook_tokens.rename_tmux(old_name, new_name)
+        policy_store = getattr(self, "_notification_policy_store", None)
+        if policy_store is not None:
+            epoch = self._instance_epochs.get(session_id)
+            prev_verdict = policy_store.for_instance(old_name, epoch)
+            if prev_verdict.session_uuid:
+                policy_store.bind_instance(
+                    prev_verdict.session_uuid,
+                    tmux_name=new_name,
+                    tmux_created_epoch=epoch,
+                )
 
         sess.tmux_session = new_name
         try:
@@ -1698,6 +1765,7 @@ class SessionManager:
         tmux_name: Optional[str],
         row: Optional[dict],
         liveness: str,
+        family: Optional[str] = None,
     ) -> str:
         if not tmux_name:
             return GATE_UNKNOWN
@@ -1717,7 +1785,7 @@ class SessionManager:
 
         if took_tail:
             self._startup_gate_ledger.record_tail_read(
-                tmux_name, matched=detect_startup_prompt(tail)
+                tmux_name, matched=detect_startup_prompt(tail, family=family)
             )
 
         gate = resolve_startup_gate(
@@ -1728,6 +1796,7 @@ class SessionManager:
             remembered_match=self._startup_gate_ledger.last_tail_match(
                 tmux_name
             ),
+            family=family,
         )
         return gate
 
@@ -1849,36 +1918,20 @@ class SessionManager:
             watcher.observation_for(session_id, now=datetime.now(timezone.utc))
             if watcher is not None else None
         )
-        if observation is not None:
-            verdict = observation.verdict
-            activity_status = to_display(
-                verdict, unread=unread, tmux_status=raw_tmux_status,
-            )
-            status_source = status_source_for(verdict)
-            activity_hint = verdict.activity_hint or activity_hint_for(
-                observation.evidence.registry
-            )
-        else:
-            activity_status, status_source, activity_hint = (
-                listing_attention.resolve_row_status_live(
-                    tmux_name=tmux_session_name,
-                    epoch=row.get("created_at_epoch") if row else None,
-                    index=instance_index,
-                    family=display_family.name if display_family else None,
-                    liveness=liveness,
-                    unread=unread,
-                    tmux_status=raw_tmux_status,
-                    working_dir=sess.working_dir,
-                    now=datetime.now(timezone.utc), socket=self.tmux_socket_name(),
-                    restarted_at=watcher.process_floor_for(session_id) if watcher is not None else None,
-                )
-            )
+        activity_status, status_source, activity_hint, light = listing_attention.row_status_for_listing(
+            observation, unread=unread, tmux_status=raw_tmux_status, now=datetime.now(timezone.utc),
+            tmux_name=tmux_session_name, epoch=row.get("created_at_epoch") if row else None, index=instance_index,
+            family=display_family.name if display_family else None, liveness=liveness,
+            working_dir=sess.working_dir, socket=self.tmux_socket_name(),
+            restart_floor=lambda: watcher.process_floor_for(session_id) if watcher is not None else None,
+            session_id=session_id,
+        )
 
         activity_status = derive_read_state(activity_status, unread=unread)
 
         startup_gate = gate_with_screen(self._startup_gate_for(
             session_id=session_id, backend=backend, tmux_name=tmux_session_name,
-            row=row, liveness=liveness,
+            row=row, liveness=liveness, family=display_family.name if display_family else None,
         ), observation)
 
         live_pid = row.get("pid") if row else None
@@ -1889,6 +1942,14 @@ class SessionManager:
         sess_out = sess.model_copy(
             update={"pty_pid": live_pid, "tmux_created_epoch": pane_epoch}
         )
+
+        policy = self.notification_policy_for(session_id)
+        if policy.agent_managed:
+            unread = False
+            if activity_status == "finished_unread":
+                activity_status = "idle"
+            if light == "finished_unread":
+                light = "idle"
 
         return SessionInfo(
             session=sess_out,
@@ -1928,13 +1989,13 @@ class SessionManager:
             running_context_used_pct=running_context_used_pct,
             pinned_theme=sess.pinned_theme,
             activity_status=activity_status,
+            light=light,
             status_source=status_source,
             activity_hint=activity_hint,
             unread=unread,
             startup_gate=startup_gate,
-            notifications_muted=self.notification_policy_for(
-                session_id
-            ).muted,
+            notifications_muted=policy.muted,
+            agent_managed=policy.agent_managed,
             created_by_cloude=bool(
                 tmux_session_name
                 and self._owned.is_owned_name(
@@ -2356,6 +2417,13 @@ class SessionManager:
                 result = persist_adoption(
                     conn, socket=socket, name=name, listing=listing, correlate=False, **measured.persist_probes()
                 )
+            if result.persisted and result.session_uuid:
+                self._bind_notification_policy_instance(
+                    conn,
+                    result.session_uuid,
+                    tmux_name=name,
+                    tmux_created_epoch=result.epoch,
+                )
             correlate_after_commit(conn, result, socket=socket, name=name, pane_pid=measured.pane_pid, ladder=measured.correlation)
             from src.core.session_agent_infer_sweep import sweep_live_sessions
 
@@ -2524,6 +2592,7 @@ class SessionManager:
             CreatePersistResult,
             persist_creation,
         )
+        from src.core.sessions.project_placement import measure_launch_folder
         from src.core.sessions.reuse_guard import ReuseRowTakenError
 
         conn = self._writable_datastore_connection()
@@ -2547,8 +2616,9 @@ class SessionManager:
 
             probe_socket, listing = self._probe_instances()
             socket = probe_socket or self.tmux_socket_name()
+            working_dir, main_worktree_root = measure_launch_folder(listing, name, working_dir, make_working_dir_probe(socket))
             with transaction(conn):
-                return persist_creation(
+                result = persist_creation(
                     conn,
                     socket=socket,
                     name=name,
@@ -2557,13 +2627,21 @@ class SessionManager:
                     agent_family=agent_family,
                     agent_launched=agent_launched,
                     working_dir=working_dir,
-                    working_dir_probe=make_working_dir_probe(socket),
+                    main_worktree_root=main_worktree_root,
                     reuse_session_id=reuse_session_id,
                     label=label,
                     model=model,
                     launch_record=launch_record,
                     project_name=project_name, app_session_id=app_session_id,
                 )
+            if result.recorded and result.session_uuid:
+                self._bind_notification_policy_instance(
+                    conn,
+                    result.session_uuid,
+                    tmux_name=name,
+                    tmux_created_epoch=result.epoch,
+                )
+            return result
         except ReuseRowTakenError:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -3060,7 +3138,7 @@ class SessionManager:
                 )
                 fifo_start_offset = 0
 
-            scrollback = with_cursor_restore(
+            scrollback = restore_scrollback_cursor(
                 backend.capture_scrollback(), backend.pane_cursor_position())
 
             sb_b64 = (
@@ -3349,6 +3427,8 @@ class SessionManager:
                 extra_args=extra_args,
                 working_dir=self._working_dir_for_tmux_name(name),
             )
+        except resume_preflight.ResumePrefixNotApproved:
+            raise
         except Exception as exc:
             logger.warning(
                 "respawn_agent_command_unresolved",
@@ -3390,37 +3470,43 @@ class SessionManager:
         resume_target = self._resume_target_for_tmux_name(name, socket_name)
         resume_args = restart_resume_args(socket_name, name, resume_target)
 
-        replayed = await restart_seam.replay_for_restart(
-            settings, self._datastore_connection(), socket_name, name, model=self._model_for_tmux_name(name),
-            extra_args=resume_args, picked=bool(agent_type and str(agent_type).strip()),
-            rebuild_adopted=argent_rebuild, conversation_uuid=resume_target.claude_session_uuid)
-        require_agent_resume = require_agent_resume or bool(argent_rebuild and replayed)
-        agent_command = replayed.command if replayed else self._agent_command_for_tmux_name(
-            name, socket_name=socket_name, extra_args=resume_args
-        )
+        launch_account = await restart_account.account_for_command(
+            launch_env._config_path(), session_uuid=self._row_identity_for_tmux_name(name, socket_name).get("session_uuid"),
+            agent_type=agent_type or self._stored_agent_type_for_tmux_name(name, socket_name), requested=account_id,
+            pinned_box=account_pinned, persist=persist_account)
+        with remote_control_launch.launching_on(launch_account):
+            replayed = await restart_seam.replay_for_restart(
+                settings, self._datastore_connection(), socket_name, name, model=self._model_for_tmux_name(name),
+                extra_args=resume_args, picked=bool(agent_type and str(agent_type).strip()),
+                rebuild_adopted=argent_rebuild, conversation_uuid=resume_target.claude_session_uuid)
+            require_agent_resume = require_agent_resume or bool(argent_rebuild and replayed)
+            agent_command = replayed.command if replayed else resume_preflight.stored_command(
+                lambda: self._agent_command_for_tmux_name(name, socket_name=socket_name, extra_args=resume_args),
+                name, picked=bool(agent_type and str(agent_type).strip()))
 
-        chosen_command: Optional[str] = None
-        chosen_type: Optional[str] = None
-        if agent_type and str(agent_type).strip():
-            from src.core.session_agent_choice import validate_agent_choice
+            chosen_command: Optional[str] = None
+            chosen_type: Optional[str] = None
+            if agent_type and str(agent_type).strip():
+                from src.core.session_agent_choice import validate_agent_choice
 
-            choice = validate_agent_choice(
-                settings,
-                agent_type,
-                model=self._model_for_tmux_name(name),
-                extra_args=resume_args,
-                working_dir=self._working_dir_for_tmux_name(name),
-            )
-            if not choice.accepted:
-                logger.info(
-                    "respawn_agent_choice_refused",
-                    name=name,
-                    agent_type=choice.agent_type,
-                    verdict=choice.verdict,
+                resume_preflight.refuse_unapproved(settings, agent_type, resume_args, name)
+                choice = validate_agent_choice(
+                    settings,
+                    agent_type,
+                    model=self._model_for_tmux_name(name),
+                    extra_args=resume_args,
+                    working_dir=self._working_dir_for_tmux_name(name),
                 )
-                raise ValueError(choice.detail)
-            chosen_command = choice.command
-            chosen_type = choice.agent_type
+                if not choice.accepted:
+                    logger.info(
+                        "respawn_agent_choice_refused",
+                        name=name,
+                        agent_type=choice.agent_type,
+                        verdict=choice.verdict,
+                    )
+                    raise ValueError(choice.detail)
+                chosen_command = choice.command
+                chosen_type = choice.agent_type
 
         backend = None
         env_session_id: Optional[str] = None
@@ -3455,9 +3541,20 @@ class SessionManager:
         account_plan = await restart_account.resolve(
             launch_env._config_path(), session_uuid=self._row_identity_for_tmux_name(name, socket_name).get("session_uuid"),
             family=resume_family, requested=account_id, pinned_box=account_pinned, persist=persist_account)
+        if resume_family == "codex" and not account_plan.account_id and resume_target.claude_session_uuid:
+            from src.core.account_switch import codex_follow
+
+            try:
+                kept = await asyncio.to_thread(
+                    codex_follow.rollout_home, launch_env._config_path(), resume_target.claude_session_uuid)
+            except (FileNotFoundError, ValueError, OSError):
+                kept = None
+            if kept is not None and kept.account_id:
+                account_plan = restart_account.AccountPlan(kept.account_id)
         if agent_command or chosen_command:
             refusal = await launch_env.restart_refusal(
-                socket_name, name, claude_account=account_plan.account_id, family=resume_family)
+                socket_name, name, claude_account=account_plan.account_id, family=resume_family,
+                conversation_uuid=resume_target.claude_session_uuid)
             if refusal:
                 return {
                     "name": name,
@@ -3474,9 +3571,42 @@ class SessionManager:
                     "identity_status": "unchecked",
                     "conversation": resume_target.outcome,
                 }
-        if spawn_env is not None and (agent_command or chosen_command):
+        codex_migration: Optional[tuple[str, str, str]] = None
+        if (spawn_env is not None or resume_family == "codex" or account_plan.account_id) and (agent_command or chosen_command):
             spawn_env = await launch_env.respawn_pane_env(
-                spawn_env, claude_account=account_plan.account_id, family=resume_family, pane=(socket_name, name))
+                spawn_env or {}, claude_account=account_plan.account_id, family=resume_family,
+                pane=(socket_name, name), conversation_uuid=resume_target.claude_session_uuid)
+            if resume_family == "codex" and account_plan.account_id and resume_target.claude_session_uuid:
+                from src.core.account_switch import codex_migrate
+                from src.core.attention.codex_gather import DEFAULT_CODEX_HOME
+                from src.core.attention.codex_pane_home import codex_home_for_row
+
+                target_codex_home = spawn_env.get("CODEX_HOME") or DEFAULT_CODEX_HOME
+                source_codex_home = await asyncio.to_thread(
+                    codex_home_for_row, "codex", socket_name, name, thread_uuid=resume_target.claude_session_uuid,
+                )
+                if os.path.realpath(os.path.expanduser(source_codex_home)) != os.path.realpath(os.path.expanduser(target_codex_home)):
+                    migrated = await asyncio.to_thread(
+                        codex_migrate.migrate_rollout, source_codex_home, target_codex_home, resume_target.claude_session_uuid,
+                    )
+                    if migrated is None and require_agent_resume:
+                        return {
+                            "name": name,
+                            "kind": "cannot_determine",
+                            "ok": False,
+                            "detail": "could not migrate codex thread rollout to target account, pane unchanged",
+                            "command": None,
+                            "chosen": False,
+                            "agent_type": chosen_type,
+                            "agent_type_persisted": False,
+                            "session_id": env_session_id,
+                            "session_uuid": None,
+                            "killed_live_pane": False,
+                            "identity_status": "unchecked",
+                            "conversation": resume_target.outcome,
+                        }
+                    if migrated is not None:
+                        codex_migration = (source_codex_home, target_codex_home, resume_target.claude_session_uuid)
         if replayed and replayed.staged:
             spawn_env = {**(spawn_env or {}), **replayed.staged}
 
@@ -3496,9 +3626,17 @@ class SessionManager:
             finally:
                 if replayed and replayed.staged:
                     await create_seam.scrub_staging(backend, replayed.staged)
+        if result.ok and codex_migration is not None:
+            from src.core.account_switch import codex_migrate
+
+            await asyncio.to_thread(codex_migrate.archive_source_rollout, *codex_migration)
         from src.api import session_account_listing
+        from src.core.account_switch import pane_account
+        from src.core.attention import codex_pane_home
 
         session_account_listing.invalidate(name)
+        pane_account.clear_profile_cache()
+        codex_pane_home.clear_cache()
 
         identity_status = self._reconcile_restart_identity(
             name=name, socket_name=socket_name, result=result
@@ -3606,6 +3744,7 @@ class SessionManager:
 
         stored_command: Optional[str] = None
         launch_display: Optional[dict] = None
+        resume_approval: Optional[dict] = None
         if stored_type:
             try:
                 replayed = await restart_seam.replay_for_restart(
@@ -3618,6 +3757,8 @@ class SessionManager:
                         stored_type, model=model, extra_args=resume_args,
                         working_dir=self._working_dir_for_tmux_name(name),
                     )
+            except resume_preflight.ResumePrefixNotApproved as exc:
+                resume_approval = resume_refusal.approval_needed(exc)
             except restart_seam.LaunchProfileNotFound as exc:
                 launch_display = {"missing_profile": exc.profile_id, "codes": list(exc.codes)}
             except (ValueError, OSError, AttributeError) as exc:
@@ -3633,22 +3774,29 @@ class SessionManager:
         )
 
         presence_by_uuid: dict = {}
+        presence_by_family_uuid: dict = {}
+        from src.core.agent_families import resolve_agent_type
+        from src.core.attention.codex_pane_home import codex_home_for_row
+        from src.core.session_transcript_presence import family_conversation_presence
+
+        wrappers_cfg = settings.load_auth_config().agents.wrappers
+        stored_family = resolve_agent_type(stored_type, wrappers_cfg)[0].name
+        offer_families = {o.family for o in (offers or ()) if o.family}
+        all_families = {stored_family, *offer_families}
+        default_dir = str(Path(settings.default_working_dir).expanduser())
         for candidate in (resume_uuid_in(start_command),
                           resume_target.claude_session_uuid):
             if not candidate or candidate in presence_by_uuid:
                 continue
-            from src.core.agent_families import resolve_agent_type
-            from src.core.attention.codex_pane_home import codex_home_for_row
-            from src.core.session_transcript_presence import family_conversation_presence
-
-            family = resolve_agent_type(stored_type, settings.load_auth_config().agents.wrappers)[0].name
-            presence = family_conversation_presence(
-                family,
-                candidate,
-                working_dir=str(Path(settings.default_working_dir).expanduser()),
-                codex_home=codex_home_for_row(family, self.tmux_socket_name(), name),
-            )
-            presence_by_uuid[candidate] = (presence.outcome, presence.detail)
+            for fam in all_families:
+                presence = family_conversation_presence(
+                    fam,
+                    candidate,
+                    working_dir=default_dir,
+                    codex_home=codex_home_for_row(fam, self.tmux_socket_name(), name, thread_uuid=candidate),
+                )
+                presence_by_family_uuid[(fam, candidate)] = (presence.outcome, presence.detail)
+            presence_by_uuid[candidate] = presence_by_family_uuid[(stored_family, candidate)]
 
         logger.info(
             "restart_preview",
@@ -3660,7 +3808,7 @@ class SessionManager:
             conversation=resume_target.outcome,
         )
 
-        return dataclasses.replace(build_restart_preview(
+        return resume_refusal.annotate_preview(dataclasses.replace(build_restart_preview(
             name=name,
             probe_ok=probe_ok,
             pane_dead=pane_dead,
@@ -3669,8 +3817,9 @@ class SessionManager:
             stored_agent_command=stored_command,
             offers=offers,
             presence_by_uuid=presence_by_uuid,
+            presence_by_family_uuid=presence_by_family_uuid,
             resume_outcome=resume_target.outcome,
-        ), launch_display=launch_display)
+        ), launch_display=launch_display), resume_approval)
 
     def _stored_agent_type_for_tmux_name(
         self, name: str, socket_name: str

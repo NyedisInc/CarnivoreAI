@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from tests.helpers.focus_edge import assert_focus_edge, measure_focus_edge
+from tests.helpers.app_css import app_css_files
 
 pytest.importorskip(
     "playwright.sync_api",
@@ -25,7 +26,7 @@ CLIENT_ROOT = REPO_ROOT / "client"
 
 CSS_FILES = [
     "dist/app.css",
-    "css/styles.css",
+    *[f"css/{n}" for n in app_css_files()],
     "css/modal-titlerow.css",
     "css/session-restart-picker.css",
     "css/text-prompt-modal.css",

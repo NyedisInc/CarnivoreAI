@@ -41,3 +41,19 @@ def test_the_known_gaps_are_the_listed_ones() -> None:
 def test_a_missing_state_folder_is_an_error_not_a_clean_audit(tmp_path: Path) -> None:
     assert state_files.main(["state_files", str(tmp_path / "absent")]) == 2
     assert state_files.main(["state_files", str(tmp_path)]) == 0
+
+
+def test_the_state_audit_and_new_screen_stores_are_accounted_for(tmp_path: Path) -> None:
+    from src.core.screens.store import DB_NAME as SCREENS_DB
+    from src.core.state_audit.store import DB_NAME as AUDIT_DB
+
+    for name in (SCREENS_DB, AUDIT_DB):
+        (tmp_path / name).write_text("x")
+    assert state_files.unaccounted(tmp_path) == []
+
+
+def test_the_stuck_expected_marks_file_is_accounted_for(tmp_path: Path) -> None:
+    from src.core.stuck import constants as stuck_constants
+
+    (tmp_path / stuck_constants.EXPECTED_DB_NAME).write_text("x")
+    assert state_files.unaccounted(tmp_path) == []

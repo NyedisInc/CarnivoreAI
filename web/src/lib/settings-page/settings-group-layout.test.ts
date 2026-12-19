@@ -95,7 +95,7 @@ test('panel-sized rows span the group; small controls share its grid', async () 
     document.body.innerHTML = '';
 
     const general = await open('general');
-    const panels = new Set(['time_zone', 'checkpoints_usage', 'app_updates']);
+    const panels = new Set(['owner_identity', 'time_zone', 'checkpoints_usage', 'app_updates']);
     for (const def of settingsIn('general')) {
         general.querySelector<HTMLButtonElement>(`.oc-ptab[data-tab="${slugOf(def.group)}"]`)!.click();
         await settle();

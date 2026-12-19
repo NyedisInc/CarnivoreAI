@@ -24,30 +24,30 @@ def mute_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 def test_mute_everywhere_is_stored_and_read_back(mute_client) -> None:
-    put = mute_client.put(URL, json={"type_id": "session.finished", "scope": "everywhere", "muted": True})
+    put = mute_client.put(URL, json={"type_id": "session.died", "scope": "everywhere", "muted": True})
     assert put.status_code == 200, put.text
-    assert "session.finished" in put.json()["everywhere"]
-    assert "session.finished" in mute_client.get(URL).json()["everywhere"]
-    off = mute_client.put(URL, json={"type_id": "session.finished", "scope": "everywhere", "muted": False})
-    assert "session.finished" not in off.json()["everywhere"]
+    assert "session.died" in put.json()["everywhere"]
+    assert "session.died" in mute_client.get(URL).json()["everywhere"]
+    off = mute_client.put(URL, json={"type_id": "session.died", "scope": "everywhere", "muted": False})
+    assert "session.died" not in off.json()["everywhere"]
 
 
 def test_mute_here_is_kept_per_device(mute_client) -> None:
-    body = {"type_id": "session.finished", "scope": "here", "muted": True, "device": DEVICE}
+    body = {"type_id": "session.died", "scope": "here", "muted": True, "device": DEVICE}
     assert mute_client.put(URL, json=body).status_code == 200
     mine = mute_client.get(URL, params={"device": DEVICE}).json()
-    assert "session.finished" in mine["here"]
+    assert "session.died" in mine["here"]
     other = mute_client.get(URL, params={"device": "b_" + "f" * 16}).json()
-    assert "session.finished" not in other["here"]
+    assert "session.died" not in other["here"]
 
 
 @pytest.mark.parametrize(
     "body,code",
     [
         ({"type_id": "no.such.type", "scope": "everywhere", "muted": True}, "unknown_type"),
-        ({"type_id": "session.finished", "scope": "nowhere", "muted": True}, "bad_scope"),
-        ({"type_id": "session.finished", "scope": "here", "muted": True}, "bad_device"),
-        ({"type_id": "session.finished", "scope": "here", "muted": True, "device": "not-a-key"}, "bad_device"),
+        ({"type_id": "session.died", "scope": "nowhere", "muted": True}, "bad_scope"),
+        ({"type_id": "session.died", "scope": "here", "muted": True}, "bad_device"),
+        ({"type_id": "session.died", "scope": "here", "muted": True, "device": "not-a-key"}, "bad_device"),
     ],
 )
 def test_mute_refusals_name_their_reason(mute_client, body: dict, code: str) -> None:

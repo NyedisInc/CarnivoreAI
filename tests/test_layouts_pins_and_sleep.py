@@ -58,9 +58,10 @@ def test_an_active_layout_keeps_its_members_awake_until_the_lease_expires(world,
     uuid = _layout_of(world, _row_id(world, s1), _row_id(world, s2))
     book.renew(uuid)
     now[0] += 179
-    assert _run(world) == []
-    now[0] += 2
+    assert uuid in book.active()
     assert _run(world) == [u1]
+    now[0] += 2
+    assert uuid not in book.active()
 
 
 def test_a_lease_on_another_layout_protects_nothing_here(world, monkeypatch):

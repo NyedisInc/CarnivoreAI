@@ -99,7 +99,7 @@ def test_m12_paste_not_settled_not_in_busy_and_queue_drains_strictly_fifo(monkey
     monkeypatch.setattr(delivery, "discard", lambda row: None)
     monkeypatch.setattr(delivery, "_shim", lambda app_state: SimpleNamespace())
 
-    async def fail_paste(req, sid, text):
+    async def fail_paste(req, sid, text, **kw):
         raise HTTPException(status_code=409, detail={"code": "paste_not_settled", "message": "not settled"})
 
     import src.api.one_shot_routes as one_shot_routes

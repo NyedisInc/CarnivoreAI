@@ -24,6 +24,11 @@ from src.core.launch_profiles.seed_from_wrappers import profile_from_wrapper
 from src.core.launch_wrappers.family_defaults import standard_wrapper
 
 _CODEX_NO_ALT_SCREEN = "--no-alt-screen"
+_CODEX_FOLD_FLAGS = (
+    "-c", 'tui.alternate_screen="always"',
+    "-c", "tui.fullscreen_transcript=true",
+    "-c", "tui.collapse_turn_details=true",
+)
 
 
 class LaunchProfileNotFound(LookupError):
@@ -47,6 +52,7 @@ class LaunchRequest:
     scripts_dir: Path = Path(".")
     disable_alternate_screen: bool = False
     connections: Tuple[Connection, ...] = ()
+    codex_fold_commands: bool = False
 
 
 def default_profile(profiles: Sequence[LaunchProfile], harness: str) -> LaunchProfile:
@@ -192,14 +198,18 @@ def resolve_launch(request: LaunchRequest, purpose: Purpose = "pane") -> LaunchP
     if transparent_claude and model:
         app_args = ["--model", model, *app_args]
         model = None
+    fold = profile.harness == "codex" and request.codex_fold_commands and purpose != "headless"
+    disable_alt = request.disable_alternate_screen and not fold
     fallback_args = list(app_args)
-    if transparent_codex and request.disable_alternate_screen:
-        fallback_args.append(_CODEX_NO_ALT_SCREEN)
     codex_server_args: tuple[str, ...] = ()
-    if profile.harness == "codex" and launch_profile.custom_command is None:
-        codex_server_args, app_args = _split_codex_server_args(app_args)
-    if profile.harness == "codex" and request.disable_alternate_screen:
-        app_args.append(_CODEX_NO_ALT_SCREEN)
+    if profile.harness == "codex":
+        if launch_profile.custom_command is None:
+            codex_server_args, app_args = _split_codex_server_args(app_args)
+        screen_flags = _CODEX_FOLD_FLAGS if fold else (_CODEX_NO_ALT_SCREEN,) if disable_alt else ()
+        if transparent_codex:
+            fallback_args.extend(screen_flags)
+        if not (fold and codex_server_args):
+            app_args.extend(screen_flags)
     secret_refs = (*((r.name, r.keychain_ref) for r in profile.secrets), *(endpoint.secret_refs if endpoint else ()))
     secret_names = [name for name, _ in secret_refs]
     env_set = (*((row.name, row.value) for row in profile.env), *(endpoint.env_set if endpoint else ()))
@@ -215,15 +225,20 @@ def resolve_launch(request: LaunchRequest, purpose: Purpose = "pane") -> LaunchP
     if launch_profile.custom_command is not None:
         path = request.scripts_dir / f"{profile.id}.zsh"
         script_file = ScriptFile(str(path), profile.custom_command.script)
-        command = render_custom(profile.custom_command.entry, path, model, app_args, request.disable_alternate_screen,
+        command = render_custom(profile.custom_command.entry, path, model, app_args, disable_alt,
                                 profile.shell_profile, secret_names, env_set, env_unset, overlay.preamble if overlay else "")
         tail = ([model] if model else []) + [a for a in app_args if a]
     else:
         if transparent_codex:
             path = request.scripts_dir / f"{profile.id}.zsh"
             script_file = ScriptFile(str(path), profile.custom_command.script)
-        command = render_structured(launch_profile, model, app_args, request.disable_alternate_screen,
-                                    (*(endpoint.flags if endpoint and not (overlay and overlay.replaces_flags) else ()), *(overlay.flags if overlay else ())), secret_names, env_set, env_unset,
+        extra_flags = (
+            *(endpoint.flags if endpoint and not (overlay and overlay.replaces_flags) else ()),
+            *(overlay.flags if overlay else ()),
+            *(_CODEX_FOLD_FLAGS if fold and codex_server_args else ()),
+        )
+        command = render_structured(launch_profile, model, app_args, disable_alt,
+                                    extra_flags, secret_names, env_set, env_unset,
                                     codex_server_args, path if transparent_codex else None,
                                     fallback_args, request.model_is_explicit and bool(model),
                                     overlay.preamble if overlay else "")

@@ -29,6 +29,8 @@ REASON_ROW_TRANSCRIPT_MISSING: str = "row_transcript_missing"
 
 REASON_REGISTRY_TRANSCRIPT_NEWER: str = "registry_transcript_newer"
 
+REASON_DERIVED_FROM_ROW: str = "derived_from_row"
+
 REASON_WITHIN_MARGIN: str = "within_margin"
 
 REASON_UNMEASURED: str = "unmeasured"
@@ -90,6 +92,43 @@ def _transcript_mtime(
         return (False, None)
 
 
+DERIVED_FROM_HEADER_LINES: int = 40
+
+
+def _derived_from_ids(
+    claude_uuid: Optional[str],
+    working_dir: Optional[str],
+    corpus_root: Optional[Path],
+) -> frozenset[str]:
+    import json
+    from itertools import islice
+
+    from src.core.session_transcript_presence import CONVERSATION_PRESENT, conversation_presence
+
+    presence = conversation_presence(claude_uuid, working_dir=working_dir, corpus_root=corpus_root)
+    if presence.outcome != CONVERSATION_PRESENT or presence.path is None:
+        return frozenset()
+    found: set[str] = set()
+    try:
+        with open(presence.path, "r", encoding="utf-8", errors="replace") as stream:
+            for line in islice(stream, DERIVED_FROM_HEADER_LINES):
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and row.get("type") == "derived-from":
+                    found.update(
+                        str(src["id"]) for src in row.get("sessions") or []
+                        if isinstance(src, dict) and src.get("id")
+                    )
+                pointer = row.get("forkedFrom") if isinstance(row, dict) else None
+                if isinstance(pointer, dict) and pointer.get("sessionId"):
+                    found.add(str(pointer["sessionId"]))
+    except OSError as exc:
+        logger.debug("conversation_rebind_header_unreadable", path=str(presence.path), error=str(exc))
+    return frozenset(found)
+
+
 def decide_conversation_rebind(
     *,
     row_uuid: Optional[str],
@@ -122,6 +161,13 @@ def decide_conversation_rebind(
         return RebindDecision(
             True,
             REASON_ROW_TRANSCRIPT_MISSING,
+            registry_transcript_mtime=registry_mtime,
+        )
+    if row_uuid in _derived_from_ids(registry_uuid, working_dir, corpus_root):
+        return RebindDecision(
+            True,
+            REASON_DERIVED_FROM_ROW,
+            row_transcript_mtime=row_mtime,
             registry_transcript_mtime=registry_mtime,
         )
     if registry_mtime - row_mtime > margin_seconds:

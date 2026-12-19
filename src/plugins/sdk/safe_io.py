@@ -7,6 +7,7 @@ from src.core.safe_io.readonly_db import (  # noqa: F401
     READONLY_TIMEOUT_LONG_S,
     READONLY_TIMEOUT_QUICK_S,
     connect_readonly,
+    readonly_uri,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "atomic_write_bytes",
     "atomic_write_text",
     "connect_readonly",
+    "readonly_uri",
 ]

@@ -14,6 +14,8 @@ from src.core.skills.targets import TrashFolderIsLink, move_to_trash
 def remove_location(location: Dict[str, Any], root: Dict[str, Any], stamp: str) -> str:
     if root["read_only"] or root["scope"] in (SCOPE_PLUGIN, SCOPE_SYSTEM):
         raise OverrideError(409, "read_only", "plugin and Codex system skills are read only")
+    if root.get("linked_parent"):
+        raise OverrideError(409, "linked_parent", "this folder is reached through a link, so Carnivore does not change it")
     managed = location.get("managed") or {}
     if managed.get("source") == "ledger":
         raise OverrideError(

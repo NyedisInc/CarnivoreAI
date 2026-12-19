@@ -33,6 +33,10 @@ def remember_dialog(instance_key: str, watcher: Any, session_id: Optional[str]) 
 
 
 def session_still_waiting(watcher: Any, event: contracts.NotifyEvent) -> bool:
+    if event.type_id == "session.question" and str(event.instance_key or "").startswith("rq:"):
+        from src.core.approvals import response_questions
+
+        return response_questions.get_store().get_by_id(event.instance_key) is not None
     observation = watcher.observation_for(event.session_id) if watcher is not None and event.session_id else None
     if observation is None or observation.verdict.reason not in _REASONS.get(event.type_id, frozenset()):
         return False

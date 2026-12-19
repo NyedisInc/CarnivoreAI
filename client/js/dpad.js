@@ -1,6 +1,7 @@
 
 class DPad {
     constructor() {
+        this.faceSender = null;
         this.keys = {
             UP: '\x1b[A',
             DOWN: '\x1b[B',
@@ -15,7 +16,15 @@ class DPad {
         };
     }
 
+    setFaceSender(sender) {
+        this.faceSender = typeof sender === 'function' ? sender : null;
+    }
+
     sendKey(keyName) {
+        if (this.faceSender) {
+            if (this.keys[keyName]) this.faceSender(keyName);
+            return;
+        }
         if (!window.TerminalController) {
             console.error('DPad: TerminalController not found');
             return;

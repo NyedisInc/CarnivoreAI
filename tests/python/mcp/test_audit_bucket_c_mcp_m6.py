@@ -58,10 +58,11 @@ def test_m6_swarm_agent_live_restart_runs_approved_even_when_gate_disabled(monke
 
 
 def test_m6_alias_tool_switches_consistent_in_definitions_and_call_tool(monkeypatch):
-    block = McpConfig(agent_huddle_tools=True)
+    block = McpConfig()
     fake = SimpleNamespace(load_auth_config=lambda: SimpleNamespace(mcp=block))
     monkeypatch.setattr(tool_switches, "settings", fake)
     monkeypatch.setattr(agent_tool_switches, "settings", fake)
+    monkeypatch.setattr(agent_tool_switches, "swarm_switch", SimpleNamespace(is_on=lambda: True))
     pane = AgentCaller(session_id="ses_a", tmux_name="carnivore_a", current_session_id="ses_a")
 
     old, canonical = "sessions_roster", aliases.canonical("sessions_roster")

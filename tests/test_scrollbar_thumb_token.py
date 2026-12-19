@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from tests.helpers.guard_fold import assert_no_offenders
+from tests.helpers.app_css import read_app_css
 
 REPO = Path(__file__).resolve().parents[1]
 TOKENS_CSS = REPO / "web" / "src" / "opscenter" / "tokens.css"
@@ -286,9 +287,9 @@ def test_the_rule_file_holds_no_colour_literal():
 def test_the_terminal_viewport_is_not_restyled_here():
     css = RULE_CSS.read_text(encoding="utf-8")
     assert ".xterm" not in re.sub(r"/\*.*?\*/", "", css, flags=re.S), (
-        "this file must not carry an xterm rule; the opt-out lives in styles.css"
+        "this file must not carry an xterm rule; the opt-out lives in app-*.css"
     )
-    styles = (REPO / "client" / "css" / "styles.css").read_text(encoding="utf-8")
+    styles = read_app_css()
     assert ".xterm-host .xterm-viewport::-webkit-scrollbar" in styles, (
         "the emulator opt-out disappeared; every terminal would grow a bar and "
         "xterm's column measurement would shift under it"

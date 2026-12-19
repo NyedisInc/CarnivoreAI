@@ -14,6 +14,7 @@ export interface AlertAction {
   explain_key?: string;
   actions?: AlertAction[];
   done_key?: string;
+  done_keys?: Record<string, string>;
   refusals?: Record<string, string>;
 }
 

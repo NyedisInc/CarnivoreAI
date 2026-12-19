@@ -98,6 +98,23 @@ def require_known(name: str) -> str:
     return name.lower()
 
 
+def require_upper_capable(name: str) -> str:
+    from src.config import settings as app_settings
+    from src.core.swarm.lead_launch import capable_refusal
+
+    try:
+        stored = LaunchProfileStore(Path(app_settings.auth_config_file).expanduser()).list()
+    except LaunchProfileError as exc:
+        raise ProfileRefused("the launch profiles cannot be read") from exc
+    profile = next((p for p in stored if p.id == name.lower()), None)
+    if profile is None:
+        raise ProfileRefused(f"no launch profile {name!r}; see launch_profiles_list")
+    refusal = capable_refusal(profile)
+    if refusal:
+        raise ProfileRefused(refusal)
+    return profile.id
+
+
 def effective_profile(agent: Dict[str, Any]) -> Optional[str]:
     if agent.get("launch_profile"):
         return str(agent["launch_profile"])

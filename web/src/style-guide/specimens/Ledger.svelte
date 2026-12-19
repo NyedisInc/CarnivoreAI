@@ -3,6 +3,9 @@
   import Page from '../../opscenter/ui/Page.svelte';
   import { MANAGER_KEYS } from '../../lib/manager-frame/manager-model';
   import { LEDGER_KEYS } from '../../lib/ledger/ledger-model';
+  import GuidedAdd from '../../lib/ledger/guide/GuidedAdd.svelte';
+  import type { ProviderSetup } from '../../lib/ledger/guide/guide-model';
+  import type { LedgerHost } from '../../lib/ledger/ledger-host';
   import LedgerTotal from '../../lib/ledger/LedgerTotal.svelte';
   import LedgerCards from '../../lib/ledger/LedgerCards.svelte';
   import type { LedgerAccount } from '../../lib/ledger/ledger-model';
@@ -38,6 +41,14 @@
       windows: [{ kind: 'primary', label: '5h', used_pct: 96, window_seconds: 18000, resets_at: soon(0.4) }],
     },
   ];
+
+  const setup: ProviderSetup = {
+    provider: 'claude', installed: 'no', signed_in: 'unknown', added: 'unknown', next: 'install', reason: 'not_installed',
+    install_command: 'install.sh', install_page: 'https://code.claude.com/docs/en/setup',
+    session_id: null, account_id: null, account_name: null, other_name: null, login_name: null, can_replace: false,
+  };
+  const answer = (): Promise<ProviderSetup> => Promise.resolve(setup);
+  const guideHost = { guide: { state: answer, install: answer, signIn: answer, add: answer, finish: answer } } as unknown as LedgerHost;
 </script>
 
 {#snippet pageActions()}
@@ -55,6 +66,7 @@
   closeLabel={t(MANAGER_KEYS.close)}
   actions={pageActions}
 >
+  <GuidedAdd host={guideHost} taken={[]} open onChanged={() => {}} {t} />
   <LedgerTotal
     total={{ accounts: 2, windows: [{ kind: 'five_hour', label: '5h', used_pct: 69, accounts: 2, resets_at: soon(2.2) }] }}
     {now}

@@ -72,4 +72,5 @@ def build_spec(d: SidecarDefinition, grants: FrozenSet[str], settings: Any, cons
                       timers=dict(getattr(m, "timers", {}) or {}),
                       run_cmd=tuple(getattr(m, "run_cmd", ()) or ()),
                       run_mode=str(getattr(m, "run_mode", "rpc") or "rpc"),
-                      tier0=bool(getattr(m, "tier0", False)))
+                      tier0=bool(getattr(m, "tier0", False)),
+                      resident=getattr(m, "task_manager", None) is not None)

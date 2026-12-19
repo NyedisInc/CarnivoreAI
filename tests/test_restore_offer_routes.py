@@ -16,7 +16,7 @@ pytest.importorskip("fastapi")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from src.api import restore_offer_routes  # noqa: E402
+from src.api import recreate_action, recreate_routes, restore_offer_routes  # noqa: E402,F401
 from src.api.auth import require_auth  # noqa: E402
 from src.core import conversation_writers as cw  # noqa: E402
 from src.core import session_journal_store as store  # noqa: E402
@@ -78,7 +78,6 @@ def env(tmp_path, monkeypatch):
         return RecreateResponse(status="started", session_uuid=session_uuid, presence="gone",
                                 conversation="resumed", tmux_session="carnivore_a", detail="ok")
 
-    from src.api import recreate_action
     monkeypatch.setattr(recreate_action, "recreate_by_uuid", fake_recreate)
 
     tails = {}

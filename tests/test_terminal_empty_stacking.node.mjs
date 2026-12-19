@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { resolveZ } from './helpers/z-scale.mjs';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function read(relative) {
@@ -26,7 +27,7 @@ test('the no-session panel paints under the header and the agents drawer', () =>
     const sidebar = read('client/css/session-sidebar.css');
     const backdrop = zIndexOf(sidebar, '\\n\\.session-sidebar-backdrop');
     const drawer = zIndexOf(sidebar, '\\n\\.session-sidebar-panel');
-    const header = zIndexOf(read('client/css/styles.css'), '\\n\\.header');
+    const header = zIndexOf(readAppCss(), '\\n\\.header');
     assert.ok(panel > 10, `panel z-index ${panel} must clear xterm's layers (10)`);
     assert.ok(panel < header, `panel z-index ${panel} must sit under the header (${header})`);
     assert.ok(panel < backdrop, `panel z-index ${panel} must sit under the drawer backdrop (${backdrop})`);
@@ -34,7 +35,7 @@ test('the no-session panel paints under the header and the agents drawer', () =>
 });
 
 test('the terminal container is not a stacking context', () => {
-    const rule = /\n\.terminal-container\s*\{([^}]*)\}/.exec(read('client/css/styles.css'));
+    const rule = /\n\.terminal-container\s*\{([^}]*)\}/.exec(readAppCss());
     assert.ok(rule, 'no .terminal-container rule');
     const body = rule[1].replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(body, /z-index|isolation|transform|contain:/);

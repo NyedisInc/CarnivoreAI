@@ -32,7 +32,7 @@ function openWindow(search, opts = {}) {
         CloudeI18n: { t: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key) },
         NavigationGeneration: {
             current: () => state.generation,
-            begin: (what) => { calls.begin.push(what); return ++state.generation; },
+            begin: (what, options) => { calls.begin.push(what); (calls.beginOptions ||= []).push(options); return ++state.generation; },
             keep: (token) => token === state.generation,
         },
         ListingPush: {
@@ -113,6 +113,7 @@ test('a new ses_ id under the same row is followed as a navigation the window be
     await tick(); await tick();
     assert.deepEqual(w.calls.returned, ['ses_a', 'ses_b']);
     assert.equal(w.calls.begin.length, 1);
+    assert.deepEqual(w.calls.beginOptions.map((one) => one.gesture), [false]);
 });
 
 test('a rename moves the title and never the binding', async () => {

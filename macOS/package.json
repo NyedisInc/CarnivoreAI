@@ -1,6 +1,6 @@
 {
   "name": "cloude-code-menubar",
-  "version": "1.16.11",
+  "version": "1.16.13",
   "description": "macOS menu bar app for Carnivore remote control",
   "main": "main.js",
   "scripts": {
@@ -20,7 +20,7 @@
   "desktopName": "carnivore.desktop",
   "license": "MIT",
   "devDependencies": {
-    "electron": "45.5.0",
+    "electron": "45.8.2",
     "electron-builder": "26.15.3",
     "playwright-core": "1.64.0"
   },
@@ -288,7 +288,11 @@
       "sign": true
     }
   },
+  "overrides": {
+    "minimatch@^9.0.3": "11.0.12",
+    "minimatch@^10.2.5": "11.0.12"
+  },
   "allowScripts": {
-    "electron@45.5.0": true
+    "electron@45.8.2": true
   }
 }

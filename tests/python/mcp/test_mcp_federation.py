@@ -199,7 +199,7 @@ def test_create_on_a_peer_is_gated_counts_toward_the_caps_and_needs_a_dir(peer, 
     answer = json.loads(_text(_call(peer.http, peer.mgr, "session_create", {"peer": "studio", "working_dir": "/w2"})))
     assert answer["status"] == "pending" and not peer.fake.calls
     peer.http.post(f"/api/v1/agent-actions/{answer['id']}/approve")
-    assert peer.fake.calls[0] == ("POST", "/sessions", {"working_dir": "/w2", "host_key": "local"})
+    assert peer.fake.calls[0] == ("POST", "/sessions", {"working_dir": "/w2", "host_key": "local", "peer_creator_project_uid": ""})
     assert list(write_tools._created) == [f"remote:{peer.key}:cloude_new"]
     peer.listed.append(peer.info.model_copy(update={"session": Session(id=f"remote:{peer.key}:cloude_new", working_dir="/w2")}))
     monkeypatch.setattr(write_tools, "MAX_CREATED_PER_AGENT", 1)

@@ -163,7 +163,7 @@ def _inputs(name: str, fixture: Dict[str, Any]) -> tuple:
     return event(type_id, card_hint=hint, session_ref=card["agent"], title=card.get("title", "t")), dialog
 
 
-@pytest.mark.parametrize("name", list(cc.KINDS))
+@pytest.mark.parametrize("name", [k for k in cc.KINDS if k != "finished"])
 async def test_all_fifteen_kinds_open_and_validate_against_the_vectors_and_contract(rig, name: str) -> None:
     fixture = json.loads((FIXTURES / f"{name}.json").read_text())
     ev, dialog = _inputs(name, fixture)

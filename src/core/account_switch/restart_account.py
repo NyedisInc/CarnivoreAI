@@ -55,6 +55,19 @@ async def resolve(
         _resolve_blocking, config_path, session_uuid, family, requested, pinned_box, persist)
 
 
+async def account_for_command(
+    config_path: Path, *, session_uuid: Optional[str], agent_type: Optional[str],
+    requested: Optional[str] = None, pinned_box: bool = False, persist: bool = True,
+) -> Optional[str]:
+    try:
+        family = await asyncio.to_thread(family_of, agent_type)
+    except (OSError, ValueError):
+        return None
+    plan = await resolve(config_path, session_uuid=session_uuid, family=family, requested=requested,
+                         pinned_box=pinned_box, persist=persist)
+    return plan.account_id
+
+
 async def persist(
     config_path: Path, session_uuid: Optional[str], plan: AccountPlan
 ) -> Optional[str]:

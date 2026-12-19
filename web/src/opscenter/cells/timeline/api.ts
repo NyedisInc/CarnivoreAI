@@ -19,6 +19,9 @@ export function getPeek(rowId: number, conversation: string, entryUuid: string, 
 export interface RestoreAnswer {
   transcript_status: string;
   session: { status: string; detail: string };
+  database?: string;
+  database_rows?: number | null;
+  backup_rows?: number | null;
 }
 
 export function restorePointPath(conversation: string, pointId: string): string {

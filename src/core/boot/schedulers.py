@@ -13,6 +13,7 @@ from src.core.db_integrity_task import DatabaseIntegrityScheduler
 from src.core.log_level import live as live_log_level
 from src.core.product_identity import test_mode_enabled
 from src.core.provider_ledger import poller as provider_ledger_poller
+from src.core.mass_death import interrupted
 from src.core.session_journal_task import SessionJournalScheduler
 from src.core.update_check import UpdateChecker
 
@@ -84,6 +85,7 @@ def _start_session_journal(ctx: "BootContext") -> None:
         _journal_socket = _journal_default_socket
     scheduler = SessionJournalScheduler(
         settings.get_state_dir(), settings, _journal_socket, _journal_db_path(settings.get_state_dir()),
+        on_quiet_reopen=interrupted.quiet_reopen_handler(ctx.app.state, ctx.ui_preferences_store.read),
     )
     ctx.app.state.session_journal_scheduler = scheduler
     scheduler.start()

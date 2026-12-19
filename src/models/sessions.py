@@ -7,8 +7,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from src.core.hosts.ddl import HOST_STATE_UP, LOCAL_HOST_KEY, LOCAL_HOST_LABEL
 from src.models.activity_status import ActivityStatus, known_or_unknown
+from src.models.light_paint import LightPaint
 from src.models.auto_sleep import SleepHoldInfo, SleepVerdict
 from src.models.mcp_health import McpHealthInfo
+from src.models.stuck import StuckItemInfo
 from src.models.session_marks import AutomationMark, CodexHelpersMark, MessagingMark, ScheduledMark, SkillLast
 from src.models.utc_time import as_aware_utc, utc_now
 
@@ -303,6 +305,8 @@ class SessionInfo(BaseModel):
         ),
     )
 
+    light: Optional[LightPaint] = Field(default=None, exclude=True)
+
     @field_validator("activity_status", mode="before")
     @classmethod
     def _unrecognized_status_is_unknown(cls, value: object) -> object:
@@ -346,12 +350,20 @@ class SessionInfo(BaseModel):
             "session with no stored row reports"
         ),
     )
+    agent_managed: bool = Field(
+        default=False,
+        description=(
+            "True when this session was spawned by another agent in Ghost Mode (#3578) "
+            "and has not been taken over by the owner: notifications, unread dots and "
+            "comets are suppressed and the drawer tucks it under Ghost Agents."
+        ),
+    )
 
     status_source: str = Field(
         default="none",
         description=(
             "Provenance of activity_status: 'registry' | 'pane' | "
-            "'transcript' | 'seed_row' | 'tmux' | 'none'. See "
+            "'transcript' | 'seed_row' | 'tmux' | 'shell' | 'none'. See "
             "src.core.session_status_source."
         ),
     )
@@ -506,31 +518,23 @@ class SessionInfo(BaseModel):
         default=None,
         description="The recorded login lockout (message, since), or null.",
     )
-    agent_update: Optional[AgentUpdateInfo] = Field(
+    stuck: Optional[List[StuckItemInfo]] = Field(
         default=None,
-        description=(
-            "running/installed/ready when measurable for this session's "
-            "claude, else null."
-        ),
+        description="Things that look stuck (id, kind, since, detail, pids); [] when measured and none, null when not measured.",
     )
+    stuck_expected: Optional[int] = Field(
+        default=None, description="Count of marked-expected items present now plus marked commands not running now; null when not measured.")
+    agent_update: Optional[AgentUpdateInfo] = Field(default=None, description="running/installed/ready when measurable for this session's claude, else null.")
     codex_helpers: Optional[CodexHelpersMark] = Field(
         default=None, description="The Codex helper check of this row's Codex version, else null (not measured).")
-    mcp_health: Optional[McpHealthInfo] = Field(
-        default=None,
-        description="Every MCP server of the session with its measured state, else null (not measured).",
-    )
-    host_key: str = Field(
-        default=LOCAL_HOST_KEY,
-        description="hosts.key of the machine this session runs on; 'local' is this machine",
-    )
-    host_label: str = Field(
-        default=LOCAL_HOST_LABEL,
-        description="That host's display label",
-    )
-    host_state: str = Field(
-        default=HOST_STATE_UP,
-        description="That host's reachability; 'up' for this machine",
-    )
+    conversation_bytes: Optional[int] = Field(
+        default=None, description="Size in bytes of the live conversation's transcript file while a rotation is offered, else null.")
+    rotate_offer: bool = Field(
+        default=False, description="True when this live local Claude row's conversation is past the rotate line.")
+    mcp_health: Optional[McpHealthInfo] = Field(default=None, description="Every MCP server of the session with its measured state, else null (not measured).")
+    host_key: str = Field(default=LOCAL_HOST_KEY, description="hosts.key of the machine this session runs on; 'local' is this machine")
+    host_label: str = Field(default=LOCAL_HOST_LABEL, description="That host's display label")
+    host_state: str = Field(default=HOST_STATE_UP, description="That host's reachability; 'up' for this machine")
     session_uuid: Optional[str] = Field(
         default=None, description="sessions.session_uuid of this row; None when the session has no database row")
     origin_install_id: Optional[str] = Field(

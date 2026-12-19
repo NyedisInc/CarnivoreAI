@@ -82,6 +82,17 @@ export function removeEntry(id: string): void {
   emit();
 }
 
+export function removeWhere(pick: (entry: OutboxEntry) => boolean): number {
+  load();
+  const kept = entries.filter((e) => !pick(e));
+  const removed = entries.length - kept.length;
+  if (removed === 0) return 0;
+  entries = kept;
+  persist();
+  emit();
+  return removed;
+}
+
 export function findEntry(id: string): OutboxEntry | undefined {
   load();
   return entries.find((e) => e.id === id);

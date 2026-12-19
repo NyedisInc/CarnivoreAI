@@ -1,5 +1,5 @@
 import { switchable, type ContextChoice } from '../skills-page/skills-model';
-import type { SkillGroupRow, SkillLocationRow } from '../skills-page/skills-types';
+import type { SkillGroupRow, SkillHarness, SkillLocationRow } from '../skills-page/skills-types';
 
 export interface FrontEntry {
     readonly key: string;
@@ -97,12 +97,12 @@ export function estimateTokens(name: string, text: string | number): number {
     return Math.ceil((name.length + (typeof text === 'number' ? text : text.length) + 8) / 4);
 }
 
-export function deciderOf(group: SkillGroupRow, harness: 'claude' | 'codex'): SkillLocationRow | undefined {
-    const mine = group.locations.filter((l) => l.harness === harness);
+export function deciderOf(group: SkillGroupRow, harness: SkillHarness): SkillLocationRow | undefined {
+    const mine = group.locations.filter((l) => l.harness === harness || (l.shared_with ?? []).includes(harness));
     return mine.find((l) => l.shadowed_by === null) ?? mine[0];
 }
 
-export function canSwitchHarness(group: SkillGroupRow, harness: 'claude' | 'codex', context: ContextChoice): boolean {
+export function canSwitchHarness(group: SkillGroupRow, harness: SkillHarness, context: ContextChoice): boolean {
     return group.locations.some((l) => l.harness === harness && switchable(l, context));
 }
 
@@ -112,8 +112,9 @@ export function shapeOf(state: string): StateShapeName {
     return state === 'on' || state === 'name-only' || state === 'user-invocable-only' ? state : 'off';
 }
 
-export function removeBlock(loc: SkillLocationRow): 'read_only' | 'catalog' | null {
+export function removeBlock(loc: SkillLocationRow): 'read_only' | 'linked' | 'catalog' | null {
     if (loc.read_only) return 'read_only';
+    if (loc.linked_parent) return 'linked';
     return loc.managed?.source === 'ledger' ? 'catalog' : null;
 }
 

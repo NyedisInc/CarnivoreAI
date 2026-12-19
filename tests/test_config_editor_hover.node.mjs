@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -83,7 +84,7 @@ const GEOMETRY_PROPS = [
 ];
 
 const editorCss = css('config-editor.css');
-const stylesCss = css('styles.css');
+const stylesCss = readAppCss();
 const editorRules = rules(editorCss);
 const styleRules = rules(stylesCss);
 
@@ -124,7 +125,7 @@ test('the bare button hover reset is gone, and the row classes never opt into it
         .flatMap((r) => r.selector.split(',').map((s) => ({ selector: s.trim(), body: r.body })))
         .filter((r) => /^button:hover/.test(r.selector) && /transform:/.test(r.body));
     assert.deepEqual(reset, [],
-        'expected zero bare `button:hover` rules in styles.css - that reset '
+        'expected zero bare `button:hover` rules in app-*.css - that reset '
         + 'is now scoped to .btn-icon');
 
     const configEditorPanelJs = fs.readFileSync(

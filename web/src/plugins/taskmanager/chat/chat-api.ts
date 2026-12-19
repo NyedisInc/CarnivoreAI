@@ -60,6 +60,7 @@ export interface SwarmTrafficEntry {
   at: number;
   direction: 'in' | 'out';
   peer: string;
+  /* not a Swarm agent */
   peer_session_uuid?: string | null;
   text: string;
   summary?: string;

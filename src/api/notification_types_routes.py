@@ -6,17 +6,23 @@ import platform
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from src.api.auth import require_auth
 from src.config import settings
 from src.core.notifications import kind_specs, types
+from src.core.notify_caps.limiter import LIMITER
 from src.core.notify_media import store as media_store
 from src.core.notifications.cards.build import build_card
 from src.core.notifications.sources import toast as toast_source
 from src.core.notifications.styles import effective_style
+from src.plugins.sdk import signed_links
 
 router = APIRouter(prefix="/notifications", tags=["notifications"], dependencies=[Depends(require_auth)])
+stream_router = APIRouter(prefix="/notifications", tags=["notifications"])
+
+STREAM_TICKET_LABEL = "notify-media-stream-v1"
+STREAM_TICKET_TTL_S = 300
 
 
 def _field_view(field: kind_specs.FieldSpec) -> Dict[str, Any]:
@@ -126,3 +132,64 @@ async def get_notification_media(media_id: str) -> FileResponse:
 async def get_notification_media_poster(media_id: str) -> FileResponse:
     """The attachment's poster PNG (a video frame or a PDF first page) for the owner's own screens. 404 for an unknown id or one with no poster."""
     return _serve_media(media_id, poster=True)
+
+
+def _is_streamable_mime(mime: str) -> bool:
+    low = (mime or "").lower()
+    return low.startswith("video/") or (low.startswith("image/") and low != "image/svg+xml")
+
+
+@router.post("/media/{media_id}/ticket")
+async def post_notification_media_ticket(media_id: str) -> Dict[str, Any]:
+    """Mint a short-lived signed streaming URL for one stored image or video attachment (#3540).
+
+    Used by the floating MediaLightbox and Mac Corner Card so iOS WKWebView (`AVPlayer`) and desktop players can
+    stream videos immediately over HTTP byte ranges (`206 Partial Content`) instead of buffering a whole 30+ MB blob.
+    """
+    found = media_store.entry(media_id)
+    if found is None or not _is_streamable_mime(found.mime):
+        raise HTTPException(status_code=404, detail="no such media")
+    ticket = signed_links.mint(STREAM_TICKET_LABEL, [found.media_id, "media"], STREAM_TICKET_TTL_S)
+    poster_url = None
+    if found.poster is not None:
+        poster_ticket = signed_links.mint(STREAM_TICKET_LABEL, [found.media_id, "poster"], STREAM_TICKET_TTL_S)
+        poster_url = f"/api/v1/notifications/media/stream/{poster_ticket}"
+    return {
+        "url": f"/api/v1/notifications/media/stream/{ticket}",
+        "poster_url": poster_url,
+        "kind": "video" if found.mime.lower().startswith("video/") else "image",
+        "mime": found.mime,
+        "bytes": found.size,
+        "expires_in": STREAM_TICKET_TTL_S,
+    }
+
+
+def _stream_miss(request: Request) -> JSONResponse:
+    addr = request.client.host if request.client else "unknown"
+    if LIMITER.blocked(addr):
+        return JSONResponse({"error": "too_many_misses"}, status_code=429, headers={"Cache-Control": "no-store"})
+    LIMITER.miss(addr)
+    return JSONResponse({"error": "not_found"}, status_code=404, headers={"Cache-Control": "no-store"})
+
+
+@stream_router.api_route("/media/stream/{ticket}", methods=["GET", "HEAD"])
+async def stream_notification_media(ticket: str, request: Request) -> Response:
+    """Stream one image or video attachment inline by signed ticket, supporting HTTP `Range` (`206 Partial Content`) and `HEAD` (#3540)."""
+    try:
+        fields = signed_links.verify(STREAM_TICKET_LABEL, ticket, 2)
+    except signed_links.SigningUnavailable:
+        fields = None
+    if fields is None:
+        return _stream_miss(request)
+    media_id, variant = fields
+    if variant not in ("media", "poster"):
+        return _stream_miss(request)
+    found = media_store.entry(media_id)
+    if found is None or not _is_streamable_mime(found.mime):
+        return _stream_miss(request)
+    path = found.poster if variant == "poster" else found.path
+    if path is None:
+        return _stream_miss(request)
+    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    return FileResponse(path, media_type="image/png" if variant == "poster" else found.mime, headers=headers,
+                        filename=media_id, content_disposition_type="inline")

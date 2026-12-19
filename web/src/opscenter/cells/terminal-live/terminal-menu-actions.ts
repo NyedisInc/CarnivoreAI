@@ -6,10 +6,11 @@ export interface TerminalMenuInput {
   runItem: (id: string) => void;
   ready: (id: string) => boolean;
   zoom: { label: string; run: () => void } | null;
-  sizeMaster: { on: boolean; run: () => void } | null;
+  sizeMaster: { on: boolean; run: () => void;  blocked?: string } | null;
   sleepLabel: string;
   notReady: string;
   applies?: (id: string) => boolean;
+  face?: { on: boolean; run: () => void } | null;
   popOut?: { label: string; run: () => void } | null;
 }
 
@@ -36,14 +37,17 @@ export function terminalMenuActions(input: TerminalMenuInput): DeclaredAction[] 
     ...(input.zoom ? [{ id: 'zoom', label: input.zoom.label, group: SHOWS, run: input.zoom.run }] : []),
     item('theme', SHOWS),
     item('sleep', SHOWS, input.sleepLabel),
-    ...(input.sizeMaster ? [{ id: 'size-master', label: wordsOf('size-master'), group: SHOWS, checked: input.sizeMaster.on, toggle: true, run: input.sizeMaster.run }] : []),
+    ...(input.sizeMaster ? [{ id: 'size-master', label: wordsOf('size-master'), group: SHOWS, checked: input.sizeMaster.on, toggle: true, run: input.sizeMaster.run, ...(input.sizeMaster.blocked ? { blocked: input.sizeMaster.blocked } : {}) }] : []),
     ...drawers,
   ];
 }
 
 export function tabMenuActions(input: TerminalMenuInput): DeclaredAction[] {
   const search = terminalMenuActions(input).filter((action) => action.id === 'search');
-  return input.popOut ? [...search, { id: 'pop-out', label: input.popOut.label, group: SHOWS, run: input.popOut.run }] : search;
+  const face: DeclaredAction[] = input.face
+    ? [{ id: 'face', label: wordsOf('face'), group: SHOWS, checked: input.face.on, toggle: true, run: input.face.run }]
+    : [];
+  return input.popOut ? [...search, ...face, { id: 'pop-out', label: input.popOut.label, group: SHOWS, run: input.popOut.run }] : [...search, ...face];
 }
 
 export interface WidgetMenuInput extends TerminalMenuInput {

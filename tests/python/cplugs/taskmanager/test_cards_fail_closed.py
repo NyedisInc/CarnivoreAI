@@ -36,6 +36,7 @@ def test_a_failed_backup_stops_the_plugin_and_the_boot_goes_on(tmp_path: Path, m
         raise storage_backup.BackupFailed("forced")
 
     monkeypatch.setattr(storage_backup, "verify", refuse)
+    monkeypatch.setattr(card_port, "_port", None)
     host = runtime.Host(tmp_path, FastAPI(), publish=lambda topic: None)
     turn_on(host)
     asyncio.run(host.start())

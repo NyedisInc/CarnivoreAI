@@ -1,0 +1,14 @@
+interface:
+  display_name: Carnivore Connect
+  short_description: Coordinate with Carnivore Project Leads in Work
+  default_prompt: Use $carnivore-connect to coordinate through the Carnivore Project
+    Lead and bring results and approvals back here.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

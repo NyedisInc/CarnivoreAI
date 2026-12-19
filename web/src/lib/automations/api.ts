@@ -179,7 +179,6 @@ export interface ScroogeReportData {
     est_cost_usd: number | null;
     share_pct: number | null;
     model_mix: { model: string; share_pct: number }[];
-    root_folder_only?: boolean;
     rule_files: { path: string; bytes: number; est_tokens: number; oversize: boolean }[];
   }[];
   levers: { id: string; title?: string; status: string; reason: string }[];

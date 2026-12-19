@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -30,7 +31,7 @@ function test(name, fn) {
 
 /**
  * Read one stylesheet from client/css.
- * @param {string} name  File name, e.g. `styles.css`.
+ * @param {string} name  File name, e.g. `app-*.css`.
  * @returns {string} File contents.
  */
 function css(name) {
@@ -65,7 +66,7 @@ function mediaBody(sheet, condition) {
     throw new Error(`unbalanced braces in @media ${condition}`);
 }
 
-const styles = css('styles.css');
+const styles = readAppCss();
 
 function indexHtmlNoComments() {
     const raw = fs.readFileSync(

@@ -114,7 +114,6 @@ for (const [js, pattern, cssFile, selector] of LEGACY) {
 const COMPILED = [
     ['web/src/lib/drawer-tabs/CascadeMenu.svelte', 'acm-menu'],
     ['web/src/opscenter/engine/ComponentsPopover.svelte', 'oc-popover'],
-    ['web/src/opscenter/cells/terminal-live/TerminalActions.svelte', 'cell-options'],
     ['web/src/lib/terminal-background/TerminalBackgroundButton.svelte', 'tbg-pop'],
     ['web/src/lib/file-drawer/FileDrawerHeader.svelte', 'fdh-menu'],
 ];

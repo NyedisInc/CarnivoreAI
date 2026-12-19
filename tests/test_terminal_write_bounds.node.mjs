@@ -283,6 +283,7 @@ test('THE DECISIVE CASE: a switch discards our bytes and waits for xterm\'s', as
 });
 
 test('a SECOND switch releases the first one\'s wait rather than orphaning it', async () => {
+    // a session switch
     const { self, term, sandbox } = makeController();
     sandbox.requestAnimationFrame = () => 1;
     self.enqueue(chunk(10, 1));

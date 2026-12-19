@@ -5,6 +5,7 @@ import { bookmarkPreviewSettings, type PreviewEntry } from '../../../lib/bookmar
 import { openConversation } from '../../../lib/conversation-open/open';
 import { BookmarkWidgetActions, type Notice } from '../bookmarks/widget-actions.svelte';
 import { getPeek, openRestorePoint } from './api';
+import { databaseNote } from './restore-note';
 import type { Mark, SessionTimeline } from './types';
 import { failureReason } from '../../../lib/errors/failure-reason';
 
@@ -97,7 +98,9 @@ export class TimelineActions {
     await this.run('copy', async () => {
       try {
         const result = await openRestorePoint(mark.conversation_id, point);
-        return result.session.detail || t(`opscenter.cell.timeline.copy.${result.session.status}`);
+        const said = result.session.detail || t(`opscenter.cell.timeline.copy.${result.session.status}`);
+        const note = databaseNote(result);
+        return note ? `${said}. ${note}` : said;
       } catch (error) {
         if (isPluginOff(error)) throw new Error(t('opscenter.cell.timeline.copy.plugin_off'));
         throw error;

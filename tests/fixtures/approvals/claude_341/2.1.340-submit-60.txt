@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.340
+▝▜██████▀  rig-model[1m] · API Usage Billing
+ ▝▝   ▝▝   ~/project
+
+
+❯ RIG:multi go
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  Ask  Delete ✔   Toppings ✔   Fruit ✔   Submit
+
+  Delete:    Yes
+  Toppings:  Cream
+  Fruit:     Apple
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ←/→ to switch · Enter to select · Esc to cancel
+

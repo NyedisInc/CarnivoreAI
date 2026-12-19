@@ -10,10 +10,11 @@ from src.core.widget_placement.widget_bars import WidgetBars
 from src.core.ui_preferences.drawer_arrangement import DrawerArrangement
 from src.core.ui_preferences.drawer_row_icons import DrawerRowIcons
 from src.core.ui_preferences.drawer_zone import DrawerZone, SessionRail
+from src.core.ui_preferences.reopen_checks import check_interruption_note_on_reopen
 from src.core.ui_preferences.account_checks import check_builtin_login_label, check_owner_display_name, check_account_welcome_seen, check_time_zone
 from src.core.ui_preferences.activity_checks import check_comet_lap_seconds, check_comet_unread_color, check_toast_mode, check_terminal_screen_reader, check_deepsearch_index_scope, check_swarm_chat_muted, check_automation_runs_seen_at, check_warez_last_call, check_automation_runs_read, check_disabled_plugin_ids, check_terminal_layouts_size, check_home_layout_size
 from src.core.ui_preferences.keymap_checks import check_keymap
-from src.core.ui_preferences.owner_checks import check_owner_aliases
+from src.core.ui_preferences.owner_checks import check_device_names, check_owner_aliases
 from src.core.ui_preferences.desktop_checks import check_desktop_bools, check_desktop_hotkey, check_desktop_terminal_app, check_desktop_terminal_custom
 from src.core.ui_preferences.sidebar_checks import (
     check_analytics_filters,
@@ -75,6 +76,7 @@ class UiPreferenceValues(BaseModel):
     sidebar_list_sleeping_mobile: Optional[StrictBool] = None
     sidebar_fold_sleeping: Optional[StrictBool] = None
     sidebar_fold_sleeping_mobile: Optional[StrictBool] = None
+    mute_agent_spawned_sessions: Optional[StrictBool] = None
     sidebar_hide_empty_sections: Optional[StrictBool] = None
     menu_order: Optional[List[str]] = None
     rail_hidden_icons: Optional[List[str]] = None
@@ -106,6 +108,7 @@ class UiPreferenceValues(BaseModel):
     menu_page_width: Optional[StrictInt] = None
     rail_dock_names: Optional[StrictBool] = None
     sidebar_waiting_row: Optional[StrictBool] = None
+    optional_alerts: Optional[StrictBool] = None
     sidebar_waiting_groups: Optional[Dict[str, StrictBool]] = None
     bell_groups: Optional[Dict[str, StrictBool]] = None
     layout_tabs: Optional[List[str]] = None
@@ -129,6 +132,7 @@ class UiPreferenceValues(BaseModel):
     builtin_login_label: Optional[str] = None
     owner_display_name: Optional[str] = None
     owner_aliases: Optional[List[str]] = None
+    device_names: Optional[Dict[str, str]] = None
     time_zone: Optional[str] = None
     desktop_banners: Optional[bool] = None
     desktop_banner_hide_command: Optional[bool] = None
@@ -139,6 +143,8 @@ class UiPreferenceValues(BaseModel):
     desktop_terminal_app: Optional[str] = None
     desktop_terminal_custom: Optional[str] = None
     account_welcome_seen: Optional[bool] = None
+    interruption_note_on_reopen: Optional[bool] = None
+    auto_agent_update: Optional[StrictBool] = None
     foot_bar_items: Optional[Dict[str, StrictBool]] = None
     foot_bar_layout: Optional[FootBarLayout] = None
     foot_bar_order: Optional[List[str]] = None
@@ -178,7 +184,9 @@ class UiPreferenceValues(BaseModel):
     _builtin_login_label = field_validator("builtin_login_label")(check_builtin_login_label)
     _owner_display_name = field_validator("owner_display_name")(check_owner_display_name)
     _owner_aliases = field_validator("owner_aliases")(check_owner_aliases)
+    _device_names = field_validator("device_names")(check_device_names)
     _account_welcome_seen = field_validator("account_welcome_seen", mode="before")(check_account_welcome_seen)
+    _interruption_note = field_validator("interruption_note_on_reopen", mode="before")(check_interruption_note_on_reopen)
     _time_zone = field_validator("time_zone")(check_time_zone)
     _toast_mode = field_validator("toast_mode")(check_toast_mode)
     _comet_lap_seconds = field_validator("comet_lap_seconds")(check_comet_lap_seconds)

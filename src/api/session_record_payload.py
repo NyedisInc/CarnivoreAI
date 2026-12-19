@@ -74,6 +74,7 @@ def _session_record_payload(row: dict, unread_store=None, theme_store=None) -> S
         last_seen_running_at=row.get("last_seen_running_at"),
         last_work_at=row.get("last_work_at"),
         notifications_muted=bool(row.get("notifications_muted")),
+        agent_managed=bool(row.get("agent_managed")),
         notification_policy_generation=int(
             row.get("notification_policy_generation") or 0
         ),

@@ -40,6 +40,13 @@ def _text(args: dict, key: str, *, required: bool = False, limit: int = 8000) ->
     return value.strip()
 
 
+def _ids(args: dict, key: str, *, limit: int = 20) -> List[int]:
+    value = args.get(key)
+    if not isinstance(value, list) or len(value) > limit or not all(type(i) is int and i >= 1 for i in value):
+        raise ToolError(f"{key} must be a list of at most {limit} card ids")
+    return value
+
+
 async def _caller(manager: Any, caller: AgentCaller) -> Dict[str, Any]:
     try:
         return await spawn.parent_agent(manager, caller)
@@ -146,7 +153,8 @@ def _create_args(a: dict) -> dict:
         "title": _text(a, "title", required=True, limit=ops.MAX_TITLE_CHARS), "summary": _text(a, "summary", required=True, limit=ops.MAX_SUMMARY_CHARS),
         "text": _text(a, "text", limit=2000) or "",
         "project_id": _int(a, "project_id"), "parent": _int(a, "parent"), "how_to_validate": _text(a, "how_to_validate", limit=4000) or "",
-        "before_id": _int(a, "before_id"), "queued": a.get("queued") is True, "level": _text(a, "level")}
+        "before_id": _int(a, "before_id"), "queued": a.get("queued") is True, "level": _text(a, "level"),
+        "after": _ids(a, "after") if a.get("after") is not None else []}
 
 
 async def swarm_card_create(manager: Any, caller: AgentCaller, args: dict) -> dict:
@@ -232,12 +240,37 @@ async def swarm_card_finish(manager: Any, caller: AgentCaller, args: dict) -> di
 _finish_card = _writer(ops.finish, lambda a: {
     "result": _text(a, "result", limit=ops.MAX_FINISH_CHARS), "how_to_validate": _text(a, "how_to_validate", limit=ops.MAX_FINISH_CHARS),
     "validate_link": _text(a, "validate_link", limit=500), "needs_owner": a.get("needs_owner"),
-    "owner_ask": _text(a, "owner_ask", limit=ops.MAX_ASK_CHARS)}, wrap=False)
+    "owner_ask": _text(a, "owner_ask", limit=ops.MAX_ASK_CHARS), "proof": a.get("proof")}, wrap=False)
 swarm_card_close = _writer(ops.close, lambda a: {"reason": _text(a, "reason", required=True, limit=ops.MAX_ASK_CHARS)})
 swarm_card_handoff = _writer(ops.handoff, lambda a: {"handoff": _text(a, "handoff"), "progress": _int(a, "progress", minimum=0)})
 swarm_card_release = _writer(ops.release, lambda a: {"reason": _text(a, "reason", required=True, limit=500)})
 swarm_card_reorder = _writer(ops.reorder, lambda a: {"before_id": _int(a, "before_id"), "reason": _text(a, "reason", required=True, limit=500)})
-swarm_card_deal = _writer(ops.deal, lambda a: {"agent_id": _int(a, "agent_id"), "hold": bool(a.get("hold")), "reason": _text(a, "reason", limit=500) or ""})
+_deal_one = _writer(ops.deal, lambda a: {"agent_id": _int(a, "agent_id"), "hold": bool(a.get("hold")), "reason": _text(a, "reason", limit=500) or ""})
+MAX_DEALS = 20
+
+
+async def swarm_card_deal(manager: Any, caller: AgentCaller, args: dict) -> Any:
+    deals = args.get("deals")
+    if deals is None:
+        return await _deal_one(manager, caller, args)
+    if not isinstance(deals, list) or not 1 <= len(deals) <= MAX_DEALS or not all(isinstance(d, dict) for d in deals):
+        raise ToolError(f"deals must be a list of 1 to {MAX_DEALS} {{card_id, agent_id, reason}} entries")
+
+    async def work() -> Dict[str, Any]:
+        agent = await _caller(manager, caller)
+        out: List[Dict[str, Any]] = []
+        for d in deals:
+            card_id = _int(d, "card_id", required=True)
+            sent = {"agent_id": _int(d, "agent_id", required=True), "hold": False, "reason": _text(d, "reason", limit=500) or ""}
+            try:
+                card = await ops.deal(manager.app.state, card_id, sent, by=f"agent:{agent['id']}")
+                out.append({"card_id": card_id, "card": lean_card(card)})
+            except CardRefused as exc:
+                out.append({"card_id": card_id, "refused": f"{exc.code}: {exc}"})
+        return {"deals": out}
+
+    return await _guard(work())
+swarm_card_after = _writer(ops.after, lambda a: {"after": _ids(a, "after")})
 swarm_card_queue = _writer(ops.queue, lambda a: {"reason": _text(a, "reason", limit=500) or ""})
 swarm_card_auto_promote = _writer(ops.auto_promote, lambda a: {"on": bool(a.get("on"))})
 swarm_card_archive = _writer(ops.agent_archive, lambda a: {"reason": _text(a, "reason", required=True, limit=ops.MAX_ASK_CHARS)})
@@ -262,13 +295,15 @@ _CARD_PROPS = {
     "text": {"type": "string", "maxLength": 2000},
     "project_id": {"type": "integer", "minimum": 1}, "parent": {"type": "integer", "minimum": 1},
     "how_to_validate": {"type": "string", "maxLength": 4000}, "before_id": {"type": "integer", "minimum": 1},
+    "after": {"type": "array", "maxItems": 20, "items": {"type": "integer", "minimum": 1},
+              "description": "card ids this card waits on: it is not dealt until every one is Done"},
     "queued": {"type": "boolean", "description": "true: start in In Progress, queued for the deal (the project agent, its own project only)"},
     "level": {"type": "string", "enum": ["task", "feature"],
               "description": "task or feature; default task for a child card, feature for a top-level card. A finished task shows one done line in its project agent's chat, a finished feature also in the company agent's and SysOp's"}}
 
 WRITE_TOOLS: frozenset = frozenset({"swarm_card_create", "swarm_card_start", "swarm_card_handoff", "swarm_card_finish", "swarm_card_close", "swarm_card_release",
                                     "swarm_card_reorder", "swarm_card_deal", "swarm_card_auto_promote", "swarm_card_queue",
-                                    "swarm_card_archive", "swarm_card_delete"})
+                                    "swarm_card_after", "swarm_card_archive", "swarm_card_delete"})
 
 TOOLS: Dict[str, Any] = {
     "swarm_card_list": ("Cards in queue order, lean rows, one page: filter by project_id, column, holder, or mine (cards you hold). has_more and next (the offset to pass) page on; detail true keeps every field.",
@@ -300,6 +335,10 @@ TOOLS: Dict[str, Any] = {
          "needs_owner": {"type": "boolean", "description": "true only when the owner must answer, pick or do something before the card closes"},
          "owner_ask": {"type": "string", "maxLength": 500, "description": "required with needs_owner true: what the owner must answer, pick or do"},
          "how_to_validate": {"type": "string", "minLength": 1, "maxLength": 4000}, "validate_link": {"type": "string", "maxLength": 500},
+         "proof": {"type": "object", "description": "a code card: the landing sha on master, the test command you ran, the issue number; "
+                   "your parent's accept is refused while the sha is not on master",
+                   "properties": {"sha": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"}, "test": {"type": "string", "maxLength": 300},
+                                  "issue": {"type": "integer", "minimum": 1}}, "required": ["sha"]},
          "remember": {"oneOf": [{"type": "object"}, {"type": "array", "maxItems": MAX_REMEMBER, "items": {"type": "object"}}], "description": "a swarm_remember fact (title, scope, text, kind) or a list of up to 5, only a lasting rule that meets the memory bar, usually none; written first, and if it fails the card is not finished"},
          **_DETAIL},
         ["card_id", "result", "how_to_validate", "needs_owner"], swarm_card_finish),
@@ -314,10 +353,13 @@ TOOLS: Dict[str, Any] = {
         {**_CARD, "before_id": {"type": ["integer", "null"], "minimum": 1}, "reason": {"type": "string", "minLength": 1, "maxLength": 500}, **_DETAIL},
         ["card_id", "reason"], swarm_card_reorder),
     "swarm_card_deal": (
-        "Deal a queued card (In Progress, unheld) to an agent (project agent, its company agent, Alpha); a Todo card is never dealt. "
-        "Without card_id the top queued card of your project goes. A lower card, or one naming a live feature agent's specialty "
-        "sent elsewhere, needs a reason (kept in the card's history). A held card is swapped; hold=true answers a deal request by leaving it.",
+        "Deal a queued card (In Progress, unheld) to an agent; a Todo card is never dealt. No card_id: your project's top queued card. "
+        "A reason is needed for a lower card, a card naming another live specialist's specialty, or one the target specialist's does not name. "
+        "A held card is swapped; hold=true leaves it. deals: several cards in one call, each by the same rules.",
         {"card_id": {"type": "integer", "minimum": 1}, "agent_id": {"type": "integer", "minimum": 1}, "hold": {"type": "boolean"},
+         "deals": {"type": "array", "minItems": 1, "maxItems": MAX_DEALS, "items": {"type": "object", "properties": {
+             "card_id": {"type": "integer", "minimum": 1}, "agent_id": {"type": "integer", "minimum": 1}, "reason": {"type": "string", "maxLength": 500}},
+             "required": ["card_id", "agent_id"]}},
          "reason": {"type": "string", "maxLength": 500, "description": "why this card goes out of order, or to this agent rather than the specialist"}, **_DETAIL},
         [], swarm_card_deal),
     "swarm_card_queue": (
@@ -327,6 +369,11 @@ TOOLS: Dict[str, Any] = {
         {**_CARD, "reason": {"type": "string", "maxLength": 500,
                              "description": "why this card goes ahead of the top todo card; required unless it is the top one"}, **_DETAIL},
         ["card_id"], swarm_card_queue),
+    "swarm_card_after": (
+        "Say which cards a card waits on: it is not dealt until every one is Done, then the deal request comes back with reason unblocked. "
+        "after=[] clears it. A loop (a card waiting on itself through others) is refused. Project agent, its company agent, Alpha.",
+        {**_CARD, "after": {"type": "array", "maxItems": 20, "items": {"type": "integer", "minimum": 1}}, **_DETAIL},
+        ["card_id", "after"], swarm_card_after),
     "swarm_card_auto_promote": (
         "Flag a Todo card for auto-promote (on=true) or clear it: when the project has no queued in-progress card left, the dealer moves the top flagged Todo card into In Progress and deals it. Todo cards without the flag are never started on their own.",
         {**_CARD, "on": {"type": "boolean"}, **_DETAIL}, ["card_id", "on"], swarm_card_auto_promote),

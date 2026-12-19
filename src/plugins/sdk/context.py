@@ -15,6 +15,7 @@ CAPABILITY_GRANTS: Mapping[str, str] = {
     "activity": "activity.read",
     "swarm": "swarm",
     "work": "work",
+    "runs": "sessions.run_hidden",
     "ai": "ai_features:cplug.<id>.<name>",
     "http": "network_hosts:<host> or lan_hosts:<entry>",
 }

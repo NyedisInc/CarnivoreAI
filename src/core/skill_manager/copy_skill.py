@@ -212,7 +212,8 @@ def _target_result(col: Dict[str, Any], target: Dict[str, Any], rows: List[Dict[
         return _refuse(col, "use_catalog_install", "this skill came from the catalog; install it from the catalog instead",
                        "use_catalog_install", item_id=cell.get("managed_item_id"))
     if not col["writable"]:
-        return _refuse(col, col["readonly_reason"] or "read_only", "that column is read only")
+        why = {"linked_folder": "that folder is reached through a link, so Carnivore does not change it"}
+        return _refuse(col, col["readonly_reason"] or "read_only", why.get(col["readonly_reason"], "that column is read only"))
     root = Path(col["leaf"])
     dest = root / folder
     if os.path.realpath(dest) == os.path.realpath(ctx["src"]):

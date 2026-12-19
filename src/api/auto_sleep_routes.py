@@ -88,6 +88,7 @@ def _state(
         idle_minutes=config.idle_minutes,
         unread_blocks_sleep=config.unread_blocks_sleep,
         unread_idle_minutes=config.unread_idle_minutes,
+        leads_sleep=config.leads_sleep,
         min_idle_minutes=MIN_IDLE_MINUTES,
         max_idle_minutes=MAX_IDLE_MINUTES,
         keep_awake=_names_for(config.keep_awake),
@@ -173,6 +174,7 @@ async def put_auto_sleep(body: AutoSleepWrite, request: Request) -> AutoSleepSta
             idle_minutes=body.idle_minutes,
             unread_blocks_sleep=body.unread_blocks_sleep,
             unread_idle_minutes=body.unread_idle_minutes,
+            leads_sleep=body.leads_sleep,
         )
     except (FileNotFoundError, ValueError) as exc:
         logger.error("auto_sleep_unwritable", error=type(exc).__name__)

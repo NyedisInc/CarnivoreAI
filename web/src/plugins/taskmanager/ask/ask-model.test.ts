@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   answerWords, answeredByComment, drawnQuestions, hasRecommendation, hiddenSkips, inlineQuestion, isAnswered, moveInOrder, optionForDigit, payloadOf, progress, recommendable, startingOrder,
-  takeAll, takeRecommendation, toggleChoice, tookRecommendation, type AskQuestion,
+  answeredShown, nextTimeEdge, shownQuestions, takeAll, takeRecommendation, timeIssue, toggleChoice, tookRecommendation, type AskQuestion,
 } from './ask-model';
 
 const yn: AskQuestion = { id: 'a', type: 'yes_no', prompt: 'close?', required: true, labels: ['close', 'keep'], recommend: { value: true, reason: 'r' } };
@@ -118,5 +118,48 @@ describe('a command question stands alone (#1797)', () => {
   test('hiddenSkips skips the questions that are not drawn, and a mixed form answers inline as the command question', () => {
     expect(hiddenSkips([plain, handoff], [handoff])).toEqual({ why: { skipped: true } });
     expect(inlineQuestion([plain, handoff])).toBe(handoff);
+  });
+});
+
+describe('a question needed only when an earlier pick says so (#3575)', () => {
+  const pick: AskQuestion = { id: 'q1', type: 'single', prompt: 'what now?', required: true, options: [{ id: 'handle', label: 'h' }, { id: 'until', label: 'u' }] };
+  const when: AskQuestion = { id: 'q2', type: 'datetime', prompt: 'until when?', required: false, required_when: { question: 'q1', choice: 'until' }, future: true };
+  const forms = [pick, when];
+  const NOW = Date.parse('2026-12-01T10:00:00-05:00');
+
+  test('the time box is shown only while its choice is picked, and counts only then', () => {
+    expect(shownQuestions(forms, { q1: { choice: 'handle' } }).map((x) => x.id)).toEqual(['q1']);
+    expect(shownQuestions(forms, {}).map((x) => x.id)).toEqual(['q1']);
+    expect(shownQuestions(forms, { q1: { choice: 'until' } }).map((x) => x.id)).toEqual(['q1', 'q2']);
+    expect(progress(forms, { q1: { choice: 'handle' } })).toEqual({ total: 1, done: 1, requiredLeft: 0 });
+    expect(progress(forms, { q1: { choice: 'until' } })).toEqual({ total: 2, done: 1, requiredLeft: 1 });
+  });
+
+  test('a time typed before the pick was toggled back is kept but never sent', () => {
+    const values = { q1: { choice: 'handle' }, q2: { text: '2026-12-02T09:00:00-05:00' } };
+    expect(payloadOf(shownQuestions(forms, values), values)).toEqual({ q1: { choice: 'handle' } });
+    const back = { ...values, q1: { choice: 'until' } };
+    expect(payloadOf(shownQuestions(forms, back), back)).toEqual({ q1: { choice: 'until' }, q2: { text: '2026-12-02T09:00:00-05:00' } });
+  });
+
+  test('the time issue is needed, unreadable or past, never for an answer that needs no time', () => {
+    expect(timeIssue(forms, { q1: { choice: 'handle' }, q2: { text: '2020-01-01T09:00:00+00:00' } }, NOW)).toBeNull();
+    expect(timeIssue(forms, { q1: { choice: 'until' } }, NOW)).toEqual({ id: 'q2', kind: 'needed' });
+    expect(timeIssue(forms, { q1: { choice: 'until' }, q2: { text: 'soon' } }, NOW)).toEqual({ id: 'q2', kind: 'invalid' });
+    expect(timeIssue(forms, { q1: { choice: 'until' }, q2: { text: '2026-12-01T09:00:00-05:00' } }, NOW)).toEqual({ id: 'q2', kind: 'past' });
+    expect(timeIssue(forms, { q1: { choice: 'until' }, q2: { text: '2026-12-01T10:00:00-05:00' } }, NOW)).toEqual({ id: 'q2', kind: 'past' });
+    expect(timeIssue(forms, { q1: { choice: 'until' }, q2: { text: '2026-12-01T10:01:00-05:00' } }, NOW)).toBeNull();
+  });
+
+  test('the next edge is the moment the picked future time passes', () => {
+    expect(nextTimeEdge(forms, { q1: { choice: 'until' }, q2: { text: '2026-12-01T10:30:00-05:00' } }, NOW)).toBe(Date.parse('2026-12-01T10:30:00-05:00'));
+    expect(nextTimeEdge(forms, { q1: { choice: 'handle' }, q2: { text: '2026-12-01T10:30:00-05:00' } }, NOW)).toBeNull();
+    expect(nextTimeEdge(forms, { q1: { choice: 'until' } }, NOW)).toBeNull();
+  });
+
+  test('an answered form judges the time box by the stored answers, not by the live picks (a fresh controller has none)', () => {
+    expect(answeredShown(forms, { q1: { choice: 'until' }, q2: { text: '2026-12-02T09:00:00-05:00' } }).map((x) => x.id)).toEqual(['q1', 'q2']);
+    expect(answeredShown(forms, { q1: { choice: 'handle' }, q2: { skipped: true } }).map((x) => x.id)).toEqual(['q1']);
+    expect(answeredShown(forms, { q1: { choice: 'handle' } }).map((x) => x.id)).toEqual(['q1']);
   });
 });

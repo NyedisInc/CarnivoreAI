@@ -6,10 +6,10 @@ import re
 from pathlib import Path
 
 from tests.helpers.guard_fold import assert_no_offenders
+from tests.helpers.app_css import read_app_css
 
 ROOT = Path(__file__).resolve().parents[1]
 THEMES_DIR = ROOT / "client" / "css" / "themes"
-STYLES = ROOT / "client" / "css" / "styles.css"
 
 BODY_TOKENS = ("--color-fg", "--color-fg-muted")
 
@@ -33,7 +33,7 @@ def _theme(name_dir: Path) -> dict:
 
 
 def _root_defaults() -> dict[str, str]:
-    text = STYLES.read_text(encoding="utf-8")
+    text = read_app_css()
     start = text.index(":root {")
     end = text.index("\n}", start)
     block = text[start:end]
@@ -86,7 +86,7 @@ def _check_theme_declares_bg_page(theme_dir: Path) -> None:
     css_vars = _theme(theme_dir).get("cssVars", {})
     assert "--color-bg-page" in css_vars, (
         f"{theme_dir.name} does not declare --color-bg-page, so it renders the "
-        "global default from styles.css. That is a real colour tuned for the "
+        "global default from app-*.css. That is a real colour tuned for the "
         "dark Claude palette; on a light theme it is black text on near-black. "
         "It is also invisible in the theme file, which is why legacy_windows "
         "sat at 1.06:1 until the archive painted this token full-screen."

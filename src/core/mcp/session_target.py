@@ -136,7 +136,7 @@ class TargetResolver:
             if companion is not None:
                 if tool in COMPANION_TOOLS:
                     return SessionTarget(kind=KIND_LIVE, info=companion)
-                raise ToolError(f"{target!r} is a companion shell: only {', '.join(sorted(COMPANION_TOOLS))} reach it") from None
+                raise ToolError(f"{target!r} is a hidden terminal (a companion shell or a run): only {', '.join(sorted(COMPANION_TOOLS))} reach it") from None
             row = await self.asleep_row(target)
             if row is not None:
                 if reach == LIVE:

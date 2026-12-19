@@ -86,7 +86,7 @@ def test_an_explicit_tell_sends_what_is_queued_for_the_same_session_first_and_no
     client.post(f"{BASE}/lists/12/items", json={"text": "mine"})
     told = client.post(SEND, json={"lists": ["12"]}).json()["results"]
     assert told[0]["status"] == "sent"
-    assert [(s, "the shared swarm list" in t) for s, t in env.pasted] == [("ses_old", True), ("ses_old", False)]
+    assert [(s, "the shared Task Manager list" in t) for s, t in env.pasted] == [("ses_old", True), ("ses_old", False)]
     snap = client.get(QUEUE).json()
     assert list(snap["lists"]) == ["99"]
 
@@ -133,7 +133,7 @@ def test_an_add_box_entry_tell_sends_the_queue_for_its_session_first(client, app
     asyncio.run(send_queue.flush_now(env.ctx, ["12"]))
     assert asyncio.run(inbox_delivery.deliver_pass(env.ctx)) == 1
     assert [s for s, _t in env.pasted] == ["ses_new", "ses_new"]
-    assert "the shared swarm list" in env.pasted[0][1] and "task_manager_entry_import" in env.pasted[1][1]
+    assert "the shared Task Manager list" in env.pasted[0][1] and "task_manager_entry_import" in env.pasted[1][1]
     assert client.get(QUEUE).json()["count"] == 0
 
 

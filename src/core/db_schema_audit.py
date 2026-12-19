@@ -66,6 +66,8 @@ from src.core.hosts.ddl import DDL_V40, DDL_V109, TRIPLE_INSTANCE_INDEX, V40_COL
 from src.core.skills.consent_via_ddl import V41_COLUMNS
 from src.core.skills.fork_mark_ddl import V42_COLUMNS
 from src.core.skills.provenance_ddl import V112_COLUMNS
+from src.core.mcp.session_creators_ddl import V114_COLUMNS
+from src.core.sessions.ghost_mode_ddl import V115_COLUMNS
 from src.core.project_ids.ddl import PROJECTS_TABLE, apply_v110
 
 logger = structlog.get_logger()
@@ -174,6 +176,8 @@ UNGATED_VERSION_COLUMNS: Dict[int, Tuple[Tuple[str, str, str], ...]] = {
     108: V108_COLUMNS,
     112: V112_COLUMNS,
     113: V113_COLUMNS,
+    114: V114_COLUMNS,
+    115: V115_COLUMNS,
 }
 
 SUPERSEDED_OBJECTS: frozenset = frozenset({"ix_sessions_claude_uuid", TRIPLE_INSTANCE_INDEX, *V49_RETIRED})

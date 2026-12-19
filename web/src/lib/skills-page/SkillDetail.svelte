@@ -91,7 +91,7 @@
             {@const loc = deciderOf(group, harness)}
             <div class="sk-harness" data-harness={harness}>
                 <span class="sk-harness__name">{t(`skills.harness.${harness}`)}</span>
-                {#if canSwitchHarness(group, harness, context)}
+                {#if harness !== 'agy' && canSwitchHarness(group, harness, context)}
                     <div
                         class="sk-states"
                         role="group"
@@ -155,8 +155,13 @@
                         </ul>
                     </div>
                 {/if}
+                {#if loc.not_loaded}
+                    <p class="sk-note" data-skill-not-loaded>{t(loc.not_measured ? 'skills.loc.not_measured' : 'skills.loc.not_loaded', { path: loc.path })}</p>
+                {/if}
                 {#if removeBlock(loc) === 'read_only'}
                     <p class="sk-note" data-skill-readonly>{t('skills.loc.read_only')}</p>
+                {:else if removeBlock(loc) === 'linked'}
+                    <p class="sk-note" data-skill-linked>{t('skills.loc.linked')}</p>
                 {:else if removeBlock(loc) === 'catalog'}
                     <div class="mgr-actions__row">
                         <p class="sk-note" data-skill-catalog-managed>{t('skills.loc.catalog_managed')}</p>

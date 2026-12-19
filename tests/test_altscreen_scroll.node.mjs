@@ -403,6 +403,109 @@ test('a pane measured as not alternate is never injected; a down gesture never o
     assert.equal(m.api.detectState(fakeTerm('normal', CLAUDE_LIVE, 0)), 'live', 'a known alternate pane keeps the old rule');
 });
 
+test('codex fullscreen with SGR mouse tracking forwards SGR wheel up and down, live and after reconnect (#3530)', () => {
+    const CODEX_SCREEN = [
+        '  OpenAI Codex (v0.169.0)',
+        '  › summarize the diff',
+        '  • Ran git status (collapsed)',
+        '  › ',
+    ];
+    const m = load();
+    const liveTerm = fakeTerm('alternate', CODEX_SCREEN, 0);
+    liveTerm.cols = 100;
+    liveTerm.rows = 30;
+    liveTerm.modes = { mouseTrackingMode: 'any' };
+    liveTerm._core = { coreMouseService: { activeEncoding: 'SGR' } };
+    m.setTerm(liveTerm);
+    m.api.noteUserInput();
+    assert.equal(m.api.scrollByRows(-8), true);
+    assert.equal(m.api.scrollByRows(4), true);
+    assert.equal(m.api.scrollByRows(-999), true);
+    assert.deepEqual(m.sent, [
+        '\x1b[<64;50;10M'.repeat(4),
+        '\x1b[<65;50;10M'.repeat(2),
+        '\x1b[<64;50;10M'.repeat(24),
+    ]);
+
+    m.sent.length = 0;
+    let alt = true;
+    let sgr = true;
+    m.api.init(null, null, () => alt, () => sgr);
+    const reconnected = fakeTerm('normal', CODEX_SCREEN, 0);
+    reconnected.cols = 80;
+    reconnected.rows = 24;
+    m.setTerm(reconnected);
+    assert.equal(m.api.scrollByRows(-4), true);
+    assert.equal(m.api.scrollByRows(4), true);
+    assert.deepEqual(m.sent, ['\x1b[<64;40;8M'.repeat(2), '\x1b[<65;40;8M'.repeat(2)]);
+
+    m.sent.length = 0;
+    const reconnectedWithBaseY = fakeTerm('normal', CODEX_SCREEN, 18);
+    reconnectedWithBaseY.cols = 80;
+    reconnectedWithBaseY.rows = 24;
+    m.setTerm(reconnectedWithBaseY);
+    assert.equal(m.api.scrollByRows(-2), true);
+    assert.deepEqual(m.sent, ['\x1b[<64;40;8M']);
+
+    const termSrc = fs.readFileSync(
+        path.join(__dirname, '..', 'client', 'js', 'terminal.js'), 'utf8'
+    );
+    assert.ok(termSrc.includes('_observeLiveAltScreenExit(bytes)'));
+    assert.ok(!termSrc.includes("registerCsiHandler({ prefix: '?', final: 'l' }"),
+        'parser CSI hook gets clobbered by synthetic ESC[?1049l in TerminalScrollbackPaint');
+
+    m.sent.length = 0;
+    const claudeSgr = fakeTerm('alternate', CLAUDE_LIVE, 0);
+    claudeSgr.modes = { mouseTrackingMode: 'any' };
+    claudeSgr._core = { coreMouseService: { activeEncoding: 'SGR' } };
+    m.setTerm(claudeSgr);
+    m.api._reset();
+    m.api.init(() => claudeSgr, (d) => m.sent.push(d), () => true, () => true);
+    assert.equal(m.api.scrollByRows(-4), true);
+    assert.deepEqual(m.sent, ['\x0f']);
+
+    m.sent.length = 0;
+    alt = false;
+    sgr = true;
+    m.api.init(() => reconnected, (d) => m.sent.push(d), () => alt, () => sgr);
+    assert.equal(m.api.scrollByRows(-4), false, 'normal pane falls through to xterm scrollback');
+    assert.deepEqual(m.sent, []);
+
+    const nonSgr = fakeTerm('alternate', CODEX_SCREEN, 0);
+    nonSgr.modes = { mouseTrackingMode: 'vt200' };
+    nonSgr._core = { coreMouseService: { activeEncoding: 'DEFAULT' } };
+    sgr = false;
+    m.api.init(() => nonSgr, (d) => m.sent.push(d), () => true, () => sgr);
+    assert.equal(m.api.scrollByRows(-4), true);
+    assert.deepEqual(m.sent, []);
+
+    m.sent.length = 0;
+    let scrolledToBottom = 0;
+    const leaked = fakeTerm('normal', CODEX_SCREEN, 12);
+    leaked.cols = 100;
+    leaked.rows = 30;
+    leaked.buffer.active.viewportY = 0;
+    leaked.scrollToBottom = () => {
+        scrolledToBottom++;
+        leaked.buffer.active.viewportY = leaked.buffer.active.baseY;
+    };
+    m.api.init(() => leaked, (d) => m.sent.push(d), () => true, () => true);
+    assert.equal(m.api.detectState(leaked), 'unknown');
+    assert.equal(m.api.scrollByRows(-8), true);
+    assert.equal(scrolledToBottom, 1, 'viewport pinned back to live bottom before/while forwarding');
+    assert.deepEqual(m.sent, ['\x1b[<64;50;10M'.repeat(4)]);
+
+    m.sent.length = 0;
+    m.api.init(() => leaked, (d) => m.sent.push(d), () => false, () => true);
+    assert.equal(m.api.detectState(leaked), 'main');
+    assert.equal(m.api.scrollByRows(-8), false);
+    assert.deepEqual(m.sent, []);
+    m.api.init(() => leaked, (d) => m.sent.push(d), () => null, () => true);
+    assert.equal(m.api.detectState(leaked), 'main');
+    assert.equal(m.api.scrollByRows(-8), false);
+    assert.deepEqual(m.sent, []);
+});
+
 await runQueue();
 console.log(`${passes} passed, ${failures} failed`);
 if (failures > 0) process.exit(1);

@@ -1,7 +1,7 @@
 /* the widgets page */
 
 import type { CellId, LayoutPage, SlotId } from '../engine/types';
-import { CORE_MANIFESTS } from '../widgets/core-manifests';
+import { CORE_MANIFESTS, allPluginManifests } from '../widgets/core-manifests';
 import { drawingIds, isViewCell } from '../widgets/views';
 import type { WidgetCategory, WidgetManifest } from '../widgets/types';
 
@@ -30,11 +30,12 @@ export function categoryKey(category: WidgetCategory): string {
 }
 
 function cellOf(widgetId: string): CellId | null {
-  return widgetId.startsWith('core.') ? (widgetId.slice('core.'.length) as CellId) : null;
+  if (widgetId.startsWith('core.')) return widgetId.slice('core.'.length) as CellId;
+  return widgetId.includes('.') ? (widgetId as CellId) : null;
 }
 
 export function offered(input: DrawerInputs): DrawerItem[] {
-  const manifests = input.manifests ?? CORE_MANIFESTS;
+  const manifests = input.manifests ?? { ...CORE_MANIFESTS, ...allPluginManifests() };
   const on = new Set<string>(input.onSurface);
   const addable: DrawerItem[] = [];
   const placed: DrawerItem[] = [];
@@ -51,7 +52,10 @@ export function offered(input: DrawerInputs): DrawerItem[] {
       title: input.t(manifest.titleKey),
       state,
     });
-    if (drawingIds(manifest).some((id) => on.has(id.slice('core.'.length)))) placed.push(item('placed'));
+    const isOnSurface = manifest.id.startsWith('core.')
+      ? drawingIds(manifest).some((id) => on.has(id.slice('core.'.length)))
+      : on.has(manifest.id);
+    if (isOnSurface) placed.push(item('placed'));
     else addable.push(item('addable'));
   }
   return [...addable, ...placed];

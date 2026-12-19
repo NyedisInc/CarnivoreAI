@@ -57,6 +57,7 @@ export interface TaskManagerMessage {
   answers_to?: number;
   freeform?: boolean;
   answers?: Record<string, AskAnswer>;
+  source?: string;
   files?: TaskManagerFile[];
   artifact?: TaskManagerArtifact;
   board_round?: TaskManagerBoardRound;
@@ -131,6 +132,9 @@ export interface HuddleItem {
   from_inbox?: { id: number; text: string; direct?: boolean };
   start_trigger?: TaskManagerTrigger | null;
   nudge?: { count: number; last_at: number | null; stalled: boolean };
+  created_at?: number;
+  perceived_ask?: string | null;
+  closure?: { closed_at: number | null; closed_by: string | null; outcome: 'completed' | 'cancelled'; known: boolean; can_undo?: boolean } | null;
   thread: TaskManagerMessage[];
   thread_count?: number;
   thread_slim?: boolean;

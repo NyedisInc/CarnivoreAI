@@ -6,6 +6,7 @@ interface BridgeGlobals {
     PreferenceBridge?: {
         read?(field: string, fallback: () => boolean | null): unknown;
         write?(field: string, value: boolean, local: () => void): Promise<unknown>;
+        follow?(field: string, apply: (value: unknown) => void): () => void;
     };
 }
 
@@ -36,19 +37,53 @@ function loadLocal(key: string): boolean | null {
     }
 }
 
-function chosen(field: string, key: string): boolean | null {
-    const bridge = (drawerEnv() as BridgeGlobals).PreferenceBridge;
-    const value = bridge && typeof bridge.read === 'function' ? bridge.read(field, () => loadLocal(key)) : loadLocal(key);
+function bridgeOf(): BridgeGlobals['PreferenceBridge'] | null {
+    return (drawerEnv() as BridgeGlobals).PreferenceBridge ?? null;
+}
+
+function shared(field: string): boolean | null {
+    const bridge = bridgeOf();
+    const value = bridge && typeof bridge.read === 'function' ? bridge.read(field, () => null) : null;
     return typeof value === 'boolean' ? value : null;
 }
 
 export function createDeviceClassToggle<V extends boolean | null>(spec: DeviceClassToggleSpec<V>): DeviceClassToggle<V> {
     const view = $state<{ shown: boolean | null }>({ shown: spec.initial });
+    let followed: { bridge: object; stop: () => void } | null = null;
 
     const loadFor = (cls: ViewClass): boolean => {
-        const desktop = chosen(spec.field, spec.storageKey);
-        if (cls === 'mobile') return chosen(spec.mobileField, spec.mobileStorageKey) ?? desktop ?? spec.absentShown;
-        return desktop ?? spec.absentShown;
+        if (cls === 'mobile') {
+            return shared(spec.mobileField) ?? shared(spec.field)
+                ?? loadLocal(spec.mobileStorageKey) ?? loadLocal(spec.storageKey) ?? spec.absentShown;
+        }
+        return shared(spec.field) ?? loadLocal(spec.storageKey) ?? spec.absentShown;
+    };
+
+    const onRemote = (key: string, value: unknown): void => {
+        if (typeof value === 'boolean') {
+            try {
+                writeKey(key, value ? '1' : '0');
+            } catch (err) {
+                console.warn(`${spec.logName}: could not keep the followed ${spec.noun} toggle:`, err);
+            }
+        }
+        const next = loadFor(viewClass());
+        if (next === view.shown) return;
+        view.shown = next;
+        spec.afterChange?.();
+    };
+
+    const follow = (): void => {
+        const bridge = bridgeOf();
+        if (followed && followed.bridge === bridge) return;
+        followed?.stop();
+        followed = null;
+        if (!bridge || typeof bridge.follow !== 'function') return;
+        const stops = [
+            bridge.follow(spec.field, (v) => onRemote(spec.storageKey, v)),
+            bridge.follow(spec.mobileField, (v) => onRemote(spec.mobileStorageKey, v)),
+        ];
+        followed = { bridge, stop: () => stops.forEach((stop) => stop()) };
     };
 
     return {
@@ -64,7 +99,7 @@ export function createDeviceClassToggle<V extends boolean | null>(spec: DeviceCl
                     console.warn(`${spec.logName}: could not persist the ${spec.noun} toggle:`, err);
                 }
             };
-            const bridge = (drawerEnv() as BridgeGlobals).PreferenceBridge;
+            const bridge = bridgeOf();
             if (bridge && typeof bridge.write === 'function') {
                 bridge.write(mobile ? spec.mobileField : spec.field, next, writeLocal).catch((err: unknown) => {
                     console.warn(`${spec.logName}: could not share the ${spec.noun} toggle:`, err);
@@ -76,6 +111,7 @@ export function createDeviceClassToggle<V extends boolean | null>(spec: DeviceCl
             return true;
         },
         init(): void {
+            follow();
             const next = loadFor(viewClass());
             if (next !== view.shown) view.shown = next;
         },

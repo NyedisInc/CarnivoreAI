@@ -4,6 +4,7 @@ import type { DynamicTabDef } from '../dynamic-tabs/types';
 import { i18n, t } from '../i18n/index.svelte';
 import { toCplugItem, type CplugItem, type CplugRow } from '../plugins-page/cplugs-adapter';
 import { registerTabFlyouts } from '../sidebar-widgets/tab-flyouts';
+import { menuBadgeCount, menuBadgeTone } from './menu-badge';
 import PageMain from './PageMain.svelte';
 import PageMenu from './PageMenu.svelte';
 import PageSwitch from './PageSwitch.svelte';
@@ -86,6 +87,8 @@ function tabDefOf(entry: PageEntry, order: number): DynamicTabDef {
         popout: entry.popout,
         popoutMulti: entry.popoutMulti,
         present: () => pageOf(entry.tabId) !== undefined,
+        badge: () => menuBadgeCount(entry.plugin.cplugId),
+        tone: () => menuBadgeTone(entry.plugin.cplugId),
         mainView: PageMain,
         mainViewOnPhone: false,
         body: { component: PageMenu, titleKey, titleActions: PageSwitch },
@@ -105,6 +108,8 @@ function sidebarTabDefOf(entry: PluginTabEntry, order: number): DynamicTabDef {
         popout: entry.popout,
         popoutMulti: entry.popoutMulti,
         present: () => pluginTabOf(entry.tabId) !== undefined,
+        badge: () => menuBadgeCount(entry.plugin.cplugId),
+        tone: () => menuBadgeTone(entry.plugin.cplugId),
         body: { component: PluginTabBody, titleKey: entry.titleKey },
     };
 }

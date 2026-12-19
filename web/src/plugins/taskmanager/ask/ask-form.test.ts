@@ -41,6 +41,7 @@ import TaskManagerAskPanel from './TaskManagerAskPanel.svelte';
 import TaskManagerAsk from '../TaskManagerAsk.svelte';
 import { askFold, hasFormAsk, hasNumberedAsk, rowFeed } from '../task-manager-posts';
 import { payloadOf } from './ask-model';
+import { readAskDraft, saveAskDraft } from './ask-drafts';
 
 cplugEnablement.enabled = { taskmanager: true };
 let app: ReturnType<typeof mount> | null = null;
@@ -58,7 +59,7 @@ async function open(closed = vi.fn()): Promise<HTMLElement> {
   return host;
 }
 
-const q = (host: HTMLElement, sel: string): HTMLElement => host.querySelector<HTMLElement>(sel)!;
+const q = (host: HTMLElement, sel: string): HTMLElement => document.querySelector<HTMLElement>(sel)!;
 async function click(el: HTMLElement, init: MouseEventInit = {}): Promise<void> {
   el.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
   await settle();
@@ -98,7 +99,7 @@ describe('the form', () => {
   test('draws the context, every question as a fieldset, and a submit that names what is left', async () => {
     const host = await open();
     expect(q(host, '.hdq-context').textContent).toBe('seven rulings');
-    expect([...host.querySelectorAll('fieldset')].map((f) => f.dataset.qid)).toEqual(['i54', 'pick', 'tags', 'ord', 'why']);
+    expect([...document.querySelectorAll('fieldset')].map((f) => f.dataset.qid)).toEqual(['i54', 'pick', 'tags', 'ord', 'why']);
     expect(q(host, '.hdq-name').textContent).toBe('issue rulings');
     expect(q(host, '[data-ask-progress]').textContent).toMatch(/0 \/ 5.*3 required/);
     const submit = q(host, '[data-ask-submit]') as HTMLButtonElement;
@@ -179,7 +180,7 @@ describe('the keyboard', () => {
   test('a rank: Space grabs, Down moves, Escape puts it back; Alt+Up moves without a grab; Up/Down keys move', async () => {
     const host = await open();
     const row = (id: string): HTMLElement => q(host, `[data-qid="ord"] [data-ask-row="${id}"]`);
-    const order = (): string[] => [...host.querySelectorAll('[data-qid="ord"] [data-ask-row]')].map((r) => r.getAttribute('data-ask-row')!);
+    const order = (): string[] => [...document.querySelectorAll('[data-qid="ord"] [data-ask-row]')].map((r) => r.getAttribute('data-ask-row')!);
     expect(order()).toEqual(['m', 'k']);
     await key(row('m'), ' ');
     await key(row('m'), 'ArrowDown');
@@ -225,12 +226,12 @@ describe('anything else', () => {
     Object.assign(ASK, { answered: true, answer_message_id: 11 });
     const host = await open();
     expect(q(host, '[data-ask-extra-answer]').textContent).toBe('wait for the release');
-    expect(host.querySelector('[data-ask-extra-field]')).toBeNull();
+    expect(document.querySelector('[data-ask-extra-field]')).toBeNull();
     unmount(app!);
     huddle.body = { list: 'all', items: [{ id: 1, list: 'all', text: 'x', title: '', thread: [{ id: 11, answers_to: 10, answers: {} }] }] } as never;
     app = mount(TaskManagerAskForm, { target: host, props: { messageId: 10, mode: 'panel' } });
     await settle();
-    expect(host.querySelector('[data-ask-extra]')).toBeNull();
+    expect(document.querySelector('[data-ask-extra]')).toBeNull();
     Object.assign(ASK, { answered: false, answer_message_id: null });
   });
 });
@@ -248,15 +249,15 @@ describe('the row and the thread', () => {
     expect(q(host, '[data-task-manager-ask-lead]').textContent).toBe('seven rulings');
     expect(q(host, '[data-ask-bubble="10"]').textContent).toContain('5 questions');
     expect(q(host, '[data-ask-open="10"]').textContent).toBe('answer');
-    expect(host.querySelector('[data-task-manager-ask-list]')).toBeNull();
-    expect(host.querySelector('[data-task-manager-ask-context]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-ask-list]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-ask-context]')).toBeNull();
     expect(host.textContent).not.toContain('the long background');
     expect(host.textContent).not.toContain('Close #54?');
     expect(askFold(wall as never)).toEqual({ foldable: false, text: '', context: '', shown: 0, limit: 0, more: false });
     unmount(app);
     app = mount(TaskManagerAsk, { target: host, props: { message: { ...wall, context: '' } as never, folded: true } });
     await settle();
-    expect(host.querySelector('[data-task-manager-ask-lead]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-ask-lead]')).toBeNull();
     expect(q(host, '[data-ask-bubble="10"]').textContent).toContain('5 questions');
   });
 
@@ -267,7 +268,7 @@ describe('the row and the thread', () => {
     await settle();
     expect(q(host, '[data-ask-form="10"]').getAttribute('data-ask-mode')).toBe('inline');
     expect(q(host, '.hdq-context').textContent).toBe('seven rulings');
-    expect(host.querySelector('[data-ask-bubble]')).toBeNull();
+    expect(document.querySelector('[data-ask-bubble]')).toBeNull();
     unmount(app);
     app = mount(TaskManagerAsk, { target: host, props: { message: { ...asked, answered: true } as never } });
     await settle();
@@ -317,11 +318,11 @@ describe('the panel and the answered view', () => {
     huddle.body = { list: 'all', items: [{ id: 1, list: 'all', text: 'issue rulings', title: '', thread: [{ id: 11, answers_to: 10, answers }] }] } as never;
     Object.assign(ASK, { answered: true, answer_message_id: 11 });
     const host = await open();
-    expect(host.querySelector('[data-ask-submit]')).toBeNull();
+    expect(document.querySelector('[data-ask-submit]')).toBeNull();
     expect(q(host, '[data-ask-answer="i54"]').textContent).toContain('close');
     expect(q(host, '[data-ask-answer="ord"]').textContent).toContain('M > K');
-    expect(host.querySelector('[data-ask-answer="why"]')).toBeNull();
-    expect(host.querySelectorAll('input, textarea').length).toBe(0);
+    expect(document.querySelector('[data-ask-answer="why"]')).toBeNull();
+    expect(document.querySelectorAll('input, textarea').length).toBe(0);
     Object.assign(ASK, { answered: false, answer_message_id: null });
   });
 });
@@ -336,6 +337,62 @@ describe('buttons are the base button (#1710)', () => {
     expect(btn('[data-ask-add-note="i54"]').getAttribute('data-btn')).toBe('secondary');
     expect(btn('[data-ask-pick="yes"]').hasAttribute('data-btn')).toBe(true);
     expect(btn('[data-ask-keep="ord"]').getAttribute('data-btn')).toBe('secondary');
-    expect(host.querySelector('.hdq-link, .hdq-tool, .hdq-seg, .hdq-opt--pill')).toBeNull();
+    expect(document.querySelector('.hdq-link, .hdq-tool, .hdq-seg, .hdq-opt--pill')).toBeNull();
+  });
+});
+
+async function inPlace(props: { keepDraft?: boolean; onClose?: () => void } = {}): Promise<HTMLElement> {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  app = mount(TaskManagerAskForm, { target: host, props: { messageId: 10, mode: 'inline', ...props } });
+  await settle();
+  return host;
+}
+
+describe('the form drawn in place (the Task Manager pop-over)', () => {
+  afterEach(() => saveAskDraft(10, { values: {}, extra: '' }));
+
+  test('it draws no X: there is nothing to close, so the key would do nothing; a form with a way to close keeps its X', async () => {
+    await inPlace();
+    expect(document.querySelector('[data-ask-close]')).toBeNull();
+    unmount(app!);
+    document.body.innerHTML = '';
+    await inPlace({ onClose: vi.fn() });
+    expect(document.querySelector('[data-ask-close]')).not.toBeNull();
+  });
+
+  test('a half-filled form is kept per question: closed and drawn again it comes back, with the words of the "anything else" box', async () => {
+    let host = await inPlace({ keepDraft: true });
+    await click(q(host, '[data-ask-pick="yes"]'));
+    const extra = q(host, '[data-ask-extra-field]') as HTMLTextAreaElement;
+    extra.value = 'one more thing';
+    extra.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(readAskDraft(10)?.extra).toBe('one more thing');
+    unmount(app!);
+    document.body.innerHTML = '';
+    host = await inPlace({ keepDraft: true });
+    expect((q(host, '[data-ask-extra-field]') as HTMLTextAreaElement).value).toBe('one more thing');
+    expect(q(host, '[data-qid="i54"] [data-ask-pick="yes"]').getAttribute('aria-pressed') ?? q(host, '[data-qid="i54"] [data-ask-pick="yes"]').getAttribute('aria-checked')).toBe('true');
+  });
+
+  test('a form that does not keep drafts starts empty each time, and an answered form drops its draft', async () => {
+    saveAskDraft(10, { values: { i54: { value: true } }, extra: 'kept' });
+    const plain = await inPlace();
+    expect((q(plain, '[data-ask-extra-field]') as HTMLTextAreaElement).value).toBe('');
+    unmount(app!);
+    document.body.innerHTML = '';
+    Object.assign(ASK, { answered: true, answer_message_id: 11 });
+    await inPlace({ keepDraft: true });
+    expect(readAskDraft(10)).toBeNull();
+    Object.assign(ASK, { answered: false, answer_message_id: null });
+  });
+
+  test('submitting drops the draft', async () => {
+    const host = await inPlace({ keepDraft: true });
+    await click(q(host, '[data-ask-take-all]'));
+    expect(readAskDraft(10)).not.toBeNull();
+    await click(q(host, '[data-ask-submit]'));
+    expect(readAskDraft(10)).toBeNull();
   });
 });

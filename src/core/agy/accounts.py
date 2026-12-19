@@ -5,6 +5,7 @@ import fcntl
 import os
 import re
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator, Optional
 
@@ -16,7 +17,8 @@ from src.core.provider_ledger import keychain
 logger = structlog.get_logger()
 
 LIVE_SERVICE = "gemini"
-LIVE_ACCOUNT = "antigravity"
+UNIFIED_ACCOUNT = "antigravity-unified"
+OLD_ACCOUNT = "antigravity"
 COPY_SERVICE = "Carnivore agy login"
 PROVIDER = "antigravity"
 LOCK_NAME = "agy-accounts.lock"
@@ -36,12 +38,38 @@ def account_id_for_email(email: str) -> str:
     return "agy-" + slug
 
 
+@dataclass(frozen=True)
+class LiveItem:
+
+    account: str
+    exists: bool
+    blob: Optional[str] = field(default=None, repr=False)
+
+
+def live_item(*, only_one: bool = False) -> LiveItem:
+    found: Optional[LiveItem] = None
+    for account in (UNIFIED_ACCOUNT, OLD_ACCOUNT):
+        read = keychain.read_item(LIVE_SERVICE, account=account)
+        if read.state == "unreadable":
+            raise AgyAccountError("live_unreadable")
+        if read.state == "found":
+            if found is not None:
+                raise AgyAccountError("two_live_logins")
+            found = LiveItem(account, True, read.password)
+            if not only_one:
+                break
+    return found or LiveItem(UNIFIED_ACCOUNT, False)
+
+
 def read_live() -> Optional[str]:
-    return keychain.read_password(LIVE_SERVICE, account=LIVE_ACCOUNT)
+    return live_item().blob
 
 
 def read_copy(account_id: str) -> Optional[str]:
-    return keychain.read_password(COPY_SERVICE, account=account_id)
+    read = keychain.read_item(COPY_SERVICE, account=account_id)
+    if read.state == "unreadable":
+        raise AgyAccountError("copy_unreadable")
+    return read.password
 
 
 def has_copy(account_id: str) -> bool:
@@ -49,12 +77,16 @@ def has_copy(account_id: str) -> bool:
 
 
 def _write(service: str, account: str, blob: str) -> None:
-    update = keychain.read_password(service, account=account) is not None
+    update = keychain.read_item(service, account=account).state == "found"
     try:
-        keychain_write.write_item(service, blob, account=account, update=update)
+        keychain_write.write_item(service, blob, account=account, update=update, plain=True)
     except keychain_write.KeychainWriteError as exc:
-        logger.warning("agy_account_write_failed", service=service, code=exc.code)
+        logger.warning("agy_account_write_failed", service=service, code=exc.code, length=len(blob))
         raise AgyAccountError("write_failed") from None
+
+
+def write_live(item: LiveItem, blob: str) -> None:
+    _write(LIVE_SERVICE, item.account, blob)
 
 
 @contextmanager
@@ -68,10 +100,16 @@ def swap_lock(state_dir: Path) -> Iterator[None]:
         os.close(fd)
 
 
-def snapshot(account_id: str) -> None:
+def snapshot(account_id: str, *, proof: Optional[Callable[[str], bool]] = None) -> None:
     blob = read_live()
     if blob is None:
         raise AgyAccountError("no_live_login")
+    if proof is not None and not proof(blob):
+        raise AgyAccountError("login_moved")
+    save_copy(account_id, blob)
+
+
+def save_copy(account_id: str, blob: str) -> None:
     _write(COPY_SERVICE, account_id, blob)
     logger.info("agy_account_snapshot", account_id=account_id)
 
@@ -85,17 +123,3 @@ def forget(account_id: str) -> bool:
         logger.warning("agy_account_forget_failed", code=exc.code)
         raise AgyAccountError("write_failed") from None
     return True
-
-
-def activate(account_id: str, *, current_id: Optional[str], state_dir: Path, move_pointer: Callable[[str], object]) -> None:
-    with swap_lock(state_dir):
-        target = read_copy(account_id)
-        if target is None:
-            raise AgyAccountError("no_copy")
-        live = read_live()
-        if live is not None and current_id and current_id != account_id and has_copy(current_id):
-            _write(COPY_SERVICE, current_id, live)
-        if live != target:
-            _write(LIVE_SERVICE, LIVE_ACCOUNT, target)
-        move_pointer(account_id)
-    logger.info("agy_account_activated", account_id=account_id, previous=current_id)

@@ -355,3 +355,12 @@ def test_a_row_already_bound_elsewhere_is_never_rewritten(harness):
 def _all_rows(state):
     with closing(connect(db_path_for(state))) as conn:
         return list_sessions(conn, include_lineage=True)
+
+
+def test_the_reader_fills_the_conversation_size_from_the_located_transcript(harness):
+    manager, state, home, working_dir = harness
+    _write_registry_record(home, session_uuid=CONVERSATION)
+    path = _write_transcript(home, working_dir, CONVERSATION)
+    reader = AttentionEvidenceReader(manager, lambda _sid: (TMUX_NAME, EPOCH))
+    target = WatchTarget(APP_SESSION_ID, "%s@%d" % (TMUX_NAME, EPOCH))
+    assert reader(target, NOW).conversation_bytes == path.stat().st_size

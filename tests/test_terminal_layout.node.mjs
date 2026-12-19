@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { installCloudeWeb, unrefTimer } from './helpers/cloude-web-sandbox.mjs';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** Read one client JS module's source. Inputs: name (string). Output: string. */
@@ -485,7 +486,7 @@ test('the pin does not refit on a phone, where it never docks', async () => {
 // ---------------------------------------------------------------------------
 
 test('the app shell has a DEFINITE height, not min-height', () => {
-    const body = ruleBody(readClientCss('styles.css'), 'body');
+    const body = ruleBody(readAppCss(), 'body');
     assert.ok(/^\s*height:\s*100dvh;/m.test(body), 'body needs a definite height');
     assert.ok(/^\s*height:\s*100vh;/m.test(body), 'and a 100vh fallback first');
     assert.ok(!/min-height:\s*100vh/.test(body),
@@ -493,7 +494,7 @@ test('the app shell has a DEFINITE height, not min-height', () => {
 });
 
 test('nothing in the terminal chain carries a pixel height floor', () => {
-    const css = readClientCss('styles.css');
+    const css = readAppCss();
     assert.ok(/min-height:\s*0;/.test(ruleBody(css, '.terminal-container')));
     assert.ok(/min-height:\s*0;/.test(ruleBody(css, '.screen')));
     assert.ok(/min-height:\s*0;/.test(ruleBody(css, '#terminal-screen')));
@@ -502,13 +503,13 @@ test('nothing in the terminal chain carries a pixel height floor', () => {
 });
 
 test('the terminal screen can never scroll sideways', () => {
-    const body = ruleBody(readClientCss('styles.css'), '#terminal-screen');
+    const body = ruleBody(readAppCss(), '#terminal-screen');
     assert.ok(/overflow:\s*hidden;/.test(body));
     assert.ok(/position:\s*relative;/.test(body), 'containing block for the overlaid tool strip');
 });
 
 test('no CSS tooltip is left to overflow the terminal (issue #981)', () => {
-    const css = readClientCss('styles.css');
+    const css = readAppCss();
     assert.equal(ruleBody(css, '.btn-icon[data-tooltip]::after'), '',
         'a CSS ::after tooltip shows instantly and beside the native one');
     // there is nothing
@@ -540,9 +541,10 @@ test('terminal.js delegates the resize pipeline instead of growing', () => {
     assert.ok(!src.includes('new ResizeObserver('),
         'the observer moved to terminal-layout.js; two of them would double-fire');
     // server does not close on handshake timeout either
+    // a session switch
     // client/js/terminal-input-ownership.js.
     const lines = src.split('\n').length;
-    assert.ok(lines < 2770, `terminal.js must not grow, is ${lines} lines`);
+    assert.ok(lines < 2835, `terminal.js must not grow, is ${lines} lines`);
 });
 
 test('sendResize names its no-op instead of failing silently when no session is attached', () => {

@@ -497,3 +497,53 @@ def test_manager_forgets_the_gate_when_the_session_is_wiped(
 
     mgr._wipe_session_state("ses1")
     assert mgr._startup_gate_ledger.first_hook_at("cloude_proj") is None
+
+
+def test_prose_in_scrollback_and_active_chrome_never_latch_startup_gate():
+    from src.core.session_startup_gate import startup_screen_kind
+
+    quoted_far_above = "We discussed 'Yes, I trust this folder' earlier.\n" + "\n".join(
+        f"regular output line {i}" for i in range(40)
+    )
+    assert detect_startup_prompt(quoted_far_above) is False
+    assert startup_screen_kind(quoted_far_above) is None
+
+    quoted_above_agy = (
+        "Click 'Yes, I trust this folder and its repository' on Cyderes.\n"
+        "auto · Gemini 4 Neon (High) · ▓▓▓▓▓▓░░░░ 67% · quota 72%\n"
+    )
+    assert detect_startup_prompt(quoted_above_agy) is False
+    assert startup_screen_kind(quoted_above_agy) is None
+
+    quoted_above_claude = (
+        "It froze on 'Yes, I trust this folder'.\n"
+        "  ⏵⏵ bypass permissions on (shift+tab to cycle)\n"
+    )
+    assert detect_startup_prompt(quoted_above_claude) is False
+
+    quoted_above_codex = (
+        "Codex showed 'Do you trust the contents of this directory?'.\n"
+        "› Ask Codex to do anything\n"
+    )
+    assert detect_startup_prompt(quoted_above_codex) is False
+
+
+def test_family_filter_keeps_claude_and_codex_markers_scoped():
+    codex_trust = "Do you trust the contents of this directory?\n  1. Yes, continue\n"
+    assert detect_startup_prompt(TRUST_PROMPT_TAIL, family="claude") is True
+    assert detect_startup_prompt(TRUST_PROMPT_TAIL, family="custom") is False
+    assert detect_startup_prompt(TRUST_PROMPT_TAIL, family="antigravity") is False
+    assert detect_startup_prompt(TRUST_PROMPT_TAIL, family="codex") is False
+    assert detect_startup_prompt(codex_trust, family="codex") is True
+    assert detect_startup_prompt(codex_trust, family="claude") is False
+    assert detect_startup_prompt(codex_trust, family="custom") is False
+    assert (
+        resolve_startup_gate(
+            pane_alive=True,
+            first_hook_at=None,
+            instance_age_seconds=PAST_GRACE,
+            tail=TRUST_PROMPT_TAIL,
+            family="custom",
+        )
+        == GATE_READY
+    )

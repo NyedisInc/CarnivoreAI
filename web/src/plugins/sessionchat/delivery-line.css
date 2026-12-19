@@ -1,0 +1,67 @@
+@layer components {
+  .sc-dlv {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--oc-text-muted);
+    font-size: var(--oc-fs-hint);
+  }
+
+  .sc-dlv-row {
+    display: flex;
+    align-items: center;
+    gap: var(--oc-space-2);
+    min-height: calc(var(--oc-row-h-dense) + var(--oc-space-1));
+    min-width: 0;
+  }
+
+  .sc-dlv-ic {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: var(--oc-row-h-dense);
+    color: var(--_c);
+  }
+
+  .sc-dlv-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 50%;
+    overflow: hidden;
+    color: var(--_c);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sc-dlv-text {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--oc-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sc-dlv-time {
+    flex: none;
+    color: var(--oc-text-dim);
+    font-size: var(--oc-fs-micro);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sc-dlv-more {
+    padding: 0 var(--oc-space-2) var(--oc-space-1-5) var(--oc-row-h-dense);
+    color: var(--oc-text-primary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .sc-dlv-more[hidden] {
+    display: none;
+  }
+
+  .sc-dlv-note {
+    padding-left: var(--oc-row-h-dense);
+    color: var(--oc-text-dim);
+  }
+}

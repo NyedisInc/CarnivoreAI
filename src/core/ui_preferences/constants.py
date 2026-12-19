@@ -150,6 +150,15 @@ OWNER_DISPLAY_NAME_MAX = 60
 OWNER_ALIASES_MAX_COUNT = 20
 """Most extra handles (a login, a nickname) the owner may list; each is at most ``OWNER_DISPLAY_NAME_MAX`` characters."""
 
+DEVICE_NAMES_MAX_COUNT = 32
+"""Most devices (a browser or app the owner types from) that may carry an owner-given name (#3362)."""
+
+DEVICE_NAME_MAX = 40
+"""Longest owner-given device name, in characters."""
+
+DEVICE_ID_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
+"""What a device id looks like: the random id a browser mints once and keeps (``client/js/terminal-size-master.js``)."""
+
 MAX_DISABLED_PLUGINS = 200
 """Far more plugins than a build ships (three today); bounds a hand-edited
 config rather than a real user."""

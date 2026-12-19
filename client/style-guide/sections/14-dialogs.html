@@ -60,7 +60,7 @@ per option, the footer's buttons, nothing else.</p>
         reads and steers it through the handle <code>mountLaunchChoice</code> returns. Catalog keys:
         <code>launch_picker.*</code>, <code>session.restart.picker.*</code>.</dd>
     <dt>legacy chassis</dt>
-    <dd><code>client/css/styles.css</code> owns <code>.modal-overlay</code>, <code>.modal-content</code>,
+    <dd><code>client/css/app-modals.css</code> owns <code>.modal-overlay</code>, <code>.modal-content</code>,
         <code>.modal-header</code>, <code>.modal-body</code>, <code>.modal-footer</code>, <code>.modal-input</code> and the
         buttons for twenty-two dialogs across both trees. Its <code>.modal-header</code> (plain bold 1.3rem, the title is NOT
         the accent) and 31px padding are the older look; a restyled dialog sets <code>padding: 0</code> on its content and
@@ -133,6 +133,7 @@ per option, the footer's buttons, nothing else.</p>
         hex on OK only; the chosen one framed in <code>--oc-text-bright</code>; the chrome around the swatches is tokens only; <code>ProjectColorRow</code>, <code>.pc-row</code> with its tracked accent label
         <code>.pc-row__label</code>, is that swatch row with its label, drawn in the sidebar project kebab so
         every surface that sets a project's color looks alike),
+        <code>StuckPopup</code> (<code>.stuck-pop</code>, the small anchored popup the amber stuck mark and the row menu's "looks stuck" entry open: a title strip <code>.stuck-pop__head</code> with the one accent label <code>.stuck-pop__label</code>, then one hairline row <code>.stuck-pop__row</code> per item, its kind <code>.stuck-pop__kind</code> over its redacted detail and start <code>.stuck-pop__detail</code>, and an always visible calm confirm button "this is expected" (each button wrapped in <code>.stuck-pop__act</code> so it keeps its whole label); below them <code>.stuck-pop__sub</code> and the items already marked, each with a quiet "undo"; a hint <code>.stuck-pop__hint</code>, a note <code>.stuck-pop__note</code> and an error <code>.stuck-pop__error</code> in the popup itself; one click, no confirmation, a full-width sheet on a phone),
         <code>SignInModal</code>, and the dialogs plugins contribute (each documented in its own fragment). A new compiled dialog is one of these or a new component
         that renders <code>ModalShell</code>; it never draws its own overlay. <code>ProjectNameModal</code> and
         <code>ProjectFolderModal</code> (issue #984 restyle, the new-agent / new-project flow) wear
@@ -149,6 +150,20 @@ per option, the footer's buttons, nothing else.</p>
         with the terminal's own strip and, in its corner, <code>.wrm-go</code>: the quiet <code>.oc-btn--tool</code> buttons go to session and go to
         layout (when the session is in several layouts it opens the pick list, the one menu engine, <code>CascadeMenu</code>). The body
         (<code>.wrm-body</code>) is the live terminal cell.</dd>
+    <dt>RunTerminalModal</dt>
+    <dd><code>web/src/lib/runs/RunTerminalModal.svelte</code> (issue #3359): one run's live terminal in a temporary panel, opened by
+        <code>openRunTerminal(runId)</code> (<code>run-panel.ts</code>; one at a time). The war room modal's frame: <code>ModalShell</code> with
+        <code>look="titlerow"</code>, <code>fill</code>, <code>trapFocus</code> off and an <code>escapeGuard</code>, 1000 by 640 clamped to the window.
+        The strip's <code>headExtra</code> (<code>.run-head</code>) holds the outcome <code>Tag</code>, which reads the exit code the moment the
+        run ends, and a danger "stop" while it lives; a refused stop reads in <code>.run-head__error</code>. Once the run has ended and its pane
+        still lingers, <code>.run-head__closing</code> reads "exit 0, closing in 42 s" (the server's <code>closes_at</code>, on the shared
+        clock) beside a "close now" <code>Button</code>. The panel closes when the owner closes it or when the run is reaped; a run already
+        ended when opened stays on its plate.</dd>
+    <dt>StartRunModal</dt>
+    <dd><code>web/src/lib/runs/StartRunModal.svelte</code> (issue #3359): start a run by hand. <code>ModalShell</code> with
+        <code>look="titlerow"</code>, three base <code>Field</code>s (command, folder, optional name) in <code>.rs-form</code>, cancel and the
+        confirming "run" (disabled until a command and a folder are given). The server's refusal reads in the base inline error state
+        (<code>.oc-state--inline</code>, the coral bar) and the dialog stays open.</dd>
     <dt>RelayConsentPopup</dt>
     <dd><code>web/src/lib/pack-machines/RelayConsentPopup.svelte</code> (Alex (example-owner), 2026-10-11): the "allow logins from this pack?"
         popup, mounted once at boot (<code>#relay-consent-container</code>) and shown whenever a paired computer offers a login this
@@ -284,6 +299,11 @@ per option, the footer's buttons, nothing else.</p>
         sentence of what is lost (<code>.leader-confirm__lost</code>, <code>.leader-confirm__list</code>), a mono field where the
         owner types the leader's exact name, <code>.modal-btn-secondary</code> cancel holding the default focus, and
         <code>.modal-btn-danger</code> disabled until the text matches (the base dims it). The server refuses the action without the name too.</dd>
+    <dt>ApprovalLinkModal</dt>
+    <dd><code>web/src/lib/approval-link/</code> (card 1849, <code>docs/mcp-server.md</code>): the owner's decision for an approval ChatGPT showed,
+        opened by a one-time <code>#approval-link/&lt;token&gt;</code> link once signed in. A plain <code>ModalShell</code> with the titlerow look:
+        who is asking (<code>.al-line</code>), the exact question (<code>.al-q</code>), then one <code>Button</code> per real choice the server
+        lists (<code>.al-choices</code>, its consequence in <code>.al-effect</code>); a dead link shows the server's sentence in coral (<code>.al-error</code>).</dd>
     <dt>BlueprintEditorModal, LaunchModal, ExportModal, ImportModal</dt>
     <dd><code>web/src/lib/blueprints/</code> (issue #790, D47, <code>docs/blueprints.md</code>): the blueprints screen's own
         four dialogs, every one a plain <code>ModalShell</code> with no scoped overlay class. <code>LaunchModal</code> carries
@@ -353,7 +373,7 @@ per option, the footer's buttons, nothing else.</p>
         <tr><td>confirm (legacy)</td><td><code>client/js/session-row-actions-confirm.js</code></td><td>kill, close; a live restart does not ask twice (#441); renders through the row above</td></tr>
         <tr><td>select provider</td><td><code>client/js/providers.js</code></td><td>every real launch's first step (issue #984 restyle); launch profile and model rows; see the new-agent flow above</td></tr>
         <tr><td>select a folder</td><td><code>client/js/folder-picker-modal.js</code>, <code>.folder-picker-*</code>, <code>client/css/new-agent-flow.css</code></td><td>path bar with quiet up/home icon buttons, list, status line (issue #984 restyle); its rows are the File view's rows (<code>.config-editor-toggle</code>, 24px, icon inline, ellipsis, no tooltip); see the new-agent flow above</td></tr>
-        <tr><td>restore offer</td><td><code>client/js/session-restore-offer.js</code>, <code>client/css/session-restore-offer.css</code></td><td>offers what was running, all of it ticked; while it reopens, each row's <code>.restore-offer__progress</code> reads queued, restoring, opened or failed with the reason, under a "restoring 3 of 6" line</td></tr>
+        <tr><td>restore offer</td><td><code>client/js/session-restore-offer.js</code>, <code>client/css/session-restore-offer.css</code></td><td>offers what was running, all of it ticked; while it reopens, each row's <code>.restore-offer__progress</code> reads queued, restoring, opened or failed with the reason, under a "restoring 3 of 6" line; a row measured mid-work wears <code>.restore-offer__working</code> (green, small), and a ticked-by-default "tell each session it was interrupted" box (the base checkbox, <code>web/src/lib/restore-offer/NotifyTick.svelte</code>) sits under select all</td></tr>
         <tr><td>file editor</td><td><code>client/js/config-editor-modal.js</code>, <code>client/css/config-editor-modal.css</code></td><td>CodeMirror (<code>.cm-*</code>), stacked over the picker by ModalStack</td></tr>
         <tr><td>theme script consent</td><td><code>client/js/theme-consent.js</code>, <code>showConsentModal</code> in <code>themes/registry.js</code></td><td>six-outcome ladder; never bypassed</td></tr>
         <tr><td>carnivore account sign in</td><td><code>web/src/lib/carnivore-account/SignInModal.svelte</code></td><td>google, github, email code inline; consent line and news box</td></tr>

@@ -92,6 +92,8 @@ async def update_settings(body: ConfigSettingsUpdateRequest, request: Request):
                 workspace_update["default_editor"] = validate_editor(
                     raw_workspace["default_editor"]
                 )
+            if "codex_fold_commands" in raw_workspace:
+                workspace_update["codex_fold_commands"] = raw_workspace["codex_fold_commands"]
             if "env" in raw_workspace:
                 env_map, env_warnings = validate_env_map(raw_workspace["env"])
                 workspace_update["env"] = env_map

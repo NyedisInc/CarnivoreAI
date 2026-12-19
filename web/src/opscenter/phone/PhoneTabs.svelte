@@ -13,10 +13,10 @@
   import TerminalUtilities from '../cells/terminal-live/TerminalUtilities.svelte';
   import { registerTerminalActions } from '../cells/terminal-live/actions';
   import { sessions } from '../api';
-  import { primarySessionId } from '../api/host';
   import { rowFor, sessionIdOf } from '../cells/terminal-viewer/meta';
-  import { PRIMARY_BIND_EVENT } from '../engine/primary-bind';
   import { overlayClient } from './overlay-client.svelte';
+  import { useBoundSession } from './bound-session.svelte';
+  import PhoneFaceBar from './PhoneFaceBar.svelte';
 
   const ctl = createTabController(() => PRIMARY_SLOT, () => {}, phoneTabSource);
   import AlertBell from '../../lib/app-alerts/AlertBell.svelte';
@@ -36,17 +36,8 @@
   });
 
   const active = $derived(phoneTabSource.active());
-  let boundSession = $state('');
-  $effect(() => {
-    boundSession = primarySessionId();
-    const onBind = (event: Event): void => {
-      const id = (event as CustomEvent<{ sessionId?: string }>).detail?.sessionId;
-      if (id) boundSession = id;
-    };
-    globalThis.addEventListener(PRIMARY_BIND_EVENT, onBind);
-    return () => globalThis.removeEventListener(PRIMARY_BIND_EVENT, onBind);
-  });
-  const shownId = $derived(active === PRIMARY_SLOT ? boundSession : sessionIdOf(active, sessions.data));
+  const bound = useBoundSession();
+  const shownId = $derived(active === PRIMARY_SLOT ? bound.id : sessionIdOf(active, sessions.data));
   const shownRow = $derived(rowFor(sessions.data, shownId));
   const controller = $derived(active === PRIMARY_SLOT ? pageController() : overlayClient.slot === active ? overlayClient.client : null);
 </script>
@@ -100,6 +91,7 @@
     </div>
   </div>
 </div>
+<PhoneFaceBar row={shownRow} />
 {#if ctl.newAnchor}
   <CascadeMenu root={ctl.menu} anchor={ctl.newAnchor} label={t('opscenter.tabs.new')} onClose={() => (ctl.newAnchor = null)} />
 {/if}

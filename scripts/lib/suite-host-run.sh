@@ -22,7 +22,7 @@ find "$WT/packages" "$WT/cplugs" -name __pycache__ -type d -prune -exec rm -rf {
 git -C "$WT" fetch -q origin '+refs/heads/master:refs/remotes/origin/master' || exit 2
 git -C "$WT" fetch -q origin '+refs/tags/*:refs/tags/*' || exit 2
 git -C "$WT" remote get-url trunk >/dev/null 2>&1 || git -C "$WT" remote add trunk https://github.com/trunk/CarnivoreAIDev.git
-for d in "$HOME/dev-worktrees/catalog-ro" "$HOME/.cache/carnivore-payload/out"; do
+for d in "$HOME/.cache/carnivore-payload/out"; do
     [ "$(uname -s)" = Linux ] && continue
     [ -d "$d" ] || { echo "suite-host-run: $d is missing on $(hostname -s) (full-suite-master.sh ships it from the owner computer)" >&2; exit 2; }
 done

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { createEnvironment } from './mini-dom.mjs';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -67,7 +68,7 @@ const measure = (text) => text.length * 10;
 // ---------------------------------------------------------------------
 
 test('h1 sets min-width: 0 so it can shrink below its own text', () => {
-    const body = ruleBody(css('styles.css'), '.header h1');
+    const body = ruleBody(readAppCss(), '.header h1');
     assert.match(body, /min-width:\s*0\s*;/,
         'h1 must declare min-width: 0');
     assert.match(body, /overflow:\s*hidden\s*;/,
@@ -75,7 +76,7 @@ test('h1 sets min-width: 0 so it can shrink below its own text', () => {
 });
 
 test('the title span truncates instead of overflowing', () => {
-    const body = ruleBody(css('styles.css'), '#header-title-text');
+    const body = ruleBody(readAppCss(), '#header-title-text');
     assert.match(body, /min-width:\s*0\s*;/);
     assert.match(body, /overflow:\s*hidden\s*;/);
     assert.match(body, /text-overflow:\s*ellipsis\s*;/);
@@ -83,13 +84,13 @@ test('the title span truncates instead of overflowing', () => {
 });
 
 test('.controls never shrinks, so the buttons cannot be pushed off screen', () => {
-    const body = ruleBody(css('styles.css'), '.controls');
+    const body = ruleBody(readAppCss(), '.controls');
     assert.match(body, /flex-shrink:\s*0\s*;/,
         '.controls must declare flex-shrink: 0');
 });
 
 test('the fixed-size header identity parts opt out of shrinking', () => {
-    const styles = css('styles.css');
+    const styles = readAppCss();
     assert.match(ruleBody(styles, '.header-icon'), /flex-shrink:\s*0\s*;/);
     assert.match(ruleBody(styles, '.version'), /flex-shrink:\s*0\s*;/);
     assert.match(ruleBody(styles, '.header-rename-pencil'), /flex-shrink:\s*0\s*;/);

@@ -76,6 +76,12 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -182,6 +188,12 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -280,6 +292,11 @@
       "id": "sleep",
       "label": "sleep agent",
       "key": "s"
+    },
+    {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "b"
     },
     {
       "id": "send-to",
@@ -393,6 +410,11 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "b"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -491,6 +513,11 @@
       "id": "sleep",
       "label": "sleep agent",
       "key": "s"
+    },
+    {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "b"
     },
     {
       "id": "send-to",
@@ -604,6 +631,11 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "b"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -699,6 +731,12 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -788,6 +826,12 @@
       "id": "sleep",
       "label": "sleep agent",
       "key": "s"
+    },
+    {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
     },
     {
       "id": "send-to",
@@ -1260,6 +1304,11 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "b"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -1360,6 +1409,12 @@
       "id": "sleep",
       "label": "sleep agent",
       "key": "s"
+    },
+    {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
     },
     {
       "id": "send-to",
@@ -1463,6 +1518,11 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "b"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -1563,6 +1623,12 @@
       "id": "sleep",
       "label": "sleep agent",
       "key": "s"
+    },
+    {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
     },
     {
       "id": "send-to",
@@ -1875,6 +1941,12 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -1973,6 +2045,12 @@
       "id": "sleep",
       "label": "sleep agent",
       "key": "s"
+    },
+    {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
     },
     {
       "id": "send-to",
@@ -2077,6 +2155,12 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -2162,6 +2246,12 @@
       "label": "sleep agent",
       "key": "",
       "disabled": "cannot sleep: this row is not matched to a stored agent yet"
+    },
+    {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
     },
     {
       "id": "send-to",
@@ -2356,6 +2446,12 @@
       "key": "s"
     },
     {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
+    },
+    {
       "id": "send-to",
       "label": "send to",
       "key": "g",
@@ -2443,6 +2539,12 @@
       "id": "sleep",
       "label": "sleep agent",
       "key": "s"
+    },
+    {
+      "id": "rotate",
+      "label": "rotate conversation",
+      "key": "",
+      "disabled": "wait until the session is idle at its prompt"
     },
     {
       "id": "send-to",

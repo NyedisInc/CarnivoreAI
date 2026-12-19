@@ -11,6 +11,8 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 API_VERSION = "1.0"
 MAX_FRAME_BYTES = 1024 * 1024
+REVIEW_GUARD_SERVICE = "taskmanager.review_guard.v1"
+COMMAND_ACTION_SERVICE = "taskmanager.command_action.v1"
 _bus_token: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("cplug_bus_token", default=None)
 
 
@@ -68,6 +70,8 @@ class Host:
         self.storage = _Namespace(send, "storage")
         self.notify = _Namespace(send, "notify")
         self.projects = _Namespace(send, "projects")
+        self.runs = _Namespace(send, "runs")
+        self.taskmanager = _Namespace(send, "taskmanager")
         self.service = _ServiceClient(send)
         self.events = _EventsClient(send)
         self.ui = _UiClient(send)
@@ -143,6 +147,7 @@ class Plugin:
         self._ui_surfaces: Dict[str, Callable[..., Awaitable[Any]]] = {}
         self._services: Dict[str, Dict[str, Callable[..., Any]]] = {}
         self._channels: Dict[str, Callable[..., Any]] = {}
+        self._command_actions: Dict[str, Callable[..., Awaitable[Dict[str, Any]]]] = {}
         self.settings: Dict[str, Any] = {}
         self.granted: List[str] = []
         self._next_id = 0
@@ -196,6 +201,26 @@ class Plugin:
             self._channels[name] = fn
             return fn
         return deco
+
+    def review_guard(self, fn: Callable[..., Awaitable[Optional[str]]]) -> Callable[..., Awaitable[Optional[str]]]:
+        async def check(args: Dict[str, Any], meta: Dict[str, Any]) -> Dict[str, Any]:
+            reason = await fn(args)
+            return {"reason": reason if isinstance(reason, str) and reason else None}
+        self._services.setdefault(REVIEW_GUARD_SERVICE, {})["check"] = check
+        return fn
+
+    def command_action(self, action_id: str) -> Callable[[Callable[..., Awaitable[Dict[str, Any]]]], Callable[..., Awaitable[Dict[str, Any]]]]:
+        def deco(fn: Callable[..., Awaitable[Dict[str, Any]]]) -> Callable[..., Awaitable[Dict[str, Any]]]:
+            self._command_actions[action_id] = fn
+            self._services.setdefault(COMMAND_ACTION_SERVICE, {})["run"] = self._run_command_action
+            return fn
+        return deco
+
+    async def _run_command_action(self, args: Dict[str, Any], meta: Dict[str, Any]) -> Dict[str, Any]:
+        fn = self._command_actions.get(str(args.get("action", "")))
+        if fn is None:
+            raise _MethodNotFoundError(f"{COMMAND_ACTION_SERVICE}.{args.get('action', '')}")
+        return await fn(str(args.get("text", "")))
 
     async def _call(self, method: str, params: Dict[str, Any]) -> Any:
         if self._write is None:

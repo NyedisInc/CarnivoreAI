@@ -51,8 +51,14 @@ def test_config_defaults_match_joes_decisions() -> None:
 
 
 def test_default_paths_come_from_the_given_home_and_env_not_the_real_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    p = default_paths(tmp_path / "state", home=tmp_path / "h")
-    assert p.rollback_dir == tmp_path / "h/Library/Application Support/Carnivore-rollback"
-    assert p.menubar_log_dir == tmp_path / "h/Library/Application Support/Carnivore Menubar/logs" and str(p.drive_root) == "/Volumes/Backup"
+    from src.config.platform_dirs import data_root_for_home
+
+    monkeypatch.delenv("CARNIVORE_ROLLBACK_DIR", raising=False)
+    home = tmp_path / "h"
+    state = data_root_for_home(home) / "Carnivore"
+    state.mkdir(parents=True)
+    p = default_paths(state, home=home)
+    assert p.rollback_dir == home / "Library/Application Support/Carnivore-rollback"
+    assert p.menubar_log_dir == home / "Library/Application Support/Carnivore Menubar/logs" and str(p.drive_root) == "/Volumes/Backup"
     monkeypatch.setenv("CARNIVORE_ROLLBACK_DIR", str(tmp_path / "rb"))
-    assert default_paths(tmp_path / "state", home=tmp_path / "h").rollback_dir == tmp_path / "rb"
+    assert default_paths(state, home=home).rollback_dir == tmp_path / "rb"

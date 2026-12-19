@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -43,7 +44,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'client', 'index.html'),
 // The screen-entry steps moved out of app.js into app-screen-entry.js.
 const appJs = js('app.js') + js('app-screen-entry.js');
 const tools = stripCssComments(css('terminal-tools.css'));
-const styles = stripCssComments(css('styles.css'));
+const styles = stripCssComments(readAppCss());
 const iosChrome = stripCssComments(css('ios-chrome.css'));
 const configDrawer = stripCssComments(css('config-drawer.css'));
 const terminalGrid = stripCssComments(css('terminal-grid.css'));
@@ -144,7 +145,7 @@ test('no status label sync is left behind - every bar that showed one is gone', 
 
 test('.info has no CSS rule any more, in any stylesheet that used to carry one', () => {
     for (const [name, sheet] of [
-        ['styles.css', styles],
+        ['app-*.css', styles],
         ['terminal-grid.css', terminalGrid],
     ]) {
         assert.doesNotMatch(sheet, /(?:^|\n)\s*\.info\s*\{/, `${name} still declares .info`);
@@ -153,7 +154,7 @@ test('.info has no CSS rule any more, in any stylesheet that used to carry one',
 });
 
 test('#sessionInfo, #terminal-bar-status and the terminal-bar__* classes are gone from every stylesheet', () => {
-    for (const [name, sheet] of [['styles.css', styles], ['terminal-tools.css', tools]]) {
+    for (const [name, sheet] of [['app-*.css', styles], ['terminal-tools.css', tools]]) {
         assert.doesNotMatch(sheet, /#sessionInfo/, `${name} still styles #sessionInfo`);
         assert.doesNotMatch(sheet, /#terminal-bar-status/, `${name} still styles #terminal-bar-status`);
         assert.doesNotMatch(sheet, /\.terminal-bar__/, `${name} still styles a .terminal-bar__ class`);

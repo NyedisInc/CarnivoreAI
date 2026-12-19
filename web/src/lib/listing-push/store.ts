@@ -26,6 +26,14 @@ export interface DeltaFrame {
     changes: Record<string, CollectionChange>;
 }
 
+export interface StatusNoticeFrame {
+    type: 'session.status';
+    session_id: string;
+    activity_status?: string;
+    unread?: boolean;
+    startup_gate?: string | null;
+}
+
 export interface Snapshot {
     stream: string;
     seq: number;
@@ -105,6 +113,13 @@ export class ListingStore {
 
     isLive(): boolean {
         return this.live;
+    }
+
+    sessionField(id: string, field: 'activity_status' | 'agent_family'): string | null | undefined {
+        const held = this.live && this.collections.get('list');
+        if (!held || !held.status.ok) return undefined;
+        const value = held.byKey.get(id)?.[field];
+        return typeof value === 'string' ? value : null;
     }
 
     rows<T = Record<string, unknown>>(name: string): T[] | null {
@@ -195,6 +210,45 @@ export class ListingStore {
         if (frame.seq <= this.seq) return;
         this.apply(frame);
         this.notify(Object.keys(frame.changes));
+    }
+
+    applyStatusNotice(frame: StatusNoticeFrame): boolean {
+        if (!this.live || !frame || typeof frame.session_id !== 'string' || !frame.session_id) return false;
+        const held = this.collections.get('list');
+        if (!held || !held.status.ok) return false;
+        const row = held.byKey.get(frame.session_id);
+        if (!row) return false;
+        let changed = false;
+        if (typeof frame.activity_status === 'string' && row.activity_status !== frame.activity_status) {
+            row.activity_status = frame.activity_status;
+            changed = true;
+        }
+        if (typeof frame.unread === 'boolean' && row.unread !== frame.unread) {
+            row.unread = frame.unread;
+            changed = true;
+        }
+        if ('startup_gate' in frame && frame.startup_gate !== undefined && row.startup_gate !== frame.startup_gate) {
+            row.startup_gate = frame.startup_gate;
+            changed = true;
+        }
+        if (changed) this.notify(['list']);
+        return changed;
+    }
+
+    clearUnreadAtRest(sessionId: string): boolean {
+        if (!this.live || typeof sessionId !== 'string' || !sessionId) return false;
+        const held = this.collections.get('list');
+        if (!held || !held.status.ok) return false;
+        const row = held.byKey.get(sessionId);
+        if (!row) return false;
+        const status = row.activity_status;
+        const atRest = status === 'finished_unread' || status === 'idle' || status === 'unknown' || status == null;
+        if (!atRest) return false;
+        if (status !== 'finished_unread' && row.unread !== true) return false;
+        row.unread = false;
+        if (status === 'finished_unread') row.activity_status = 'idle';
+        this.notify(['list']);
+        return true;
     }
 
     resync(): Promise<void> {
@@ -312,7 +366,9 @@ export class ListingStore {
                 held.byKey.set(up.key, row);
             }
             for (const key of change.remove || []) held.byKey.delete(key);
-            held.order = (change.order || held.order).filter((key) => held!.byKey.has(key));
+            if (change.order || change.remove?.length) {
+                held.order = (change.order ?? held.order).filter((key) => held!.byKey.has(key));
+            }
             if (change.status) {
                 held.status = { ok: change.status.ok !== false, status: change.status.status ?? null,
                     detail: change.status.detail ?? null, meta: change.status.meta || {} };

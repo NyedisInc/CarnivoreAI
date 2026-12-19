@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 
@@ -59,7 +60,7 @@ function ruleBody(list, selector) {
     return null;
 }
 
-const stylesCss = read('client', 'css', 'styles.css');
+const stylesCss = readAppCss();
 const indexHtml = read('client', 'index.html');
 // SLICE 7: `client/js/launchpad.js` is gone. The home screen's
 // markup and its wiring are the Svelte shell and the modules

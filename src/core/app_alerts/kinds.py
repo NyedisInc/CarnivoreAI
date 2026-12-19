@@ -40,6 +40,13 @@ def clear_freeze_action() -> Dict[str, Any]:
             "route": "/cplugs/save/mass-gone/clear"}
 
 
+def _update_codex() -> Dict[str, Any]:
+    return {"id": "update_codex", "label_key": _a("update_codex"), "done_key": _a("update_codex.done"),
+            "done_keys": {"current": _a("update_codex.current")}, "method": "POST",
+            "route": "/agents/codex/update",
+            "refusals": {"codex_update_failed": f"{_P}codex_update.failed", "codex_update_running": f"{_P}codex_update.running"}}
+
+
 def _privacy() -> Dict[str, Any]:
     return {"id": "open_privacy", "label_key": _a("open_privacy"), "method": "POST",
             "route": "/alerts/open-system-settings", "body": {"pane": "full_disk_access"}}
@@ -85,6 +92,7 @@ SOURCES: Dict[str, Source] = {
     "argent": _src("argent", "link"),
     "plugin_registry": _src("plugin_registry", "wrench"),
     "sessions": _src("sessions", "terminal"),
+    "provider_ledger": _src("provider_ledger", "link"),
 }
 FALLBACK_SOURCE = Source(f"{_P}source.other", "bell")
 
@@ -107,19 +115,33 @@ BY_TITLE: Dict[str, Declared] = {
     f"{_P}backup_health.vault_frozen.title": Declared(NEEDS_YOU, (clear_freeze_action(), _recheck(), _link("open_backups", _BACKUPS))),
     f"{_P}backup_health.transcripts_gone_unprotected.title": Declared(NEEDS_YOU, (_recheck(), _link("open_backups", _BACKUPS))),
     **{f"{_P}backup_health.{name}.title": Declared(NEEDS_YOU, (_recheck(), _link("open_backups", _BACKUPS)))
-       for name in ("vault_purge_unverified", "vault_scrub_damaged", "vault_restore_failed", "vault_ledger_unreadable")},
+       for name in ("vault_purge_unverified", "vault_scrub_damaged", "vault_restore_failed", "vault_ledger_unreadable", "vault_held_newer")},
     f"{_P}notifications.destination_disabled.title": Declared(NEEDS_YOU, (_link("open_notification_settings", "#settings/notifications"),)),
     f"{_P}notifications.migration_skipped.title": Declared(NEEDS_YOU, (_link("open_notification_settings", "#settings/notifications"),)),
     f"{_P}account.signed_out.title": Declared(NEEDS_YOU, (_link("sign_in", "#account"),)),
+    **{f"{_P}login_expiring.{stage}.title": Declared(NEEDS_YOU, (), f"{_P}login_expiring.{stage}.detail") for stage in ("soon", "urgent")},
+    f"{_P}login_expiring.tomorrow.title": Declared(NEEDS_YOU, (), f"{_P}login_expiring.soon.detail"),
     f"{_P}phone_link.repair.title": Declared(NEEDS_YOU, (_link("pair_device", "#settings/remote"),)),
     f"{_P}self_check.full_disk_access.title": Declared(NEEDS_YOU, (_privacy(),)),
     f"{_P}self_check.codex_helpers.blocked.title": Declared(NEEDS_YOU, (_security(), _recheck())),
+    f"{_P}self_check.codex_npm_restore.title": Declared(NEEDS_YOU, (_recheck(),)),
+    f"{_P}self_check.codex_npm_waiting.title": Declared(FYI, (_recheck(),)),
+    f"{_P}self_check.codex_npm_stuck.title": Declared(NEEDS_YOU, (_recheck(),)),
+    f"{_P}self_check.codex_approval.title": Declared(NEEDS_YOU, (_recheck(),)),
     f"{_P}self_check.codex_helpers.host_failed.title": Declared(NEEDS_YOU, (_recheck(),)),
+    f"{_P}screens.new.title": Declared(FYI, (), f"{_P}screens.new.detail"),
+    f"{_P}self_check.codex_helpers.repaired.title": Declared(FYI, (), f"{_P}self_check.codex_helpers.repaired.detail"),
+    f"{_P}self_check.codex_update.title": Declared(FYI, (_update_codex(),)),
+    f"{_P}codex_install.ready.title": Declared(FYI, (_link("open_launch_profiles", "#launch-profiles"),), f"{_P}codex_install.ready.detail"),
     f"{_P}messaging.gap.title": Declared(FYI, (), f"{_P}detail.messaging_gap"),
     f"{_P}widget.report.title": Declared(FYI, (_link("open_widgets", "#widgets"),)),
     f"{_P}automation.report.title": Declared(FYI),
     f"{_P}automation.failed.title": Declared(NEEDS_YOU),
     f"{_P}automation.alerted.title": Declared(NEEDS_YOU),
+    f"{_P}automation.not_run.title": Declared(NEEDS_YOU),
+    f"{_P}automation.not_run.unnamed.title": Declared(NEEDS_YOU),
+    f"{_P}automation.not_run.repeated.title": Declared(NEEDS_YOU),
+    f"{_P}automation.not_run.repeated.unnamed.title": Declared(NEEDS_YOU),
     f"{_P}automation.notice.title": Declared(FYI),
     f"{_P}cplug_moved.title": Declared(NEEDS_YOU, (_link("open_warez", "#warez"),)),
     f"{_P}pack_skills.alpha_changed.title": Declared(NEEDS_YOU),
@@ -152,6 +174,12 @@ BY_TITLE: Dict[str, Declared] = {
     f"{_P}argent.budget_denied.title": Declared(FYI, (), f"{_P}argent.budget_denied.detail"),
     f"{_P}argent.budget_expired.title": Declared(FYI, (), f"{_P}argent.budget_expired.detail"),
     f"{_P}sessions.mass_death.title": Declared(NEEDS_YOU),
+    f"{_P}sessions.lead_raw_input.title": Declared(NEEDS_YOU, (), f"{_P}sessions.lead_raw_input.detail"),
+    f"{_P}sessions.lead_lockdown_burst.title": Declared(NEEDS_YOU, (), f"{_P}sessions.lead_lockdown_burst.detail"),
+    f"{_P}sessions.lead_lockdown_audit_failed.title": Declared(NEEDS_YOU, (), f"{_P}sessions.lead_lockdown_audit_failed.detail"),
+    f"{_P}sessions.unsent_in_box.title": Declared(NEEDS_YOU, (), f"{_P}sessions.unsent_in_box.detail"),
+    f"{_P}sessions.unsent_uncertain.title": Declared(NEEDS_YOU, (), f"{_P}sessions.unsent_uncertain.detail"),
+    f"{_P}session_chat.waiting.title": Declared(NEEDS_YOU, (), f"{_P}session_chat.waiting.detail"),
     **{f"{_P}cplug_runtime.{name}.title": Declared(NEEDS_YOU, (_link("open_plugins", "#plugins"),))
        for name in ("crash_loop", "revoked", "integrity", "index_expired", "safe_mode", "plugin_alert", "sandbox")},
     f"{_P}cplug_runtime.removed.title": Declared(FYI, (), f"{_P}cplug_runtime.removed.detail_catalog"),

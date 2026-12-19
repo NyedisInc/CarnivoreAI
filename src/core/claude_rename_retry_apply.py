@@ -1,16 +1,19 @@
 
 from __future__ import annotations
 
+import functools
 import os
 import time
+from dataclasses import replace
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import structlog
 
 from src.core import claude_rename_retry_store as store
 from src.core.product_identity import test_mode_enabled
 from src.core.claude_rename_retry import (
+    RenameMark,
     RETRY_PUSH,
     RetryDecision,
     decide_retry,
@@ -24,6 +27,14 @@ logger = structlog.get_logger(__name__)
 RETRY_PUSH_REFUSED: str = "push_refused"
 
 RETRY_NO_BINARY: str = "no_binary"
+
+RETRY_LIVE_RENAME_HELD: str = "live_rename_held"
+
+RETRY_LIVE_QUEUED: str = "live_queued"
+
+RETRY_LEAD_SKIPPED: str = "lead_skipped"
+
+LiveRoute = Callable[[str, Callable[[], object]], str]
 
 RETRY_DISABLED: str = "disabled"
 
@@ -50,6 +61,8 @@ def run_rename_retry(
     claude_uuid: Optional[str],
     agent_family: Optional[str],
     sync_action: str,
+    live_rename_held: bool = False,
+    live_route: Optional[LiveRoute] = None,
     now: Optional[float] = None,
     state_dir: Optional[Path] = None,
 ) -> RetryDecision:
@@ -79,6 +92,13 @@ def run_rename_retry(
     )
     if decision.verdict != RETRY_PUSH or not decision.label:
         return decision
+    if live_rename_held:
+        return RetryDecision(
+            RETRY_LIVE_RENAME_HELD,
+            label=decision.label,
+            attempts_spent=decision.attempts_spent,
+            detail="the live /rename holds this session, so no claude -p push runs beside it",
+        )
 
     if not claude_uuid:
         return RetryDecision(
@@ -88,17 +108,17 @@ def run_rename_retry(
             detail="no conversation uuid is bound, so --resume has nothing to address",
         )
 
+    push = functools.partial(
+        _push, session_id=session_id, key=key, decision=decision, claude_uuid=str(claude_uuid),
+        agent_family=agent_family, mark=mark, at=at, where=where)
+    if live_route is not None:
+        routed = _route_live(live_route, push, session_id=session_id, key=key, decision=decision,
+                             mark=mark, at=at, where=where)
+        if routed is not None:
+            return routed
+
     try:
-        return _push(
-            session_id=session_id,
-            key=key,
-            decision=decision,
-            claude_uuid=str(claude_uuid),
-            agent_family=agent_family,
-            mark=mark,
-            at=at,
-            where=where,
-        )
+        return push()
     except Exception as exc:  # noqa: BLE001
         logger.warning(
             "rename_retry_push_threw",
@@ -112,6 +132,34 @@ def run_rename_retry(
             attempts_spent=decision.attempts_spent,
             detail=f"the push raised and was contained: {exc}",
         )
+
+
+def _route_live(live_route: LiveRoute, push: "functools.partial[RetryDecision]", *, session_id: str, key: str,
+                decision: RetryDecision, mark: Optional[RenameMark], at: float, where: Optional[Path]) -> Optional[RetryDecision]:
+    from src.core.session_titles.live_rename_wiring import (  # noqa: PLC0415
+        RETRY_ROUTE_ECHO,
+        RETRY_ROUTE_LEAD,
+        RETRY_ROUTE_LIVE,
+    )
+
+    label = str(decision.label)
+    charged = record_attempt(mark, label=label, now=at)
+    spent = replace(decision, attempts_spent=decision.attempts_spent + 1)
+    fallback = functools.partial(push.func, **{**push.keywords, "mark": charged, "decision": spent})
+    route = live_route(label, fallback)
+    if route == RETRY_ROUTE_ECHO:
+        return RetryDecision(RETRY_LIVE_RENAME_HELD, label=label, attempts_spent=decision.attempts_spent,
+                             detail="typed moments ago; waiting for claude's own record of it")
+    if route == RETRY_ROUTE_LEAD:
+        return RetryDecision(RETRY_LEAD_SKIPPED, label=label, attempts_spent=decision.attempts_spent,
+                             detail="a running swarm lead takes no server /rename and no push into it")
+    if route != RETRY_ROUTE_LIVE:
+        return None
+    store.save_mark(where, key, charged)
+    logger.info("rename_retry_live_queued", session_id=session_id, attempt=decision.attempts_spent + 1,
+                note="a live claude pane: /rename queued instead of a claude -p push")
+    return RetryDecision(RETRY_LIVE_QUEUED, label=label, attempts_spent=decision.attempts_spent + 1,
+                         detail="queued as a live /rename for the running claude")
 
 
 def _push(

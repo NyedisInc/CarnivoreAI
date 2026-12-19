@@ -225,7 +225,7 @@ async function boot(): Promise<void> {
   serveFixture(withListing(chosen.table));
   bootListingPush();
   bindSessionFor(widgetKey);
-  installTerminalStandIn(widgetKey);
+  installTerminalStandIn(widgetKey, params.get('host') === 'tab');
   const size = params.get('size') ?? 'm';
   initAuth();
   startClock();

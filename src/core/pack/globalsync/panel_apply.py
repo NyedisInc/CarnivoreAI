@@ -22,8 +22,8 @@ APPLY_LOCK = threading.Lock()
 Compute = Callable[[Any, str, Optional[Mapping[str, Any]]], Tuple[Dict[str, Any], Optional[Dict[str, Any]]]]
 
 
-def run_locked(ui_store: Any, open_db: Callable[[], Any], compute: Compute, after_commit: Callable[[Any, Any, str], None]
-               ) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]], Any]:
+def run_locked(ui_store: Any, open_db: Callable[[], Any], compute: Compute, after_commit: Callable[[Any, Any, str], None],
+               on_refused: Optional[Callable[[], None]] = None) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]], Any]:
     with panel_merge.LOCK:
         current = ((ui_store.read() or {}).get("values") or {}).get("drawer_arrangement") if ui_store is not None else None
         with closing(open_db()) as conn, APPLY_LOCK:
@@ -37,6 +37,10 @@ def run_locked(ui_store: Any, open_db: Callable[[], Any], compute: Compute, afte
             if isinstance(committed, dict):
                 with closing(open_db()) as conn:
                     after_commit(conn, committed, iid)
+            else:
+                log.warning("panel_arrangement_write_refused", status=result.status, detail=getattr(result, "detail", None))
+                if on_refused is not None:
+                    on_refused()
     return report, arrangement, result
 
 

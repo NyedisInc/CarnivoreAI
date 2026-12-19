@@ -205,3 +205,16 @@ test('a grid change asks for ONE repaint on the socket that saw it; a switch can
     await sleep(400);
     assert.equal(ctl.frames.length, 1);
 });
+
+test('paint_follows: true applies measured grid synchronously and suppresses redundant repaint (#3589)', async () => {
+    const sandbox = makeSandbox();
+    const ctl = boxClient(sandbox);
+    const V = sandbox.TerminalSizeVote;
+    V.onTerminalSize(ctl, frame(PANE.cols, PANE.rows, 2));
+    V.onTerminalSize(ctl, { type: 'terminal_size', cols: 135, rows: 36, measured: true, paint_follows: true });
+    assert.deepEqual([ctl.term.cols, ctl.term.rows], [135, 36],
+        'paint_follows must resize xterm synchronously to the captured grid');
+    await sleep(400);
+    assert.deepEqual(ctl.frames, [],
+        'paint_follows must cancel pending repaint and never schedule a duplicate one');
+});

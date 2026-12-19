@@ -2,6 +2,9 @@
   /* the Task Manager */
   import { huddle } from '../../plugins/taskmanager/huddle.svelte';
   import { holdDone } from '../../plugins/taskmanager/task-manager-done.svelte';
+  import TaskManagerTickConfirm from '../../plugins/taskmanager/TaskManagerTickConfirm.svelte';
+  import { usePlace } from '../../plugins/taskmanager/tick-place';
+  usePlace();
   import ListBody from './ListBody.svelte';
   import { statusRows } from './model';
   import { holdList } from './state.svelte';
@@ -15,3 +18,4 @@
 </script>
 
 <ListBody {rows} density="compact" grouping="status" heads={false} />
+<TaskManagerTickConfirm />

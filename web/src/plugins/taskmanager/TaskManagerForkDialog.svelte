@@ -36,7 +36,7 @@
 </script>
 
 {#if forkDialog.open && item}
-  <ModalShell look="titlerow" title={t('cplug.taskmanager.fork.dialog')} onCancel={closeFork} data-task-manager-fork-dialog={item.id}>
+  <ModalShell inBody look="titlerow" title={t('cplug.taskmanager.fork.dialog')} onCancel={closeFork} data-task-manager-fork-dialog={item.id}>
     <div class="hfk-body">
       <label class="hfk-field">
         <span class="modal-label">{t('cplug.taskmanager.fork.name')}</span>

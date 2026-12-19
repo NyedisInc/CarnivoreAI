@@ -32,6 +32,13 @@
         return sessionName;
     }
 
+    function paletteScope(session, inner) {
+        return {
+            workingDir: (inner && inner.working_dir) || (session && session.working_dir) || null,
+            agentType: (session && session.agent_type) || (inner && inner.agent_type) || null
+        };
+    }
+
     async function enterTerminal(app, session, inner, what, connect) {
         var nav = window.NavigationGeneration
             ? window.NavigationGeneration.current() : null;
@@ -51,7 +58,8 @@
             await window.TerminalController.init();
         }
         if (window.SlashCommandsBoot) {
-            window.SlashCommandsBoot.start(session && session.working_dir);
+            var palette = paletteScope(session, inner);
+            window.SlashCommandsBoot.start(palette.workingDir, palette.agentType);
         }
         if (window.NavigationGeneration
             && !window.NavigationGeneration.keep(nav, what)) return;
@@ -59,11 +67,12 @@
         if (window.TerminalPrimaryHold) {
             window.TerminalPrimaryHold.navigatedTo([session && session.id, inner && inner.id, tmuxNameOf(session, inner)]);
         }
-        app.focusTerminal();
+        app.focusTerminal([session && session.id, inner && inner.id, tmuxNameOf(session, inner)]);
     }
 
     window.AppScreenEntry = {
         revealAuthedChrome: revealAuthedChrome,
         enterTerminal: enterTerminal,
+        paletteScope: paletteScope,
     };
 })();

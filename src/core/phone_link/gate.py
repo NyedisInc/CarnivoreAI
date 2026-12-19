@@ -40,6 +40,7 @@ PUBLIC_PATHS = frozenset({
 
 CAP_ROUTES = frozenset({("POST", "/api/v1/notify/act"), ("GET", "/api/v1/notify/card")})
 _CAP_MEDIA = re.compile(r"/api/v1/notify/media/[0-9a-f]{32}(/poster)?")
+_STREAM_MEDIA = re.compile(r"/api/v1/notifications/media/stream/[0-9a-f]{32}\.(media|poster)\.[0-9]{1,12}\.[A-Za-z0-9_-]{20,86}")
 
 Send = Callable[[Dict[str, Any]], Awaitable[None]]
 
@@ -101,7 +102,11 @@ def is_public(path: str) -> bool:
 
 
 def is_cap_route(method: Optional[str], path: str) -> bool:
-    return (method, path) in CAP_ROUTES or (method == "GET" and _CAP_MEDIA.fullmatch(path) is not None)
+    return (
+        (method, path) in CAP_ROUTES
+        or (method == "GET" and _CAP_MEDIA.fullmatch(path) is not None)
+        or (method in ("GET", "HEAD") and _STREAM_MEDIA.fullmatch(path) is not None)
+    )
 
 
 def has_control(value: str) -> bool:

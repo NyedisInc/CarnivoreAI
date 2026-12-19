@@ -148,10 +148,10 @@
 {/snippet}
 
 <WidgetShell {widget}>
-<div class="sc-cell" data-session-contents>
-  <div class="sc-sub">
-    <span class="sc-sub__who" use:truncatedTip={contents.data ? contents.data.config_dir : ''}>{contents.data ? `${contents.data.family} ${accountOf(contents.data.config_dir)}` : ''}</span>
-    {#if !place.up}<span class="sc-sub__controls">{@render controls()}</span>{/if}
+<div class="scon-cell" data-session-contents>
+  <div class="scon-sub">
+    <span class="scon-sub__who" use:truncatedTip={contents.data ? contents.data.config_dir : ''}>{contents.data ? `${contents.data.family} ${accountOf(contents.data.config_dir)}` : ''}</span>
+    {#if !place.up}<span class="scon-sub__controls">{@render controls()}</span>{/if}
   </div>
   {#if rowId === null}
     <State inline title={t('opscenter.cell.session_contents.no_session')} />
@@ -160,13 +160,13 @@
   {:else if !contents.data}
     <State kind="loading" inline title={t('opscenter.cell.session_contents.loading')} />
   {:else}
-    <div class="sc-filter">
+    <div class="scon-filter">
       <Field block bind:value={text} placeholder={t('opscenter.cell.session_contents.filter_placeholder')} data-sc-filter
         aria-label={t('opscenter.cell.session_contents.filter_label')} spellcheck="false" autocomplete="off" />
     </div>
-    <div class="sc-body">
+    <div class="scon-body">
       {#each shown as { section, items } (section.kind)}
-        <section class="sc-section" data-kind={section.kind}>
+        <section class="scon-section" data-kind={section.kind}>
           <Fold label={t(kindKey(section.kind))} count={`${items.length}${section.truncated && filter === 'all' && !text ? '+' : ''}`}
             open={expanded.has(section.kind)} onOpenChange={() => toggle(section.kind)}>
             {#if expanded.has(section.kind) && items.length}
@@ -177,15 +177,15 @@
                     <ListRow density="dense" selected={key === selectedKey} data-sc-row>
                       {#snippet children()}
                         <Button variant="row" data-sc-main aria-pressed={key === selectedKey} onclick={() => select(section.kind, one)}>
-                          <span class="sc-row__body">
-                            <span class="sc-row__scope sc-row__scope--{one.scope}" data-sc-scope-icon role="img" aria-label={t(scopeKey(one.scope))} title={t(scopeKey(one.scope))}>
+                          <span class="scon-row__body">
+                            <span class="scon-row__scope scon-row__scope--{one.scope}" data-sc-scope-icon role="img" aria-label={t(scopeKey(one.scope))} title={t(scopeKey(one.scope))}>
                               <Icon name={itemScopeIcon(one.scope)} size={13} />
                             </span>
-                            <span class="sc-row__name" data-sc-name use:truncatedTip={one.path ?? one.name}>{label(one)}</span>
+                            <span class="scon-row__name" data-sc-name use:truncatedTip={one.path ?? one.name}>{label(one)}</span>
                             {#if one.lines !== null}
-                              <span class="sc-row__lines" data-sc-lines>
-                                <span class="sc-row__lines-long" data-sc-lines-long>{t('opscenter.cell.session_contents.lines_long', { lines: one.lines })}</span>
-                                <span class="sc-row__lines-short" data-sc-lines-short aria-hidden="true">{t('opscenter.cell.session_contents.lines_short', { lines: one.lines })}</span>
+                              <span class="scon-row__lines" data-sc-lines>
+                                <span class="scon-row__lines-long" data-sc-lines-long>{t('opscenter.cell.session_contents.lines_long', { lines: one.lines })}</span>
+                                <span class="scon-row__lines-short" data-sc-lines-short aria-hidden="true">{t('opscenter.cell.session_contents.lines_short', { lines: one.lines })}</span>
                               </span>
                             {/if}
                           </span>
@@ -206,30 +206,30 @@
         </section>
       {/each}
     </div>
-    <div class="sc-details" data-sc-details aria-live="polite">
+    <div class="scon-details" data-sc-details aria-live="polite">
       {#if selected}
-        <div class="sc-details__top">
-          <span class="sc-details__name" use:truncatedTip={selected.item.name}>{selected.item.name}</span>
-          <span class="sc-details__scope sc-details__scope--{selected.item.scope}"><Icon name={itemScopeIcon(selected.item.scope)} size={12} /> {t(scopeKey(selected.item.scope))}</span>
+        <div class="scon-details__top">
+          <span class="scon-details__name" use:truncatedTip={selected.item.name}>{selected.item.name}</span>
+          <span class="scon-details__scope scon-details__scope--{selected.item.scope}"><Icon name={itemScopeIcon(selected.item.scope)} size={12} /> {t(scopeKey(selected.item.scope))}</span>
         </div>
-        <p class="sc-details__line">
+        <p class="scon-details__line">
           {selected.item.lines === null ? t(kindOneKey(selected.kind)) : t('opscenter.cell.session_contents.details_lines', { lines: selected.item.lines, kind: t(kindOneKey(selected.kind)) })}
         </p>
         {#if detailBeyondLines(selected.item)}
-          <p class="sc-details__line sc-details__line--dim">{detailBeyondLines(selected.item)}</p>
+          <p class="scon-details__line scon-details__line--dim">{detailBeyondLines(selected.item)}</p>
         {/if}
-        <p class="sc-details__path" use:truncatedTip={selected.item.path ?? ''}>{selected.item.path ?? ''}</p>
-        <p class="sc-details__line sc-details__line--dim">{t('opscenter.cell.session_contents.details_status', { status: t(statusKey(selected.item.status)) })}</p>
-        <p class="sc-details__line sc-details__line--dim">{canOpen(selected.item) ? t('opscenter.cell.session_contents.details_open') : t('opscenter.cell.session_contents.details_no_file')}</p>
+        <p class="scon-details__path" use:truncatedTip={selected.item.path ?? ''}>{selected.item.path ?? ''}</p>
+        <p class="scon-details__line scon-details__line--dim">{t('opscenter.cell.session_contents.details_status', { status: t(statusKey(selected.item.status)) })}</p>
+        <p class="scon-details__line scon-details__line--dim">{canOpen(selected.item) ? t('opscenter.cell.session_contents.details_open') : t('opscenter.cell.session_contents.details_no_file')}</p>
         {#if head && head.key === selectedKey && head.lines}
-          <pre class="sc-details__head" data-sc-head>{head.lines.join('\n')}</pre>
+          <pre class="scon-details__head" data-sc-head>{head.lines.join('\n')}</pre>
         {/if}
-        {#if openNote}<p class="sc-details__line sc-details__line--bad" role="status">{t('opscenter.cell.session_contents.open_failed', { name: selected.item.name })}</p>{/if}
+        {#if openNote}<p class="scon-details__line scon-details__line--bad" role="status">{t('opscenter.cell.session_contents.open_failed', { name: selected.item.name })}</p>{/if}
       {:else}
-        <p class="sc-details__line sc-details__line--dim">{t('opscenter.cell.session_contents.details_empty')}</p>
+        <p class="scon-details__line scon-details__line--dim">{t('opscenter.cell.session_contents.details_empty')}</p>
       {/if}
     </div>
-    <div class="sc-strip">
+    <div class="scon-strip">
       <span>{t('opscenter.cell.session_contents.strip_left')}</span>
       <span>{t('opscenter.cell.session_contents.strip_right')}</span>
     </div>
@@ -239,7 +239,7 @@
 
 <style>
   @layer components {
-    .sc-cell {
+    .scon-cell {
       display: flex;
       flex-direction: column;
       flex: 1 1 auto;
@@ -250,11 +250,11 @@
       font-size: var(--oc-fs-label);
     }
 
-    .sc-section :global(.oc-fold__toggle) { --_btn-h: var(--oc-control-h-sm); padding-inline: var(--oc-space-2); }
-    .sc-section :global(.oc-fold__head) { background: var(--oc-ground-titlerow); box-shadow: inset 0 calc(-1 * var(--oc-border)) 0 var(--oc-line-rule); }
-    .sc-section :global(.oc-fold__panel) { gap: 0; padding-bottom: 0; }
+    .scon-section :global(.oc-fold__toggle) { --_btn-h: var(--oc-control-h-sm); padding-inline: var(--oc-space-2); }
+    .scon-section :global(.oc-fold__head) { background: var(--oc-ground-titlerow); box-shadow: inset 0 calc(-1 * var(--oc-border)) 0 var(--oc-line-rule); }
+    .scon-section :global(.oc-fold__panel) { gap: 0; padding-bottom: 0; }
 
-    .sc-sub {
+    .scon-sub {
       flex: none;
       display: flex;
       align-items: center;
@@ -265,29 +265,29 @@
       font-size: var(--oc-fs-micro);
     }
 
-    .sc-sub__who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-text-dim); }
-    .sc-sub__controls { flex: none; display: flex; align-items: center; gap: var(--oc-space-1); }
+    .scon-sub__who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-text-dim); }
+    .scon-sub__controls { flex: none; display: flex; align-items: center; gap: var(--oc-space-1); }
 
-    .sc-filter { flex: none; padding: var(--oc-space-2); box-shadow: inset 0 -1px 0 var(--oc-line-rule); }
+    .scon-filter { flex: none; padding: var(--oc-space-2); box-shadow: inset 0 -1px 0 var(--oc-line-rule); }
 
-    .sc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+    .scon-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 
-    .sc-row__body { flex: 1 1 auto; min-width: 0; container: oc-sc-row / inline-size; display: flex; align-items: center; gap: var(--oc-space-2); }
+    .scon-row__body { flex: 1 1 auto; min-width: 0; container: oc-sc-row / inline-size; display: flex; align-items: center; gap: var(--oc-space-2); }
     :global(.oc-list__row[data-sc-row] > [data-sc-main]) { flex: 1 1 auto; min-width: 0; }
 
-    .sc-row__scope { flex: none; display: inline-flex; color: var(--oc-text-muted); }
-    .sc-row__scope--project { color: var(--oc-cyan); }
-    .sc-row__scope--plugin { color: var(--oc-orange); }
-    .sc-row__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sc-row__lines { flex: none; color: var(--oc-text-muted); font-size: var(--oc-fs-micro); }
-    .sc-row__lines-short { display: none; }
+    .scon-row__scope { flex: none; display: inline-flex; color: var(--oc-text-muted); }
+    .scon-row__scope--project { color: var(--oc-cyan); }
+    .scon-row__scope--plugin { color: var(--oc-orange); }
+    .scon-row__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .scon-row__lines { flex: none; color: var(--oc-text-muted); font-size: var(--oc-fs-micro); }
+    .scon-row__lines-short { display: none; }
 
     @container oc-sc-row (max-width: 310px) {
-      .sc-row__lines-long { display: none; }
-      .sc-row__lines-short { display: inline; }
+      .scon-row__lines-long { display: none; }
+      .scon-row__lines-short { display: inline; }
     }
 
-    .sc-details {
+    .scon-details {
       flex: none;
       max-height: 40%;
       overflow-y: auto;
@@ -296,15 +296,15 @@
       font-size: var(--oc-fs-micro);
     }
 
-    .sc-details__top { display: flex; align-items: baseline; gap: var(--oc-space-2); }
-    .sc-details__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-text-primary); font-size: var(--oc-fs-label); }
-    .sc-details__scope { flex: none; display: inline-flex; align-items: center; gap: var(--oc-space-1); color: var(--oc-text-dim); text-transform: capitalize; font-size: var(--oc-fs-label); }
-    .sc-details__scope--project { color: var(--oc-cyan); }
-    .sc-details__scope--plugin { color: var(--oc-orange); }
-    .sc-details__line { margin: var(--oc-space-1) 0 0; color: var(--oc-text-muted); }
-    .sc-details__line--dim { color: var(--oc-text-dim); }
-    .sc-details__line--bad { color: var(--oc-coral); }
-    .sc-details__head {
+    .scon-details__top { display: flex; align-items: baseline; gap: var(--oc-space-2); }
+    .scon-details__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-text-primary); font-size: var(--oc-fs-label); }
+    .scon-details__scope { flex: none; display: inline-flex; align-items: center; gap: var(--oc-space-1); color: var(--oc-text-dim); text-transform: capitalize; font-size: var(--oc-fs-label); }
+    .scon-details__scope--project { color: var(--oc-cyan); }
+    .scon-details__scope--plugin { color: var(--oc-orange); }
+    .scon-details__line { margin: var(--oc-space-1) 0 0; color: var(--oc-text-muted); }
+    .scon-details__line--dim { color: var(--oc-text-dim); }
+    .scon-details__line--bad { color: var(--oc-coral); }
+    .scon-details__head {
       margin: var(--oc-space-1) 0 0;
       padding: var(--oc-space-1) 0 0;
       box-shadow: inset 0 1px 0 var(--oc-line-rule);
@@ -315,9 +315,9 @@
       text-overflow: ellipsis;
     }
 
-    .sc-details__path { margin: var(--oc-space-1) 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-text-dim); }
+    .scon-details__path { margin: var(--oc-space-1) 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-text-dim); }
 
-    .sc-strip {
+    .scon-strip {
       flex: none;
       display: flex;
       justify-content: space-between;

@@ -117,6 +117,8 @@ _port: Optional[SchedulePort] = None
 
 def register(ctx: CplugContext) -> None:
     global _port
+    if _port is not None:
+        _port.unsubscribe()
     _port = SchedulePort(ctx)
     _port.subscribe()
     ports.register(NAME, _port)

@@ -12,16 +12,19 @@ import structlog
 from fastapi import HTTPException
 
 from src.core.messaging import batch, message_store, notices, store
-from src.core.session_delivery import bring_up
+from src.core.session_delivery import bring_up, port
+from src.core.session_delivery.draft_retry import DraftRetry
+from src.core.session_delivery.outbox import Outbox
+from src.core.session_delivery.one_shot import TmuxPasteAdapter
 
 log = structlog.get_logger(__name__)
-
-HOLD_CODES = frozenset({"pane_dialog_open", "dialog_unreadable", "pane_not_an_agent", "session_gone"})
 
 _WAITED = {"dialog_open": batch.WAIT_DIALOG, "dialog_unreadable": batch.WAIT_DIALOG, "pane_dialog_open": batch.WAIT_DIALOG,
            "waking": batch.WAIT_ASLEEP, "asleep_wake_refused": batch.WAIT_ASLEEP,
            "session_not_running": batch.WAIT_NOT_RUNNING, "session_gone": batch.WAIT_NOT_RUNNING,
            "pane_not_an_agent": batch.WAIT_NOT_RUNNING}
+
+_TIMED_LOOK_REASONS = frozenset({"input_box_busy", "input_box_unread", "session_rotating", "paste_not_settled"})
 
 _META_SAFE = re.compile(r"[^A-Za-z0-9_]")
 
@@ -51,37 +54,18 @@ class Drainer:
     def __init__(self, app: Any, runtime: Any) -> None:
         self.app = app
         self.runtime = runtime
-        self._tasks: Dict[str, asyncio.Task] = {}
-        self._again: set = set()
+        self.outbox = Outbox(self.drain, message_store, sending="delivering", claimable=store.PENDING)
+        self._draft_retry = DraftRetry(lambda session_uuid: self.wake(session_uuid))
 
     def wake(self, session_uuid: str) -> None:
-        current = self._tasks.get(session_uuid)
-        if current is not None and not current.done():
-            self._again.add(session_uuid)
-            return
-        task = asyncio.create_task(self._run(session_uuid))
-        self._tasks[session_uuid] = task
-        task.add_done_callback(self._done)
+        self.outbox.wake(session_uuid)
 
     def close(self) -> None:
-        for task in self._tasks.values():
-            task.cancel()
-
-    @staticmethod
-    def _done(task: asyncio.Task) -> None:
-        if not task.cancelled() and task.exception() is not None:
-            log.warning("messaging_drain_failed", error_type=type(task.exception()).__name__)
-
-    async def _run(self, session_uuid: str) -> None:
-        while True:
-            self._again.discard(session_uuid)
-            await self.drain(session_uuid)
-            if session_uuid not in self._again:
-                return
+        self.outbox.close()
+        self._draft_retry.close()
 
     async def _hold(self, rows: List[dict], reason: str, *, notice: Optional[str], name: str) -> None:
-        await asyncio.to_thread(message_store.set_status, [r["id"] for r in rows], "held", reason=reason,
-                                only_from=store.PENDING)
+        await self.outbox.hold([r["id"] for r in rows], reason)
         if notice is None:
             return
         for binding_id in sorted({r["binding_id"] for r in rows}):
@@ -100,6 +84,7 @@ class Drainer:
     async def drain(self, session_uuid: str) -> None:
         rows = await asyncio.to_thread(message_store.pending_for, session_uuid)
         if not rows:
+            self._draft_retry.clear(session_uuid)
             return
         card = (await session_cards(self.app)).get(session_uuid)
         if card is None:
@@ -125,8 +110,14 @@ class Drainer:
             log.info("messaging_held", session_uuid=session_uuid, reason=reason, rows=len(rows))
             await self._hold(rows, reason, notice=notices.HELD, name=name)
             return
+        looks = False
         for binding_id in sorted({r["binding_id"] for r in rows}):
-            await self._deliver_binding(str(card["id"]), name, [r for r in rows if r["binding_id"] == binding_id])
+            held = await self._deliver_binding(str(card["id"]), name, [r for r in rows if r["binding_id"] == binding_id])
+            looks = looks or held
+        if looks:
+            self._draft_retry.arm(session_uuid, session_uuid)
+        else:
+            self._draft_retry.clear(session_uuid)
 
     async def _wake_asleep(self, rows: List[dict], session_uuid: str, name: str) -> None:
         from src.api.session_sleep_routes import wake_by_uuid  # noqa: PLC0415
@@ -157,18 +148,17 @@ class Drainer:
         return await bring_up.wait_ready(ops, lambda info, keys: keys.get(info.session.id) == session_uuid,
                                          "the woken session")
 
-    async def _deliver_binding(self, session_id: str, name: str, rows: List[dict]) -> None:
+    async def _deliver_binding(self, session_id: str, name: str, rows: List[dict]) -> bool:
         binding_id = rows[0]["binding_id"]
         binding = await asyncio.to_thread(store.get_binding, binding_id)
         state = self._provider_for(rows, binding_id)
         if binding is None or state is None:
-            return
+            return False
         waited = {r["id"]: _WAITED.get(r["status"] == "held" and r["reason"] or "") for r in rows}
         batch_id = store.new_id("t_", 16)
-        claimed = await asyncio.to_thread(message_store.set_status, [r["id"] for r in rows], "delivering",
-                                          batch_id=batch_id, only_from=store.PENDING)
+        claimed = await self.outbox.claim([r["id"] for r in rows], batch_id=batch_id)
         if not claimed:
-            return
+            return False
         fresh = [await asyncio.to_thread(message_store.get_message, rid) for rid in claimed]
         pending = [batch.Pending(r["id"], r["text"], r["sent_at"], r["received_at"], waited.get(r["id"]))
                    for r in fresh if r is not None]
@@ -182,28 +172,21 @@ class Drainer:
             left = [rid for p in parts[index:] for rid in p.row_ids]
             outcome = await self._deliver_part(session_id, part.text, meta)
             if outcome is None:
-                await asyncio.to_thread(message_store.set_status, list(part.row_ids), "delivered")
+                await self.outbox.settle(list(part.row_ids), "delivered")
                 continue
             status, reason = outcome
-            await asyncio.to_thread(message_store.set_status, left, status, reason=reason)
+            await self.outbox.settle(left, status, reason=reason)
             if status == "held" and reason in ("pane_dialog_open", "dialog_unreadable"):
                 await self._hold([r for r in fresh if r and r["id"] in left], reason, notice=notices.HELD, name=name)
-            return
+            elif status == "held" and reason in _TIMED_LOOK_REASONS:
+                notice = notices.BOX_BUSY if reason == "input_box_busy" else None
+                await self._hold([r for r in fresh if r and r["id"] in left], reason, notice=notice, name=name)
+                return True
+            return False
         log.info("messaging_delivered", session_id=session_id, binding_id=binding_id, rows=len(claimed),
                  parts=len(parts), batch_id=batch_id)
+        return False
 
     async def _deliver_part(self, session_id: str, text: str, meta: Dict[str, str]) -> Optional[tuple]:
-        from src.core.sessions.channel_delivery import deliver_through_gates
-        from src.core.sessions.guarded_paste import PasteRefused
-
-        try:
-            await deliver_through_gates(self.app.state, session_id, text, meta, fresh_dialog_check=True)
-        except PasteRefused as exc:
-            code = exc.code
-            if code in HOLD_CODES:
-                return "held", code
-            return "failed", "delivery_uncertain" if code == "paste_not_settled" else code
-        except (OSError, RuntimeError, ValueError) as exc:
-            log.warning("messaging_delivery_failed", session_id=session_id, error_type=type(exc).__name__)
-            return "failed", "delivery_uncertain"
-        return None
+        return await self.outbox.send(TmuxPasteAdapter(self.app.state, fresh_dialog_check=True), session_id,
+                                      port.TextInput(text, meta))

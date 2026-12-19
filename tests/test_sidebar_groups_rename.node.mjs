@@ -6,6 +6,7 @@ import {
     Doc, ROOT, fakeStorage, loadModules, plain, repoFile, results, test,
 } from './lib-sidebar-sessions.mjs';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const ARRANGEMENT_KEY = 'carnivore.session.sidebar.arrangement';
 
 function loadStack(stored) {
@@ -206,8 +207,8 @@ await test('no stylesheet rule is left for the retired count', () => {
 });
 
 await test('the sidebar gutter is a dedicated shared token', () => {
-    const tokens = repoFile('client', 'css', 'styles.css');
-    assert.ok(tokens.includes('--sidebar-gutter:'), 'a dedicated token exists in styles.css');
+    const tokens = readAppCss();
+    assert.ok(tokens.includes('--sidebar-gutter:'), 'a dedicated token exists in app-*.css');
     const gutterRule = repoFile('client', 'css', 'session-sidebar-groups.css')
         .match(/\.session-sidebar-group__gutter\s*\{([^}]*)\}/);
     assert.ok(gutterRule, 'the gutter class has a rule');

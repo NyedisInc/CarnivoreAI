@@ -116,7 +116,7 @@ def test_finding3_a_half_indexed_conversation_answers_the_newest_window_and_says
     one_turn = len(main.read_bytes()) // 3
     build_index(tmp_path / "state", main, upto=one_turn)
     newest = client.get(_url("events")).json()
-    assert newest["indexing"]["pct"] == 33
+    assert newest["indexing"] is None
     kinds = [e["kind"] for e in newest["events"]]
     assert newest["events"][-1]["pos"]["offset"] == main.stat().st_size
     assert kinds.count("prompt") == 3

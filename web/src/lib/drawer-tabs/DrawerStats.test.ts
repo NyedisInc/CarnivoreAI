@@ -449,6 +449,20 @@ test('the moon defaults OFF (sleeping nested) and toggles ON to show all sleepin
   expect(moon.getAttribute('aria-pressed')).toBe('false');
 });
 
+test('with SLEEPING hidden the moon only flips the fold and never shows the group (#3457)', async () => {
+  setSectionShown('sleeping', false);
+  setSleepingFolded(true);
+  noteSleepingCount(4);
+  const bar = await render();
+  const moon = bar.querySelector<HTMLButtonElement>('.dst-count[data-kind="sleeping"]')!;
+  moon.click(); flushSync();
+  expect(sectionShown('sleeping'), 'the group stays hidden').toBe(false);
+  expect(sleepingFolded()).toBe(false);
+  moon.click(); flushSync();
+  expect(sectionShown('sleeping')).toBe(false);
+  expect(sleepingFolded()).toBe(true);
+});
+
 test('statsRate and statsWindow mirror to ui_preferences and follow live preferences.changed updates (#3385)', async () => {
   const listeners = new Map<string, (value: unknown) => void>();
   const shared: Record<string, unknown> = {

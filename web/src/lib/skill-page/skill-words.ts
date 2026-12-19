@@ -5,7 +5,8 @@ import { deciderOf } from './model';
 
 type Harness = 'claude' | 'codex';
 
-export function whyNot(group: SkillGroupRow, harness: Harness, t: Translate): string {
+export function whyNot(group: SkillGroupRow, harness: Harness | 'agy', t: Translate): string {
+    if (harness === 'agy') return t('skills.detail.agy_no_switch');
     const loc = deciderOf(group, harness);
     if (harness === 'codex' && loc && loc.toggle.kind !== 'none' && !loc.read_only) return t('skills.detail.codex_global_only');
     return t('skills.detail.not_switchable', { reason: loc?.toggle.reason ?? loc?.scope ?? '' });

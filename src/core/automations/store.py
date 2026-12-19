@@ -237,12 +237,6 @@ class AutomationStore(ClaimMixin):
         attachments.remove(self.attachments_root, doomed)
         scheduler_log.write("deleted", automation_id=automation_id, name=row["name"], actor=actor or {"kind": "app"})
 
-    def next_due(self) -> Optional[float]:
-        with closing(self._read()) as conn:
-            row = conn.execute("SELECT MIN(MIN(COALESCE(next_fire_at, retry_due_at), COALESCE(retry_due_at, next_fire_at))) AS due "
-                               "FROM automations WHERE enabled = 1").fetchone()
-        return row["due"]
-
     def run(self, run_id: str) -> Dict[str, Any]:
         with closing(self._read()) as conn:
             row = conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
@@ -274,11 +268,6 @@ class AutomationStore(ClaimMixin):
                f"AND status NOT IN ({marks}))")
         with closing(self._read()) as conn:
             return {r["automation_id"]: run_row(r) for r in conn.execute(sql, busy)}
-
-    def live_runs(self) -> List[Dict[str, Any]]:
-        marks = ",".join("?" * len(m.LIVE_STATUSES))
-        with closing(self._read()) as conn:
-            return [run_row(r) for r in conn.execute(f"SELECT * FROM runs WHERE status IN ({marks}) ORDER BY seq", m.LIVE_STATUSES)]
 
     def insert_run(self, automation_id: str, boot_id: str, trigger: str = "run_now") -> Dict[str, Any]:
         now = self._clock()
@@ -401,6 +390,8 @@ class AutomationStore(ClaimMixin):
         marks = ",".join("?" * len(m.LIVE_STATUSES))
         now = self._clock()
         with self._write() as tx:
+            tx.execute("UPDATE runs SET boot_id = ? WHERE status = ? AND reason = ? AND COALESCE(boot_id, '') != ?",
+                       (boot_id, m.CLAIMED, m.R_TWO_RUNNING, boot_id))
             rows = tx.execute(f"SELECT * FROM runs WHERE status IN ({marks}) AND COALESCE(boot_id, '') != ?",
                               (*m.LIVE_STATUSES, boot_id)).fetchall()
             for row in rows:

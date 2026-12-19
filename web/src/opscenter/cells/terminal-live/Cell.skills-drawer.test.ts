@@ -82,13 +82,11 @@ async function render(width = 900): Promise<HTMLElement> {
   return target;
 }
 
-test('the skills icon toggles a drawer inside the cell, which lists the skills; Escape closes it', async () => {
+test('toggling the skills drawer opens it inside the cell, lists the skills, and closes on Escape', async () => {
   const cell = await render();
-  const entry = cell.querySelector('.cell-tools [data-tool="skills"], .cell-options [data-tool="skills"]') as HTMLElement;
-  expect(entry).not.toBeNull();
   expect(cell.querySelector('[data-session-skills]')).toBeNull();
 
-  entry.click();
+  toggleSkillsDrawer(SLOT);
   await settle();
   const drawer = cell.querySelector('[data-session-skills]') as HTMLElement;
   expect(drawer, 'the drawer is inside the cell, not a popup on the body').not.toBeNull();
@@ -102,10 +100,10 @@ test('the skills icon toggles a drawer inside the cell, which lists the skills; 
   expect(cell.querySelector('[data-session-skills]')).toBeNull();
   expect(skillsDrawerOpen(SLOT)).toBe(false);
 
-  entry.click();
+  toggleSkillsDrawer(SLOT);
   await settle();
   expect(cell.querySelector('[data-session-skills]')).not.toBeNull();
-  entry.click();
+  toggleSkillsDrawer(SLOT);
   await settle();
   expect(cell.querySelector('[data-session-skills]')).toBeNull();
 });

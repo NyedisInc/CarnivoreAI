@@ -5,18 +5,21 @@ import asyncio
 import gzip
 import io
 import json
+import os
 import subprocess
 import tempfile
 import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from src.api import themes_routes
+from src.api.shell import static as shell_static
 from src.api.shell.static import NoCacheStaticFiles
 from src.core import static_asset_keys
 from src.core.boot import shell_bundle
@@ -151,6 +154,35 @@ def test_shell_bundle_collapses_contiguous_runs_rewrites_urls_and_invalidates(tm
     js_url_v2 = rerendered.split('src="')[1].split('"')[0]
     assert js_url_v2 != js_url
     assert "window.__b = 99" in client.get(js_url_v2).text
+
+
+def test_shell_stat_lifetime_is_one_render(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shell_static, "client_dir", tmp_path)
+    scripts = tmp_path / "js"
+    scripts.mkdir()
+    member = scripts / "one.js"
+    member.write_text("const a = 1;", encoding="utf-8")
+    (scripts / "two.js").write_text("const b = 2;", encoding="utf-8")
+    (tmp_path / "index.html").write_text(
+        '{{CLIENT_BUILD}}<script src="/static/js/one.js"></script><script src="/static/js/two.js"></script>',
+        encoding="utf-8",
+    )
+    baseline = shell_static._render_index_html()
+    with patch.object(os, "stat", wraps=os.stat) as measured:
+        assert shell_static._render_index_html() == baseline
+    assert sum(1 for call in measured.call_args_list if call.args and call.args[0] in (member, str(member))) == 1
+    url = baseline.split('src="')[1].split('"')[0]
+    app = FastAPI()
+    app.mount("/static", NoCacheStaticFiles(directory=str(tmp_path)), name="static")
+    member.write_text("const a = 1000;", encoding="utf-8")
+    response = TestClient(app).get(url)
+    assert response.headers["cache-control"] == static_asset_keys.REVALIDATE
+    assert "const a = 1000;" in response.text
+    assert url not in shell_static._render_index_html()
+    member.unlink()
+    assert "/static/_bundle/" not in shell_static._render_index_html()
+    member.mkdir()
+    assert "/static/_bundle/" not in shell_static._render_index_html()
 
 
 def test_real_shell_bundles_cleanly_and_passes_node_syntax_check() -> None:

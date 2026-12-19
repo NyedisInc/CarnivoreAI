@@ -218,6 +218,7 @@
     }
     if (hasHits && provider && forwardMenuKey(event, document.getElementById(`${provider.hitIdPrefix}${controller.active}`))) return;
     if (key === 'ArrowUp' && zone === 'results' && suggesting && (listing ? searchD.cursor === 0 : controller.active === 0)) {
+      // from the first
       event.preventDefault();
       controller.suggestActive = 0;
       zone = 'terms';

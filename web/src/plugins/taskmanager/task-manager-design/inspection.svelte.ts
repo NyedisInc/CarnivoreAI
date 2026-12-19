@@ -9,13 +9,14 @@ interface Stored {
   since: string | null;
 }
 
-const records = new Map<number, Stored>();
+const records = new Map<string, Stored>();
 
-export function inspectionOf(id: number, messages: () => readonly Message[]): Inspection {
-  let record = records.get(id);
+export function inspectionOf(id: number, messages: () => readonly Message[], scope = ''): Inspection {
+  const key = `${scope}:${id}`;
+  let record = records.get(key);
   if (!record) {
     const made = $state<Stored>({ tab: 'action', earlier: false, approved: false, scroll: 0, since: messages().find((m) => m.by === 'agent' && !m.read)?.id ?? null });
-    records.set(id, made);
+    records.set(key, made);
     record = made;
   }
   const stored = record;

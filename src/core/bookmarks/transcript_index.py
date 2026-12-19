@@ -206,7 +206,7 @@ def _index_line(index: TranscriptIndex, raw: bytes, start: int) -> None:
         return
     try:
         record = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
         index.skipped_lines += 1
         return
     if not isinstance(record, dict):

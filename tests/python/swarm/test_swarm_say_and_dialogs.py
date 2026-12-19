@@ -184,7 +184,7 @@ def test_held_message_dialog_is_one_card_and_approve_sends_deliver(world, pane):
 def test_a_refused_paste_at_a_dialog_posts_the_card_and_a_changed_dialog_is_not_answered(world, pane, monkeypatch):
     import src.api.one_shot_routes as one_shot
 
-    async def refuse(request, session_id, text):
+    async def refuse(request, session_id, text, **kw):
         raise HTTPException(status_code=409, detail={"code": "pane_dialog_open"})
 
     monkeypatch.setattr(one_shot, "paste_through_gates", refuse)

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { setLocale } from '../i18n/index.svelte';
-import { sleepHoldParts, sleepHoldText } from './sleep-hold';
+import { sleepHoldParts, sleepHoldText, sleepVerdictLine } from './sleep-hold';
 
 setLocale('en');
 const NOW = Date.parse('2026-10-01T22:30:00Z');
@@ -25,5 +25,17 @@ describe('sleepHoldText', () => {
       'kept awake: 1 subagent running; 3 background shells running; could not measure its timers or background work',
     );
     expect(sleepHoldParts({ sleep_hold: hold(['background']), background_open: 1 }, NOW)).toBe('background shell running');
+  });
+});
+
+describe('sleepVerdictLine boot grace (#3479)', () => {
+  test('the boot grace reads waiting after restart, never idle 0 of 0', () => {
+    const v = { code: 'idle_waiting', detail: 'boot_grace', idle_since: '2026-10-01T22:00:00Z', threshold_minutes: 60 };
+    expect(sleepVerdictLine({ sleep_verdict: v }, NOW)).toBe('awake: waiting after restart');
+  });
+
+  test('a plain idle_waiting still counts minutes', () => {
+    const v = { code: 'idle_waiting', idle_since: '2026-10-01T22:00:00Z', threshold_minutes: 60 };
+    expect(sleepVerdictLine({ sleep_verdict: v }, Date.parse('2026-10-01T22:12:00Z'))).toBe('awake: idle 12 of 60 min');
   });
 });

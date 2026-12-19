@@ -71,6 +71,11 @@ def conversation_files(working_dir: str, claude_uuid: str, *, with_memory: bool 
     files = [f for f in transcripts.source_files(working_dir, prefer_root=prefer_root)
              if f["rel"] == f"{claude_uuid}.jsonl" or f["rel"].startswith(f"{claude_uuid}/") or (with_memory and f["rel"].startswith(moved_note.MEMORY_PREFIX))]
     if not any(f["rel"] == f"{claude_uuid}.jsonl" for f in files):
+        from src.core.backup_health import offload_guard  # noqa: PLC0415
+
+        offloaded = offload_guard.lookup(claude_uuid)
+        if offloaded is not None and not offloaded.unreadable:
+            raise MigrateError("offloaded", "this conversation is offloaded to the backup vault; restore it, then move the session", 409)
         raise MigrateError("no_conversation_file", "this computer holds no transcript for the session's conversation, so it could not resume elsewhere", 409)
     return files
 

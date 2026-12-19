@@ -14,7 +14,18 @@ TILDE = chr(126)
 
 PAGE = """<!doctype html>
 <meta charset="utf-8">
-<link rel="stylesheet" href="/client/css/styles.css">
+<link rel="stylesheet" href="/client/css/app-root.css">
+<link rel="stylesheet" href="/client/css/app-header.css">
+<link rel="stylesheet" href="/client/css/app-header-controls.css">
+<link rel="stylesheet" href="/client/css/app-auth.css">
+<link rel="stylesheet" href="/client/css/app-launchpad.css">
+<link rel="stylesheet" href="/client/css/app-modals.css">
+<link rel="stylesheet" href="/client/css/app-folder-picker.css">
+<link rel="stylesheet" href="/client/css/app-session-rows.css">
+<link rel="stylesheet" href="/client/css/app-notices-fab.css">
+<link rel="stylesheet" href="/client/css/app-toasts-touch.css">
+<link rel="stylesheet" href="/client/css/app-settings.css">
+<link rel="stylesheet" href="/client/css/app-home-mechanics.css">
 <body><div id="mount"></div>
 <script src="/client/js/launchpad.js"></script>
 <script>

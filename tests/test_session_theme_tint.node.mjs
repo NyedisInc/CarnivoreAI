@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 
@@ -64,11 +65,11 @@ function contrast(a, b) {
 // ---------------------------------------------------------------------
 // ---------------------------------------------------------------------
 
-const BASE_CSS = fs.readFileSync(path.join(ROOT, 'client', 'css', 'styles.css'), 'utf8');
+const BASE_CSS = readAppCss();
 
 function rootVar(name) {
     const m = BASE_CSS.match(new RegExp(`${name}:\\s*([^;]+);`));
-    assert.ok(m, `${name} is not declared in styles.css :root`);
+    assert.ok(m, `${name} is not declared in app-*.css :root`);
     return m[1].trim();
 }
 

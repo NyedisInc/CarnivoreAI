@@ -1,12 +1,13 @@
 
 import asyncio
+from contextlib import closing
 import sqlite3
 import time
 from typing import Any
 
 import structlog
 
-from src.plugins.taskmanager import artifact_browser, artifact_port, board_port, capabilities, client_writes, conversation_release, devtools_port, held, held_resume, mcp, routes, schedule, schedule_port, service, send_queue, task_sweep, told_log, legacy_approvals, owner_phone, project_port, push_delta, turn_return
+from src.plugins.taskmanager import artifact_browser, artifact_port, board_port, card_answer_port, capabilities, client_writes, conversation_release, devtools_port, held, held_resume, mcp, routes, schedule, schedule_port, service, send_queue, task_sweep, told_log, legacy_approvals, owner_phone, project_port, push_delta, terminal_mirror, turn_return
 from src.plugins.taskmanager.nudge import scheduler as nudge_scheduler
 from src.plugins.taskmanager.roles import port as roles_port
 from src.plugins.taskmanager.cards import policy as card_policy, tx as card_tx
@@ -25,6 +26,7 @@ _housekeeping_task: "asyncio.Task[None] | None" = None
 
 
 async def _run_housekeeping(ctx: Any) -> None:
+    await _dealing_step(ctx)
     await send_queue.rearm_untold(ctx)
     await held_resume.resume(ctx)
     try:
@@ -53,12 +55,24 @@ async def _run_housekeeping(ctx: Any) -> None:
 
 
 async def _dealing_step(ctx: Any) -> bool:
+    store = service.store(ctx)
+
+    def already_done() -> bool:
+        with closing(store._connect(False)) as conn:
+            return card_policy.dealing_step_done(conn)
+
+    try:
+        if await asyncio.to_thread(already_done):
+            return False
+    except (OSError, sqlite3.Error) as exc:
+        logger.warning("card_dealing_step_failed", error_type=type(exc).__name__)
+        return False
+
     try:
         keys = await asyncio.to_thread(lambda: [str(p["id"]) for p in ctx.projects.list(include_archived=True, strict=True)])
     except (CapabilityMissing, OSError, ValueError, KeyError) as exc:
         logger.warning("card_dealing_step_skipped", error_type=type(exc).__name__)
         return False
-    store = service.store(ctx)
 
     def run() -> bool:
         with card_tx.write(store, set()) as conn:
@@ -73,7 +87,9 @@ async def _dealing_step(ctx: Any) -> bool:
 
 async def _start(ctx: Any) -> None:
     try:
-        await asyncio.to_thread(ctx.work.open)
+        work_ready = getattr(ctx.work, "is_ready", None)
+        if not (callable(work_ready) and work_ready()):
+            await asyncio.to_thread(ctx.work.open)
     except CplugSchemaError as exc:
         cause = ("walk_failed" if isinstance(exc, PostBackupFailure)
                  else "backup_failed" if isinstance(exc.__cause__, (BackupFailed, OSError, sqlite3.Error)) else "schema_refused")
@@ -81,12 +97,12 @@ async def _start(ctx: Any) -> None:
         raise
     except (OSError, sqlite3.Error) as exc:
         logger.warning("task_manager_storage_open_failed", error=str(exc))
-    await _dealing_step(ctx)
     if ctx.has("swarm"):
         ctx.swarm.register_thread_port(TaskManagerSwarmPort(ctx))
         ctx.swarm.register_card_port(TaskManagerCardPort(ctx))
     schedule.start(ctx)
     conversation_release.start(ctx)
+    terminal_mirror.start(ctx)
     turn_return.start(ctx)
     schedule_port.register(ctx)
     roles_port.register(ctx)
@@ -95,6 +111,7 @@ async def _start(ctx: Any) -> None:
     artifact_port.register(ctx)
     owner_phone.register(ctx)
     project_port.register(ctx)
+    card_answer_port.register(ctx)
     board_port.register(ctx)
     browser_pages.register(artifact_browser.KIND, artifact_browser.resolver(ctx))
     push_delta.start(ctx)
@@ -116,12 +133,14 @@ async def _stop(ctx: Any) -> None:
                 pass
     push_delta.stop()
     conversation_release.stop()
+    terminal_mirror.stop()
     turn_return.stop()
     schedule_port.unregister()
     nudge_scheduler.stop()
     owner_phone.unregister()
     project_port.unregister()
     board_port.unregister()
+    card_answer_port.unregister()
     artifact_port.unregister()
     devtools_port.unregister()
     roles_port.unregister()

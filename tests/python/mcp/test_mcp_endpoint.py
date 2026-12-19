@@ -53,7 +53,8 @@ class FakeManager:
         self._registry = SimpleNamespace(
             registered_ids_for_tmux_name=lambda name: [
                 i.session.id for i in self.infos if i.tmux_session == name
-            ]
+            ],
+            find_hidden_id=lambda target: None,
         )
 
     async def list_session_infos(self):
@@ -111,7 +112,9 @@ def test_handshake(env):
     r = client.post("/mcp", json=_rpc("notifications/initialized", msg_id=None), headers=_hdr(mgr))
     assert r.status_code == 202 and r.content == b""
     r = client.post("/mcp", json=_rpc("tools/list"), headers=_hdr(mgr))
-    assert {t["name"] for t in r.json()["result"]["tools"]} == {n for n in tools._TOOLS if mcp_host.available(n)}
+    assert {t["name"] for t in r.json()["result"]["tools"]} == {
+        n for n in tools._TOOLS if mcp_host.available(n) and not tools.attachment_probe_tool.hidden_reason(None, n)
+    }
     assert client.get("/mcp").status_code == 405
     assert client.delete("/mcp").status_code == 405
     r = client.post("/mcp", json=[_rpc("ping", msg_id=1), _rpc("ping", msg_id=2)], headers=_hdr(mgr))

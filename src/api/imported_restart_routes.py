@@ -9,6 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from src.core.launch_profiles import resume_preflight
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
+from src.core.account_switch import copy_prompt_launch
 from src.core.account_switch.launch_env import _config_path
 from src.core.pack.identity.home import ProjectMovedAway
 from src.core.pack.move import account as account_launch
@@ -206,6 +209,7 @@ async def imported_restart_preview(
             choice_detail=choice.detail,
             agent_type=offer.agent_type,
             directory=directory,
+            resume_outcome=resume_preflight.custom_resume_outcome(settings, offer.agent_type, extra_args),
         )
         options.append(
             RestartPreviewOption(
@@ -282,6 +286,7 @@ async def _imported_restart(
     row = _require_imported(state, body.session_uuid)
 
     extra_args = imported_extra_args(row, row_read_ok=True)
+    resume_preflight.refuse_unapproved(settings, body.agent_type, extra_args, str(row.get("title") or ""))
     directory = await run_in_threadpool(
         resume_directory,
         row.get("working_dir"),
@@ -300,6 +305,7 @@ async def _imported_restart(
         choice_detail=choice.detail,
         agent_type=body.agent_type,
         directory=directory,
+        resume_outcome=resume_preflight.custom_resume_outcome(settings, body.agent_type, extra_args),
     )
     if plan.kind != RESPAWN_AGENT or not plan.actionable:
         status = 400 if plan.kind == RESPAWN_CANNOT_DETERMINE and not row else 200
@@ -325,19 +331,20 @@ async def _imported_restart(
             working_dir=plan.working_dir, detail=account_launch.NOT_USABLE_DETAIL, code=account_launch.NOT_USABLE_CODE)
     manager = request.app.state.session_manager
     try:
-        session = await manager.create_session(
-            session_id=body.session_uuid,
-            extra_env=launch["extra_env"],
-            claude_account=launch["account_id"],
-            working_dir=plan.working_dir,
-            auto_start_claude=True,
-            agent_type=body.agent_type,
-            model=row.get("model"),
-            agent_extra_args=extra_args,
-            label=plan.label,
-            reuse_session_id=plan.reuse_session_id,
-        )
-    except ProjectMovedAway:
+        with copy_prompt_launch.resuming_from(copy_prompt_launch.UNKNOWN_LOGIN):
+            session = await manager.create_session(
+                session_id=body.session_uuid,
+                extra_env=launch["extra_env"],
+                claude_account=launch["account_id"],
+                working_dir=plan.working_dir,
+                auto_start_claude=True,
+                agent_type=body.agent_type,
+                model=row.get("model"),
+                agent_extra_args=extra_args,
+                label=plan.label,
+                reuse_session_id=plan.reuse_session_id,
+            )
+    except (ProjectMovedAway, ResumePrefixNotApproved):
         raise
     except ReuseRowTakenError as exc:
         return ImportedRestartResponse(

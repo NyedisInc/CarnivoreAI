@@ -36,12 +36,12 @@ def test_wrapped_dialogs_are_listed_and_answered_at_40_columns(rig_slot: RigSlot
         rig_slot.wait_for(cl, "❯")
         narrow(rig_slot, cl)
         rig_slot.type_line(cl, "RIG:long please")
-        rig_slot.wait_for(cl, "Esc", 40)
+        rig_slot.wait_for(cl, "esc to cancel", 40)
         dialog = wait_dialog(rig_slot, sid)
-        assert dialog["options"] == ["Staging cluster in the east region", "Production canary at five percent"]
+        assert dialog["options"] == ["Staging cluster in the east", "Production canary at five"]
         assert any(i["session_id"] == sid for i in call(rig_slot, "GET", "/api/v1/approvals")[1]["items"])
         status, body = call(rig_slot, "POST", f"/api/v1/sessions/{sid}/dialog/answer",
-                            {"fingerprint": dialog["fingerprint"], "choice": {"option": "Production canary at five percent"}})
+                            {"fingerprint": dialog["fingerprint"], "choice": {"option": "Production canary at five"}})
         assert status == 200, (body, rig_slot.capture(cl))
         wait_for(lambda: "Production canary" in tool_results(model), "claude never got the answer " + rig_slot.capture(cl), 30)
         rig_slot.wait_for(cl, "❯", 30)
@@ -58,3 +58,30 @@ def test_wrapped_dialogs_are_listed_and_answered_at_40_columns(rig_slot: RigSlot
                             {"fingerprint": dialog["fingerprint"], "choice": {"option": "Yes, proceed"}})
         assert status == 200, (body, rig_slot.capture(cx))
         wait_for(lambda: (xwork / "rigfile").exists(), "codex never ran the approved command " + rig_slot.capture(cx), 30)
+
+
+TWINS_ASK = {"questions": [{"question": "Which cleanup should run first?", "header": "Clean", "multiSelect": False,
+                            "options": [{"label": "Delete the old backups from the production cluster", "description": "Frees the most space"},
+                                        {"label": "Delete the old backups from the staging cluster", "description": "Safe to redo"}]}]}
+
+
+def test_two_options_cut_to_the_same_text_at_40_columns_are_refused(rig_slot: RigSlot, tmp_path) -> None:
+    if binary_missing("claude"):
+        pytest.skip(binary_missing("claude"))
+    with ScriptedModel([Step("RIG:twins", "AskUserQuestion", TWINS_ASK)]) as model:
+        cdir, cwork = tmp_path / "ccfg", tmp_path / "cw"
+        cwork.mkdir()
+        seed_claude_config(cdir, cwork)
+        rig_slot.register_wrapper("rigclaude", "claude", claude_script(model.url, cdir))
+        cl = rig_slot.create_session("rigt", "rigclaude", cwork)
+        sid = session_id(rig_slot, cl)
+        rig_slot.wait_for(cl, "❯")
+        narrow(rig_slot, cl)
+        rig_slot.type_line(cl, "RIG:twins please")
+        rig_slot.wait_for(cl, "esc to cancel", 40)
+        dialog = wait_dialog(rig_slot, sid)
+        assert dialog["options"][0] == dialog["options"][1]
+        status, body = call(rig_slot, "POST", f"/api/v1/sessions/{sid}/dialog/answer",
+                            {"fingerprint": dialog["fingerprint"], "choice": {"option": dialog["options"][1]}})
+        assert status == 409 and "ambiguous_option" in str(body), (status, body)
+        assert "Delete the old" not in tool_results(model)

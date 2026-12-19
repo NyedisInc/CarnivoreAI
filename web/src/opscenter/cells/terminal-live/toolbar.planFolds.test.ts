@@ -29,9 +29,10 @@ test('an item that draws nothing is never a fold candidate', () => {
   expect(planFolds(28, 28, [item('utilities', false, 0), item('files')])).toEqual(['files']);
 });
 
-test('files, notes, theme, skills, plugins and the background picture are bar items again, each folding at its own rung', () => {
+test('theme and background live in the kebab top row and notes/sound/skills/plugins/files are removed (#3563)', () => {
   const ids = TOOLBAR_ITEMS.map((i) => i.id);
-  for (const id of ['skills', 'plugins', 'files', 'notes', 'theme', 'background']) expect(ids).toContain(id);
+  for (const id of ['theme', 'background']) expect(ids).toContain(id);
+  for (const removed of ['skills', 'plugins', 'files', 'notes', 'sound']) expect(ids).not.toContain(removed);
   for (const width of [0, 200, 300, 340, 380, 420, 460, 500, 800, 1600]) {
     const split = splitToolbar(width);
     expect([...split.bar, ...split.overflow].map((i) => i.id).sort()).toEqual([...ids].sort());

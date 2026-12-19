@@ -10,6 +10,7 @@ from typing import Any, Callable, Dict, List, Optional
 import structlog
 from fastapi import HTTPException
 
+from src.core.launch_profiles import resume_refusal
 from src.core.flow_data import live
 from src.plugins.host import ai_budget, capabilities, egress_log, fetch_proxy, flow_port, plugin_ai, plugin_bus, secret_store, sidecar_registry, sidecar_topics, ui_slots
 from src.plugins.runtime import dispatch, guards
@@ -237,7 +238,7 @@ def build_services(
         except PasteSessionNotFound as exc:
             raise guards.Refused("not_found", "no such session") from exc
         except PasteRefused as exc:
-            if exc.code == "pane_dialog_open":
+            if exc.code in ("pane_dialog_open", "input_box_busy"):
                 raise guards.Refused("dialog_open", exc.code, {"reason": exc.code}) from exc
             raise guards.Refused("permission_denied", exc.code, {"reason": exc.code}) from exc
         except PasteFailed as exc:
@@ -358,6 +359,8 @@ def build_services(
             target_uuid = target_uuid or ref
             try:
                 await wake_by_uuid(app_state, target_uuid)
+            except resume_refusal.ResumePrefixRefused as exc:
+                raise guards.Refused("permission_denied", resume_refusal.plain(exc), {"reason": resume_refusal.CODE}) from exc
             except HTTPException as exc:
                 logger.error("cplug_control_wake_failed", session_uuid=target_uuid, error_type=type(exc).__name__)
                 code = "not_found" if exc.status_code == 404 else "permission_denied"
@@ -379,6 +382,8 @@ def build_services(
             raise guards.Refused("not_found", str(exc)) from exc
         except AlreadyRunning as exc:
             raise guards.Refused("permission_denied", "cannot restart a live session", {"reason": "already_running"}) from exc
+        except resume_refusal.ResumePrefixRefused as exc:
+            raise guards.Refused("permission_denied", resume_refusal.plain(exc), {"reason": resume_refusal.CODE}) from exc
         except RestartError as exc:
             logger.error("cplug_control_restart_failed", session_uuid=target_uuid, error_type=type(exc).__name__)
             raise guards.Refused("permission_denied", str(exc)) from exc
@@ -462,13 +467,14 @@ def build_services(
                 supervisor=supervisor_getter(),
             )
         except ui_slots.UiSlotError as exc:
+            reason = {"reason": exc.code}
             if exc.status == 403:
-                raise guards.Refused("not_granted", exc.code, {"permission": f"ui.slot:{slot}"}) from exc
+                raise guards.Refused("not_granted", exc.code, {"permission": f"ui.slot:{slot}", **reason}) from exc
             if exc.status == 429:
-                raise guards.Refused("rate_limited", exc.code) from exc
+                raise guards.Refused("rate_limited", exc.code, reason) from exc
             if exc.status == 409:
-                raise guards.Refused("disabled", exc.code) from exc
-            raise guards.Refused("invalid_params", exc.code) from exc
+                raise guards.Refused("disabled", exc.code, reason) from exc
+            raise guards.Refused("invalid_params", exc.code, reason) from exc
         return {"slot": ui_slots.canonical_slot(slot), "items": published}
 
     return {

@@ -60,6 +60,8 @@ test('the attention tag and the status word', () => {
   expect(cardTag(failed, true, true, fresh, NOW)).toBeNull();
   expect(cardWord(failed, true, false)).toEqual({ key: 'failed', tone: 'coral' });
   expect(cardWord(auto('r', '0 9 * * *', [run(1, 'running')]), true, false)?.key).toBe('running');
+  expect(cardWord(auto('w', '0 9 * * *', [run(1, 'claimed', 'two_runs_running')]), true, false)).toEqual({ key: 'waiting', tone: 'calm' });
+  expect(cardWord(auto('c', '0 9 * * *', [run(1, 'claimed')]), true, false)?.key).toBe('running');
   expect(cardWord(failed, false, false)?.key).toBe('off');
   expect(cardWord(failed, true, true)?.key).toBe('paused');
   expect(cardWord(auto('ok', '0 9 * * *', [run(1, 'succeeded')]), true, false)).toBeNull();

@@ -5,14 +5,17 @@
   import { t } from '../../sdk';
   import { Icon } from '../../sdk/ui';
   import TaskManagerMarkdown from '../TaskManagerMarkdown.svelte';
+  import TaskManagerFiles from '../TaskManagerFiles.svelte';
   import type { Inspection, Task } from '../task-manager-design/model';
   import { anchorOf, restoreAnchor } from '../task-manager-design/scroll-anchor';
   import { loadThread } from '../huddle.svelte';
   import { unread } from '../task-manager-design/unread';
 
-  let { task, view, onResource, source = -1, detailed = false }: { task: Task; view: Inspection; onResource: (id: string) => void; source?: number; detailed?: boolean } = $props();
+  let { task, view, onResource, source = -1, detailed = false, newest = false }: { task: Task; view: Inspection; onResource: (id: string) => void; source?: number; detailed?: boolean; newest?: boolean } = $props();
 
+  const NEAR_END_PX = 24;
   let chat: HTMLDivElement | undefined = $state();
+  let atEnd = true;
 
   async function toggleEarlier(): Promise<void> {
     if (hidden > 0 && !view.earlier) await loadThread(task.id);
@@ -30,10 +33,32 @@
     const id = task.id;
     const located = source;
     void tick().then(() => {
-      if (chat) { if (located >= 0) chat.querySelector(`[data-message-index="${located}"]`)?.scrollIntoView({ block: 'nearest' }); else chat.scrollTop = view.scroll; }
+      if (chat) { if (located >= 0) chat.querySelector(`[data-message-index="${located}"]`)?.scrollIntoView({ block: 'nearest' }); else if (!newest || view.scroll > 0) chat.scrollTop = view.scroll; }
     });
     return () => { void id; };
   });
+
+  $effect(() => {
+    void task.messages.length;
+    if (!newest || source >= 0) return;
+    void tick().then(() => {
+      if (!chat || !atEnd) return;
+      chat.scrollTop = chat.scrollHeight;
+      view.scroll = chat.scrollTop;
+    });
+  });
+
+  function pictureSettled(): void {
+    if (!chat || !newest || !atEnd || source >= 0) return;
+    chat.scrollTop = chat.scrollHeight;
+    view.scroll = chat.scrollTop;
+  }
+
+  function onScroll(): void {
+    if (!chat) return;
+    view.scroll = chat.scrollTop;
+    atEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight <= NEAR_END_PX;
+  }
 </script>
 
 {#if start > 0 || hidden > 0 || view.earlier}
@@ -41,7 +66,7 @@
     {view.earlier ? t('opscenter.cell.task_manager_mk2.hide_read') : t('opscenter.cell.task_manager_mk2.show_read', { n: start + hidden })}
   </button>
 {/if}
-<div class="tn-chat" class:tn-chat--tall={detailed} role="region" aria-label={t('cplug.taskmanager.tm.conversation_for', { title: task.title })} tabindex="0" bind:this={chat} onscroll={() => { if (chat) view.scroll = chat.scrollTop; }}>
+<div class="tn-chat" class:tn-chat--tall={detailed} role="region" aria-label={t('cplug.taskmanager.tm.conversation_for', { title: task.title })} tabindex="0" bind:this={chat} onscroll={onScroll}>
   {#each task.messages as message, index}
     {#if index >= start}
       {#if index === boundary}<div class="tn-newline" data-task-manager-new-line>{t('cplug.taskmanager.tm.new_messages_line')}</div>{/if}
@@ -61,7 +86,8 @@
           <div class="tn-md"><TaskManagerMarkdown text={message.text} /></div>
           {#each message.sharedIds ?? [] as id}
             {@const resource = task.shared?.find(r => r.id === id)}
-            {#if resource}<button type="button" class="tn-resource" use:titleWhenTruncated {...buttonAttrs('secondary', 'sm')} onclick={() => onResource(id)}><Icon name={resource.type === 'image' ? 'image' : 'docs'} size={12} strokeWidth={2} />{resource.name}</button>{/if}
+            {#if resource?.type === 'image' && resource.shared?.file && newest}<TaskManagerFiles itemId={task.id} files={[resource.shared.file]} large onSettled={pictureSettled} />
+            {:else if resource}<button type="button" class="tn-resource" use:titleWhenTruncated {...buttonAttrs('secondary', 'sm')} onclick={() => onResource(id)}><Icon name={resource.type === 'image' ? 'image' : 'docs'} size={12} strokeWidth={2} />{resource.name}</button>{/if}
           {/each}
         </article>
       {/if}

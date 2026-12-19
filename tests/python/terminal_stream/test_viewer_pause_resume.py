@@ -96,9 +96,10 @@ def _patch_capture(monkeypatch, results, during=None):
     async def fake(websocket, session_id):
         if during is not None and len(answers) == len(results):
             during()
-        return answers.pop(0)
+        screen, why = answers.pop(0)
+        return screen, None, why
 
-    monkeypatch.setattr(ws_repaint, "capture_screen", fake)
+    monkeypatch.setattr(ws_repaint, "capture_screen_with_geometry", fake)
 
 
 @pytest.mark.asyncio

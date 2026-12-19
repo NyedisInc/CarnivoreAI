@@ -1,12 +1,12 @@
 /* the Task Manager */
-import { SWARM_FLYOUT, sidebarTabs, sidebarWidgets, tabRegistry, type SidebarWidget } from '../sdk';
+import { SWARM_FLYOUT, closeFlyout, openCplugPage, sidebarTabs, sidebarWidgets, tabRegistry, type SidebarWidget } from '../sdk';
 import { TASK_MANAGER_TAB } from './huddle-tab-id';
+import { SWARM_BOARD_PAGE } from './swarm/swarm-page';
 
-/* the Task Manager */
 export const swarmFlyout: SidebarWidget = {
   id: SWARM_FLYOUT,
   titleKey: 'sidebar.rail.swarm',
-  icon: 'swarm',
+  icon: 'kanban',
   kind: 'registered',
   surface: 'flyout',
   tint: '--oc-green',
@@ -16,7 +16,11 @@ export const swarmFlyout: SidebarWidget = {
     return def !== null && def !== undefined && sidebarTabs.isPresent(def);
   },
   tab: TASK_MANAGER_TAB,
-  opensFromTab: true,
+  opensFromTab: false,
+  action: () => {
+    closeFlyout();
+    openCplugPage(SWARM_BOARD_PAGE);
+  },
   parts: { body: { tab: TASK_MANAGER_TAB } },
 };
 

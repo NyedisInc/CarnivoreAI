@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'vitest';
 import { createLayoutStore } from './layout.svelte';
 import { instanceId } from './meta';
-import { instancesOf } from './model';
+import { PRIMARY_SLOT, instancesOf } from './model';
+import { adoptGroups, resetTabCache, tabsFor } from './tab-groups.svelte';
 import {
   PRIMARY_BIND_EVENT,
   duplicatesOf,
@@ -10,7 +11,6 @@ import {
   watchPrimaryBind,
 } from './primary-bind';
 import type { LayoutStore } from './layout.svelte';
-import type { SlotId } from './types';
 
 function slots(store: LayoutStore): string[] {
   return instancesOf(store.state.layout).map((id) => id as string);
@@ -68,6 +68,38 @@ describe('the pane binding a session a cell is already showing', () => {
     expect(before).toContain(instanceId('terminal', 'ses_a') as string);
     expect(reconcilePrimaryBind(home, 'ses_a')).toBe(0);
     expect(slots(home)).toEqual(before);
+  });
+
+  test('a pane whose stale container key collides with the bound session but holds unrelated tabs is NEVER wiped (#3593)', () => {
+    resetTabCache();
+    const store = createLayoutStore('terminal');
+    store.bindKey('layout:working-collision', store.snapshot());
+    expect(store.add('terminal', 'ses_a')).toBeNull();
+    adoptGroups('layout:working-collision', {
+      [PRIMARY_SLOT]: { tabs: [PRIMARY_SLOT, 'terminal:ses_other'] },
+      'terminal:ses_a': { tabs: ['terminal:ses_x', 'terminal:ses_y'] },
+    });
+
+    expect(duplicatesOf(store, 'ses_a')).toEqual([]);
+    expect(reconcilePrimaryBind(store, 'ses_a')).toBe(0);
+    expect(slots(store)).toContain('terminal:ses_a');
+    expect(tabsFor(store, 'terminal:ses_a')).toEqual(['terminal:ses_x', 'terminal:ses_y']);
+  });
+
+  test('binding a session that is one tab inside a multi-tab pane closes only that tab and keeps its siblings (#3593)', () => {
+    resetTabCache();
+    const store = createLayoutStore('terminal');
+    store.bindKey('layout:multi-tab-dup', store.snapshot());
+    expect(store.add('terminal', 'ses_x')).toBeNull();
+    adoptGroups('layout:multi-tab-dup', {
+      [PRIMARY_SLOT]: { tabs: [PRIMARY_SLOT] },
+      'terminal:ses_x': { tabs: ['terminal:ses_x', 'terminal:ses_a', 'terminal:ses_y'] },
+    });
+
+    expect(duplicatesOf(store, 'ses_a')).toEqual(['terminal:ses_a']);
+    expect(reconcilePrimaryBind(store, 'ses_a')).toBe(1);
+    expect(slots(store)).toContain('terminal:ses_x');
+    expect(tabsFor(store, 'terminal:ses_x')).toEqual(['terminal:ses_x', 'terminal:ses_y']);
   });
 });
 

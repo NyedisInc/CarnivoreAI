@@ -9,6 +9,7 @@ import type { DropTarget, LayoutStore } from './layout.svelte';
 import { arrangementChanged } from './arrangement-events';
 import { isLayoutKey } from './session-layouts';
 import { pageSlotFor } from './page-tabs';
+import { markTabClosed } from '../lib/closed-tabs';
 
 export const TABS_KEY_PREFIX = 'cloudecode.opscenter.tabs.v1:';
 
@@ -82,6 +83,7 @@ export function removeTab(store: LayoutStore, tab: string): string | null {
   const groups = normalize(record.groups, takenSlots(store)).groups;
   const slot = findTab(groups, tab);
   if (slot === null) return null;
+  markTabClosed(tab);
   const { groups: next, emptied } = closeTab(groups, tab);
   handOnActive(record, groups, slot, tab);
   record.groups = next;

@@ -52,6 +52,9 @@ def plan_point(provider: str, conversation: str, point: fb.FallbackPoint, scope_
 def _carry_all(walk: VaultWalk, provider: str, conversation: str, points: Sequence[fb.FallbackPoint]) -> None:
     files: List[PlannedFile] = []
     for point in points:
+        if point.family == "agy":
+            walk.warnings.append(f"backup_point_skipped: {point.point_id} of conversation {conversation} is an Antigravity (agy) point; a crate does not carry those")
+            continue
         try:
             files += plan_point(provider, conversation, point)
         except cf.UnsafeName as exc:

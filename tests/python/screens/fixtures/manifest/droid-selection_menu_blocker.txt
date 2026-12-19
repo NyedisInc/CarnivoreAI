@@ -1,0 +1,5 @@
+choose a model
+  > one
+    two
+
+  ↑/↓ navigate  enter select  esc cancel

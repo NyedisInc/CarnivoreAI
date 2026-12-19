@@ -91,10 +91,9 @@ def test_scrooge_numbers(tmp_path, monkeypatch):
     assert by_name["A"]["est_cost_usd"] == 1100.0
     assert by_name["A"]["subagent_cost_usd"] == 100.0 and by_name["A"]["subagent_share_pct"] == 9.1
     assert by_name["A"]["thinking"] == 77
-    assert by_name["A"]["root_folder_only"] is True
-    assert by_name["A"]["model_mix"] == [{"model": "Opus 4.1", "share_pct": 100.0}]
+    assert "root_folder_only" not in by_name["A"]
+    assert by_name["A"]["model_mix"] == [{"model": "Sonnet 4.5", "share_pct": 54.5}, {"model": "Opus 4.1", "share_pct": 45.5}]
     assert by_name["B"]["est_cost_usd"] == 5.0
-    assert by_name["B"]["root_folder_only"] is True
     assert [p["name"] for p in got["projects"]] == ["A", "B"]
     assert len(got["levers"]) == 7
     assert [lv["id"] for lv in got["levers"]] == [f"L{i}" for i in range(1, 8)]

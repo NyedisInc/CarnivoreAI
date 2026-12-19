@@ -398,7 +398,7 @@ export class SessionSidebarController {
     }
 
     async activateRow(rowEl: Element): Promise<void> {
-        await Clicks.activateRow(this, rowEl);
+        await Clicks.activateRow(this, rowEl, { gesture: true });
     }
 
     async _onRowActionClick(btnEl: Element): Promise<void> {

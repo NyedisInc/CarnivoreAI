@@ -2,6 +2,7 @@
 <script lang="ts">
     import Field from '../../base/Field.svelte';
     import { secretField } from '../../secret-field';
+    import { commitOnFinish } from './commit-on-finish';
     import type { Translate } from '../../sessions/types';
     import type { MaskedSecret } from '../settings-doc.svelte';
     import { settingsDoc } from '../settings-doc.svelte';
@@ -39,6 +40,7 @@
     {value}
     oninput={(event) => settingsDoc.setDraft(def.id, (event.currentTarget as HTMLInputElement).value)}
     {@attach (node) => secretField(node as HTMLInputElement, secret)}
+    {@attach commitOnFinish(def.id)}
 />
 {#if secret}
     <span class="sf__default">{t(configured ? 'settings.secret.state_set' : 'settings.secret.state_unset')}</span>

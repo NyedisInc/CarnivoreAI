@@ -17,6 +17,7 @@
     import { widgetBars } from '../widget-bars/bar-settings.svelte';
     import { panels } from '../cplug-ui/panel-views.svelte';
     import { pluginsStore } from '../plugins/store.svelte';
+    import { readPluginManifestVersion } from '../../opscenter/widgets/plugin-manifests-signal.svelte';
     import Tabs, { panelAttrs, type TabDef } from '../../opscenter/ui/Tabs.svelte';
     import BarsSettings from './settings/BarsSettings.svelte';
     import { commitOnOpen, commitTab, initialTab, tabFromLocation, WIDGETS_TABS, type WidgetsTab } from './settings/tab-route';
@@ -80,22 +81,27 @@
 
     let seenPanels: typeof panels.list | null = null;
     let seenRows: typeof pluginsStore.rows | null = null;
+    let seenManifests: number | null = null;
     $effect(() => {
         const nextPanels = panels.list;
         const nextRows = pluginsStore.rows;
+        const nextManifests = readPluginManifestVersion();
         if (!open) {
             seenPanels = nextPanels;
             seenRows = nextRows;
+            seenManifests = nextManifests;
             return;
         }
-        if (seenPanels === null && seenRows === null) {
+        if (seenPanels === null && seenRows === null && seenManifests === null) {
             seenPanels = nextPanels;
             seenRows = nextRows;
+            seenManifests = nextManifests;
             return;
         }
-        if (nextPanels !== seenPanels || nextRows !== seenRows) {
+        if (nextPanels !== seenPanels || nextRows !== seenRows || nextManifests !== seenManifests) {
             seenPanels = nextPanels;
             seenRows = nextRows;
+            seenManifests = nextManifests;
             void ctl.load();
         }
     });

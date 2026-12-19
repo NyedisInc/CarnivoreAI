@@ -53,6 +53,8 @@ def creation_boundary(
         boundary = leaf.parent
     elif scope == SCOPE_GLOBAL and target.harness == HARNESS_MOD:
         boundary = leaf.parent
+    elif scope == SCOPE_GLOBAL and target.harness == "agy":
+        boundary = leaf.parent
     elif scope == SCOPE_GLOBAL and target.harness == HARNESS_CODEX:
         boundary = leaf.parent
         if not os.path.lexists(boundary) and boundary.name == AGENTS_DIR_NAME:

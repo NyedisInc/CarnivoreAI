@@ -20,6 +20,9 @@ from src.core.claude_config.accounts_folder_cache import accounts_root
 from src.core.project_attribution import attribute, normalize_path_for_match
 from src.core.transcript_import_paths import canonical, git_top_level, is_scratch
 from src.core.trail_entry import utc_now
+from src.core.project_lineage.creator_parents import record_creator_parent
+from src.core.sessions.project_creator import project_creator
+from src.core.sessions.project_placement import company_and_creator, main_project_placement
 
 logger = structlog.get_logger()
 
@@ -161,6 +164,7 @@ def ensure_project_row(
     *,
     now: Optional[str] = None,
     display_name: Optional[str] = None,
+    session_folder: bool = False,
 ) -> Tuple[Optional[int], bool, Optional[str]]:
     stamp = now or utc_now()
     chosen = _chosen_dir(working_dir)
@@ -176,20 +180,33 @@ def ensure_project_row(
             ).fetchone()
             if found is not None:
                 return int(found[0]), False, candidate
-        cursor = conn.execute(
-            "INSERT INTO projects (root, raw_path, display_name, source, "
-            "presence, created_at, updated_at, last_opened_at) "
-            "VALUES (?, ?, ?, ?, 'unchecked', ?, ?, ?)",
-            (
-                root,
-                root,
-                _display_name_for(root, conn, display_name),
-                PROJECT_SOURCE_USER,
-                stamp,
-                stamp,
-                stamp,
-            ),
+        company_id, parent_uid = (
+            company_and_creator(conn, working_dir, project_creator.get()) if session_folder else (None, None)
         )
+        conn.execute("SAVEPOINT mint_session_project")
+        try:
+            cursor = conn.execute(
+                "INSERT INTO projects (root, raw_path, display_name, source, "
+                "presence, created_at, updated_at, last_opened_at, company_id) "
+                "VALUES (?, ?, ?, ?, 'unchecked', ?, ?, ?, ?)",
+                (
+                    root,
+                    root,
+                    _display_name_for(root, conn, display_name),
+                    PROJECT_SOURCE_USER,
+                    stamp,
+                    stamp,
+                    stamp,
+                    company_id,
+                ),
+            )
+            if parent_uid is not None:
+                record_creator_parent(conn, int(cursor.lastrowid), parent_uid)
+        except sqlite3.Error:
+            conn.execute("ROLLBACK TO SAVEPOINT mint_session_project")
+            raise
+        finally:
+            conn.execute("RELEASE SAVEPOINT mint_session_project")
     except sqlite3.Error as exc:
         logger.warning(
             "session_project_mint_failed",
@@ -199,7 +216,10 @@ def ensure_project_row(
             note="the projects table could not be read or written",
         )
         return None, False, None
-    return int(cursor.lastrowid), True, root
+    project_id = int(cursor.lastrowid)
+    if session_folder and company_id is None:
+        logger.warning("session_project_minted_without_company", project_id=project_id, root=root)
+    return project_id, True, root
 
 
 def _display_name_for(root: str, conn: sqlite3.Connection, preferred: Optional[str] = None) -> str:
@@ -228,6 +248,8 @@ def resolve_project_binding(
     now: Optional[str] = None,
     roots: Optional[Dict[str, int]] = None,
     display_name: Optional[str] = None,
+    session_folder: bool = False,
+    main_worktree_root: Optional[str] = None,
 ) -> ProjectBinding:
     known = matchable_roots(conn) if roots is None else roots
     written, resolved = _spellings(working_dir)
@@ -249,7 +271,16 @@ def resolve_project_binding(
             root=slot_project[1],
         )
 
-    matched_id, matched_attr = attribute(written, known)
+    lookup_roots = known
+    if session_folder and allow_create and main_worktree_root is not None:
+        placement = main_project_placement(main_worktree_root, resolved or written, known)
+        if placement is not None:
+            written, linked_id = placement
+            if linked_id is not None:
+                return ProjectBinding(linked_id, SESSION_ATTRIBUTION_DERIVED_DEEPEST, BINDING_MATCHED, root=written)
+            lookup_roots, resolved, display_name = {}, None, None
+
+    matched_id, matched_attr = attribute(written, lookup_roots)
     if matched_attr == SESSION_ATTRIBUTION_DERIVED_DEEPEST:
         return ProjectBinding(
             project_id=matched_id,
@@ -313,7 +344,7 @@ def resolve_project_binding(
                 rule=BINDING_FALLBACK_SYSOP,
                 root=written,
             )
-        project_id, created, root = ensure_project_row(conn, written, now=now, display_name=display_name)
+        project_id, created, root = ensure_project_row(conn, written, now=now, display_name=display_name, session_folder=session_folder)
         if project_id is not None:
             if created:
                 logger.info(

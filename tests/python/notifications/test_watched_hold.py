@@ -17,10 +17,10 @@ async def test_watched_session_push_is_held_then_sent_only_if_needs_you_still_op
     leases = PresenceLeases(clock=r.clock)
     r.engine._screens = leases
     assert leases.beacon("c_watch_1", True, "ses_watched")
-    await r.engine.handle(ev("session.finished", session_id="ses_other", instance_key="o1"))
+    await r.engine.handle(ev("session.died", session_id="ses_other", instance_key="o1"))
     await r.engine.join()
     assert len(r.sender.calls) == 1
-    await r.engine.handle(ev("session.finished", session_id="ses_watched", instance_key="w0"))
+    await r.engine.handle(ev("session.died", session_id="ses_watched", instance_key="w0"))
     await r.engine.join()
     assert len(r.sender.calls) == 1
     await r.engine.handle(ev("session.question", session_id="ses_watched", instance_key="w1"))

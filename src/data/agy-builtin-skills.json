@@ -1,0 +1,19 @@
+{
+  "agy_version": "1.5.31",
+  "measured_on": "2026-12-15",
+  "how": "agy's own /skills (10 skills) in a session whose working folder had no project skills, with ~/.agents/skills holding two skills. Names are frontmatter names; the entries below are the folders agy unpacks under ~/.gemini/antigravity-cli, relative to it. agy lists ONE skill named swarm although three folders carry that name; native_swarm is assumed to be the loaded one. A built-in skill not listed here is NOT loaded by this version and is never offered or counted. checksum is agy's own builtin/.checksum at measurement; when this agy's differs, the list is stale and the page says not measured. To refresh for a new agy version, see docs/skills-manager.md, section agy.",
+  "loaded": [
+    "builtin/contrib/skills/document_deliverables",
+    "builtin/skills/agy-customizations",
+    "builtin/skills/antigravity_guide",
+    "builtin/skills/automation",
+    "builtin/skills/migrate-agent-settings",
+    "builtin/skills/migrate-workflows",
+    "builtin/skills/native_swarm",
+    "builtin/skills/run-workflow"
+  ],
+  "checksum": {
+    "builtin": "c2c3127cfaf7cfd69086c3684e190317b697cede1fb81d1f351dc1af3ab603c3",
+    "contrib": "f60cbedd453502d7324e2f5832e7ea010b30d021a75b2f13989f2a125c06dccd"
+  }
+}

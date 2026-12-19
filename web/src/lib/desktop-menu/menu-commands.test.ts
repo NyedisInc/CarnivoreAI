@@ -6,8 +6,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 const apiCalls: string[] = [];
 const opened: string[] = [];
 const listing: { data: Array<{ session: { id: string }; tmux_session: string | null; host_key?: string }> } = { data: [] };
-let inView = '';
-vi.mock('../../opscenter/api/host', () => ({ primarySessionId: () => inView }));
+const view = vi.hoisted(() => ({ id: '' }));
+vi.mock('../../opscenter/api/host', () => ({ primarySessionId: () => view.id }));
 vi.mock('../app-keys/chords', () => ({ walk: () => true }));
 vi.mock('./go-menu', () => ({ goRecent: () => {}, startGoMenu: () => {} }));
 vi.mock('./open-in-terminal', () => ({
@@ -127,7 +127,7 @@ describe('browserMenuActions', () => {
       { session: { id: 'ses_2' }, tmux_session: 'carnivore_b', host_key: 'peer-x' },
       { session: { id: 'ses_3' }, tmux_session: null },
     ];
-    for (const id of ['ses_1', 'ses_2', 'ses_3', '']) { inView = id; a.openInTerminal(); }
+    for (const id of ['ses_1', 'ses_2', 'ses_3', '']) { view.id = id; a.openInTerminal(); }
     expect(opened).toEqual(['ses_1']);
   });
   test('no session in view, or no drawn row, does nothing', () => {

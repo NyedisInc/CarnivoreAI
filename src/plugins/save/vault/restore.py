@@ -15,7 +15,7 @@ from src.plugins.save.vault import constants as K
 from src.plugins.save.vault.chunks import BlobStore
 from src.plugins.save.vault.manifest import HOME_CODEX, FileEntry, Manifest, is_codex_account_home
 from src.plugins.sdk import transcript_files as tf
-from src.plugins.sdk.blob_codec import BlobCorrupt, BlobMissing, ChunkReader, PlaceConflict, chain_sha, place_no_clobber, sha256_file
+from src.plugins.sdk.blob_codec import BlobCorrupt, BlobMissing, PlaceConflict, chain_sha, place_no_clobber, sha256_file
 
 logger = structlog.get_logger()
 
@@ -50,14 +50,7 @@ def file_matches(path: Path, entry: FileEntry) -> bool:
             return False
         if entry.sha_kind == K.SHA_CONTENT:
             return sha256_file(path) == entry.sha256
-        with open(path, "rb") as handle:
-            reader = ChunkReader(handle, entry.length, entry.role in K.LINE_ROLES, keep_tail=True)
-            seen = []
-            for raw in reader:
-                seen.append(hashlib.sha256(raw).hexdigest())
-                if len(seen) > len(entry.chunks) or seen[-1] != entry.chunks[len(seen) - 1].sha256:
-                    return False
-            return len(seen) == len(entry.chunks) and not reader.short
+        return sum(chunk.length for chunk in entry.chunks) == entry.length and _begins_with_chunks(path, entry)
     except OSError:
         return False
 
@@ -65,24 +58,26 @@ def file_matches(path: Path, entry: FileEntry) -> bool:
 _COMPARE_PIECE: int = 1 << 20
 
 
+def _begins_with_chunks(path: Path, entry: FileEntry) -> bool:
+    with open(path, "rb") as handle:
+        for chunk in entry.chunks:
+            remaining, digest = chunk.length, hashlib.sha256()
+            while remaining:
+                raw = handle.read(min(remaining, _COMPARE_PIECE))
+                if not raw:
+                    return False
+                digest.update(raw)
+                remaining -= len(raw)
+            if digest.hexdigest() != chunk.sha256:
+                return False
+    return True
+
+
 def starts_with_entry(path: Path, entry: FileEntry) -> bool:
     if entry.role not in K.LINE_ROLES:
         return False
     try:
-        if os.path.getsize(path) <= entry.length:
-            return False
-        with open(path, "rb") as handle:
-            for chunk in entry.chunks:
-                remaining, digest = chunk.length, hashlib.sha256()
-                while remaining:
-                    raw = handle.read(min(remaining, _COMPARE_PIECE))
-                    if not raw:
-                        return False
-                    digest.update(raw)
-                    remaining -= len(raw)
-                if digest.hexdigest() != chunk.sha256:
-                    return False
-        return True
+        return os.path.getsize(path) > entry.length and _begins_with_chunks(path, entry)
     except OSError:
         return False
 

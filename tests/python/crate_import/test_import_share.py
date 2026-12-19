@@ -118,7 +118,7 @@ def test_recreate_adds_fork_session_from_the_marker_alone(tmp_path: Path, monkey
 
     def gather(uuid: str, overrides: Any, **_kw: Any) -> Dict[str, Any]:
         row = {"session_uuid": uuid, "claude_session_uuid": "conv-1", "working_dir": "/x"}
-        return {"row": row, "name": "n", "presence": None, "extra_args": ["--resume", "conv-1"], "directory": type("D", (), {"refuses": False})()}
+        return {"row": row, "name": "n", "presence": None, "extra_args": ["--resume", "conv-1"], "directory": type("D", (), {"refuses": False, "offloaded": False})()}
 
     def stop(_settings: Any, _agent: Any, **kw: Any) -> None:
         seen.append(kw["extra_args"])

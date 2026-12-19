@@ -1,0 +1,5 @@
+which option do you prefer?
+  > option a
+    option b
+
+  ↑/↓ navigate  enter select  esc skip

@@ -60,6 +60,30 @@ class _Entry:
     tally: Optional[SubagentTally] = None
     computed_at: float = 0.0
     inputs: Optional[tuple] = None
+    parked: Any = None
+
+
+def _shadow_begin(uuid: str, parent: Path, files: Any) -> Any:
+    try:
+        from src.core.timeline import shadow_subagents  # noqa: PLC0415
+
+        return shadow_subagents.begin(uuid, parent, files)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_subagents_shadow_begin_failed", conversation=uuid, error=type(exc).__name__)
+        return None
+
+
+def _shadow_submit(uuid: str, parent: Path, result: Any, snapshot: Any, process_started_at: Optional[datetime] = None, entry: Optional["_Entry"] = None) -> None:
+    if snapshot is None:
+        return
+    try:
+        from src.core.timeline import shadow_subagents  # noqa: PLC0415
+        from src.core.timeline.agent_facts import AgentFacts, lazy_parked  # noqa: PLC0415
+
+        parked = lazy_parked(lambda: entry.parked) if entry is not None else None
+        shadow_subagents.submit(uuid, parent, result, snapshot, facts=AgentFacts(process_started_at=process_started_at, parked_alive=parked))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_subagents_shadow_submit_failed", conversation=uuid, error=type(exc).__name__)
 
 
 def process_start_for(record: Any, conversation_uuid: Optional[str]) -> Optional[datetime]:
@@ -110,6 +134,12 @@ class SubagentTallyCache:
             logger.debug("subagent_tally_unreadable", error=str(exc),
                          error_type=type(exc).__name__)
             return UNCHECKED
+
+    def note_parked(self, conversation_uuid: Optional[str], work: Any) -> None:
+        with self._lock:
+            entry = self._entries.get(conversation_uuid) if conversation_uuid else None
+            if entry is not None:
+                entry.parked = work
 
     def transcript_path(self, conversation_uuid: Optional[str],
                         working_dir: Optional[str]) -> Optional[Path]:
@@ -170,6 +200,7 @@ class SubagentTallyCache:
         if inputs is not None and not read_now:
             current = read_agent_files_signature(subagents_dir_for(entry.path))
             inputs = None if current is None else (current, inputs[1])
+        snapshot = _shadow_begin(uuid, entry.path, inputs[0] if inputs is not None else None)
         result = read_marked(entry.path, conversation_uuid=uuid,
                              process_started_at=process_started_at, now=now,
                              files=inputs[0] if inputs is not None else None)
@@ -189,6 +220,7 @@ class SubagentTallyCache:
                 last_activity_at=latest, stalled=len(stalled),
                 long_stalled=tuple(a for a in stalled if a.idle_seconds >= limit))
         entry.key, entry.tally, entry.computed_at, entry.inputs = key, tally, at, inputs
+        _shadow_submit(uuid, entry.path, result, snapshot, process_started_at, entry)
         return tally
 
 

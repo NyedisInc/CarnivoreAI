@@ -52,6 +52,7 @@ test('status word and tone: done, needs you, failed, skipped, running, paused', 
   expect(runWord({ status: 'skipped', reason: 'overlap' })).toEqual({ key: 'skipped', tone: 'yellow' });
   expect(runWord({ status: 'skipped', reason: 'scheduler_paused' })).toEqual({ key: 'paused', tone: 'calm' });
   expect(runWord({ status: 'claimed', reason: null }).key).toBe('running');
+  expect(runWord({ status: 'claimed', reason: 'two_runs_running' })).toEqual({ key: 'waiting', tone: 'calm' });
   expect(needsYou({ status: 'skipped', reason: 'scheduler_paused' })).toBe(false);
   expect(needsYou({ status: 'failed', reason: null })).toBe(true);
 });

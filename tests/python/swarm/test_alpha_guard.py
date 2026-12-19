@@ -218,7 +218,7 @@ def test_crosstalk_and_send_keys_record_a_data_row_before_delivery(env, monkeypa
     seen = []
 
     async def fake_resolved(app, target_id, epoch):
-        return SimpleNamespace(session_row_id=env.alpha_row, activity_status="idle", startup_gate="ready")
+        return SimpleNamespace(session_row_id=env.alpha_row, activity_status="idle", startup_gate="ready", tmux_session="carnivore_alpha")
 
     class Manager:
         def tmux_name_for(self, session_id):
@@ -321,7 +321,7 @@ def test_m6_a_tell_whose_lookup_returned_none_still_records_a_data_row_before_th
 
     async def fake_paste(request, session_id, text, **kw):
         seen.append(_rows(env, env.alpha))
-        return SimpleNamespace(submitted=True, pasted_bytes=3)
+        return SimpleNamespace(submitted=True, pasted_bytes=3, stripped_count=0, sent_text="abc")
 
     async def no_agent(ctx, target):
         return None
@@ -411,7 +411,7 @@ def _paste_env(env, monkeypatch, refuse=None):
         seen.append(_rows(env, env.alpha))
         if refuse:
             raise refuse
-        return SimpleNamespace(submitted=True, pasted_bytes=3)
+        return SimpleNamespace(submitted=True, pasted_bytes=3, stripped_count=0, sent_text="abc")
 
     async def info(session_id):
         return SimpleNamespace(session_row_id=env.alpha_row)
@@ -579,7 +579,7 @@ def test_s5_a_wrong_or_missing_delivery_id_records_data_and_a_real_one_pastes_wi
 
     async def fake_paste(request, session_id, text, **kw):
         pasted.append(len(_rows(env, env.alpha)))
-        return SimpleNamespace(submitted=True, pasted_bytes=3)
+        return SimpleNamespace(submitted=True, pasted_bytes=3, stripped_count=0, sent_text="abc")
 
     monkeypatch.setattr(one_shot, "paste_through_gates", fake_paste)
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(session_manager=_info_manager(env.alpha_row))))

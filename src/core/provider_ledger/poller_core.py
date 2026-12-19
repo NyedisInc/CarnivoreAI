@@ -13,7 +13,9 @@ import structlog
 
 from src.config.provider_accounts import ProviderAccount, profile_dir_for
 from src.core import resource_push, session_change_notice
+from src.core.agy import auto_capture
 from src.core.notifications.sources.login import LoginWatch
+from src.core.provider_ledger.login_expiry_alert import LoginExpiryAlerts
 from src.core.resource_push import topics as resource_topics
 from src.core.provider_ledger import (
     accounts_store,
@@ -98,6 +100,7 @@ class LedgerPoller:
         self._last_pass_at: Optional[datetime] = None
         self._pushed_fingerprint: Optional[str] = None
         self._login_watch = LoginWatch()
+        self._login_expiry = LoginExpiryAlerts()
         self._task: Optional[asyncio.Task] = None
         self._client: Any = None
         self._stopping = False
@@ -179,6 +182,8 @@ class LedgerPoller:
         if changed:
             self._publish(changed)
             await self._run_after_pass()
+        elif auto_capture.armed():
+            await auto_capture.after_pass()
         return changed
 
     async def _run_after_pass(self) -> None:
@@ -267,7 +272,10 @@ class LedgerPoller:
         state.last_signal = await asyncio.to_thread(
             credential_signal.signal_stamp, credential_signal.signal_paths(account)
         )
-        copy_exists = await asyncio.to_thread(agy_accounts.has_copy, account.id)
+        try:
+            copy_exists: Optional[bool] = await asyncio.to_thread(agy_accounts.has_copy, account.id)
+        except agy_accounts.AgyAccountError:
+            copy_exists = None
         reading = await asyncio.to_thread(
             agy_ledger.reading_for, Path(settings.get_state_dir()), account.id, copy_exists
         )
@@ -347,6 +355,7 @@ class LedgerPoller:
         )
         snapshot = self.snapshot()
         self._login_watch.observe(snapshot.accounts)
+        self._login_expiry.observe(snapshot.accounts)
         fingerprint = rows_fingerprint(snapshot.accounts, alive=snapshot.loop.alive)
         if fingerprint == self._pushed_fingerprint:
             return

@@ -32,6 +32,7 @@ console.log('[TerminalScrollbackPaint Module] Loading...');
 
         try {
             var bytes = decodeCapture(b64);
+            global.TerminalFont?.observeOutput?.(bytes);
             controller.term.write((clearScrollback ? '\x1b[3J' : '')
                 + '\x1b[?1049l\x1b[2J\x1b[H');
             controller.term.write(bytes, function () {

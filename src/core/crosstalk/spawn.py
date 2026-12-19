@@ -206,6 +206,8 @@ async def spawn(view: Any, caller: AgentCaller, body: SpawnRequest, *, owner_app
             created = await _via_route(create_session_with_extra(_request(fresh), request,
                                                                  agent_extra_args=spawn_rules.agent_cli_flags(body.provider, body.effort, beast)))
             _created[created.id] = (caller.tmux_name, time.monotonic())
+        from src.core.sessions import ghost_mode
+        await ghost_mode.mark_ghost(view.app.state, session_id=created.id)
         return await finish_local(view, caller, body, parent_id=parent_id, parent_epoch=parent_epoch, again=again,
                                   created=created, target_dir=target_dir, task=task, extra=extra)
 

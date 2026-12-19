@@ -19,6 +19,9 @@ BASELINES = {
     THIN_JSON: "thin", BASELINE_JSON: "baseline", CONTROLS_JSON: "controls", LEGACY_JSON: "legacy", UNCOVERED_JSON: "uncovered",
     INFINITE_JSON: "infinite", CONTRAST_JSON: "contrast", REACH_JSON: "reach", TYPECHECK_JSON: "typecheck", CODENAME_JSON: "codename",
 }
+FILE_SEGMENT: dict[str, int] = {
+    "thin": 1, "baseline": 1, "controls": 1, "legacy": 2, "uncovered": 1, "infinite": 1, "reach": 1, "codename": 1,
+}
 KNOWN_SHAPED = frozenset({LEGACY_JSON, UNCOVERED_JSON, THIN_JSON, INFINITE_JSON, CONTRAST_JSON, TYPECHECK_JSON, CODENAME_JSON})
 EXTRA_LISTS: dict[str, tuple[str, ...]] = {
     "scripts/design/harness_paths.py": ("HARNESS_DIRS", "HARNESS_FILES"),

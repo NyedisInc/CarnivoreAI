@@ -8,7 +8,7 @@ import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import structlog
 
@@ -135,6 +135,16 @@ def _locate(conn: sqlite3.Connection, agent: Dict[str, Any]) -> Optional[Tuple[s
     return (str(found), family) if found else None
 
 
+def _shadow(path: str, call: Callable[[Any], Any]) -> Any:
+    try:
+        from src.core.timeline import shadow_replies  # noqa: PLC0415
+
+        return call(shadow_replies)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_replies_shadow_failed", conversation=Path(path).stem, error_type=type(exc).__name__)
+        return None
+
+
 def _turns(conn: sqlite3.Connection, agent: Dict[str, Any], refs: List[Tuple[str, datetime, Set[str]]]) -> List[Optional[reply_turns.Turn]]:
     from src.core.swarm import wake_prompt
 
@@ -143,12 +153,20 @@ def _turns(conn: sqlite3.Connection, agent: Dict[str, Any], refs: List[Tuple[str
         return [None] * len(refs)
     pointer = wake_prompt.fresh_message(wake_prompt.desk_file(_state_dir(), agent["id"]))
     out: List[Optional[reply_turns.Turn]] = []
+    matchers: List[reply_turns.Matcher] = []
+    broken: List[bool] = []
+    claude = located[1] != "codex"
+    snapshot = _shadow(located[0], lambda shadow: shadow.begin(Path(located[0]))) if claude else None
     for ref, at, sources in refs:
+        matchers.append(matcher(ref, at, sources, pointer))
         try:
-            out.append(reply_turns.find_turn(located[0], located[1], matcher(ref, at, sources, pointer)))
+            out.append(reply_turns.find_turn(located[0], located[1], matchers[-1]))
+            broken.append(False)
         except OSError as exc:
             logger.warning("swarm_reply_transcript_unreadable", agent_id=agent["id"], error_type=type(exc).__name__)
             out.append(None)
+            broken.append(True)
+    _shadow(located[0], lambda shadow: shadow.submit(Path(located[0]), out, broken, matchers, snapshot))
     return out
 
 

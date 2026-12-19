@@ -86,7 +86,12 @@ class LocalTransport:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        stdout, stderr = await proc.communicate(input=stdin_bytes)
+        try:
+            stdout, stderr = await proc.communicate(input=stdin_bytes)
+        except asyncio.CancelledError:
+            if proc.returncode is None:
+                proc.kill()
+            raise
         if mutates:
             invalidate_pane_listing(socket_name)
         return proc.returncode or 0, stdout, stderr

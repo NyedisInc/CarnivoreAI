@@ -2,23 +2,40 @@
 import { kindOf } from './meta';
 import { sessionForSlot } from './slot-identity';
 import { sessions } from '../api';
-import { instancesOf } from './model';
+import { PRIMARY_SLOT, instancesOf } from './model';
+import { groupsFor, removeTab, tabsFor } from './tab-groups.svelte';
 import type { LayoutStore } from './layout.svelte';
+import type { SlotId } from './types';
 
 export const PRIMARY_BIND_EVENT = 'cloude:primary-session-bound';
 
 export function duplicatesOf(store: LayoutStore, sessionId: string): string[] {
   const id = (sessionId ?? '').trim();
   if (!id) return [];
-  return instancesOf(store.state.layout).filter(
-    (slot) => kindOf(slot) === 'terminal' && sessionForSlot(slot, sessions.data) === id,
-  );
+  const found: string[] = [];
+  const seen = new Set<string>();
+  for (const slot of instancesOf(store.state.layout)) {
+    if (kindOf(slot) !== 'terminal') continue;
+    for (const tab of tabsFor(store, slot)) {
+      if (tab === PRIMARY_SLOT || seen.has(tab)) continue;
+      if (kindOf(tab as SlotId) === 'terminal' && sessionForSlot(tab, sessions.data) === id) {
+        seen.add(tab);
+        found.push(tab);
+      }
+    }
+  }
+  return found;
 }
 
 export function reconcilePrimaryBind(store: LayoutStore, sessionId: string): number {
   if (store.page !== 'terminal') return 0;
   const doomed = duplicatesOf(store, sessionId);
-  for (const slot of doomed) store.remove(slot as never);
+  for (const tab of doomed) {
+    const groups = groupsFor(store.session);
+    const holder = Object.entries(groups).find(([, group]) => group.tabs.includes(tab))?.[0] ?? null;
+    if (holder !== null) removeTab(store, tab);
+    else store.remove(tab as never);
+  }
   return doomed.length;
 }
 

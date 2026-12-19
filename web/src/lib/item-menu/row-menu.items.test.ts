@@ -11,7 +11,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import CascadeMenu from '../drawer-tabs/CascadeMenu.svelte';
 import { installPopoverPolyfill } from '../popover-jsdom-polyfill';
 import { registeredKey } from '../menu-keys/menu-keys';
-import { contextFromRow, contextFromTrigger, triggerHtml } from './row-context';
+import { contextFromRow, contextFromTrigger, triggerHtml, triggerSpec } from './row-context';
 import { runSessionCardAction } from '../plugins/session-card-actions';
 import { bench, ctxOf, idsOf, itemsOf, loadRunTable, nodesOf, triggerFrom, win } from './row-test-env';
 
@@ -221,6 +221,55 @@ describe('a dropped MCP server (test_row_menu_mcp_drop)', () => {
         loadRunTable();
         await win.SessionRowMenuActions.run('reconnect-mcp', { ...ctxFor({ mcp_health: DROP }), sessionId: 'ses_1', agentFamily: 'claude' });
         expect(apiCalls).toEqual([['/sessions/ses_1/mcp/reconnect', { method: 'POST', body: {} }]]);
+    });
+
+    test('rotate is offered on a local claude row and enabled only at rest', () => {
+        const item = (over: Record<string, unknown>) => itemsOf({ ...ctxFor({}), agentFamily: 'claude', ...over }).find((i) => i.id === 'rotate');
+        expect(item({ status: 'idle' })?.enabled).toBe(true);
+        expect(item({ status: 'working' })?.enabled).toBe(false);
+        expect(item({ agentFamily: 'codex' })).toBeUndefined();
+        expect(item({ hostKey: 'peer-1' })).toBeUndefined();
+        expect(item({ asleep: true })).toBeUndefined();
+    });
+
+    test('rotate keeps concise label, wears red square rotate tone, promotes with size tooltip when offered (#3591)', () => {
+        const rows = (over: Record<string, unknown>) => itemsOf({ ...ctxFor({}), agentFamily: 'claude', status: 'idle', ...over });
+        const plain = rows({});
+        const plainRotate = plain.find((i) => i.id === 'rotate');
+        expect(plainRotate?.label).toBe('session.menu.rotate');
+        expect(plainRotate?.tone).toBe('rotate');
+        expect(plainRotate?.title).toBe('session.menu.rotate.tooltip');
+        expect(plain.findIndex((i) => i.id === 'rotate')).toBeGreaterThan(2);
+        const offered = rows({ rotateOfferBytes: 612_000_000 });
+        const offeredRotate = offered.find((i) => i.id === 'rotate');
+        expect(offeredRotate?.label).toBe('session.menu.rotate');
+        expect(offeredRotate?.tone).toBe('rotate');
+        expect(offeredRotate?.title).toBe('session.menu.rotate.offer(612 mb)');
+        expect(offered.findIndex((i) => i.id === 'rotate')).toBeLessThan(plain.findIndex((i) => i.id === 'rotate'));
+        const busyOffered = rows({ rotateOfferBytes: 612_000_000, status: 'working' }).find((i) => i.id === 'rotate');
+        expect(busyOffered?.enabled).toBe(false);
+        expect(busyOffered?.reason).toBe('session.menu.rotate.offer_busy(612 mb)');
+    });
+
+    test('looks stuck is offered only to a local row with something stuck or marked expected', () => {
+        const item = (over: Record<string, unknown>) => itemsOf({ ...ctxFor({}), sessionId: 'ses_1', ...over }).find((i) => i.id === 'stuck');
+        expect(item({ stuckCount: 2 })?.label).toBe('session.menu.stuck');
+        expect(item({ stuckCount: 2 })?.enabled).toBe(true);
+        expect(item({ stuckCount: 0 })).toBeUndefined();
+        expect(item({})).toBeUndefined();
+        expect(item({ stuckCount: 1, hostKey: 'peer-1' })).toBeUndefined();
+        expect(item({ stuckCount: 1, asleep: true })).toBeUndefined();
+        expect(item({ stuckCount: 1, sessionId: null })).toBeUndefined();
+    });
+
+    test('the row context counts stuck plus expected items, and the kebab carries it only when there is something to review', () => {
+        expect(ctxFor({ stuck: [{ kind: 'long_shell' }], stuck_expected: 2 }).stuckCount).toBe(3);
+        expect(ctxFor({ stuck: [], stuck_expected: 1 }).stuckCount).toBe(1);
+        expect(ctxFor({ stuck: null, stuck_expected: null }).stuckCount).toBe(0);
+        expect(ctxFor({ stuck: [], stuck_expected: 0 }).stuckCount).toBe(0);
+        const spec = (n: number) => triggerSpec({ ...ctxFor({}), stuckCount: n }).attrs['data-row-menu-stuck'];
+        expect(spec(3)).toBe('3');
+        expect(spec(0)).toBeUndefined();
     });
 
     test('a measured servers list names only the down ones, each with its reason', () => {

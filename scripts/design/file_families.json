@@ -1,0 +1,10 @@
+{
+  "_comment": "File families the ratchet guard folds (scripts/design/file_families.py; the rule is in docs/widget-spec.md, where the ratchet guard is described): a declared split of ONE file into many, so replaces holds exactly one path (more is exit 2). By this declaration as it stands at the range tip, only the one commit that performs the split (old path rows at its parent and none at the commit, no member rows at its parent) compares the family as one total: the guard judges range start to that commit folded and that commit to the tip file by file; two split commits for one family is exit 2. Members live in each family's own fixture, never here.",
+  "families": [
+    {
+      "replaces": ["client/css/styles.css"],
+      "dir": "client/css",
+      "members": "tests/fixtures/app_css_files.json"
+    }
+  ]
+}

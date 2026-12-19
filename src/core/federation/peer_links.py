@@ -143,7 +143,7 @@ class PeerLinks:
         waits = {"settle": transport.settle, "delay": lambda _attempt: 0.5} if transport.settle is not None else {}
         link = PeerLink(peer_install_id=row.peer_install_id, establish=transport.establish, make_client=make,
                         on_state=self._persist_state(row.peer_install_id), renew=transport.renew,
-                        on_beat=self._on_beat_for(row.peer_install_id), **waits)
+                        on_beat=self._on_beat_for(row.peer_install_id), reset=getattr(transport, "reset", None), **waits)
         self._links[row.peer_install_id], self._transports[row.peer_install_id] = link, transport
         link.start()
 

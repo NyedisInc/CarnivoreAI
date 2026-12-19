@@ -14,9 +14,10 @@ from src.core.federation.shadow_rows import shadow_uuid
 from src.core.pack.globalsync import panel_groups, panel_layouts
 from src.core.hosts.ddl import LOCAL_HOST_KEY
 from src.core.project_colors.palette import is_hex_color
+from src.core.project_lineage.creator_parents import read_creator_parents
 from src.core.project_lineage.parents import parent_project_ids
 from src.core.trail_entry import utc_now
-from src.core.ui_preferences.constants import ARRANGEMENT_SCHEMA_VERSION, MAX_REMEMBERED
+from src.core.ui_preferences.constants import ARRANGEMENT_SCHEMA_VERSION, MAX_FOLDS, MAX_REMEMBERED
 from src.core.ui_preferences.drawer_arrangement import SECTION_IDS
 
 logger = structlog.get_logger()
@@ -139,7 +140,7 @@ def collect(conn: sqlite3.Connection, arrangement: Optional[Mapping[str, Any]], 
     ).fetchall()
     pid_uid = {r["id"]: r["uid"] for r in all_rows}
     derived_parents = parent_project_ids(
-        [{"id": r["id"], "root": r["root"], "host_key": r["host_key"], "archived_at": r["archived_at"]} for r in all_rows]
+        [dict(r) for r in all_rows], creator_parents=read_creator_parents(conn),
     )
     stored_parents = synced_project_parents(conn)
     host_to_iid, _iid_to_host = _peer_host_maps(conn)
@@ -437,13 +438,19 @@ def _arrangement(conn: sqlite3.Connection, doc: Mapping[str, Any], current: Opti
             bands[key] = _local_keys(members, own_install_id)
         elif match and match.group(1) in pid_by_uid:
             bands[f"p:{pid_by_uid[match.group(1)]}"] = _local_keys(members, own_install_id)
+    held_projects = {r[0] for r in conn.execute("SELECT id FROM projects")}
+    held_groups = {r[0] for r in conn.execute("SELECT group_uuid FROM session_groups")} if table_exists(conn, "session_groups") else set()
+    kept: Dict[str, List[str]] = {}
     for key, members in (cur.get("bands") if isinstance(cur.get("bands"), Mapping) else {}).items():
         if key in bands or key in _KIND_BANDS or (isinstance(key, str) and key.startswith("g:") and key[2:] in group_bands):
             continue
         if key.startswith("p:") and key[2:].isdigit() and uid_by_pid.get(int(key[2:])) in doc_uids:
             continue
-        bands[key] = members
+        if (key.startswith("p:") and key[2:].isdigit() and int(key[2:]) not in held_projects) or (key.startswith("g:") and key[2:] not in held_groups):
+            continue
+        kept[key] = members
     bands.update({f"g:{uid}": _local_keys(pairs, own_install_id) for uid, pairs in group_bands.items() if pairs is not None})
+    bands = dict(list({**bands, **{k: v for k, v in kept.items() if k not in bands}}.items())[:MAX_FOLDS])
     new = {**cur, "v": cur.get("v", ARRANGEMENT_SCHEMA_VERSION),
            "pinned": _local_keys(arr.get("pinned"), own_install_id),
            "order": _local_keys(arr.get("order"), own_install_id), "bands": bands}

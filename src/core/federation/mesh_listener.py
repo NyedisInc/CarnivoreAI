@@ -11,6 +11,7 @@ import uvicorn
 from src.core.computers import mesh
 from src.core.computers.mux import frames as mf
 from src.core.computers.mux.session import MuxSession, MuxStream, bridge
+from src.core.federation.peer_http import PEER_KEEP_ALIVE_SECONDS
 from src.core.federation.peer_listener import PeerLinkTag, _NoSignalServer
 
 
@@ -77,7 +78,8 @@ class MeshListener:
         self.table = MeshPortTable()
         self._server = _NoSignalServer(uvicorn.Config(
             MeshTag(PeerLinkTag(app, public=MESH_PUBLIC), self.table), host="127.0.0.1", port=0, lifespan="off", log_level="warning",
-            access_log=False, proxy_headers=False, ws="websockets", log_config=None))
+            access_log=False, proxy_headers=False, ws="websockets", timeout_keep_alive=PEER_KEEP_ALIVE_SECONDS,
+            log_config=None))
         self._task: Optional["asyncio.Task[None]"] = None
         self.port: int = 0
 

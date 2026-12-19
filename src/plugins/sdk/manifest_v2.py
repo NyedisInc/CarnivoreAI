@@ -165,6 +165,7 @@ _WRITE_MAP: Dict[str, str] = {
     "sessions.message": "sessions.message",
     "sessions.create": "sessions.create",
     "sessions.control": "sessions.control",
+    "sessions.run_hidden": "sessions.run_hidden",
     "git.snapshot": "projects.git.snapshot",
     "projects.git.snapshot": "projects.git.snapshot",
     "agent_writes": "agent_writes",

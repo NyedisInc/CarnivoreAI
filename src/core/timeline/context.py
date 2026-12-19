@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, FrozenSet, List, Mapping, Optional
 
 from src.core.timeline.model import (
     FAMILY_CLAUDE,
@@ -16,6 +16,8 @@ from src.core.timeline.model import (
     TimelineEvent,
     is_iso_time,
 )
+
+HEAD_START, HEAD_REF, HEAD_LAUNCH, HEAD_CLOSED = "", "ref", "launch", "closed"
 
 
 @dataclass
@@ -41,6 +43,12 @@ class ExtractContext:
     closed_msg: Optional[str] = None
     closed_end: Optional[str] = None
     turn_has_end: bool = False
+    workflows: Dict[str, str] = field(default_factory=dict)
+    harness_uuid: Optional[str] = None
+    fork_head: str = HEAD_START
+    fork_calls: FrozenSet[str] = frozenset()
+    open_agents: Dict[str, None] = field(default_factory=dict)
+    answered_agents: Dict[str, None] = field(default_factory=dict)
 
     @property
     def file_thread(self) -> str:
@@ -49,10 +57,11 @@ class ExtractContext:
 
 class LineScope:
 
-    def __init__(self, ctx: ExtractContext, record: Mapping[str, Any], pos: Pos) -> None:
+    def __init__(self, ctx: ExtractContext, record: Mapping[str, Any], pos: Pos, raw: Optional[bytes] = None) -> None:
         self.ctx = ctx
         self.record = record
         self.pos = pos
+        self.raw = raw
         self.events: List[TimelineEvent] = []
         self.thread = ctx.file_thread
         if self.thread == THREAD_MAIN and record.get("isSidechain") is True:
@@ -61,6 +70,9 @@ class LineScope:
         self.t: Optional[str] = stamp if is_iso_time(stamp) else ctx.last_t
         if is_iso_time(stamp):
             ctx.last_t = stamp
+
+    def may_hold(self, mark: bytes) -> bool:
+        return self.raw is None or mark in self.raw
 
     @property
     def tracks_turns(self) -> bool:

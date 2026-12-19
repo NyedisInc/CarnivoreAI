@@ -101,6 +101,23 @@ describe('fromServerShape', () => {
     expect(checked.refusal).toBeNull();
     expect(checked.layout!.rows).toHaveLength(2);
   });
+
+  test('a stale component key colliding with the anchor or another group tab is re-keyed onto one of its own tabs (#3593)', () => {
+    const shape = {
+      layout: grid(PRIMARY_SLOT, 'terminal:row:123', 'terminal:row:120'),
+      groups: {
+        [PRIMARY_SLOT]: { tabs: ['terminal:row:120', 'terminal:row:589'] },
+        'terminal:row:123': { tabs: ['terminal:row:123', 'terminal:row:647'] },
+        'terminal:row:120': { tabs: ['terminal:row:557', 'terminal:row:193', 'terminal:row:657'] },
+      },
+    };
+    const drawn = fromServerShape(shape, 120)!;
+    const ids = drawn.layout!.rows[0]!.slots.map((slot) => slot.id);
+    expect(ids).toEqual([PRIMARY_SLOT, 'terminal:row:123', 'terminal:row:557']);
+    expect(drawn.groups[PRIMARY_SLOT]?.tabs).toEqual([PRIMARY_SLOT, 'terminal:row:589']);
+    expect(drawn.groups['terminal:row:557']?.tabs).toEqual(['terminal:row:557', 'terminal:row:193', 'terminal:row:657']);
+    expect(drawn.groups['terminal:row:120']).toBeUndefined();
+  });
 });
 
 describe('names', () => {

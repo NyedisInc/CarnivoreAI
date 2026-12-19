@@ -205,10 +205,10 @@ export function browserHost(refreshRecent: () => Promise<void>): RecentHost {
         },
         async openSession(sessionId: string, tmuxName: string): Promise<void> {
             const web = (window as unknown as {
-                CloudeWeb?: { launchpad?: { openRunningSession?: (id: string, name: string) => Promise<void> } };
+                CloudeWeb?: { launchpad?: { openRunningSession?: (id: string, name: string, options: { gesture: boolean }) => Promise<void> } };
             }).CloudeWeb;
             const open = web?.launchpad?.openRunningSession;
-            if (typeof open === 'function') await open(sessionId, tmuxName);
+            if (typeof open === 'function') await open(sessionId, tmuxName, { gesture: true });
         },
         showError(message: string): void {
             const target = lp();

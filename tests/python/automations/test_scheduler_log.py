@@ -90,6 +90,7 @@ def test_every_scheduler_event_is_written(log, world, monkeypatch):  # noqa: F81
     ctx = SimpleNamespace(app_state=SimpleNamespace(), store=store, boot_id="boot")
     assert asyncio.run(session_message.run(ctx, msg, run)).status == m.SUCCEEDED
     store.delete(auto["automation_id"])
+    log.write("waiting", automation_id="aut_x", run_id="run_x")
     seen = set(_events(log))
     assert seen >= set(scheduler_log.EVENTS) - {"claimed"}
     store.claim_due(store.get(msg["automation_id"])["next_fire_at"] + 1, "boot")

@@ -61,7 +61,7 @@ def world(tmp_path: Path, monkeypatch):
 
     async def paste(request, session_id, text):
         pasted.append((session_id, text))
-        return SimpleNamespace(pasted_bytes=len(text), submitted=True)
+        return SimpleNamespace(pasted_bytes=len(text), submitted=True, sent_text=text)
 
     patch_paste(monkeypatch, paste)
     with TestClient(app) as client:

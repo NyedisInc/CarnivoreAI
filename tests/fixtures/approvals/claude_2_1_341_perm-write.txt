@@ -1,0 +1,38 @@
+⏺ Bash(touch ~/project
+  ⎿  Done
+
+
+  The command ran with no errors: touch
+  ~/project I didn't check the file
+  afterward, so if you want proof it exists, I can list that directory.
+
+✻ Churned for 3s · done 3:58 PM
+
+❯ Run via bash exactly: curl -sI https://example.com | head -1
+
+⏺ Bash(curl -sI https://example.com | head -1)
+  ⎿  HTTP/2 200
+
+⏺ The command returned HTTP/2 200, so example.com responded successfully.
+
+✻ Churned for 1s · done 3:58 PM
+
+❯ Use your Write tool to create ~/project/asktest-perm.txt containing hi
+
+⏺ Write(~/asktest-perm.txt)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Create file
+ ../../../../../../..~/project/asktest-perm.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 hi
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create asktest-perm.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this
+      session; Yes, and always allow access to ~/project for this session (shift+tab)
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel

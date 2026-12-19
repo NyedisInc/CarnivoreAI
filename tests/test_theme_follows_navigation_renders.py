@@ -68,7 +68,18 @@ HARNESS_HTML = """<!DOCTYPE html>
      (web/src/opscenter/tokens.css, compiled into dist/app.css) and the real
      chrome rules in terminal-carnivore.css. A synthetic stylesheet here
      would answer a question nobody asked. -->
-<link rel="stylesheet" href="/static/css/styles.css">
+<link rel="stylesheet" href="/static/css/app-root.css">
+<link rel="stylesheet" href="/static/css/app-header.css">
+<link rel="stylesheet" href="/static/css/app-header-controls.css">
+<link rel="stylesheet" href="/static/css/app-auth.css">
+<link rel="stylesheet" href="/static/css/app-launchpad.css">
+<link rel="stylesheet" href="/static/css/app-modals.css">
+<link rel="stylesheet" href="/static/css/app-folder-picker.css">
+<link rel="stylesheet" href="/static/css/app-session-rows.css">
+<link rel="stylesheet" href="/static/css/app-notices-fab.css">
+<link rel="stylesheet" href="/static/css/app-toasts-touch.css">
+<link rel="stylesheet" href="/static/css/app-settings.css">
+<link rel="stylesheet" href="/static/css/app-home-mechanics.css">
 <link rel="stylesheet" href="/static/dist/app.css">
 <link rel="stylesheet" href="/static/css/terminal-carnivore.css">
 <style>

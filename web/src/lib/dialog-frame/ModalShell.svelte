@@ -35,12 +35,18 @@
         width?: string;
         height?: string;
         fill?: boolean;
+        inBody?: boolean;
     }
 
-    let { title, children, footer, dismissable = true, onCancel, overlayClass = '', contentClass = '', look = 'plain', label, closable = true, closeLabel, headExtra, head, role = 'dialog', describedby, trapFocus = true, escapeGuard, width, height, fill = false, ...rest }: Props = $props();
+    let { title, children, footer, dismissable = true, onCancel, overlayClass = '', contentClass = '', look = 'plain', label, closable = true, closeLabel, headExtra, head, role = 'dialog', describedby, trapFocus = true, escapeGuard, width, height, fill = false, inBody = false, ...rest }: Props = $props();
 
     const titlerow = $derived(look === 'titlerow');
     const overlayClasses = $derived(['modal-overlay', titlerow && 'text-prompt-modal', overlayClass].filter(Boolean).join(' '));
+
+    /* the Task Manager */
+    function toBody(node: HTMLElement, enabled: boolean): void {
+        if (enabled) node.ownerDocument.body.appendChild(node);
+    }
 
     let overlay = $state<HTMLElement | null>(null);
     let opener: HTMLElement | null = null;
@@ -48,6 +54,12 @@
     function stops(): HTMLElement[] {
         if (!overlay) return [];
         return [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    }
+
+    function focusLost(): boolean {
+        const active = document.activeElement;
+        if (!overlay || !overlay.contains(active)) return true;
+        return active instanceof HTMLElement && active !== overlay && (active.matches(':disabled') || active.closest('[hidden], [inert]') !== null);
     }
 
     function onKeydown(event: KeyboardEvent): void {
@@ -84,9 +96,9 @@
             (stops()[0] ?? overlay).focus();
         }
         const reclaim = new MutationObserver(() => {
-            if (overlay && !overlay.contains(document.activeElement)) (stops()[0] ?? overlay).focus();
+            if (focusLost()) (stops()[0] ?? overlay)?.focus();
         });
-        if (overlay && trapFocus) reclaim.observe(overlay, { childList: true, subtree: true });
+        if (overlay && trapFocus) reclaim.observe(overlay, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'inert'] });
         return () => {
             reclaim.disconnect();
             if (opener && document.contains(opener)) opener.focus();
@@ -106,6 +118,7 @@
 <div
     {...rest}
     bind:this={overlay}
+    use:toBody={inBody}
     class={overlayClasses}
     {role}
     aria-modal="true"

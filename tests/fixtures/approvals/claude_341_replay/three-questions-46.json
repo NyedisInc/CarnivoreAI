@@ -1,0 +1,52 @@
+{
+"outcome": "review",
+"steps": [
+{
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete   Toppings   Fruit   Submit\n\n  Should I delete the old backups now?\n  ❯ 1. Yes\n       The Yes one.\n    2. No\n       The No one.\n    3. Type something else\n\n  enter to select · esc to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete   Toppings   Fruit   Submit\n\n  Should I delete the old backups now?\n    1. Yes\n       The Yes one.\n  ❯ 2. No\n       The No one.\n    3. Type something else\n\n  enter to select · esc to cancel\n"
+},
+{
+"key": "\r",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings   Fruit   Submit\n\n  Which toppings do you want?\n  ❯ 1. [ ] Cream\n           The Cream one.\n    2. [ ] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n       Next\n\n  space to toggle · esc to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings   Fruit   Submit\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n  ❯ 2. [ ] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n       Next\n\n  space to toggle · esc to cancel\n"
+},
+{
+"key": " ",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings ✔   Fruit\n   Submit\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n  ❯ 2. [✔] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n       Next\n\n  space to toggle · esc to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings ✔   Fruit\n   Submit\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n    2. [✔] Nuts\n           The Nuts one.\n  ❯ 3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n       Next\n\n  space to toggle · esc to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings ✔   Fruit\n   Submit\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n    2. [✔] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n  ❯ 4. [ ] Type something else\n       Next\n\n  enter to confirm · ctrl+g to edit in Vim ·\n  esc to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings ✔   Fruit\n   Submit\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n    2. [✔] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n  ❯    Next\n\n  enter to confirm · esc to cancel\n"
+},
+{
+"key": "\r",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings ✔   Fruit\n   Submit\n\n  Which fruit do you want?\n  ❯ 1. Apple\n       The Apple one.\n    2. Pear\n       The Pear one.\n    3. Type something else\n\n  enter to select · esc to cancel\n\n\n\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings ✔   Fruit\n   Submit\n\n  Which fruit do you want?\n    1. Apple\n       The Apple one.\n  ❯ 2. Pear\n       The Pear one.\n    3. Type something else\n\n  enter to select · esc to cancel\n\n\n\n"
+},
+{
+"key": "\r",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n  Ask  Delete ✔   Toppings ✔   Fruit ✔\n   Submit\n\n  Delete:    No\n  Toppings:  Nuts\n  Fruit:     Pear\n\n  ❯ 1. Submit answers\n    2. Cancel\n\n  enter to select · esc to cancel\n\n\n\n"
+},
+{
+"key": "\r",
+"screen": "\n           Claude Code v2.1.341\n ▐▛███▛█   rig-model[1m]\n▝▜██████▀  API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n⏺ Answered Claude's questions:\n  ⎿  · Should I delete the old backups now? →\n     No\n     · Which toppings do you want? → Nuts\n     · Which fruit do you want? → Pear\n\n⏺ rig: ok\n\n✻ Cooked for 0s · done 4:54 PM\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n──────────────────────────────────────────────\n❯ \n──────────────────────────────────────────────\n  ⏸ manual mode on · ? for shortcuts · ← fo…\n"
+}
+]
+}

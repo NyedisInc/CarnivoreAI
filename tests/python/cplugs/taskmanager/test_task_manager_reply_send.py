@@ -20,7 +20,7 @@ def test_sentence_names_task_and_message_and_caps_the_list():
 
 def test_tell_text_appends_the_reply_words_after_the_list_line():
     text = service.send_text("12", "carnivore", 4, replies=[(7, 31)])
-    assert text.startswith("the swarm list for carnivore changed: read it") and "(list 12, since 4) and answer there." in text
+    assert text.startswith("the Task Manager list for carnivore changed: read it") and "(list 12, since 4) and answer there." in text
     assert text.endswith("task 7 (message 31): read a thread with task_manager_tasks_list item=<task id>.")
     assert service.send_text("12", "carnivore", 4) == service.send_text("12", "carnivore", 4, replies=[])
 

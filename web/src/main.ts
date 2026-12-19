@@ -29,6 +29,7 @@ import { layoutsBridge } from './lib/layouts-bridge/bridge';
 import { addToMenuBridge } from './lib/add-to-menu/host';
 import { rowMenuBridge } from './lib/item-menu/row-bridge';
 import { installRowMenuOpener } from './lib/item-menu/row-open';
+import { installStuckMarkClicks } from './lib/stuck/stuck-mark-click';
 import { claimOpenMenu } from './lib/drawer-tabs/open-menu';
 import { placeMenu } from './lib/drawer-tabs/add-component-menu';
 import { sendToBridge } from './lib/send-to/host';
@@ -42,12 +43,14 @@ import { bootListingPush } from './lib/listing-push/boot';
 import { bootResourcePush } from './lib/resource-push/boot';
 import { startOutbox } from './lib/outbox/outbox';
 import { bootNativeShell } from './lib/native-shell/shell';
+import { ensureNativeAlertsRegistered } from './lib/native-shell/native-alerts';
 import { deliverStatusKey } from './lib/native-shell/status-key';
 import { bootPhoneMic } from './lib/phone-mic/boot';
 import { bootPackKnock } from './lib/pack-knock/boot';
 import { installNotifyScreen } from './lib/notifications/screen-filter';
 import { installNotifySound } from './lib/notifications/sound-player';
 import { installDesktopClick } from './lib/notifications/desktop-click';
+import { wireNotifyMediaOpeners } from './lib/notifications/notify-media-popup';
 import { startPresenceBeacon } from './lib/notifications/presence';
 import { startWatchedSession } from './lib/notifications/quiet-watched.svelte';
 import { closeBlueprintsScreen, openBlueprintsScreen, wireBlueprintsDeepLink } from './lib/blueprints/screen-host';
@@ -63,6 +66,8 @@ import {
     openDocsScreen, wireInfoPageDeepLinks,
 } from './lib/info-pages/screen-host';
 import { closeLogsScreen, openLogsScreen, wireLogsDeepLink } from './lib/logs-page/screen-host';
+import { openRunTerminal } from './lib/runs/run-panel';
+import { closeRunsScreen, openRunsScreen, wireRunsDeepLink } from './lib/runs/screen-host';
 import { closeWarroomScreen, wireWarroomDeepLink } from './lib/warroom/screen-host';
 import { startWarroomSync } from './opscenter/engine/warroom-sync.svelte';
 import { closeHuddleAgentScreen, wireHuddleAgentDeepLink } from './lib/huddle-agent/screen-host';
@@ -70,6 +75,7 @@ import './lib/plugins-page/plugin-pages';
 import { closeHuddleSwarmScreen, wireHuddleSwarmDeepLink } from './lib/huddle-swarm/screen-host';
 import { closeWidgetsScreen, openWidgetsScreen, wireWidgetsDeepLink } from './lib/widgets-page/screen-host';
 import { mountLaunchChoice, openLaunchPicker } from './lib/launch-picker/open';
+import { mountRestoreNotify } from './lib/restore-offer/open';
 import { installSettingsShortcut } from './lib/settings-page/settings-shortcut';
 import { installAppChords } from './lib/app-keys/install.svelte';
 import { closeSettingsScreen, openSettingsScreen, openSettingsSection, wireSettingsDeepLink } from './lib/settings-page/screen-host';
@@ -132,7 +138,7 @@ import { openTimerList } from './lib/timers/popup';
 import { pauseAll as pauseHomePolls, restartAll as resumeHomePolls } from './opscenter/api';
 import { publishLaunchpadShim } from './lib/launchpad/shim';
 import { browserNavHost } from './lib/launchpad/nav-host';
-import { openRunning } from './lib/launchpad/open-running';
+import { openRunning, type OpenRunningOptions } from './lib/launchpad/open-running';
 import {
     attachRunningSession as attachRunningSessionFlow,
     connectToExistingSession as connectToExistingSessionFlow,
@@ -176,6 +182,7 @@ import RelayConsentPopup from './lib/pack-machines/RelayConsentPopup.svelte';
 import PackOpToast from './lib/pack-op-toast/PackOpToast.svelte';
 import ToastStack from './lib/toast-stack/ToastStack.svelte';
 import { attachmentPreviewDataUrl } from './lib/toast-stack/attachment-preview';
+import { terminalAttachmentsBridge } from './lib/terminal-attachments/store.svelte';
 import OverlayRoot from './lib/cplug-ui/OverlayRoot.svelte';
 import { startVersionWatch } from './lib/version-watch/version-watch.svelte';
 import { startPerfOverlay } from './lib/perf-overlay/boot';
@@ -224,6 +231,8 @@ import { startHomeSync } from './opscenter/engine/home-sync.svelte';
 import { runLayoutMigration } from './opscenter/layouts/migrate';
 import { beginDrawerTabDrag } from './opscenter/engine/tab-drag';
 import { startContextLinks } from './lib/deepsearch/context-link.svelte';
+import { startApprovalLinks } from './lib/approval-link/approval-link.svelte';
+import { startChatLinks } from './lib/chat-link/chat-link.svelte';
 import { bootPluginCells } from './plugins/host/cell-boot';
 
 bootPluginCells();
@@ -410,13 +419,13 @@ function navHost() {
 }
 
 /* the home screen */
-async function openRunningSession(sessionId: string, tmuxName: string): Promise<void> {
+async function openRunningSession(sessionId: string, tmuxName: string, options: OpenRunningOptions): Promise<void> {
     await openRunning(sessionId, tmuxName, {
         rows: () => sessionStore.runningSessions,
         load: () => sessionStore.loadRunningSessions(t),
         rejoin: (id, nav) => returnToActiveSessionFlow(id, browserNavHost(), t, nav),
         attach: (name, nav) => attachRunningSessionFlow(name, browserNavHost(), t, nav),
-    });
+    }, options);
 }
 
 function initHomeScreen(): void {
@@ -445,6 +454,7 @@ const CloudeWeb = {
     openSubagentList,
     openAttachmentLightbox,
     attachmentPreviewDataUrl,
+    terminalAttachments: terminalAttachmentsBridge,
     openTimerList,
     closeCatalogScreen,
     closeWarezScreen,
@@ -478,6 +488,7 @@ const CloudeWeb = {
     closeWidgetsScreen,
     openLaunchPicker,
     mountLaunchChoice,
+    mountRestoreNotify,
     openWrappersScreen: () => openSettingsSection('launch_profiles'),
     openFeaturesScreen: () => openSettingsSection('features'),
     closeWrappersScreen: closeSettingsScreen,
@@ -494,6 +505,9 @@ const CloudeWeb = {
     closeChangelogScreen,
     openLogsScreen,
     closeLogsScreen,
+    openRunsScreen,
+    closeRunsScreen,
+    openRunTerminal,
     closeWarroomScreen,
     closeHuddleAgentScreen,
     closeHuddleSwarmScreen,
@@ -612,12 +626,16 @@ if (window.CloudeWeb) {
 }
 window.CloudeWeb = CloudeWeb;
 installRowMenuOpener();
+installStuckMarkClicks();
 
 bootListingPush();
 bootResourcePush();
 // the Task Manager
 startOutbox();
-if (bootNativeShell()) void deliverStatusKey();
+if (bootNativeShell()) {
+    void deliverStatusKey();
+    void ensureNativeAlertsRegistered();
+}
 bootPhoneMic();
 bootPackKnock();
 installNotifyScreen();
@@ -647,6 +665,7 @@ mountAppAlerts();
 startApprovals();
 installPluginApprovalDoors();
 wireAskOpeners();
+wireNotifyMediaOpeners();
 startMenuCommands();
 startCplugs();
 mountTerminalFoot();
@@ -685,6 +704,7 @@ bootStep('wireAccountDeepLink', wireAccountDeepLink);
 bootStep('wireSessionsDeepLinks', wireSessionsDeepLinks);
 bootStep('wireInfoPageDeepLinks', wireInfoPageDeepLinks);
 bootStep('wireLogsDeepLink', wireLogsDeepLink);
+bootStep('wireRunsDeepLink', wireRunsDeepLink);
 bootStep('wireWarroomDeepLink', wireWarroomDeepLink);
 bootStep('wireHuddleAgentDeepLink', wireHuddleAgentDeepLink);
 bootStep('wireHuddleSwarmDeepLink', wireHuddleSwarmDeepLink);
@@ -699,6 +719,8 @@ bootStep('startHomeSync', startHomeSync);
 bootStep('startWarroomSync', startWarroomSync);
 bootStep('runLayoutMigration', runLayoutMigration);
 bootStep('startContextLinks', startContextLinks);
+bootStep('startApprovalLinks', startApprovalLinks);
+bootStep('startChatLinks', startChatLinks);
 bootStep('startAutoSleep', startAutoSleep);
 bootStep('startSessionDiedFrames', startSessionDiedFrames);
 bootStep('startCrosstalkCards', startCrosstalkCards);

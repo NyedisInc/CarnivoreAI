@@ -1,0 +1,26 @@
+@layer legacy {
+    .stuck-mark {
+        display: inline-block;
+        width: var(--oc-space-1-5);
+        height: var(--oc-space-1-5);
+        margin-left: var(--oc-space-1);
+        vertical-align: middle;
+        background: var(--oc-stuck);
+        position: relative;
+    }
+
+    .stuck-mark[data-stuck-session] { cursor: pointer; }
+
+    .stuck-mark[data-stuck-session]::after {
+        content: '';
+        position: absolute;
+        inset-block: calc(var(--oc-space-1) * -1);
+        inset-inline: calc(var(--oc-space-1) * -1) 0;
+    }
+
+    @media (pointer: coarse) {
+        .stuck-mark[data-stuck-session]::after {
+            inset-block: calc((var(--oc-space-6) - var(--oc-space-1-5)) / -2);
+        }
+    }
+}

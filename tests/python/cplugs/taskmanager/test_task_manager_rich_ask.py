@@ -249,3 +249,51 @@ def test_the_anything_else_box_carries_pasted_files_into_the_answer_text():
     assert only_file["_extra"]["files"] == ["/abs/shot.png"]
     with pytest.raises(TaskManagerInvalid):
         answers.validate(form, {"q1": {"value": True}, "_extra": {"text": "x", "files": ["relative.png"]}})
+
+
+def test_a_refusal_tells_a_replaced_question_from_an_answered_one(manager, monkeypatch, client):
+    store, item, asked = _ask(manager, monkeypatch)
+    first = store.item(item)["thread"][0]["id"]
+    ok, second = call(manager, "task_manager_ask", {"item": item, "context": "newer", "questions": FORM})
+    assert ok, second
+    replaced = client.post(f"/api/v1/cplugs/huddle/questions/{first}/answer", json={"answers": ANSWERS})
+    assert replaced.status_code == 409 and replaced.json()["detail"]["code"] == "task_manager_answered"
+    assert replaced.json()["detail"]["reason"] == "replaced"
+    newest = [m for m in store.item(item)["thread"] if m["kind"] == "question" and not m["answered"]][-1]["id"]
+    assert client.post(f"/api/v1/cplugs/huddle/questions/{newest}/answer", json={"answers": ANSWERS}).status_code == 200
+    replay = client.post(f"/api/v1/cplugs/huddle/questions/{newest}/answer", json={"answers": ANSWERS})
+    assert replay.status_code == 200 and replay.json()["replayed"] is True
+    other = client.post(f"/api/v1/cplugs/huddle/questions/{newest}/answer", json={"answers": {**ANSWERS, "i54": {"value": False}}})
+    assert other.status_code == 409 and other.json()["detail"]["code"] == "task_manager_answered" and other.json()["detail"]["reason"] == "answered"
+
+
+
+PICK = {"id": "q1", "type": "single", "prompt": "what now?", "options": [{"id": "stay", "label": "stay"}, {"id": "until", "label": "give it until"}]}
+
+
+def test_a_datetime_needed_when_an_earlier_single_picks_an_option_and_future_is_kept():
+    out, _ = rich_ask.normalize([PICK, {"id": "q2", "type": "datetime", "prompt": "when", "required": False, "required_when": {"question": "q1", "choice": "until"}, "future": True}])
+    assert out[1]["required_when"] == {"question": "q1", "choice": "until"} and out[1]["future"] is True
+    assert "required_when" not in out[0] and "future" not in out[0]
+
+
+@pytest.mark.parametrize("extra,why", [
+    ({"required_when": {"question": "q9", "choice": "until"}}, "earlier"),
+    ({"required_when": {"question": "q1", "choice": "nope"}}, "option"),
+    ({"required_when": {"question": "q1"}}, "required_when"),
+    ({"required_when": "q1"}, "required_when"),
+    ({"required_when": {"question": "q1", "choice": "until"}, "required": True}, "optional"),
+    ({"future": "yes"}, "future"),
+])
+def test_a_bad_condition_or_future_flag_is_refused_naming_the_question(extra, why):
+    with pytest.raises(TaskManagerInvalid, match=why):
+        rich_ask.normalize([PICK, {"id": "q2", "type": "datetime", "prompt": "when", "required": False, **extra}])
+
+
+def test_a_condition_must_name_an_earlier_single_and_future_is_for_a_datetime():
+    with pytest.raises(TaskManagerInvalid, match="earlier"):
+        rich_ask.normalize([{"id": "q2", "type": "datetime", "prompt": "when", "required": False, "required_when": {"question": "q1", "choice": "until"}}, PICK])
+    with pytest.raises(TaskManagerInvalid, match="single"):
+        rich_ask.normalize([{"id": "q1", "type": "yes_no", "prompt": "ok?"}, {"id": "q2", "type": "datetime", "prompt": "w", "required": False, "required_when": {"question": "q1", "choice": "until"}}])
+    with pytest.raises(TaskManagerInvalid, match="future"):
+        rich_ask.normalize([{"id": "q1", "type": "short_text", "prompt": "w", "future": True}])

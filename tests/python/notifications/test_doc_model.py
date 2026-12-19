@@ -16,7 +16,7 @@ DEST2 = "d_ba9876543210"
 def test_path_builders_and_parsers_round_trip() -> None:
     cases = [
         (M.dest_path(DEST), M.ParsedPath("dest", dest=DEST)),
-        (M.tick_path("screen", "session.finished"), M.ParsedPath("tick", type_id="session.finished", col="screen")),
+        (M.tick_path("screen", "session.died"), M.ParsedPath("tick", type_id="session.died", col="screen")),
         (M.tick_path(DEST, "alert.account"), M.ParsedPath("tick", type_id="alert.account", col=DEST)),
         (M.tick_path("webpush:7", "session.died"), M.ParsedPath("tick", type_id="session.died", col="webpush:7")),
         (M.extra_path(DEST, "quiet"), M.ParsedPath("extra", dest=DEST, extra="quiet")),
@@ -47,7 +47,7 @@ def test_builders_refuse_unregistered_parts() -> None:
 
 
 def test_effective_value_local_wins_and_reset_returns_to_global() -> None:
-    p = M.tick_path("screen", "session.finished")
+    p = M.tick_path("screen", "session.died")
     doc = M.set_global(M.empty_doc(), p, True, "a")
     assert M.effective_value(doc, p) is True and M.effective_source(doc, p) == "global" and not M.is_pinned(doc, p)
     pinned = M.set_local(doc, p, False)
@@ -85,7 +85,7 @@ def test_set_global_bumps_the_counter_past_a_tombstone() -> None:
 
 
 def _random_map(rng: random.Random) -> dict:
-    paths = [M.tick_path("screen", "session.finished"), M.tick_path(DEST, "alert.account"), M.dest_path(DEST),
+    paths = [M.tick_path("screen", "session.died"), M.tick_path(DEST, "alert.account"), M.dest_path(DEST),
              M.default_path("session.died")]
     out = {}
     for p in rng.sample(paths, rng.randint(0, len(paths))):
@@ -108,7 +108,7 @@ def test_merge_is_commutative_associative_and_idempotent() -> None:
 
 
 def test_merge_higher_version_wins_and_two_computers_converge() -> None:
-    p = M.tick_path("screen", "session.finished")
+    p = M.tick_path("screen", "session.died")
     one = M.set_global(M.empty_doc(), p, True, "aaa")
     two = M.set_global(one, p, False, "bbb")
     assert M.merge_global(one["global"], two["global"])[p]["val"] is False
@@ -129,3 +129,21 @@ def test_block_stays_out_of_the_config_bundle() -> None:
     assert M.BLOCK == "notification_routing"
     assert bundle_constants.EXPORTED_SECTIONS and "notifications" in bundle_constants.EXPORTED_SECTIONS
     assert M.BLOCK not in bundle_constants.EXPORTED_SECTIONS
+
+
+def test_aliases_fold_tombstones_and_drops_retired_session_finished() -> None:
+    from src.core.notifications.settings_doc import aliases
+
+    doc = M.empty_doc()
+    doc["global"]["default/session.finished"] = {"val": True, "ver": [1, "n_old"]}
+    doc["global"]["tick/screen/session.finished"] = {"val": True, "ver": [1, "n_old"]}
+    doc["global"]["style/session.finished"] = {"val": {"sound": "done", "urgency": "active"}, "ver": [1, "n_old"]}
+    doc["local"]["local/corner.session.finished"] = False
+    doc["local"][M.LOCAL_PREFIX + "mute_here.dev1"] = {"types": ["session.finished", "session.died"]}
+
+    folded = aliases.fold(doc, "n_me", now=100.0)
+    assert M.is_tombstone(folded["global"]["default/session.finished"])
+    assert M.is_tombstone(folded["global"]["tick/screen/session.finished"])
+    assert M.is_tombstone(folded["global"]["style/session.finished"])
+    assert "local/corner.session.finished" not in folded["local"]
+    assert folded["local"][M.LOCAL_PREFIX + "mute_here.dev1"]["types"] == ["session.died"]

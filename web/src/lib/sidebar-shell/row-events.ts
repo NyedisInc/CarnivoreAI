@@ -1,6 +1,7 @@
 /* at the gesture */
 import type { Attachment } from 'svelte/attachments';
 import { activateRow, armAsleepRow, runRowAction, wakeFromArm } from './row-activate';
+import { holdThroughOpeningClick } from '../session-faces/arrival-hold';
 import { openSessionAutomationsFor, openShare, openSubagents, openTimers, toggleKeepAwake } from './row-controls';
 import { onRowPointerDown, tookClick } from './row-drag';
 import { restoreOffloadedRow } from './row-restore';
@@ -140,7 +141,7 @@ function onClick(e: MouseEvent): void {
             if (!expanded) toggleBandFold(key);
         }
     }
-    void activateRow(ctrl, row);
+    void holdThroughOpeningClick(row, () => activateRow(ctrl, row, true));
 }
 
 function onKeydown(e: KeyboardEvent): void {

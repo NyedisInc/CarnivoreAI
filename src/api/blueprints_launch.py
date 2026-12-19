@@ -156,7 +156,7 @@ def ensure_project(folder: str, name_hint: Optional[str] = None) -> ProjectView:
         for n in range(1, 50):
             name = base if n == 1 else f"{base} {n}"
             try:
-                row = create_project(conn, name=name, path=folder)
+                row = create_project(conn, name=name, path=folder, session_folder=True)
             except ProjectNameConflict:
                 continue
             except (ProjectRootConflict, ProjectRootRefused) as exc:

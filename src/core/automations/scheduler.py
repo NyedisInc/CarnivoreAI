@@ -7,14 +7,16 @@ import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Set
 
 import structlog
 from fastapi import HTTPException
 
-from src.core.automations import attachments, gates, lifecycle, run_sessions, scheduler_log, targets
+from src.core.automations import attachments, gates, lifecycle, run_sessions, scheduler_log, targets, waiting
+from src.core.automations import contract
 from src.core.automations import models as m
 from src.core.automations.store import AutomationStore
+from src.core.automations.waiting_flow import WaitingMixin
 from src.core.automations.store_schema import storage_for
 from src.core.automations.targets.recipe import tell_failure
 from src.core.supervise.loop import supervise
@@ -46,7 +48,7 @@ class Context:
     boot_id: str
 
 
-class Scheduler:
+class Scheduler(WaitingMixin):
 
     def __init__(self, app_state: Any, store: AutomationStore, clock: Callable[[], float] = time.time,
                  boot_id: str = BOOT_ID) -> None:
@@ -82,31 +84,53 @@ class Scheduler:
             logger.warning("automation_boot_readopt_failed", error_type=type(exc).__name__)
 
     async def pass_once(self) -> int:
+        for run in await asyncio.to_thread(self._expired_waiting, self._clock()):
+            await self._dispatch_safely(run)
         claimed = await asyncio.to_thread(self.store.claim_due, self._clock(), self._boot_id)
+        queue = await asyncio.to_thread(self.store.pending_runs)
         try:
             await run_sessions.sweep(self._app_state, self.store, self._clock())
         except Exception as exc:
             logger.error("automation_sweep_failed", error_type=type(exc).__name__, error=str(exc)[:200], exc_info=exc)
-        for run in claimed:
+        for run in queue:
+            await self._dispatch_safely(run)
+        return len(claimed)
+
+    async def _dispatch_safely(self, run: Dict[str, Any]) -> None:
+        try:
+            await self._dispatch(run)
+        except m.AutomationNotFound:
+            logger.info("automation_run_vanished", run_id=run["run_id"], automation_id=run["automation_id"])
+        except Exception as exc:
+            logger.error("automation_dispatch_failed", run_id=run["run_id"], automation_id=run["automation_id"],
+                         error_type=type(exc).__name__)
             try:
-                await self._dispatch(run)
-            except Exception as exc:
-                logger.error("automation_dispatch_failed", run_id=run["run_id"], automation_id=run["automation_id"],
-                             error_type=type(exc).__name__)
                 await asyncio.to_thread(self.store.update_run, run["run_id"], status=m.FAILED, reason="dispatch_error",
                                         ended_at=self._clock(), error=f"{type(exc).__name__}: {exc}")
                 await asyncio.to_thread(self._after_end, run["automation_id"], run["run_id"], m.FAILED, "dispatch_error")
-        return len(claimed)
+            except m.AutomationNotFound:
+                logger.info("automation_run_vanished", run_id=run["run_id"], automation_id=run["automation_id"])
 
     async def _dispatch(self, run: Dict[str, Any], by: Optional[Dict[str, Any]] = None) -> str:
         async with self._dispatch_lock:
             store = self.store
+            run = await asyncio.to_thread(store.run, run["run_id"])
+            if run["status"] != m.CLAIMED:
+                logger.info("automation_dispatch_skipped_not_claimed", run_id=run["run_id"], status=run["status"])
+                return run["run_id"]
             automation = await asyncio.to_thread(store.get, run["automation_id"])
             live = await asyncio.to_thread(store.live_runs)
             hint = await self._login_hint(automation["target"])
             verdict, notes = await asyncio.to_thread(gates.evaluate, automation, run, live, hint)
             if by:
                 notes = {**notes, NOTE_BY: by}
+            if not by and waiting.may_wait(run):
+                if verdict is not None and verdict.reason == m.R_TWO_RUNNING:
+                    return await self._wait_or_end(automation, run, live)
+                if verdict is None and waiting.is_waiting(run) and self._clock() > waiting.deadline(run, automation) + m.GRACE_S:
+                    if automation["misfire"] != contract.MISFIRE_RUN_ONCE:
+                        scheduler_log.write("skipped", automation_id=automation["automation_id"], run_id=run["run_id"], reason=m.R_MISSED)
+                        return await asyncio.to_thread(store.finish_skip, run["run_id"], m.R_MISSED)
             if verdict is not None and verdict.status == m.SKIPPED:
                 scheduler_log.write("skipped", automation_id=automation["automation_id"], run_id=run["run_id"], reason=verdict.reason)
                 skipped = await asyncio.to_thread(store.finish_skip, run["run_id"], verdict.reason)
@@ -124,7 +148,11 @@ class Scheduler:
                                         notes=notes or None)
                 await asyncio.to_thread(self._after_end, automation["automation_id"], run["run_id"], m.FAILED, m.R_TARGET_MISSING)
                 return run["run_id"]
-            run = await asyncio.to_thread(store.update_run, run["run_id"], status=m.RUNNING, started_at=self._clock(), notes=notes or None)
+            begun = await asyncio.to_thread(store.begin_run, run["run_id"], self._clock(), notes or None)
+            if begun is None:
+                logger.info("automation_dispatch_lost_race", run_id=run["run_id"])
+                return run["run_id"]
+            run = begun
             scheduler_log.write("started", automation_id=automation["automation_id"], run_id=run["run_id"], trigger=run.get("trigger"),
                                 attempt=run.get("attempt"), kind=automation["target"]["kind"])
             task = asyncio.get_running_loop().create_task(self._execute(runner, automation, run), name=f"automation-run-{run['run_id']}")
@@ -160,20 +188,21 @@ class Scheduler:
 
     async def cancel_run(self, run_id: str) -> Dict[str, Any]:
         store = self.store
-        run = await asyncio.to_thread(store.run, run_id)
-        if run["status"] not in m.LIVE_STATUSES:
-            raise m.AutomationInvalid("not_live", run_id)
-        self._cancelling.add(run_id)
-        try:
-            task = next((t for t in self._tasks if t.get_name() == f"automation-run-{run_id}"), None)
-            if task is not None:
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
-            else:
-                await asyncio.to_thread(store.update_run, run_id, status=m.CANCELLED, ended_at=self._clock())
-        finally:
-            self._cancelling.discard(run_id)
-        return await asyncio.to_thread(store.run, run_id)
+        async with self._dispatch_lock:
+            run = await asyncio.to_thread(store.run, run_id)
+            if run["status"] not in m.LIVE_STATUSES:
+                raise m.AutomationInvalid("not_live", run_id)
+            self._cancelling.add(run_id)
+            try:
+                task = next((t for t in self._tasks if t.get_name() == f"automation-run-{run_id}"), None)
+                if task is not None:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+                else:
+                    await asyncio.to_thread(store.update_run, run_id, status=m.CANCELLED, ended_at=self._clock())
+            finally:
+                self._cancelling.discard(run_id)
+            return await asyncio.to_thread(store.run, run_id)
 
     async def _execute(self, runner: targets.Runner, automation: Dict[str, Any], run: Dict[str, Any]) -> None:
         store = self.store
@@ -242,6 +271,8 @@ class Scheduler:
 
     def _timeout(self) -> float:
         due = self.store.next_due()
+        give_up = waiting.next_deadline(self.store)
+        due = min((d for d in (due, give_up) if d is not None), default=None)
         if due is None:
             return MAX_SLEEP_S
         return min(max(due - self._clock(), MIN_SLEEP_S), MAX_SLEEP_S)

@@ -1,11 +1,11 @@
 import { isUnread, type UnreadState } from '../logic/feed';
 import type { FeedRun } from '../logic/types';
-import { bucketByDay, runTime, type Clock } from '../logic/words';
+import { bucketByDay, isWaitingForPlace, runTime, type Clock } from '../logic/words';
 
 export type ReviewMode = 'review' | 'all';
 
 export interface RunWord {
-  key: 'done' | 'needs_you' | 'failed' | 'skipped' | 'running' | 'paused';
+  key: 'done' | 'needs_you' | 'failed' | 'skipped' | 'running' | 'waiting' | 'paused';
   tone: 'coral' | 'yellow' | 'green' | 'calm';
 }
 
@@ -20,6 +20,7 @@ export function needsYou(run: Pick<FeedRun, 'status' | 'reason'>): boolean {
 }
 
 export function runWord(run: Pick<FeedRun, 'status' | 'reason'>): RunWord {
+  if (isWaitingForPlace(run)) return { key: 'waiting', tone: 'calm' };
   if (run.status === 'running' || run.status === 'claimed') return { key: 'running', tone: 'green' };
   if (run.status === 'failed') return { key: 'failed', tone: 'coral' };
   if (run.status === 'waiting_on_you') return { key: 'needs_you', tone: 'yellow' };

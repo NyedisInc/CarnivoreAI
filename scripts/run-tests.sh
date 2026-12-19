@@ -77,6 +77,7 @@ P1_ARGS=("${IGNORE_ARGS[@]}"); P2_ARGS=("${SERIAL_ONLY[@]}" "${SERIAL_TESTS[@]}"
 if [ -n "${CLOUDE_TEST_SHARD:-}" ]; then
     [ -n "${CLOUDE_TEST_JUNIT_DIR:-}" ] || { echo "run-tests.sh: CLOUDE_TEST_SHARD needs CLOUDE_TEST_JUNIT_DIR" >&2; exit 90; }
     SERIAL_FLAGS=(); for f in "${SERIAL_ONLY[@]}"; do SERIAL_FLAGS+=(--serial "$f"); done
+    for t in "${SERIAL_TESTS[@]}"; do SERIAL_FLAGS+=(--serial-test "$t"); done
     "$PYTHON" scripts/lib/suite_shard.py plan --shard "$CLOUDE_TEST_SHARD" --out "$CLOUDE_TEST_JUNIT_DIR" \
         --durations "${CLOUDE_SHARD_DURATIONS:-}" "${SERIAL_FLAGS[@]}" || exit 90
     P1_ARGS=(); P2_ARGS=()

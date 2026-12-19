@@ -3,11 +3,32 @@ from __future__ import annotations
 
 import enum
 import re
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, FrozenSet, Literal, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-SCHEMA_VERSION: int = 1
+from src.core.subagents import activity_rule
+
+SCHEMA_VERSION: int = 9
+
+THREAD_AGENT, THREAD_WORKFLOW, THREAD_SHELL, THREAD_MONITOR = "agent", "workflow", "shell", "monitor"
+THREAD_KINDS = frozenset({THREAD_AGENT, THREAD_WORKFLOW, THREAD_SHELL, THREAD_MONITOR})
+STATUS_RUNNING: str = "running"
+CLOCK_SKEW: timedelta = activity_rule.CLOCK_SKEW
+
+
+def parse_time(value: object) -> Optional[datetime]:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and value:
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    else:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 Src = Literal["transcript", "observed"]
 SRC_TRANSCRIPT: Src = "transcript"
@@ -21,6 +42,7 @@ THREAD_MAIN: str = "main"
 THREAD_SIDE: str = "side"
 THREAD_AGENT_PREFIX: str = "agent:"
 THREAD_WORKFLOW_PREFIX: str = "wf:"
+SAFE_AGENT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 THREAD_RE = re.compile(r"\A(?:main|side|agent:[^\s:]{1,120}|wf:[^\s:]{1,120})\Z")
 
 FILE_KEY_MAIN: str = "main"
@@ -61,6 +83,7 @@ class Kind(str, enum.Enum):
     WAITING_END = "waiting_end"
     QUEUE = "queue"
     TURN_END = "turn_end"
+    HARNESS_PROMPT = "harness_prompt"
     COMPACTION = "compaction"
     CONVERSATION_SWITCH = "conversation_switch"
     REWIND = "rewind"
@@ -82,21 +105,31 @@ KIND_LEVELS: Mapping[Kind, int] = {
     Kind.CONVERSATION_SWITCH: LEVEL_WORK, Kind.REWIND: LEVEL_WORK, Kind.SUPPRESSED: LEVEL_TRACE,
     Kind.NOTICE: LEVEL_TRACE, Kind.TODO: LEVEL_WORK, Kind.STATUS: LEVEL_RAW, Kind.LIFECYCLE: LEVEL_WORK,
     Kind.UNKNOWN: LEVEL_RAW,
+    Kind.HARNESS_PROMPT: LEVEL_TRACE,
 }
+
+END_STATUSES: FrozenSet[str] = frozenset({"done", "completed", "failed", "killed", "stopped", "cancelled", "canceled", "error",
+                                          "timeout", "abandoned"})
+
+STATUS_STOPPED, STATUS_CANCELLED, STATUS_FAILED = "stopped", "cancelled", "failed"
+STATUS_ABANDONED: str = "abandoned"
+
+VIA_ENQUEUE: str = "enqueue"
 
 TALK_NOTICES: FrozenSet[str] = frozenset({"api_error", "usage_limit"})
 
 KIND_DATA_KEYS: Mapping[Kind, FrozenSet[str]] = {
-    Kind.PROMPT: frozenset({"origin", "plain", "wrapped", "chars", "attachments", "bytes", "oversize"}),
+    Kind.PROMPT: frozenset({"origin", "origin_source", "typed", "plain", "wrapped", "chars", "attachments", "bytes",
+                            "oversize"}),
     Kind.COMMAND: frozenset({"name", "part", "via"}),
-    Kind.REPLY: frozenset({"model", "final", "chars"}),
+    Kind.REPLY: frozenset({"model", "final", "chars", "msg_text"}),
     Kind.THINKING: frozenset({"chars"}),
-    Kind.TOOL_CALL: frozenset({"tool_use_id", "name"}),
-    Kind.TOOL_RESULT: frozenset({"tool_use_id", "name", "ok", "bytes", "task_id", "oversize"}),
+    Kind.TOOL_CALL: frozenset({"tool_use_id", "name", "skill"}),
+    Kind.TOOL_RESULT: frozenset({"tool_use_id", "name", "ok", "success", "bytes", "task_id", "oversize"}),
     Kind.SUBAGENT_START: frozenset({"tool_use_id", "agent_id", "type", "background"}),
-    Kind.SUBAGENT_END: frozenset({"tool_use_id", "agent_id", "status", "via"}),
-    Kind.BG_START: frozenset({"task_id", "tool_use_id", "bg_kind"}),
-    Kind.BG_END: frozenset({"task_id", "tool_use_id", "bg_kind", "status", "via"}),
+    Kind.SUBAGENT_END: frozenset({"tool_use_id", "agent_id", "status", "via", "parked"}),
+    Kind.BG_START: frozenset({"task_id", "tool_use_id", "bg_kind", "workflow"}),
+    Kind.BG_END: frozenset({"task_id", "tool_use_id", "bg_kind", "status", "via", "parked", "workflow"}),
     Kind.WAITING: frozenset({"what", "tool", "fingerprint"}),
     Kind.WAITING_END: frozenset({"answered_by"}),
     Kind.QUEUE: frozenset({"op", "plain", "wrapped", "chars", "command_uuid", "delivery_id"}),
@@ -107,8 +140,9 @@ KIND_DATA_KEYS: Mapping[Kind, FrozenSet[str]] = {
     Kind.SUPPRESSED: frozenset({"cause"}),
     Kind.NOTICE: frozenset({"what", "subtype", "status", "task_id", "task_type", "http_status", "retry_attempt",
                             "hook", "exit_code"}),
-    Kind.TODO: frozenset({"op", "count", "pending", "in_progress", "completed"}),
+    Kind.TODO: frozenset({"op", "count", "pending", "in_progress", "completed", "task_id", "status", "statuses"}),
     Kind.STATUS: frozenset({"state", "tool", "fingerprint"}),
+    Kind.HARNESS_PROMPT: frozenset({"chars", "source", "shape"}),
     Kind.LIFECYCLE: frozenset({"milestone"}),
     Kind.UNKNOWN: frozenset({"record_type", "subtype", "attachment_type", "block", "bytes", "oversize"}),
 }
@@ -197,4 +231,6 @@ def _check_value(kind: Kind, key: str, value: Any) -> None:
 def level_of(kind: Kind, data: Mapping[str, Any]) -> int:
     if kind is Kind.NOTICE and data.get("what") in TALK_NOTICES:
         return LEVEL_TALK
+    if kind in (Kind.SUBAGENT_END, Kind.BG_END) and data.get("via") == VIA_ENQUEUE:
+        return LEVEL_TRACE
     return KIND_LEVELS[kind]

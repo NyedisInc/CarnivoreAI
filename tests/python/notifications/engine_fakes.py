@@ -109,7 +109,7 @@ def fail(cls: FailureClass, **kw: Any) -> DeliveryResult:
     return DeliveryResult(ok=False, failure=cls, **kw)
 
 
-def ev(type_id: str = "session.finished", **kw: Any) -> NotifyEvent:
+def ev(type_id: str = "session.died", **kw: Any) -> NotifyEvent:
     ev.n = getattr(ev, "n", 0) + 1
     kw.setdefault("instance_key", f"k{ev.n}")
     kw.setdefault("session_id", f"ses_{ev.n}")

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import structlog
 
@@ -38,6 +38,16 @@ UNSUPPORTED = SkillTally(STATE_UNSUPPORTED)
 NOT_MEASURED = SkillTally(STATE_NOT_MEASURED)
 
 
+def _shadow(path: str, call: Callable[[Any], Any]) -> Any:
+    try:
+        from src.core.timeline import shadow_skills  # noqa: PLC0415
+
+        return call(shadow_skills)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_skills_shadow_failed", conversation=Path(path).stem, error_type=type(exc).__name__)
+        return None
+
+
 def default_store() -> SkillFireStore:
     from src.config import settings  # noqa: PLC0415
     return SkillFireStore(Path(settings.get_state_dir()) / DB_NAME)
@@ -64,9 +74,13 @@ class SkillTallyCache:
         try:
             if self._store is None:
                 self._store = default_store()
+            snapshot = None
+            if harness == HARNESS_CLAUDE:
+                snapshot = _shadow(path, lambda shadow: shadow.begin(Path(path)))
             held = self._store.snapshot(path)
             result = scan_file(self._store, path, harness, profile_for_path(path, self._home),
                                cursor=held.cursor)
+            _shadow(path, lambda shadow: shadow.submit(Path(path), self._store, result.state, snapshot))
             if result.state == STATE_UNREADABLE:
                 return NOT_MEASURED
             if result.applied:

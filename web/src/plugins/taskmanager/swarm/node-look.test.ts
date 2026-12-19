@@ -15,6 +15,7 @@ const NOW = 1_000_000;
 const ROSTER: PanelAgent[] = [
   { id: 4, display_name: 'Echo', rank: 'feature', state: 'awake', thread_key: 'agent:4', session_id: 'ses_4', session_uuid: 'u-4', tmux_session: 'carnivore_echo', project_id: 12 } as PanelAgent,
 ];
+// not a Swarm agent
 const CV = {
   key: 'u-cv', name: 'carnivore_cv', label: 'Cv-Layer1', sessionId: 'ses_cv', sessionUuid: 'u-cv', sessionRowId: 50, asleep: false,
   projectId: 12, projectName: 'cloudecode', harness: 'claude', listing: { activity_status: 'working' },

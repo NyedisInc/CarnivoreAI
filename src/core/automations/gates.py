@@ -67,7 +67,7 @@ def evaluate(automation: Dict[str, Any], run: Dict[str, Any], live: List[Dict[st
         return Verdict(m.SKIPPED, m.R_DISABLED), notes
     if run.get("trigger") != "run_now" and pause.is_paused():
         return Verdict(m.SKIPPED, m.R_PAUSED), notes
-    run_seq = run.get("seq")
+    run_seq = run.get("seq") or next((r.get("seq") for r in live if r["run_id"] == run["run_id"]), None)
     others = [
         r for r in live
         if r["run_id"] != run["run_id"]

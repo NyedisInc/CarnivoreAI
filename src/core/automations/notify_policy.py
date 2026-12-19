@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import structlog
 
@@ -8,6 +8,7 @@ from src.core.app_alerts import constants as alert_const
 from src.core.app_alerts import service as alert_service
 from src.core.automations import delivered
 from src.core.automations import models as m
+from src.core.automations import waiting
 
 logger = structlog.get_logger()
 
@@ -64,6 +65,41 @@ def tell_alerted(automation: Dict[str, Any], run_id: str, code: int, detail: str
     if row is not None and store is not None:
         try:
             store.update_run(run_id, delivered=delivered.record("report", key))
+        except m.AutomationNotFound:
+            pass
+    return row is not None
+
+
+def _missed_in_a_row(run_id: str, store: Any) -> int:
+    if store is None:
+        return 1
+    try:
+        return max(1, int(store.run(run_id).get("skip_count") or 1))
+    except m.AutomationNotFound:
+        return 1
+
+
+def _not_run_title(missed: int, named: bool) -> str:
+    if missed > 1:
+        return "app_alert.automation.not_run.repeated.title" if named else "app_alert.automation.not_run.repeated.unnamed.title"
+    return "app_alert.automation.not_run.title" if named else "app_alert.automation.not_run.unnamed.title"
+
+
+def tell_not_run(automation: Dict[str, Any], run_id: str, slot: float, running: List[str], store: Any = None) -> bool:
+    if decide(automation, True) is None:
+        return False
+    key = f"automation.failed.{run_id}.{int(slot)}"
+    missed = _missed_in_a_row(run_id, store)
+    row = alert_service.raise_alert(
+        key, source="automations", severity=alert_const.SEV_WARN,
+        title_key=_not_run_title(missed, bool(running)),
+        params={"automation": str(automation.get("name") or ""), "due": waiting.due_text(slot), "running": ", ".join(running),
+                "count": str(missed)},
+        auto_resolve=False,
+        actions=[{"id": "open", "label_key": "app_alert.automation.open", "href": f"#automations/run/{run_id}"}])
+    if row is not None and store is not None:
+        try:
+            store.update_run(run_id, delivered=delivered.record("failed", key))
         except m.AutomationNotFound:
             pass
     return row is not None

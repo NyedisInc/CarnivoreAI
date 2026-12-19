@@ -15,6 +15,7 @@ import { openSessionsScreen } from '../../lib/sessions-page/screen-host';
 import { openChangelogScreen, openDocsScreen } from '../../lib/info-pages/screen-host';
 import { openWarezScreen } from '../../lib/catalog/warez-host';
 import { openAutomationsScreen } from '../../lib/automations/screen-host';
+import { openRunsScreen } from '../../lib/runs/screen-host';
 import { openWarroomScreen } from '../../lib/warroom/screen-host';
 import { warroomAvailable } from '../../lib/warroom/phone.svelte';
 import { cplugMenuLinks } from '../../plugins/host/readers';
@@ -27,6 +28,7 @@ export interface RailItem {
   run?: () => void;
   visible?: () => boolean;
   badge?: () => number | null;
+  tone?: () => 'default' | 'question';
   pressed?: () => boolean;
   widgetId?: string;
   close?: () => void;
@@ -50,6 +52,7 @@ export const RAIL_RUN: Record<string, () => void> = {
   warez: () => void openWarezScreen(),
   blueprints: () => void openBlueprints(),
   automations: () => void openAutomationsScreen(),
+  runs: () => void openRunsScreen(),
   providers: () => void openLedger(),
   settings: () => void openSettings(),
   wrappers: () => void openWrappers(),
@@ -69,6 +72,7 @@ export const RAIL_DESTINATIONS: RailItem[] = [
   row('sessions', 'folder', 'opscenter.nav.sessions'),
   row('widgets', 'grid', 'opscenter.nav.widgets'),
   row('automations', 'clock', 'opscenter.nav.automations'),
+  row('runs', 'terminal', 'opscenter.nav.runs'),
   row('warez', 'floppy-525', 'opscenter.nav.warez', () => !inNativeShell()),
   row('blueprints', 'cube', 'blueprint.title'),
   row('providers', 'activity', 'opscenter.nav.providers'),

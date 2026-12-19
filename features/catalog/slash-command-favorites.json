@@ -7,13 +7,18 @@
   ],
   "how_to": [
     "Open the slash command list and star the commands you use most.",
-    "Starred ones show as chips at the top; tap one to send it."
+    "Starred ones show as chips at the top; tap one to send it.",
+    "In an Antigravity CLI (agy) session the list is agy's own: its built-in commands and the skills agy loads, each a command you can pick."
   ],
   "id": "slash-command-favorites",
-  "issues": [],
+  "issues": [
+    3542
+  ],
   "keywords": [
     "slash commands",
-    "favorites"
+    "favorites",
+    "agy",
+    "antigravity"
   ],
   "media_exempt": "lives in the phone prompt bar popup, which needs a live agent pane to open",
   "name": "Slash command favorites",
@@ -23,7 +28,7 @@
   "surfaces": [
     "web/src/lib/slash-favorites/FavoriteChips.svelte"
   ],
-  "updated": "2026-09-27",
+  "updated": "2026-12-15",
   "where": [
     "The slash command popup on a phone, or the prompt bar's slash button."
   ]

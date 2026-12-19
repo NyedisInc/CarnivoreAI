@@ -3,7 +3,7 @@
     import { resourcePush, t as reactiveT, type Translate } from '../sdk';
     import { Button, Check, Checkbox } from '../sdk/ui';
     import {
-        appendNew, backCount, fetchOffloaded, keepPicked, OFFLOAD_TOPIC, readOffloadSwitch, restoreOffloaded, rowKey, saveOffloadSwitch, startRestoreBatch, stopBatch, stopRestoreBatch,
+        appendNew, backCount, fetchOffloaded, keepPicked, OFFLOAD_TOPIC, readOffloadSwitch, restoreOffloaded, rowKey, saveAgentDailySwitch, saveIdleDailySwitch, saveOffloadSwitch, startRestoreBatch, stopBatch, stopRestoreBatch,
         type OffloadBatch, type OffloadPage, type OffloadRestoreBatch, type OffloadRestoreItem, type OffloadRow,
     } from './offload-api';
     import type { Fetcher } from './plugin-settings-api';
@@ -40,6 +40,10 @@
     };
 
     let enabled = $state(false);
+    let agentDaily = $state(false);
+    let idleDaily = $state(false);
+    let idleParams = $state<{ days: number; max: number }>({ days: 0, max: 0 });
+    let agentKnown = $state(false);
     let batch = $state<OffloadBatch | null>(null);
     let restoreBatch = $state<OffloadRestoreBatch | null>(null);
     let picked = $state<readonly string[]>([]);
@@ -52,6 +56,7 @@
     let restoring = $state<string | null>(null);
     let note = $state('');
     let problem = $state('');
+    /* an older answer */
     let generation = 0;
 
     const firstLoose = $derived(rows.findIndex((r) => r.kind === 'conversation'));
@@ -73,6 +78,10 @@
             }
             if (mine !== generation) return;
             enabled = page.enabled;
+            agentDaily = page.agent_daily;
+            idleDaily = page.idle_daily;
+            idleParams = { days: page.idle_daily_days, max: page.idle_daily_max };
+            agentKnown = true;
             batch = page.batch;
             restoreBatch = page.restore_batch;
             switchKnown = true;
@@ -132,6 +141,20 @@
         note = '';
         try {
             await saveOffloadSwitch(on, fetcher);
+            await load();
+        } catch (error) {
+            problem = errorText(error);
+        } finally {
+            busy = false;
+        }
+    }
+
+    async function flipDaily(save: typeof saveAgentDailySwitch, on: boolean): Promise<void> {
+        busy = true;
+        problem = '';
+        note = '';
+        try {
+            await save(on, fetcher);
             await load();
         } catch (error) {
             problem = errorText(error);
@@ -232,6 +255,18 @@
     }
 </script>
 
+
+{#snippet dailySwitch(tm: string, keys: { name: string; aria: string; hintOn: string; hintOff: string }, on: boolean, save: typeof saveAgentDailySwitch, params: Record<string, number> = {})}
+    <div class="tm__srv-head">
+        <span class="tm__srv-name">{t(keys.name, params)}</span>
+        <span class="tm__srv-tools">
+            <Check bare role="switch" label="" ariaLabel={t(keys.aria, params)} checked={on}
+                disabled={busy || !loaded || !agentKnown || !enabled} onToggle={(next) => void flipDaily(save, next)} data-tm={`offload-${tm}-daily-switch`} />
+        </span>
+    </div>
+    <p class="tm__sub" data-tm={`offload-${tm}-daily-hint`}>{on ? t(keys.hintOn, params) : t(keys.hintOff, params)}</p>
+{/snippet}
+
 <div class="tm__field" data-tm="offload">
     <span class="oc-key">{t('cplug.save.offload.label')}</span>
     <div class="tm__srv-head">
@@ -242,6 +277,10 @@
         </span>
     </div>
     <p class="tm__sub" data-tm="offload-switch-hint">{enabled ? t('cplug.save.offload.on_hint') : t('cplug.save.offload.off_hint')}</p>
+    {@render dailySwitch('agent', { name: 'cplug.save.offload.agent_daily_switch', aria: 'cplug.save.offload.agent_daily_switch_aria', hintOn: 'cplug.save.offload.agent_daily_hint_on',
+        hintOff: 'cplug.save.offload.agent_daily_hint_off' }, agentDaily, saveAgentDailySwitch)}
+    {@render dailySwitch('idle', { name: 'cplug.save.offload.idle_daily_switch', aria: 'cplug.save.offload.idle_daily_switch_aria', hintOn: 'cplug.save.offload.idle_daily_hint_on',
+        hintOff: 'cplug.save.offload.idle_daily_hint_off' }, idleDaily, saveIdleDailySwitch, idleParams)}
     {#if batch}
         <div class="tm__srv-head" data-tm="offload-batch" data-state={batch.state}>
             <span class="tm__srv-name">{t('cplug.save.offload.batch_label')}</span>

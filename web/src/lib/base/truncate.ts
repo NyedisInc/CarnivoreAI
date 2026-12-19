@@ -42,9 +42,9 @@ export function titleWhenTruncated(node: HTMLElement, selector?: string): { dest
     }
   };
 
-  sync();
   watched.set(node, sync);
-  shared?.observe(node);
+  if (shared) shared.observe(node);
+  else sync();
   const mutation = typeof MutationObserver === 'undefined' ? null : new MutationObserver(sync);
   mutation?.observe(node, { childList: true, characterData: true, subtree: true });
 

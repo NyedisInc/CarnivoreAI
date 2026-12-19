@@ -60,6 +60,7 @@ class RestartPreview:
     options: List[PreviewOption]
     wrappers_status: str
     launch_display: Optional[Dict[str, object]] = None
+    resume_approval: Optional[Dict[str, str]] = None
 
 
 def _mark_same_launch(
@@ -84,14 +85,20 @@ def build_restart_preview(
     presence_outcome: Optional[str] = None,
     presence_detail: str = "",
     presence_by_uuid: Optional[Mapping[str, Tuple[Optional[str], str]]] = None,
+    presence_by_family_uuid: Optional[Mapping[Tuple[str, str], Tuple[Optional[str], str]]] = None,
     resume_outcome: Optional[str] = None,
 ) -> RestartPreview:
-    def _guard(plan: RespawnPlan) -> RespawnPlan:
+    def _guard(plan: RespawnPlan, family: Optional[str] = None) -> RespawnPlan:
+        uuid_key = plan.resume_uuid or ""
+        if presence_by_family_uuid is not None and family:
+            found_fam = presence_by_family_uuid.get((family, uuid_key))
+            if found_fam is not None:
+                return refuse_if_transcript_missing(plan, found_fam[0], found_fam[1])
         if presence_by_uuid is None:
             return refuse_if_transcript_missing(
                 plan, presence_outcome, presence_detail
             )
-        found = presence_by_uuid.get(plan.resume_uuid or "")
+        found = presence_by_uuid.get(uuid_key)
         if found is None:
             return plan
         return refuse_if_transcript_missing(plan, found[0], found[1])
@@ -160,7 +167,7 @@ def build_restart_preview(
             chosen_agent_command=offer.command,
             chosen_agent_type=offer.agent_type,
             resume_outcome=resume_outcome,
-        ))
+        ), family=offer.family)
         option_projected = _guard(project_restart_rung(
             probe_ok=probe_ok,
             pane_start_command=pane_start_command,
@@ -168,7 +175,7 @@ def build_restart_preview(
             chosen_agent_command=offer.command,
             chosen_agent_type=offer.agent_type,
             resume_outcome=resume_outcome,
-        ))
+        ), family=offer.family)
         options.append(
             PreviewOption(
                 agent_type=offer.agent_type,

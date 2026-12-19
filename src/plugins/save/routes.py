@@ -85,6 +85,9 @@ class RestoreResponse(BaseModel):
     subagents_written: int = 0
     subagents_skipped: int = 0
     conversation_id: str
+    database: str = Field(default="", description="agy only: restored | already_present | kept_existing | missing (the point holds no database)")
+    database_rows: Optional[int] = Field(default=None, description="agy only, with kept_existing: the rows of the database that was kept (null when not counted)")
+    backup_rows: Optional[int] = Field(default=None, description="agy only, with kept_existing: the rows of the backup's own database (null when not counted)")
     session: SessionStart
 
 
@@ -176,7 +179,7 @@ async def _restore(ctx: CplugContext, conversation_id: str, point_id: str, body:
     session = await start.start_after_restore(ctx, result.session_uuid, body.agent_type or result.wrapper)
     return RestoreResponse(transcript_status=result.status, transcript_path=str(result.transcript_path),
                            subagents_written=result.subagents_written, subagents_skipped=result.subagents_skipped,
-                           conversation_id=result.conversation_id, session=SessionStart(**session))
+                           conversation_id=result.conversation_id, database=result.database, database_rows=result.database_rows, backup_rows=result.backup_rows, session=SessionStart(**session))
 
 
 @router.post("/conversations/{conversation_id}/points/{point_id}/pin", response_model=PinResult)

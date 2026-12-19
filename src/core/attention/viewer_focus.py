@@ -35,10 +35,43 @@ def get_tracker(session_manager: Any) -> ViewerFocusTracker:
     return tracker
 
 
-def report_focus(session_manager: Any, session_id: str, socket_key: Hashable, focused: bool, *, marks_viewed: bool = True) -> None:
+def _publish_cleared_unread(app_state: Any, session_manager: Any, session_id: str) -> None:
+    from src.core import session_change_notice
+    from src.core.approvals import response_questions
+    from src.core.session_status import STATUS_IDLE
+
+    waiting_rq = response_questions.get_store().is_waiting(session_id)
+    status = None if waiting_rq else STATUS_IDLE
+    session_change_notice.publish_attention_status(
+        app_state,
+        session_manager,
+        session_id,
+        activity_status=status,
+        light_status=status,
+        to_listeners=True,
+    )
+    publisher = getattr(app_state, "listing_publisher", None)
+    if publisher is not None:
+        publisher.wake()
+
+
+def report_focus(
+    session_manager: Any,
+    session_id: str,
+    socket_key: Hashable,
+    focused: bool,
+    *,
+    marks_viewed: bool = True,
+    app_state: Any = None,
+) -> None:
     get_tracker(session_manager).report(session_id, socket_key, focused)
     if focused and marks_viewed:
+        store = getattr(session_manager, "_unread_store", None)
+        before = getattr(store, "clear_seq", None)
         session_manager.mark_session_viewed(session_id)
+        after = getattr(store, "clear_seq", None)
+        if app_state is not None and before is not None and after is not None and after != before:
+            _publish_cleared_unread(app_state, session_manager, session_id)
 
 
 def is_watched(session_manager: Any, session_id: str) -> bool:

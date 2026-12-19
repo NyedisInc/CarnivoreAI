@@ -18,7 +18,10 @@ temp_dir_cleanup.install()
 sys.dont_write_bytecode = True
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
-os.environ.setdefault("CLOUDE_STATE_DIR", tempfile.mkdtemp(prefix="cc_test_state_"))
+_TEST_STATE_DIR = tempfile.mkdtemp(prefix="cc_test_state_")
+os.environ["CLOUDE_STATE_DIR"] = _TEST_STATE_DIR
+os.environ.pop("CARNIVORE_STATE_DIR", None)
+os.environ.pop("CLOUDECODE_STATE_DIR", None)
 
 os.environ.setdefault("DEFAULT_WORKING_DIR", tempfile.mkdtemp(prefix="cc_test_wd_"))
 
@@ -78,6 +81,13 @@ def shared_mcp_isolation(monkeypatch: pytest.MonkeyPatch, request: pytest.Fixtur
         "CLOUDE_SHARED_MCP_PATH",
         os.path.join(_SHARED_MCP_ROOT, digest, "carnivore-mcp.json"),
     )
+
+
+@pytest.fixture(autouse=True)
+def managed_settings_absent(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+    from src.core.channel_plugin import approval
+
+    monkeypatch.setattr(approval, "MANAGED_SETTINGS_PATH", tmp_path_factory.getbasetemp() / "no-managed-settings.json")
 
 
 @pytest.fixture(autouse=True)
@@ -143,6 +153,22 @@ def isolated_auth_config(
     monkeypatch.setattr(settings, "auth_config_file", str(config_path))
     settings.drop_auth_config_cache()
     request.addfinalizer(settings.drop_auth_config_cache)
+
+
+@pytest.fixture(autouse=True)
+def no_real_remote_control_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.core.session_titles import remote_control_launch
+
+    monkeypatch.setattr(remote_control_launch, "_probed_version", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def clean_keystroke_record() -> Iterator[None]:
+    from src.core.session_delivery.input_lock import KEYSTROKES
+
+    KEYSTROKES.clear()
+    yield
+    KEYSTROKES.clear()
 
 
 @pytest.fixture(autouse=True)

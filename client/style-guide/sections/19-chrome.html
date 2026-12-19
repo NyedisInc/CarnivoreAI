@@ -15,7 +15,7 @@ the active screen below the header and restore nothing when they close.</p>
         <tr><td>overlay screens</td><td><code>#ledger-screen</code>, <code>#catalog-screen</code>, <code>#themes-screen</code> in
             <code>client/index.html</code></td><td>a compiled screen mounts into its container with <code>ensurePanel</code>; it is
             fixed from <code>var(--overlay-top)</code> down, z-index 40, one scrolling box inside.</td></tr>
-        <tr><td>header</td><td><code>.header</code> in <code>styles.css</code>, <code>header-actions.css</code>,
+        <tr><td>header</td><td><code>.header</code> in <code>app-header.css</code>, <code>header-actions.css</code>,
             <code>header-menu.css</code>, <code>client/js/header-*.js</code></td><td>the app
             title returns home; entries fold into the kebab menu below 768px (#317), whose rows print their labels and show
             no tooltip; inline, each icon's <code>title</code> is <a href="#menus-tooltip">the tooltip</a> (#981).</td></tr>
@@ -61,7 +61,7 @@ the active screen below the header and restore nothing when they close.</p>
             with a confirm Button "join this pack" beside the quiet "set up as a new computer"; none found says so and shows the join link field with "look again".
             "Join this pack" sends a knock and <code>FirstRunJoin.svelte</code> then shows the code step (the same six cells) naming the main computer, this
             computer's short id and the time left.</td></tr>
-        <tr><td>sign in</td><td><code>.auth-*</code> in <code>styles.css</code>, <code>client/js/auth.js</code></td><td>a six digit
+        <tr><td>sign in</td><td><code>.auth-*</code> in <code>app-auth.css</code>, <code>client/js/auth.js</code></td><td>a six digit
             code, one field, one button, an error line.</td></tr>
     </tbody>
 </table>
@@ -280,6 +280,9 @@ never gets the stamp, so it shows no strip and no inset.</p>
         label (<code>.hcb-lang</code>) and an icon-only copy button in the corner (<code>.hcb-copy</code>, the catalog strings
         <code>cplug.taskmanager.command.copy</code> and <code>cplug.taskmanager.command.copied</code> as tooltip and aria label; <code>.hcb-copy--done</code>
         shows the check in the green token for a moment). Copy uses <code>task-manager-copy.ts</code>; a refused copy selects the code.
+        A question's command box also draws, under the code in <code>.hcb-actions</code>, one small base <code>Button</code> per plugin action that
+        claims the command (the command action seam, <code>web/src/plugins/sdk/command-actions.ts</code>), its label from the plugin's
+        own catalog slice. No plugin claiming it leaves the copy-only box.
         On a <code>single</code> question with a command the options draw as pills (<code>.hdq-pills</code>, each a base <code>Button</code>)
         under the command (<code>.hdq-command</code>): one tap picks. A post with ONE <code>single</code> or <code>yes_no</code> question draws that
         question inline in the thread (<code>.hdq-inline</code>, <code>TaskManagerAskInline.svelte</code>): context, prompt, command and the
@@ -342,6 +345,15 @@ never gets the stamp, so it shows no strip and no inset.</p>
         saves and queues the tell like any plain change; Shift changes nothing. Keys: arrows and Space in a choice, 1 to 9, Y and N, R,
         Alt+PageDown and Alt+PageUp, Cmd or Ctrl+Enter; a rank grabs with Space. Every color is an <code>--oc-*</code> token, every string a
         <code>cplug.taskmanager.ask.*</code> catalog key, and the tooltips are on the icon-only rank keys alone.</dd>
+    <dt id="chrome-task-manager-peek">Task Manager pop-over (larger view of one task)</dt>
+    <dd>Any "open this task" button can show ONE task in a larger view, open or closed, with or without a Task Manager widget on the page
+        (Joe (ccsliinc), 2026-12-12). It is <code>web/src/plugins/taskmanager/peek/TaskPeek.svelte</code>: <code>ModalShell</code> in its <code>titlerow</code> look
+        with <code>fill</code>, <code>inBody</code>, a panel up to 72rem by 56rem and the whole window on a phone (700px and narrower), around the SAME single-task view the Closed Tasks
+        panel draws (<code>screens/OpenTask.svelte</code> with <code>large</code>: the detailed state, the tab body is the scroller, the discussion takes the room that is left and the reply box stays at the foot, <code>[data-mk2-large]</code> in <code>mk2/mk2-design.css</code>).
+        The bar says "task"; a head block above the tabs (<code>Mk2TaskTabs.svelte</code>, <code>.mk2-peek-head</code>) names the task ONCE: its title (<code>.mk2-peek-title</code>, three lines at most) and <code>.mk2-peek-facts</code>, the project (the list as the app names it, <code>shared</code>), group and state (a closed task reads <code>completed</code> or <code>canceled</code>) in one muted mono line, beside the head's keys (<code>peek/PeekHeadKeys.svelte</code>: <code>.pk</code> holds the close or reopen check in <code>.pk-check</code>, the undo key in <code>.pk-undo</code> and the delivery line in <code>.pk-line</code>; the title and facts sit between them in <code>.mk2-peek-text</code>), the same keys the Tasks and Closed Tasks rows have. A shared picture draws in its message and in the details list (<code>.tm-shared-picture</code>) as wide as its column and about half the view's height at most (<code>.hdf--large</code>, <code>.hdf-thumb--large</code>; <code>.hdf-pending</code> is the quiet box that holds its place while it loads). The discussion opens at its newest message; the details tab adds the rows of <code>mk2/mk2-detail-rows.ts</code> (state, group, created, closed, schedule, marker, understood as, review) in the existing <code>dl</code>; an open question form is drawn in place. The tab strip starts its first tab in line with the content through the strip's <code>--_inset</code> variable (<code>ui/tabs.css</code>), set under <code>[data-mk2-large]</code>. The footer is the base
+        <code>Button</code> secondary: "show in the task manager" (only while the task is a row of the list) and "close". The task is read by id (<code>peek/peek-feed.svelte.ts</code>, no new route) and follows the push; an unsent reply is kept per task
+        (<code>peek/reply-drafts.ts</code>) so an accidental close loses nothing. Open it from code through the sdk (<code>peekTaskManagerItem(list, id)</code>, or <code>openTaskManagerItem</code>, which reveals a row in a widget and
+        falls back to the pop-over). A question form that a newer question replaced is not lost: <code>peek/PeekReplacedAnswers.svelte</code> draws one inline warn line saying so, the old answers as plain selectable mono text (<code>.pra-words</code>, set apart by a hairline in <code>.pra</code>) and a quiet small dismiss, and nothing is ever filled into the new question. The "close this item?" card draws only in the place that asked it (pop-over, widget), ends with it, keeps Tab inside and closes first on Escape; from the Task Manager through the row menu entry "open in a larger view" or the expand key at the right end of an opened task's tab strip. One pop-over at a time.</dd>
     <dt id="chrome-task-manager"><span id="chrome-huddle"></span>the Task Manager</dt>
     <dd>The shared list between Joe and Claude (<code>docs/task-manager.md</code>, <code>web/src/plugins/taskmanager/</code>), a transient
         tab that appears when Claude posts and never takes focus; the sidebar tab and its pop-out are the same component
@@ -803,7 +815,7 @@ never gets the stamp, so it shows no strip and no inset.</p>
         asleep row "asleep, worked 1d ago" (<code>.session-row-body__ended</code>).
         DETAILED (<code>RowDetailedBody.svelte</code>): one <code>.session-row-body__flag</code> line per active flag, loudest
         first, each in its hue (<code>data-tone</code>): waiting on your permission, host unreachable, process exited,
-        update ready, context 80% or more; then live work in words (<code>.session-row-live__unit</code>) and the last-worked age
+        update ready, context 80% or more, then the quiet rotate offer (<code>data-flag="rotate"</code>, muted tone, #3476: "conversation is 612 mb, rotate it from the menu", the same line at every density); then live work in words (<code>.session-row-live__unit</code>) and the last-worked age
         (<code>.session-row-body__foot</code>, <code>.session-row-body__when</code>). A flagged row's hairline takes its loudest
         flag's hue (<code>data-row-flag</code>); a calm row is three lines. The count-free cluster icons above stay compact's.
         Stylesheet <code>client/css/session-sidebar-row-bodies.css</code>, tokens only; test
@@ -833,6 +845,11 @@ never gets the stamp, so it shows no strip and no inset.</p>
         <code>.session-row-menu-trigger--mcp</code>, same position and size, <code>--oc-yellow</code>, with a tooltip naming the
         servers and saying an idle session shows a drop only after its next turn. The green update icon wins the slot when
         both apply. The row menu gains "reconnect mcp" (key <kbd>z</kbd>), disabled while the session is not idle.</dd>
+    <dt>the red square rotate icon (compact density, #3591)</dt>
+    <dd>In compact sidebar density, a live local Claude session past the rotation size line drops the inline muted text
+        flag under the row and replaces the three-dot kebab with a red square rotate glyph:
+        <code>.session-row-menu-trigger--rotate</code>, same position and size, <code>--oc-coral</code>, with the
+        conversation-size tooltip on hover. Update-ready and MCP-dropped marks retain priority in that slot.</dd>
     <dt>the green update-ready icon</dt>
     <dd>When a session's running claude is measurably older than the one now installed
         (<code>agent_update.ready</code>, issue #1061), the kebab is replaced in place by
@@ -973,7 +990,7 @@ never gets the stamp, so it shows no strip and no inset.</p>
         shade of their heading (<code>--band-shade</code>, the hue mixed toward <code>--oc-text-primary</code>); a project
         heading is <code>--oc-text-primary</code>; agent titles are untouched. A
         hand-made group paints in its own palette key, stamped on its section as <code>data-group-colour</code>, optional
-        <code>data-group-gradient</code> and <code>data-group-anim</code> (shimmer or pulse, none under reduced motion; both run on the shared 24 fps ambient clock via text-clipped <code>background-position</code> or <code>opacity</code> directly on <code>.session-sidebar-group__label</code> and <code>.session-sidebar-row-name</code>, with zero infinite CSS animations). Expanded saved Layouts (<code>.session-sidebar-layout__members</code>), populated hand-made groups (<code>[data-group^="g:"]</code>), expanded Companies, and all populated open Projects draw left-hand vertical guide lines at <code>55%</code> mix (<code>--row-hue</code> / <code>--band-hue</code> / <code>--sb-tint</code> / <code>--sb-block</code> when colored, falling back to crisp bright gray <code>--oc-text-muted</code> when uncolored, #3387, #3391, #3394). Top-level section children sit flush left under every section heading, all-asleep project headers wear lighter moon-gray (<code>data-all-asleep="1"</code>, <code>--oc-text-dim</code>) while nested <code>SleepFoldRow</code> counts sit darker underneath, Pack remote servers in the drawer use the <code>server</code> icon with mint-emerald online green, and collapsed nested parents uniformly order <code>[caret] [type icon] [status indicator] [name]</code>. The
+        <code>data-group-gradient</code> and <code>data-group-anim</code> (shimmer or pulse, none under reduced motion; both run on the shared 24 fps ambient clock via text-clipped <code>background-position</code> or <code>opacity</code> directly on <code>.session-sidebar-group__label</code> and <code>.session-sidebar-row-name</code>, with zero infinite CSS animations). Expanded saved Layouts (<code>.session-sidebar-layout__members</code>), populated hand-made groups (<code>[data-group^="g:"]</code>), expanded Companies, and all populated open Projects draw left-hand vertical guide lines at <code>55%</code> mix (<code>--row-hue</code> / <code>--band-hue</code> / <code>--sb-tint</code> / <code>--sb-block</code> when colored, falling back to crisp bright gray <code>--oc-text-muted</code> when uncolored, #3387, #3391, #3394). Top-level section children sit flush left under every section heading, all-asleep project headers wear lighter moon-gray (<code>data-all-asleep="1"</code>, <code>--oc-text-dim</code>) while nested <code>SleepFoldRow</code> counts sit darker underneath (and agent-spawned Ghost Agents tuck into a matching collapsed <code>GhostFoldRow</code> with the <code>ghost</code> icon underneath each project, #3578), Pack remote servers in the drawer use the <code>server</code> icon with mint-emerald online green, and collapsed nested parents uniformly order <code>[caret] [type icon] [status indicator] [name]</code>. The
         palette is named once, <code>--drawer-hue-*</code> in <code>client/css/session-sidebar-colours.css</code>: nine
         <code>--oc-*</code> tokens or <code>color-mix()</code>es of two, never a literal. Do not add a hue anywhere else; add
         a key to the palette and to <code>src/core/session_group_style.py</code> together.</dd>
@@ -1327,10 +1344,12 @@ and writes <code>/beast-mode</code>. THE CROSSTALK TRAIL (#1907, <code>Crosstalk
         <code>.ak-tabs</code> (the shared page tabs), <code>.ak-panel</code>, <code>.ak-question</code>, <code>.ak-body</code>,
         <code>.ak-body--preview</code>, <code>.ak-options</code>, <code>.ak-other</code>,
         <code>.ak-preview</code>, <code>.ak-notice</code>, <code>.ak-foot</code>, <code>.ak-left</code>,
-        <code>.ak-spacer</code>): an ask the server matched to the transcript, every question on a step strip that says
+        <code>.ak-spacer</code>, <code>.ak--bare</code>): an ask the server matched to the transcript, every question on a step strip that says
         <em>done</em> or <em>unanswered</em> in words (the current step wears the accent and a 1px accent underline, arrow keys move). A
         single-select is <code>.oc-choice</code> radios, a multi-select <code>.oc-check</code> boxes, each with Claude's own
         description; the Other row is a text field (typing in it picks it, as the terminal's own Other row does); only a question whose
+    <dt>bare (inside a host's own frame)</dt>
+    <dd><code>bare</code> on <code>ApprovalCard</code>, <code>AskForm</code> and <code>QuestionCardFrame</code> (<code>.ap-card--bare</code>, <code>.ak--bare</code>; the session chat): no stripe or padding of its own, no session row, badge row, "pick one" label, option count or "always waits" chip, "question n of N" over the tabs, and a description sits muted under its label (<code>.ap-note__desc</code>), left out when it only repeats the label.</dd>
         options carry previews shows the highlighted option's preview and a notes field, because Claude Code takes notes on those alone.
         A step strip tab (or the arrow keys) is the way back; the foot has no back button. A <code>.modal-btn-confirm</code> next shows on every question but the last. NOTHING IS SENT UNTIL THE ONE SUBMIT, which the server plays into Claude in order. A question
         left alone is left out, as Claude's own review screen allows, and the foot says how many before you press. A refusal (the ask
@@ -1371,7 +1390,7 @@ and writes <code>/beast-mode</code>. THE CROSSTALK TRAIL (#1907, <code>Crosstalk
         <code>.ap-other</code>, <code>.ap-input</code>, <code>.ap-foot</code>, <code>.modal-btn</code>) draws the answer area inside the question card.
         EVERY BUTTON SITS IN ONE BOTTOM ROW (<code>.ap-bar</code>, Joe (ccsliinc), 2026-10-16, item 693) at one height: the choices, approve and
         deny, the open button for code, dismiss, then the open-session control last at the far right, an icon-only base icon button (<code>data-ap-jump</code>) square wearing the pop-out <code>external</code> icon (the arrow out of a square) with an aria-label and title. The footer chip sits just
-        above the row. An option's description is a note above the row (<code>.ap-notes</code>, <code>.ap-note</code>, <code>.ap-note__label</code>), never inside its
+        above the row. An option's description is a note above the row (<code>.ap-notes</code>, <code>.ap-note</code>, <code>.ap-note__label</code>, <code>.ap-note__desc</code>), never inside its
         button, so the buttons stay one height; too many choices wrap, still at one height. The question modal keeps its choices in the body
         (<code>.ap-picks</code>) and pins the same bar below it. A multi-question ask shows a step strip (<code>.ap-tabs</code>,
         <code>.ap-tabrow</code>, <code>.ap-tab</code> with <code>.ap-tab__n</code> and <code>.ap-tab__mark</code>): numbered tracked-uppercase

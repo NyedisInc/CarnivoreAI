@@ -123,10 +123,14 @@ def _codex(rec: Dict[str, Any], rules: Dict[str, Any]) -> Extracted:
     return None
 
 
+_AGY_REQUEST = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.DOTALL)
+
+
 def _agy(rec: Dict[str, Any], rules: Dict[str, Any]) -> Extracted:
     kind, content = rec.get("type"), rec.get("content")
     if kind == "USER_INPUT" and isinstance(content, str):
-        return _finish(K.KIND_USER, [_apply(rules["blocks"]["text"], content)], rules)
+        typed = _AGY_REQUEST.search(content)
+        return _finish(K.KIND_USER, [_apply(rules["blocks"]["text"], typed.group(1) if typed else content)], rules)
     if kind == "PLANNER_RESPONSE":
         parts, kinds = [], set()
         if isinstance(content, str) and content:
@@ -165,12 +169,12 @@ def record_time(line: bytes) -> Optional[str]:
     return stamp if isinstance(stamp, str) and stamp else None
 
 
-def record_identity(line: bytes) -> Tuple[Optional[str], Optional[str]]:
+def record_identity(line: bytes, family: str = "claude") -> Tuple[Optional[str], Optional[str]]:
     try:
         rec = json.loads(line)
     except ValueError:
         return None, None
     if not isinstance(rec, dict):
         return None, None
-    stamp, uuid = rec.get("timestamp"), rec.get("uuid")
+    stamp, uuid = rec.get("created_at" if family == "agy" else "timestamp"), rec.get("uuid")
     return (stamp if isinstance(stamp, str) and stamp else None, uuid if isinstance(uuid, str) and uuid else None)

@@ -153,6 +153,29 @@ def test_a_settings_fingerprint_change_recomputes(env, monkeypatch):
     assert len(env.calls) == base + 1
 
 
+def test_a_session_moved_to_another_project_never_keeps_the_old_grouping_cached(env):
+    from src.core.db import db_path_for
+
+    with sqlite3.connect(db_path_for(env.tmp)) as db:
+        db.execute("CREATE TABLE projects (id INTEGER PRIMARY KEY, root TEXT, raw_path TEXT, display_name TEXT, archived_at TEXT)")
+        db.executemany("INSERT INTO projects VALUES (?,?,?,?,NULL)", [(1, "/w/one", "/w/one", "One"), (2, "/w/two", "/w/two", "Two")])
+        db.execute("CREATE TABLE sessions (session_uuid TEXT, claude_session_uuid TEXT, project_id INTEGER, working_dir TEXT)")
+        db.execute("INSERT INTO sessions VALUES ('s1', 'c1', 1, NULL)")
+    project_groups.forget()
+    grouped = {**ROLLING, "operation": "ranking", "group_by": "project"}
+
+    def labels() -> list:
+        return [i["label"] for i in env.ask(grouped)[0]["result"]["ranking"]]
+
+    assert labels() == ["One"]
+    before = len(env.calls)
+    assert labels() == ["One"] and len(env.calls) == before
+    with sqlite3.connect(db_path_for(env.tmp)) as db:
+        db.execute("UPDATE sessions SET project_id = 2 WHERE claude_session_uuid = 'c1'")
+    project_groups.forget()
+    assert labels() == ["Two"] and len(env.calls) == before + 1
+
+
 def test_no_ledger_write_while_the_plugin_is_behind_or_unknown(env, monkeypatch):
     env.ask(ROLLING)
     assert env.rows() == 1

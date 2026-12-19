@@ -107,7 +107,7 @@
     );
 
     function openSoloSession(): void {
-        if (soloSession) openSession(soloSession.id, soloSession.tmux_session);
+        if (soloSession) openSession(soloSession.id, soloSession.tmux_session, { gesture: true });
         close(true);
     }
 

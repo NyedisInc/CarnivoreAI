@@ -26,8 +26,11 @@ export function clampRect(rect: LightboxRect, vp: Viewport): LightboxRect {
 }
 
 export function defaultRect(vp: Viewport): LightboxRect {
-  const w = Math.min(vp.w - 2 * EDGE_GAP, Math.max(MIN_W, Math.round(vp.w * 0.7)));
-  const h = Math.min(vp.h - 2 * EDGE_GAP, Math.max(MIN_H, Math.round(vp.h * 0.75)));
+  const isNarrow = vp.w <= 640;
+  const w = isNarrow
+    ? Math.max(Math.min(MIN_W, vp.w), vp.w - 2 * EDGE_GAP)
+    : Math.min(vp.w - 2 * EDGE_GAP, Math.max(MIN_W, Math.round(vp.w * 0.7)));
+  const h = Math.min(vp.h - 2 * EDGE_GAP, Math.max(MIN_H, Math.round(vp.h * (isNarrow ? 0.65 : 0.75))));
   return clampRect({ x: Math.round((vp.w - w) / 2), y: Math.round((vp.h - h) / 2), w, h }, vp);
 }
 

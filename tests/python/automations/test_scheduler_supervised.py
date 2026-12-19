@@ -58,6 +58,7 @@ def test_a_typeerror_in_the_sweep_still_dispatches_the_claimed_runs(tmp_path, mo
 
     monkeypatch.setattr(sched_mod.run_sessions, "sweep", sweep)
     monkeypatch.setattr(scheduler.store, "claim_due", lambda *a: [{"run_id": "r1", "automation_id": "a1"}])
+    monkeypatch.setattr(scheduler.store, "pending_runs", lambda: [{"run_id": "r1", "automation_id": "a1"}])
     monkeypatch.setattr(scheduler, "_dispatch", dispatch)
     assert asyncio.run(scheduler.pass_once()) == 1
     assert dispatched == ["r1"]

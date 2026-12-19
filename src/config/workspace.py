@@ -7,10 +7,8 @@ from pydantic import BaseModel, Field
 class WorkspaceConfig(BaseModel):
     """Global preferences a NEW terminal is born with.
 
-    Every field defaults to the empty string, which means "not
-    configured" and reproduces exactly the behaviour that existed before
-    this block did - a config.json with no ``workspace`` key is not
-    missing anything, it is unconfigured. Validation of these values
+    Defaults preserve the existing launch behavior when no workspace
+    is configured. Validation of paths and environment variables
     lives in ``src/core/workspace_settings.py`` and runs at the API
     boundary, not here: a pydantic validator that touched the filesystem
     would make merely LOADING a config depend on whether a directory
@@ -23,6 +21,7 @@ class WorkspaceConfig(BaseModel):
         default_shell: Absolute path to the shell new terminals run.
             Reaches a spawned terminal as ``SHELL``.
         default_editor: Command line that opens a file.
+        codex_fold_commands: Let Codex group commands in its fullscreen transcript.
         env: Arbitrary NAME=value pairs injected on spawn, layered UNDER
             the app's own control vars.
     """
@@ -30,6 +29,7 @@ class WorkspaceConfig(BaseModel):
     development_root: str = ""
     default_shell: str = ""
     default_editor: str = ""
+    codex_fold_commands: bool = False
     env: Dict[str, str] = Field(default_factory=dict)
 
 

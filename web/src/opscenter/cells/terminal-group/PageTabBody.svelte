@@ -24,6 +24,7 @@
   onMount(() => {
     void Promise.allSettled([openPages.refresh(true), openFiles.refresh(true), browsers.refresh(true)]).then((reads) => {
       for (const read of reads) {
+        // an unreadable list
         if (read.status === 'rejected') console.warn('page tab: list refresh failed', read.reason);
       }
       fresh = true;

@@ -6,7 +6,7 @@
   "area": "settings",
   "status": "beta",
   "since": "2026-10-09",
-  "updated": "2026-10-29",
+  "updated": "2026-12-14",
   "surfaces": [
     "drawer menu tab",
     "automations menu page",
@@ -103,7 +103,8 @@
     "On the automations tab, read the four tiles, then the cards by when they run; the switch on a card turns it on or off, and a card opens a side drawer with run now, the next three runs, edit and open in advanced.",
     "On the sessions tab, read each run as a title and one line, press looks good on the ones you checked or mark all reviewed, and open a run for its drawer; the full report is in advanced.",
     "In the editor, set when it runs three ways: type a sentence, pick a repeat, weekdays and a time, or write a cron (the third Tuesday is 2#3 in the day-of-week field).",
-    "For a command check that exits non-zero on purpose to raise an alert, type its codes (for example 10, 11) into the alert exit codes field. A run that ends with one of them shows as alerted in a calm blue, not as failed, and raises an alert with the first line of its output. Any other non-zero exit still fails."
+    "For a command check that exits non-zero on purpose to raise an alert, type its codes (for example 10, 11) into the alert exit codes field. A run that ends with one of them shows as alerted in a calm blue, not as failed, and raises an alert with the first line of its output. Any other non-zero exit still fails.",
+    "When two automations are already running, a third one that comes due waits for a free place and runs when one ends, as long as that is within an hour and before its own next slot; the run list shows it as waiting for a free place. If no place frees in time it ends skipped and you get one alert naming it."
   ],
   "examples": [
     "Run the Scrooge report every Monday at 07:00 and read last week's findings from the page.",
@@ -113,7 +114,8 @@
     "Open the menu of a session that needs a nightly nudge, choose schedule this, type the message and a cron, and save.",
     "Press the failed 24h counter on the sessions tab and read every run that failed since yesterday in one list.",
     "Read each run as a plain title and one-line summary, such as 'nightly backup failed: the command exited with code 2'.",
-    "Type every third tuesday at 5 pm into the schedule field, check the read-back and the next fires, and create it."
+    "Type every third tuesday at 5 pm into the schedule field, check the read-back and the next fires, and create it.",
+    "Have a 5 PM job still run at 5:04 because two other automations were busy, instead of losing the day, and get one alert only when it truly could not run."
   ],
   "media_exempt": "The page's media are captured at the next version bump with the rest of the feature recapture."
 }

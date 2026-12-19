@@ -22,6 +22,7 @@ export interface LeaderMenuCtx {
 export interface PageRowCtx {
     label: string;
     nodes: MenuNode[];
+    allowEmpty?: boolean;
 }
 
 export interface GroupPickCtx {

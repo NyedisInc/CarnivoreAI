@@ -164,10 +164,18 @@
         }, function (err) { console.warn('TerminalFont: icon font did not load', err); });
     }
 
-    function bind(term, refit, base) {
+    function observeOutput(bytes) {
+        if (symbolsAsked || !bytes || !bytes.length) return;
+        if (typeof bytes !== 'string' && typeof bytes.includes === 'function'
+            && !bytes.includes(0xe2) && !bytes.includes(0xee)
+            && !bytes.includes(0xef) && !bytes.includes(0xf3)) return;
+        askSymbolsOnce();
+    }
+
+    function bind(term, refit, base, options) {
         if (!term) return;
         bound.add({ ref: new WeakRef(term), refit: typeof refit === 'function' ? refit : null, base: base || '' });
-        askSymbolsOnce();
+        if (!options || !options.observeOutput) askSymbolsOnce();
     }
 
     function onChange(fn) {
@@ -201,6 +209,7 @@
         reset: reset,
         setFamily: setFamily,
         bind: bind,
+        observeOutput: observeOutput,
         onChange: onChange
     };
 }(typeof window !== 'undefined' ? window : globalThis));

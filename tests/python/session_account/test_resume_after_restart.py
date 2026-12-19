@@ -54,3 +54,23 @@ def test_waits_past_the_startup_screens_then_types_resume_once_with_a_fresh_scre
 def test_beast_off_schedules_nothing(monkeypatch):
     monkeypatch.setattr(rar, "beast_enabled", lambda: False)
     assert rar.schedule(object(), "carnivore_x") is False
+
+
+def test_a_resume_that_gives_up_tells_the_owner_instead_of_only_logging(monkeypatch):
+    told: list = []
+    monkeypatch.setattr(rar.frames, "resume_failed", lambda session: told.append(("failed", session)))
+    monkeypatch.setattr(rar.bring_up, "ops_for_app", lambda _state: _Ops())
+
+    async def refuse(app_state, session_id, text, options):
+        raise PasteRefused("input_box_busy", "words in the box")
+
+    monkeypatch.setattr(guarded_paste, "paste_through_gates", refuse)
+    assert asyncio.run(rar.resume_when_ready(object(), "carnivore_x", settle=0, retry=0, step=0)) is False
+    assert told == [("failed", "carnivore_x")]
+
+
+def test_a_resume_that_goes_in_tells_nobody(wired, monkeypatch):
+    told: list = []
+    monkeypatch.setattr(rar.frames, "limit_rotation", lambda outcome, **kw: told.append(outcome))
+    assert asyncio.run(rar.resume_when_ready(object(), "carnivore_x", settle=0, retry=0, step=0)) is True
+    assert told == []

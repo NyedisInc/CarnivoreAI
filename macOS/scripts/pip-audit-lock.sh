@@ -35,6 +35,8 @@ lock_for_arch() {
       keep = 1
       if ($0 ~ /platform_machine == /) keep = ($0 ~ ("platform_machine == \047" m "\047"))
       else if ($0 ~ /platform_machine != /) keep = ($0 !~ ("platform_machine != \047" m "\047"))
+      sub(/ ; platform_machine == \047x86_64\047 and sys_platform == \047darwin\047/, "")
+      sub(/ ; platform_machine != \047x86_64\047 or sys_platform != \047darwin\047/, "")
       sub(/ ; platform_machine [!=]= \047[A-Za-z0-9_]+\047/, "")
     }
     keep' "$2"

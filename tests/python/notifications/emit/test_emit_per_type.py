@@ -86,6 +86,18 @@ async def _agent_stalled(rig: EmitRig, _mp: Any) -> None:
     make_stall_notice_raiser(rig.manager, rig.app_state, lambda *_a: None)(SimpleNamespace(session_id=SESSION), [agent])
 
 
+async def _rotate_offer(rig: EmitRig, _mp: Any) -> None:
+    from src.core.attention.evidence import EvidenceIdentity
+    from src.core.session_rotate.offer_notice import make_offer_notice_raiser
+
+    evidence = SimpleNamespace(conversation_bytes=612 * 1000 * 1000, agent_family="claude",
+                               identity=EvidenceIdentity("carnivore", "t", 1, 1, "conv-emit"))
+    ticks = iter([1_000_000.0])
+    make_offer_notice_raiser(rig.manager, rig.app_state, lambda *_a: None, state_dir=rig.tmp,
+                             clock=lambda: next(ticks, 1_001_000.0))(
+        SimpleNamespace(session_id=SESSION), SimpleNamespace(stale=False, evidence=evidence))
+
+
 async def _died(rig: EmitRig, _mp: Any) -> None:
     from src.core.attention.evidence import REASON_PANE_DEAD
     from src.core.notifications.sources.died import DEAD_READS, DiedTracker
@@ -276,7 +288,6 @@ ROWS = (
     Row("session.attention", NEEDS, TOAST, _attention("Notification", None)),
     Row("approval.agent_action", NEEDS, INBOX, _approval("agent_action", "act_1", "permission")),
     Row("approval.folder_trust", NEEDS, NONE, _approval("dialog", f"dlg:{SESSION}:abcd1234abcd1234", "folder_trust")),
-    Row("session.finished", SESS, TOAST, _attention("Stop", REASON_TURN_ENDED)),
     Row("session.died", SESS, FRAME, _died),
     Row("session.auto_slept", SESS, FRAME, _auto_slept),
     Row("agent.update_ready", SESS, NONE, _agent_update),
@@ -284,6 +295,7 @@ ROWS = (
     Row("app.restore_offer", SESS, NONE, _restore),
     Row("session.terminal_notice", SESS, TOAST, _terminal_notice),
     Row("session.agent_stalled", SESS, TOAST, _agent_stalled),
+    Row("session.rotate_offer", SESS, TOAST, _rotate_offer),
     Row("agent.message", MSG, TOAST, _agent_message),
     Row("agent.review", MSG, TOAST, _agent_review),
     Row("plugin.notice", MSG, TOAST, _plugin_notice),
@@ -299,6 +311,7 @@ ROWS = (
     Row("pack.skills", HEALTH, BELL, _alert("pack_skills.alpha_changed", "app_alert.pack_skills.alpha_changed.title")),
     Row("alert.notifications", HEALTH, BELL, _destination_disabled, outside=False),
     Row("provider.needs_login", HEALTH, NONE, _needs_login),
+    Row("alert.codex_notice", HEALTH, BELL, _alert("codex_notice.update.0.174.0", "app_alert.self_check.codex_update.title")),
     Row("alert.argent_budget_warn", HEALTH, BELL, _alert("argent.budget.warn:wi_1", "app_alert.argent.budget_warn.title")),
     Row("alert.argent_budget_hold", HEALTH, BELL, _alert("argent.budget.hold:wi_1", "app_alert.argent.budget_hold.title")),
     Row("alert.other", HEALTH, BELL, _alert("widget.report.emit", "app_alert.widget.report.title")),
@@ -328,7 +341,7 @@ def test_every_registered_type_has_exactly_one_row() -> None:
     assert len(ROWS) == len(_BY_ID), "a type has two rows"
     assert sorted(_BY_ID) == sorted(registered), (
         f"missing rows: {sorted(set(registered) - set(_BY_ID))}; stale rows: {sorted(set(_BY_ID) - set(registered))}")
-    assert len(registered) == 41
+    assert len(registered) == 42
 
 
 @pytest.mark.parametrize("row", ROWS, ids=[row.type_id for row in ROWS])

@@ -57,5 +57,6 @@ export function missingReason(manifest: WidgetManifest, enabled: boolean, place:
 }
 
 export function boardCell(manifest: WidgetManifest): string | null {
-    return manifest.instancing === 'singleton' && manifest.id.startsWith('core.') ? manifest.id.slice('core.'.length) : null;
+    if (manifest.instancing !== 'singleton') return null;
+    return manifest.id.startsWith('core.') ? manifest.id.slice('core.'.length) : manifest.id;
 }

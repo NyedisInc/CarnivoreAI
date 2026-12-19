@@ -1,5 +1,5 @@
 import { authFetch } from '../../opscenter/api/auth.svelte';
-import { autoSleep, saveAutoSleep, saveUnreadPolicy } from '../auto-sleep/auto-sleep-store.svelte';
+import { autoSleep, autoSleepActivity, saveAutoSleep, saveUnreadPolicy } from '../auto-sleep/auto-sleep-store.svelte';
 import { settingById, type ConfigField } from './settings-registry';
 import { failureReason } from '../errors/failure-reason';
 
@@ -8,7 +8,7 @@ export interface MaskedSecret {
 }
 
 export interface SettingsSummary {
-    workspace?: { development_root?: string; default_shell?: string; default_editor?: string; env?: Record<string, string> };
+    workspace?: { development_root?: string; default_shell?: string; default_editor?: string; codex_fold_commands?: boolean; env?: Record<string, string> };
     server_prefs?: { bind_host?: string; effective_bind_host?: string | null; tls_preferred?: boolean; developer_mode?: boolean };
     server?: { host?: string; wildcard_bind?: boolean };
     notifications?: Record<string, unknown>;
@@ -31,6 +31,7 @@ export interface SettingsDocApi {
     minutes(): { value: number; min: number; max: number } | null;
     saveUnreadMinutes?(minutes: number): Promise<boolean>;
     unreadMinutes?(): number | null;
+    minutesError?(): string | null;
 }
 
 export const SAVED_MARK_MS = 2400;
@@ -41,6 +42,7 @@ const defaultApi: SettingsDocApi = {
     saveMinutes: (minutes) => saveAutoSleep(autoSleep.data?.enabled ?? true, minutes),
     saveUnreadMinutes: (minutes) => saveUnreadPolicy({ unread_idle_minutes: minutes }),
     unreadMinutes: () => autoSleep.data?.unread_idle_minutes ?? null,
+    minutesError: () => autoSleepActivity.error,
     minutes: () => {
         const data = autoSleep.data;
         return data ? { value: data.idle_minutes, min: data.min_idle_minutes, max: data.max_idle_minutes } : null;
@@ -72,17 +74,19 @@ export function bindState(saved: string, effective: string | null | undefined): 
     return saved === effective ? 'in-force' : 'pending';
 }
 
+const MINUTES_IDS: readonly string[] = ['auto_sleep_minutes', 'auto_sleep_unread_minutes'];
+
 export class SettingsDoc {
     summary = $state<SettingsSummary | null>(null);
     loadError = $state<string | null>(null);
     drafts = $state<Record<string, unknown>>({});
-    saving = $state(false);
-    saveError = $state<string | null>(null);
     warnings = $state<string[]>([]);
     status = $state<Record<string, RowStatus>>({});
 
     readonly #api: SettingsDocApi;
     readonly #timers = new Map<string, ReturnType<typeof setTimeout>>();
+    readonly #uncommitted = new Set<string>();
+    #queue: Promise<unknown> = Promise.resolve();
 
     constructor(api: SettingsDocApi = defaultApi) {
         this.#api = api;
@@ -125,47 +129,55 @@ export class SettingsDoc {
         return value !== this.seed(id);
     }
 
-    setDraft(id: string, value: unknown): void {
-        const next = { ...this.drafts };
-        if (this.#differs(id, value)) next[id] = value;
-        else delete next[id];
-        this.drafts = next;
-        this.saveError = null;
+    #holds(id: string, value: unknown): boolean {
+        if (this.#differs(id, value)) return true;
+        if (settingById(id)?.control.kind !== 'env') return false;
+        const rows = value as EnvRow[];
+        return rows.some((row) => !row.name.trim()) && JSON.stringify(rows) !== JSON.stringify(this.seed(id));
     }
 
-    get dirtyIds(): string[] {
-        return Object.keys(this.drafts);
+    setDraft(id: string, value: unknown): void {
+        const next = { ...this.drafts };
+        if (this.#holds(id, value)) {
+            next[id] = value;
+            this.#uncommitted.add(id);
+        } else {
+            delete next[id];
+            this.#uncommitted.delete(id);
+        }
+        this.drafts = next;
+    }
+
+    isEdited(id: string): boolean {
+        return id in this.drafts && this.#differs(id, this.drafts[id]);
+    }
+
+    get unresolvedIds(): string[] {
+        const invalid = this.invalidIds;
+        return Object.keys(this.drafts).filter((id) => invalid.includes(id) || this.status[id]?.state === 'error');
     }
 
     get invalidIds(): string[] {
         const bad: string[] = [];
-        const minutes = this.drafts['auto_sleep_minutes'];
         const range = this.#api.minutes();
-        if (minutes !== undefined && range) {
-            const n = Number(minutes);
-            if (!Number.isInteger(n) || n < range.min || n > range.max) bad.push('auto_sleep_minutes');
-        }
-        const unread = this.drafts['auto_sleep_unread_minutes'];
-        if (unread !== undefined && range) {
-            const n = Number(unread);
-            if (!Number.isInteger(n) || n < range.min || n > range.max) bad.push('auto_sleep_unread_minutes');
+        if (!range) return bad;
+        for (const id of MINUTES_IDS) {
+            if (!(id in this.drafts)) continue;
+            const n = Number(this.drafts[id]);
+            if (!Number.isInteger(n) || n < range.min || n > range.max) bad.push(id);
         }
         return bad;
     }
 
-    patch(): SettingsPatch {
+    patchFor(id: string, value: unknown): SettingsPatch {
+        const control = settingById(id)?.control;
         const body: SettingsPatch = {};
-        const put = (field: ConfigField, value: unknown): void => {
-            (body[field.group] ??= {})[field.key] = value;
+        const put = (field: ConfigField, v: unknown): void => {
+            (body[field.group] ??= {})[field.key] = v;
         };
-        for (const id of this.dirtyIds) {
-            const control = settingById(id)?.control;
-            const value = this.drafts[id];
-            if (!control) continue;
-            if (control.kind === 'text' || control.kind === 'secret') put(control.field, value);
-            else if (control.kind === 'env') put({ group: 'workspace', key: 'env' }, envMap(value as EnvRow[]));
-            else if (control.kind === 'bind') put({ group: 'server_prefs', key: 'bind_host' }, value);
-        }
+        if (control?.kind === 'text' || control?.kind === 'secret') put(control.field, value);
+        else if (control?.kind === 'env') put({ group: 'workspace', key: 'env' }, envMap(value as EnvRow[]));
+        else if (control?.kind === 'bind') put({ group: 'server_prefs', key: 'bind_host' }, value);
         return body;
     }
 
@@ -181,61 +193,71 @@ export class SettingsDoc {
         }
     }
 
-    #settle(ids: readonly string[], sent: Readonly<Record<string, string>>): void {
+    #settle(id: string, sent: string): void {
+        if (!(id in this.drafts) || JSON.stringify(this.drafts[id]) !== sent) return;
+        const keep = settingById(id)?.control.kind === 'env' && this.#holds(id, this.drafts[id]);
+        if (keep) return;
         const rest = { ...this.drafts };
-        for (const id of ids) {
-            if (id in rest && JSON.stringify(rest[id]) === sent[id]) delete rest[id];
-        }
+        delete rest[id];
         this.drafts = rest;
     }
 
-    async save(): Promise<boolean> {
-        if (this.saving || !this.dirtyIds.length || this.invalidIds.length) return false;
-        this.saving = true;
-        this.saveError = null;
-        const ids = this.dirtyIds;
-        const sent: Record<string, string> = Object.fromEntries(ids.map((id) => [id, JSON.stringify(this.drafts[id])]));
-        const body = this.patch();
-        const minuteIds: string[] = ids.filter((id) => id === 'auto_sleep_minutes' || id === 'auto_sleep_unread_minutes');
-        const patchIds = ids.filter((id) => !minuteIds.includes(id));
-        const pending = new Set(ids);
-        const done = (group: readonly string[]): void => {
-            this.#settle(group, sent);
-            for (const id of group) {
-                pending.delete(id);
-                this.#mark(id, { state: 'saved' });
-            }
-        };
-        for (const id of ids) this.#mark(id, { state: 'saving' });
+    commit(id: string): Promise<boolean> {
+        this.#uncommitted.delete(id);
+        const run = this.#queue.then(() => this.#write(id));
+        this.#queue = run;
+        return run;
+    }
+
+    flush(id: string): void {
+        if (this.#uncommitted.has(id)) void this.commit(id);
+    }
+
+    revert(id: string): void {
+        this.#uncommitted.delete(id);
+        if (id in this.drafts) {
+            const rest = { ...this.drafts };
+            delete rest[id];
+            this.drafts = rest;
+        }
+        if (this.status[id]?.state === 'error') this.#mark(id, null);
+    }
+
+    async #write(id: string): Promise<boolean> {
+        if (!(id in this.drafts)) return true;
+        const value = this.drafts[id];
+        const sent = JSON.stringify(value);
+        if (!this.#differs(id, value)) {
+            this.#settle(id, sent);
+            return true;
+        }
+        if (this.invalidIds.includes(id)) return false;
+        this.#mark(id, { state: 'saving' });
         try {
-            if (Object.keys(body).length) {
-                this.summary = await this.#api.patch(body);
-                this.warnings = this.summary?.workspace_warnings ?? [];
-            }
-            done(patchIds);
-            const minuteWrites: ReadonlyArray<[string, SettingsDocApi['saveMinutes'] | undefined]> = [
-                ['auto_sleep_minutes', this.#api.saveMinutes],
-                ['auto_sleep_unread_minutes', this.#api.saveUnreadMinutes],
-            ];
-            for (const [id, write] of minuteWrites) {
-                if (!minuteIds.includes(id) || !write) continue;
-                if (!(await write.call(this.#api, Number(JSON.parse(sent[id] ?? 'null'))))) throw new Error('auto-sleep');
-                done([id]);
-            }
+            await this.#send(id, value);
+            this.#settle(id, sent);
+            this.#mark(id, { state: 'saved' });
             return true;
         } catch (error) {
-            const message = failureReason(error);
-            this.saveError = message;
-            for (const id of pending) this.#mark(id, { state: 'error', message });
+            this.#mark(id, { state: 'error', message: failureReason(error) });
             return false;
-        } finally {
-            this.saving = false;
         }
+    }
+
+    async #send(id: string, value: unknown): Promise<void> {
+        if (MINUTES_IDS.includes(id)) {
+            const write = id === 'auto_sleep_minutes' ? this.#api.saveMinutes : this.#api.saveUnreadMinutes;
+            if (!write) throw new Error(id);
+            if (!(await write.call(this.#api, Number(value)))) throw new Error(this.#api.minutesError?.() ?? id);
+            return;
+        }
+        this.summary = await this.#api.patch(this.patchFor(id, value));
+        this.warnings = this.summary?.workspace_warnings ?? [];
     }
 
     discard(): void {
         this.drafts = {};
-        this.saveError = null;
+        this.#uncommitted.clear();
         for (const id of Object.keys(this.status)) {
             if (this.status[id]?.state === 'error') this.#mark(id, null);
         }

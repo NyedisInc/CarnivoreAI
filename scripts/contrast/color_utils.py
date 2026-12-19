@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-STYLES_CSS = REPO_ROOT / "client" / "css" / "styles.css"
+ROOT_TOKENS_CSS = REPO_ROOT / "client" / "css" / "app-root.css"
 THEMES_DIR = REPO_ROOT / "client" / "css" / "themes"
 
 _ROOT_BLOCK_RE = re.compile(r":root\s*\{(.*?)\n\}", re.DOTALL)
@@ -28,10 +28,10 @@ class ColorResolutionError(Exception):
 
 
 def parse_base_root_vars() -> dict[str, str]:
-    css = STYLES_CSS.read_text(encoding="utf-8")
+    css = ROOT_TOKENS_CSS.read_text(encoding="utf-8")
     match = _ROOT_BLOCK_RE.search(css)
     if not match:
-        raise ColorResolutionError("(root block)", "", "no :root {} block found in styles.css")
+        raise ColorResolutionError("(root block)", "", "no :root {} block found in app-root.css")
     body = match.group(1)
     out: dict[str, str] = {}
     for m in _VAR_DECL_RE.finditer(body):

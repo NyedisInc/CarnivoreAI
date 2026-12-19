@@ -31,7 +31,7 @@ export async function downloadAttachment(runId: string, name: string): Promise<v
 }
 
 function opened(session: api.CreatedSession, key: string): void {
-  openSession(session.id, session.tmux_session ?? null);
+  openSession(session.id, session.tmux_session ?? null, { gesture: true });
   data.notice = t(key);
 }
 
@@ -46,7 +46,7 @@ export function openRunSessions(list: readonly unknown[] | null | undefined): vo
   const sessions = list ?? [];
   if (sessions.length === 1) {
     const s = sessionOf(sessions[0]);
-    if (openSession(s.id, s.tmux)) return;
+    if (openSession(s.id, s.tmux, { gesture: true })) return;
   }
   openSessions();
 }

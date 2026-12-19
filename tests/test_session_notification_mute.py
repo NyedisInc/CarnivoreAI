@@ -241,6 +241,7 @@ def test_the_mute_is_written_to_the_row_and_survives_reopening_the_file(tmp_path
         assert session_store.get_notification_policy(reopened, "u1") == {
             "muted": True,
             "generation": 1,
+            "agent_managed": False,
         }
     finally:
         reopened.close()
@@ -374,7 +375,7 @@ class _Rig:
 
     async def deliver(self, session_id):
         await self.engine.handle(contracts.NotifyEvent(
-            type_id="session.finished", kind="Stop", title="done", ts=1.0, session_id=session_id,
+            type_id="session.died", kind="SessionDied", title="died", ts=1.0, session_id=session_id,
             instance_key=f"k-{session_id}"))
         await self.engine.join()
         return len(self.sender.calls)
@@ -442,7 +443,7 @@ def test_a_muted_session_sends_no_external_push_either(
 
 
 @pytest.mark.parametrize(
-    "kind", ["Stop", "Notification", "PermissionRequest"]
+    "kind", ["Notification", "PermissionRequest"]
 )
 def test_an_unmuted_session_still_raises_and_still_pushes(
     monkeypatch, tmp_path, kind
@@ -481,7 +482,7 @@ def test_with_no_policy_store_attached_the_gate_does_not_run(
     monkeypatch, tmp_path
 ):
     mgr = _build_manager(monkeypatch, tmp_path, sink=_RecordingSink())
-    verdict, toast = _raise_attempt(mgr, "Stop")
+    verdict, toast = _raise_attempt(mgr, "Notification")
 
     assert verdict.raises_toast is True
     assert toast is not None
@@ -549,6 +550,7 @@ def test_a_fork_of_a_muted_session_starts_unmuted(tmp_path):
     assert session_store.get_notification_policy(conn, "child") == {
         "muted": False,
         "generation": 0,
+        "agent_managed": False,
     }
     conn.close()
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import re
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Optional
@@ -101,11 +102,18 @@ async def resolve(manager: Any, key: str, listing: Optional[Listing] = None) -> 
     return Resolved(_local(await asyncio.to_thread(rows.read_row, key)), None)
 
 
+def _raw(ref: LiveRef) -> LiveRef:
+    from src.core.listing_push import raw_lights  # noqa: PLC0415
+
+    raw = raw_lights.raw_for(ref.session_id)
+    return ref if raw is None else dataclasses.replace(ref, activity_status=raw[0], status_source=raw[1])
+
+
 def pushed_listing(publisher: Any, manager: Any) -> Listing:
     async def rows() -> List[LiveRef]:
         entry = ((await publisher.snapshot()).get("collections") or {}).get("list") or {}
         if entry.get("ok") is False:
             return await manager_listing(manager)
-        return [LiveRef.from_row(row) for row in entry.get("rows", [])]
+        return [_raw(LiveRef.from_row(row)) for row in entry.get("rows", [])]
 
     return rows

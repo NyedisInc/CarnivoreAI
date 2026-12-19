@@ -1,9 +1,19 @@
 import { findItem, huddle } from '../huddle.svelte';
+import { ownNotice } from '../notice-owner.svelte';
 
 const shown = $state<{ question: number | null; item: number | null; list: string; text: string }>({ question: null, item: null, list: '', text: '' });
 
-export function showAnswerRefusal(question: number, item: number | null, text: string): void {
+export function noticeLine(): string {
+  return huddle.notice;
+}
+
+export function setNotice(text: string, item?: number): void {
   huddle.notice = text;
+  ownNotice(text, item);
+}
+
+export function showAnswerRefusal(question: number, item: number | null, text: string): void {
+  setNotice(text, item ?? undefined);
   shown.question = question;
   shown.item = item;
   shown.list = huddle.selected;
@@ -11,11 +21,11 @@ export function showAnswerRefusal(question: number, item: number | null, text: s
 }
 
 export function answerRefusalShown(): boolean {
-  return shown.question !== null && huddle.notice === shown.text;
+  return shown.question !== null && noticeLine() === shown.text;
 }
 
 export function clearAnswerRefusal(): void {
-  if (answerRefusalShown()) huddle.notice = '';
+  if (answerRefusalShown()) setNotice('');
   shown.question = null;
   shown.item = null;
   shown.list = '';

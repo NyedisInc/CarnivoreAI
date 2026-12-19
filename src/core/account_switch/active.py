@@ -6,12 +6,13 @@ from typing import List, Optional
 
 from src.config.provider_account_switch import ProviderAccountSwitchConfig
 from src.config.provider_accounts import ProviderAccount
+from src.core.provider_ledger.default_login import accounts_pointing_at_default
 from src.core.provider_ledger.poller_scan import AUTO_DEFAULT_ACCOUNT_ID
 from src.core.session_token_usage.account_resolve import accounts_for_default_login
 
 PROVIDERS = ("claude", "codex")
 
-AUTO_SWITCH_PROVIDERS = ("claude",)
+AUTO_SWITCH_PROVIDERS = ("claude", "codex")
 
 POINTER = "pointer"
 DEFAULT_LOGIN = "default_login"
@@ -50,7 +51,11 @@ def effective_active(
     pointer = switch.active_for(provider)
     if find_account(accounts, pointer, provider) is not None:
         return ActiveAccount(provider, pointer, POINTER, pointer)
-    matched = accounts_for_default_login(accounts, provider=provider)
+    matched = (
+        accounts_pointing_at_default(accounts, provider=provider)
+        if provider == "codex"
+        else accounts_for_default_login(accounts, provider=provider)
+    )
     if len(matched) == 1:
         return ActiveAccount(provider, matched[0].id, DEFAULT_LOGIN, pointer)
     return ActiveAccount(provider, None, NONE, pointer)

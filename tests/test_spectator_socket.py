@@ -49,6 +49,9 @@ class _RecordingManager:
     def mark_session_viewed(self, session_id: str) -> None:
         self.viewed.append(session_id)
 
+    def tmux_name_for(self, session_id=None) -> str | None:
+        return f"cloude_{session_id}" if session_id else None
+
     async def send_input(self, text, session_id=None) -> None:
         self.inputs.append(text)
 

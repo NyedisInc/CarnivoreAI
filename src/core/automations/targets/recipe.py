@@ -45,7 +45,7 @@ async def run(ctx: Any, automation: Dict[str, Any], run_row: Dict[str, Any]) -> 
             report, cost = await recipe(ctx, params)
             outcome = m.RunOutcome(status=m.SUCCEEDED, report=report, cost_usd=cost)
         except recipes.RecipeFailed as exc:
-            outcome = m.RunOutcome(status=m.FAILED, reason=exc.reason)
+            outcome = m.RunOutcome(status=m.FAILED, reason=exc.reason, error=exc.detail or None)
         except recipes.RecipeSkipped as exc:
             return m.RunOutcome(status=m.SKIPPED, reason=exc.reason)
     failed = outcome.status != m.SUCCEEDED

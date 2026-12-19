@@ -18,6 +18,10 @@ URL_ENV = "CARNIVORE_MCP_URL"
 TOKEN_ENV = "CLOUDECODE_HOOK_TOKEN"
 SESSION_ENV = "CLOUDECODE_SESSION_ID"
 CHANNEL_ENV = "CARNIVORE_MCP_CHANNEL"
+MODE_STREAM = "1"
+MODE_HEADER = "header"
+MODE_ONLY = "only"
+CHANNEL_ONLY_ARG = "--channel-only"
 WAIT_ENV = "CARNIVORE_MCP_BRIDGE_WAIT_S"
 PROBE_ENV = "CARNIVORE_MCP_BRIDGE_PROBE_S"
 
@@ -33,6 +37,12 @@ MAX_IN_FLIGHT = 64
 RETRY_STATUSES = (502, 503, 504)
 
 CHANNEL_HEADER = "X-Carnivore-Channel"
+CHANNEL_PLUGIN_HEADER = "X-Carnivore-Channel-Plugin"
+CHANNEL_LAUNCH_HEADER = "X-Carnivore-Channel-Launch"
+LAUNCH_PLUGIN, LAUNCH_DEV = "plugin", "dev"
+LAUNCH_PLUGIN_ARG = "--channels=plugin:carnivore@carnivore"
+LAUNCH_DEV_ARG = "--dangerously-load-development-channels=server:carnivore"
+PS_TIMEOUT_S = 2.0
 SESSION_HEADER = "X-Carnivore-Session"
 TOOL_TIMEOUT_HEADER = "X-Carnivore-Tool-Timeout"
 MCP_SESSION_HEADER = "Mcp-Session-Id"
@@ -40,6 +50,9 @@ PROTOCOL_HEADER = "Mcp-Protocol-Version"
 
 ERROR_CODE = -32000
 REINIT_ID = "carnivore-bridge-init"
+SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07")
+LIST_RESULTS = {"tools/list": "tools", "prompts/list": "prompts", "resources/list": "resources",
+                "resources/templates/list": "resourceTemplates"}
 TOOLS_CHANGED = {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
 
 
@@ -154,14 +167,38 @@ def open_request(host: str, port: int, method: str, path: str, body: "Optional[b
         raise
 
 
+def launch_kind(parent_pid: int) -> Optional[str]:
+    import subprocess
+
+    try:
+        out = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(parent_pid)], capture_output=True, text=True,
+                             timeout=PS_TIMEOUT_S, check=False).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        log("launch_kind_unreadable", error=type(exc).__name__)
+        return None
+    tokens = out.split()
+    if LAUNCH_PLUGIN_ARG in tokens:
+        return LAUNCH_PLUGIN
+    return LAUNCH_DEV if LAUNCH_DEV_ARG in tokens else None
+
+
 class Settings:
 
-    __slots__ = ("host", "port", "path", "token", "session_ref", "channel", "wait_s", "probe_s")
+    __slots__ = ("host", "port", "path", "token", "session_ref", "channel", "wait_s", "probe_s", "mode")
 
     def __init__(self, host: str, port: int, path: str, token: str, session_ref: str, channel: bool,
-                 wait_s: float, probe_s: float = DEFAULT_PROBE_S) -> None:
+                 wait_s: float, probe_s: float = DEFAULT_PROBE_S, mode: str = MODE_STREAM) -> None:
         self.host, self.port, self.path, self.token = host, port, path, token
         self.session_ref, self.channel, self.wait_s, self.probe_s = session_ref, channel, wait_s, probe_s
+        self.mode = mode
+
+    @property
+    def stream(self) -> bool:
+        return self.channel and self.mode != MODE_HEADER
+
+    @property
+    def only(self) -> bool:
+        return self.channel and self.mode == MODE_ONLY
 
     @staticmethod
     def from_env(env: Mapping[str, str]) -> "Settings":
@@ -177,10 +214,11 @@ class Settings:
             probe_s = max(0.1, float(env.get(PROBE_ENV, DEFAULT_PROBE_S)))
         except ValueError:
             probe_s = DEFAULT_PROBE_S
+        mode = env.get(CHANNEL_ENV, "")
         return Settings(
             host=parts.hostname, port=parts.port or 80, path=parts.path or "/mcp",
             token=env.get(TOKEN_ENV, ""), session_ref=env.get(SESSION_ENV, ""),
-            channel=env.get(CHANNEL_ENV) == "1", wait_s=wait_s, probe_s=probe_s,
+            channel=mode in (MODE_STREAM, MODE_HEADER, MODE_ONLY), wait_s=wait_s, probe_s=probe_s, mode=mode,
         )
 
 
@@ -237,6 +275,13 @@ class Upstream:
         self.protocol: Optional[str] = None
         self._init_message: Optional[dict] = None
         self.ready = threading.Event()
+        self._launch_read, self._launch = False, None
+        self.drop_tool_notices = False
+
+    def _launch_kind(self) -> Optional[str]:
+        if not self._launch_read:
+            self._launch_read, self._launch = True, launch_kind(os.getppid())
+        return self._launch
 
     def headers(self, with_session: bool = True) -> Dict[str, str]:
         h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
@@ -246,6 +291,12 @@ class Upstream:
             h[SESSION_HEADER] = self.s.session_ref
         if self.s.channel:
             h[CHANNEL_HEADER] = "1"
+        if self.s.mode == MODE_ONLY:
+            h[CHANNEL_PLUGIN_HEADER] = "1"
+        elif self.s.mode == MODE_STREAM:
+            kind = self._launch_kind()
+            if kind:
+                h[CHANNEL_LAUNCH_HEADER] = kind
         h[TOOL_TIMEOUT_HEADER] = str(int(REQUEST_TIMEOUT_S))
         if with_session and self.session_id:
             h[MCP_SESSION_HEADER] = self.session_id
@@ -453,7 +504,8 @@ class Upstream:
             if resp.status != 200:
                 raise NotSent(f"stream HTTP {resp.status}")
             log("stream_open")
-            self._probe_session()
+            if not self.drop_tool_notices:
+                self._probe_session()
             decoder = SseDecoder()
             while not stop.is_set():
                 raw = resp.readline()
@@ -462,9 +514,12 @@ class Upstream:
                 data = decoder.feed(raw.decode("utf-8", "replace").rstrip("\r\n"))
                 if data:
                     try:
-                        self.emitter.emit(json.loads(data))
+                        event = json.loads(data)
                     except ValueError:
                         log("stream_event_unreadable")
+                        continue
+                    if not (self.drop_tool_notices and event == TOOLS_CHANGED):
+                        self.emitter.emit(event)
         finally:
             rfile.close()
             sock.close()
@@ -479,6 +534,44 @@ class Upstream:
             return
 
 
+class ChannelOnlyServer:
+
+    def __init__(self, emitter: Emitter, upstream: "Upstream", stop: threading.Event) -> None:
+        self.emitter, self.upstream, self.stop = emitter, upstream, stop
+        self._started = False
+        upstream.drop_tool_notices = True
+
+    def handle(self, message: Any) -> None:
+        for item in message if isinstance(message, list) else [message]:
+            if isinstance(item, dict):
+                self._one(item)
+
+    def _one(self, msg: "Dict[str, Any]") -> None:
+        method, msg_id = msg.get("method"), msg.get("id")
+        if method == "notifications/initialized":
+            if not self._started:
+                self._started = True
+                self.upstream.ready.set()
+                threading.Thread(target=self.upstream.run_stream, args=(self.stop,), daemon=True).start()
+            return
+        if msg_id is None or not isinstance(method, str):
+            return
+        if method == "initialize":
+            params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+            asked = params.get("protocolVersion")
+            result = {"protocolVersion": asked if asked in SUPPORTED_VERSIONS else SUPPORTED_VERSIONS[0],
+                      "capabilities": {"experimental": {"claude/channel": {}}},
+                      "serverInfo": {"name": "carnivore", "version": "channel"}}
+        elif method == "ping":
+            result = {}
+        elif method in LIST_RESULTS:
+            result = {LIST_RESULTS[method]: []}
+        else:
+            self.emitter.emit({"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": "method not found"}})
+            return
+        self.emitter.emit({"jsonrpc": "2.0", "id": msg_id, "result": result})
+
+
 def serve(stdin: Any, stdout: Any, env: Mapping[str, str]) -> int:
     try:
         settings = Settings.from_env(env)
@@ -489,9 +582,11 @@ def serve(stdin: Any, stdout: Any, env: Mapping[str, str]) -> int:
     upstream = Upstream(settings, emitter)
     stop = threading.Event()
     slots = threading.BoundedSemaphore(MAX_IN_FLIGHT)
-    if settings.channel:
+    local = ChannelOnlyServer(emitter, upstream, stop) if settings.only else None
+    if settings.stream and local is None:
         threading.Thread(target=upstream.run_stream, args=(stop,), daemon=True).start()
-    threading.Thread(target=upstream.run_heartbeat, args=(stop,), daemon=True).start()
+    if local is None:
+        threading.Thread(target=upstream.run_heartbeat, args=(stop,), daemon=True).start()
 
     def work(message: Any) -> None:
         try:
@@ -508,6 +603,9 @@ def serve(stdin: Any, stdout: Any, env: Mapping[str, str]) -> int:
         except ValueError:
             log("unreadable_input_line")
             continue
+        if local is not None:
+            local.handle(message)
+            continue
         slots.acquire()
         threading.Thread(target=work, args=(message,), daemon=True).start()
     stop.set()
@@ -515,4 +613,7 @@ def serve(stdin: Any, stdout: Any, env: Mapping[str, str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(serve(sys.stdin, sys.stdout, os.environ))
+    run_env = dict(os.environ)
+    if CHANNEL_ONLY_ARG in sys.argv[1:]:
+        run_env[CHANNEL_ENV] = MODE_ONLY
+    sys.exit(serve(sys.stdin, sys.stdout, run_env))

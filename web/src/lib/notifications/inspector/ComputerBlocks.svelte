@@ -28,7 +28,7 @@
                 {#if tg === 'desk'}
                     {@const cn = groupCol(routes, ids, c.install_id, 'corner')}
                     <div class="ins-tg__sub" data-corner={c.install_id}>
-                        <Check role="switch" label={t('notify.routing.corner')} ariaLabel={`${c.label} ${t('notify.routing.corner')}`} checked={cn.state === 'all'} mixed={cn.state === 'some'}
+                        <Check role="switch" label={t('notify.routing.corner')} hint={t('notify.routing.corner.hint')} ariaLabel={`${c.label} ${t('notify.routing.corner')}`} checked={cn.state === 'all'} mixed={cn.state === 'some'}
                             disabled={!cn.writable || !cornerAllowed(urgency)} data-ins="route" data-computer={c.install_id} data-target="corner" onToggle={() => onRoute(c.install_id, 'corner', cn.state !== 'all')} />
                         {#if !cornerAllowed(urgency)}<span class="ins-dim">{t('notify.routing.corner.passive')}</span>{/if}
                     </div>

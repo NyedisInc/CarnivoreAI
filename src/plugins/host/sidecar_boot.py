@@ -12,6 +12,9 @@ from src.core.db import connect, db_path_for
 from src.core.skills.ledger import InstallLedger
 from src.plugins.host import activity_log, capabilities, feed_fanout, folder_watch, inspector_telemetry, mcp_health_port, owner_switch, plugin_ai, plugin_bus, plugin_channels, prune_gone, sidecar_index, sidecar_registry, sidecar_services, sidecar_topics, dependencies, tier0_channels, ui_slots, webhook_routes
 from src.plugins.host.session_create_port import SessionCreatePort, standing_of
+from src.plugins.host.sidecar_runs import SidecarRuns
+from src.plugins.host.sidecar_task_manager import SidecarTaskManager
+from src.plugins.host.sidecar_tm_answers import SidecarQuestionAnswers
 from src.plugins.host.mcp_health_port import HostMcpHealth
 from src.plugins.host.runtime import CPLUGS_TOPIC, Host
 from src.plugins.runtime import guards, sandbox
@@ -85,6 +88,10 @@ class SidecarRuntime:
         self.inspector = inspector_telemetry.telemetry_for(self.state_dir)
         publish = getattr(self.host, "publish", None)
         self.inspector.bind_publisher(publish if callable(publish) else None)
+        self.runs = SidecarRuns(getattr(app, "state", None), self._view_names,
+                                lambda pid, family, seq, payload: self.supervisor.deliver_event(pid, family, seq, payload), loop)
+        self.task_manager = SidecarTaskManager(lambda pid: self.supervisor.process(pid), loop, self._publish_cplugs_later)
+        self.card_answers = SidecarQuestionAnswers(self.task_manager.contains_of)
         self.plugin_bus = plugin_bus.PluginBus(
             host=self.host,
             state_dir=lambda: getattr(self, "state_dir", self.host.state_dir),
@@ -150,6 +157,11 @@ class SidecarRuntime:
         self._alert_writer()(f"cplug.{plugin_id}.{key}", source=f"cplug.{plugin_id}", severity=ALERT_SEVERITY.get(key, "warn"),
                              title_key=f"{TITLE_PREFIX}{key}.title", params={"plugin": plugin_id, "reason": reason})
         self._publish_cplugs_later()
+
+    @staticmethod
+    def _view_names(plugin_id: str) -> tuple:
+        d = sidecar_registry.find(plugin_id)
+        return tuple(v["name"] for v in d.manifest.views) if d is not None else ()
 
     def _publish_cplugs_later(self) -> None:
         try:
@@ -221,6 +233,7 @@ class SidecarRuntime:
                             alert=self._plugin_alert, publish_topic=publish_topic, invalidate_ui=invalidate_ui,
                             process_snapshot=process_snapshot, mcp_config=mcp_config, mcp_links=mcp_links,
                             create_session=self.session_create.create,
+                            runs=self.runs.call, card_answers=self.card_answers.call,
                             **sidecar_services.build_services(
                                 host=self.host,
                                 app=getattr(self, "app", None),
@@ -289,9 +302,13 @@ class SidecarRuntime:
             safe_mode_active=any(self.safe_mode().values()),
             supervisor=self.supervisor,
         )
+        from src.plugins.host import state as owner_state  # noqa: PLC0415
+        self.task_manager.started(d, spec.ctx.granted, frozenset(owner_state.granted_ui_slots(self.state_dir, d.manifest)))
 
     def _on_stopped(self, plugin_id: str) -> Any:
         self.timer_scheduler.cancel_for(plugin_id)
+        self.task_manager.stopped(plugin_id)
+        self.runs.forget(plugin_id)
         plugin_channels.unregister_plugin(plugin_id, host=self.host, tier0_registry=self.tier0_channels)
         reg = ui_slots.registry_for(self.state_dir)
         reg.clear_plugin(plugin_id, host=self.host)
@@ -577,6 +594,7 @@ class SidecarRuntime:
             if reaped:
                 logger.info("cplug_orphans_reaped", outcomes=reaped)
         await asyncio.to_thread(self.socket_manager.sweep_stale, self.state_dir)
+        self.runs.install()
         await self._apply()
         await prune_gone.prune_pass(self)
         await self.index.sync()
@@ -594,6 +612,7 @@ class SidecarRuntime:
 
     async def stop(self) -> None:
         await self.folder_watch.stop()
+        self.runs.uninstall()
         await self.plugin_bus.stop()
         await self.feed_fanout.stop()
         await self.timer_scheduler.stop_all()

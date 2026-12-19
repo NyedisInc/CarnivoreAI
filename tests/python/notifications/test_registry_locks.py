@@ -5,7 +5,7 @@ from src.core.notifications import doc_model, types as T
 
 _PLAN_SEED = {
     "session.permission", "session.question", "session.plan_approval", "session.attention",
-    "session.finished", "session.died", "provider.needs_login",
+    "session.died", "provider.needs_login",
     "alert.self_check", "alert.save_pipeline", "alert.account",
     "alert.phone_link",
     "pack.skills",
@@ -34,16 +34,16 @@ def test_outside_locked_off_rows() -> None:
 
 
 def test_seed_equals_the_plan_default_tick_set() -> None:
-    assert set(T.seed_type_ids()) == _PLAN_SEED and len(T.seed_type_ids()) == 15
+    assert set(T.seed_type_ids()) == _PLAN_SEED and len(T.seed_type_ids()) == 14
     assert "approval.folder_trust" not in _PLAN_SEED and not T.get_type("approval.folder_trust").defaults.screen
 
 
-def test_sms_and_pagerduty_seeds_omit_finished() -> None:
+def test_sms_and_pagerduty_seeds_omit_review() -> None:
     for kind in ("sns", "twilio", "pagerduty"):
         seed = T.seed_for_kind(kind)
-        assert "session.finished" not in seed and len(seed) == 12, kind
+        assert "agent.review" not in seed and len(seed) == 12, kind
     for kind in ("slack", "webhook", "email"):
-        assert "session.finished" in T.seed_for_kind(kind)
+        assert "agent.review" in T.seed_for_kind(kind)
 
 
 def test_swarm_alert_types_seed_on_their_own_kinds_and_never_pass_quiet_hours() -> None:
@@ -64,7 +64,8 @@ def test_swarm_alert_types_seed_on_their_own_kinds_and_never_pass_quiet_hours() 
 
 def test_lookup_and_order() -> None:
     assert T.get_type("nope") is None and not T.is_registered(None) and T.is_registered("session.died")
+    assert T.get_type("session.finished") is None and not T.is_registered("session.finished")
     assert [t.id for t in T.ordered_types()][0] == "session.permission"
-    row = T.get_type("session.finished")
-    assert row.copy_title_key == "notify.copy.session.finished.title"
-    assert row.copy_body_key == "notify.copy.session.finished.body"
+    row = T.get_type("session.died")
+    assert row.copy_title_key == "notify.copy.session.died.title"
+    assert row.copy_body_key == "notify.copy.session.died.body"

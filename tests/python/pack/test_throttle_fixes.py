@@ -5,6 +5,7 @@ import pytest
 
 from src.core.pack.load import process_tree as pt
 from src.core.pack.reserve import attached, session_demote as sd, throttle as th
+from src.core.session_delivery.input_lock import KEYSTROKES
 from src.core.terminal_size import TerminalSizeNegotiator
 
 P = pt.Proc
@@ -199,7 +200,7 @@ def test_viewing_counts_a_visible_terminal_viewer_and_recent_input_but_not_a_hid
     try:
         got = attached.make_viewing(lambda: mgr)({"watched", "hidden", "typed", "plain"})
     finally:
-        sd._last_input.pop("typed", None)
+        KEYSTROKES.clear()
     assert got == {"watched", "typed"}
     assert attached.make_viewing(lambda: None)({"watched"}) == set()
 

@@ -2,17 +2,20 @@
 from __future__ import annotations
 
 import json
+from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Tuple
 
 import pytest
 
-from src.core.timeline import agent_tail, ctx_cache, gate, hot, subscribe
+from src.core.timeline import agent_tail, ctx_cache, gate, hot, shadow_worker, subscribe
+from src.core.timeline.reader_shadow import SHADOWS
 from src.core.timeline.context import ExtractContext
 from src.core.timeline.extract import extract_line
 from src.core.timeline.model import FILE_KEY_MAIN, TimelineEvent
 from src.core.timeline.push import FrameCoalescer
 from tests.python.timeline.exposure_helpers import CONV, SESSION, Clock, Switch
+from tests.python.timeline.shadow_log_guard import LogSpy, fail_on_guard_hits
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "timeline"
 UNKNOWN_FIXTURE = "unknown_kinds"
@@ -102,3 +105,24 @@ def api(tmp_path: Path, switch, monkeypatch: pytest.MonkeyPatch):
     return TestClient(app), main
 
 
+
+
+@pytest.fixture(autouse=True)
+def _isolated_global_shadows(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    store = tmp_path_factory.mktemp("global-shadows") / "timeline-reader-shadows.json"
+    monkeypatch.setattr(SHADOWS, "_path_of", lambda: store)
+    monkeypatch.setattr(SHADOWS._store, "_path_of", lambda: store)  # noqa: SLF001
+    monkeypatch.setattr(SHADOWS, "_days", OrderedDict())
+    monkeypatch.setattr(SHADOWS, "_loaded", False)
+    monkeypatch.setattr(SHADOWS, "_seen", OrderedDict())
+    monkeypatch.setattr(SHADOWS, "_last_real", OrderedDict())
+    monkeypatch.setattr(SHADOWS, "_samples", deque(maxlen=SHADOWS._samples.maxlen))
+    monkeypatch.setattr(SHADOWS._store, "written_at", None)
+
+
+@pytest.fixture(autouse=True)
+def shadow_job_failures(monkeypatch: pytest.MonkeyPatch) -> Iterator[List[Dict[str, Any]]]:
+    failures: List[Dict[str, Any]] = []
+    monkeypatch.setattr(shadow_worker, "logger", LogSpy(shadow_worker.logger, failures))
+    yield failures
+    fail_on_guard_hits(failures)

@@ -70,7 +70,7 @@ test('own session gone with another tab open: lands on that tab, never goes home
   window.dispatchEvent(new CustomEvent(PRIMARY_SESSION_GONE_EVENT));
   flushSync();
 
-  expect(openRunningSession).toHaveBeenCalledWith('ses_b', 'cloude_b');
+  expect(openRunningSession).toHaveBeenCalledWith('ses_b', 'cloude_b', { gesture: false });
   expect(showLaunchpad).not.toHaveBeenCalled();
 });
 

@@ -31,7 +31,7 @@ describe('openFloorSession', () => {
     const ctrl = { id: 'ctrl' };
     Object.assign(window, { SessionSidebar: ctrl });
     await openFloorSession(session(false));
-    expect(activateRow).toHaveBeenCalledWith(ctrl, row);
+    expect(activateRow).toHaveBeenCalledWith(ctrl, row, { gesture: true });
   });
 
   test('an asleep square wakes through the row wake, handing it the typed activateRow to open with', async () => {

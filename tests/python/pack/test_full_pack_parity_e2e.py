@@ -33,7 +33,7 @@ from src.core.pack.rollup_import.ddl import ACTIVITY_TABLE, CONVERSATIONS_TABLE,
 from src.core.provider_ledger import relay_accounts
 from src.core.session_group_membership import assign_layout
 from src.core.session_usage import rollup as session_usage_rollup
-from src.core.stats import config as stats_config, events as stats_events, insights, live_view, queries, rollup, tripwires as stats_tripwires
+from src.core.stats import config as stats_config, dimensions, events as stats_events, insights, live_view, queries, rollup, tripwires as stats_tripwires
 from src.core.stats.plugin.extract import project_key
 from src.core.stats_feed import model as feed_model, peers as feed_peers
 from src.models.provider_ledger import AccountUsage, LedgerSnapshot, LedgerTotal, LoopStatus, UsageWindow
@@ -389,9 +389,9 @@ def test_e2e_p4_stats_rollup_v2_and_queries_3node_parity(e2e_mesh: Any) -> None:
         evs = stats_events.list_events(node.stats, start=h_recent, end=h_recent + 100, kind=None, limit=20, cursor=0, scope="pack")
         cov = queries.coverage(node.stats)
         contrib = queries.contributions(node.stats, build_query("total_tokens", h_recent, h_recent + 3600, operation="summary", resolution="hour", scope="pack"), limit=20, cursor=0)
-        dims = {d: {it["filter_value"] for it in queries.dimensions(node.stats, dimension=d, filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")["items"]} for d in ("model", "provider", "account_id")}
-        dims["project"] = {it["label"] for it in queries.dimensions(node.stats, dimension="project", filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")["items"]}
-        dims["host"] = {node.iid if it["filter_value"] == "local" else it["filter_value"] for it in queries.dimensions(node.stats, dimension="host", filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")["items"]}
+        dims = {d: {it["filter_value"] for it in dimensions.dimensions(node.stats, dimension=d, filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")["items"]} for d in ("model", "provider", "account_id")}
+        dims["project"] = {it["label"] for it in dimensions.dimensions(node.stats, dimension="project", filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")["items"]}
+        dims["host"] = {node.iid if it["filter_value"] == "local" else it["filter_value"] for it in dimensions.dimensions(node.stats, dimension="host", filters=StatsFilters(), start=None, end=None, limit=50, cursor=0, scope="pack")["items"]}
         now_dt = datetime.fromtimestamp(h_recent + 3600, timezone.utc)
         su = session_usage_rollup.build(7, now=now_dt, db=node.dir / "carnivore.db", stats_db=node.stats.db_path, scope="pack")
         mcp_rep = mcp_report.build(30, ["whoami", "sessions_list"], node.mcp_usage_db, now_dt, scope="pack", app_db=node.dir / "carnivore.db")

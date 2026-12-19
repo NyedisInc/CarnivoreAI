@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid as uuid_lib
-from contextlib import closing
+from contextlib import closing, nullcontext
 from typing import Any, Callable, Optional, Tuple
 
 import structlog
@@ -10,13 +10,15 @@ from fastapi.concurrency import run_in_threadpool
 from src.config import settings
 from src.core import restart_inflight, restart_live_gate, session_restart
 from src.core.sessions.reuse_guard import ReuseRowTakenError
-from src.core.account_switch import restart_account
+from src.core.account_switch import copy_prompt_launch, restart_account
 from src.core.account_switch.launch_env import _config_path
 from src.core.agent_families import get_family
 from src.core.db import DatastoreUnreadableError, connect, db_path_for
 from src.core.hosts.registry import HostUnavailable
 from src.core.hosts.remote_restart import RemoteRestartRefused, restart_stopped
+from src.core.launch_profiles import resume_refusal
 from src.core.launch_profiles import restart_seam
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.launch_profiles.resolve import LaunchProfileNotFound
 from src.core.session_name_claim import sanitize_tmux_name
 from src.core.session_ops import row_probe
@@ -107,13 +109,17 @@ async def _create_replacement(app_state: Any, session_uuid: str, source: Any, la
     account_plan = await restart_account.resolve(_config_path(), session_uuid=session_uuid,
                                                  family=restart_account.family_of(source.agent_type))
     extra = session_restart.resume_arguments(source.claude_session_uuid, family=get_family(source.agent_type).name) if resumable else None
+    previous = await copy_prompt_launch.previous_login(source.launch_record) if resumable else None
     try:
-        return await app_state.session_manager.create_session(
-            session_id=f"ses_{uuid_lib.uuid4().hex[:8]}", working_dir=source.working_dir, project_name=tmux_safe_name,
-            agent_type=source.agent_type, model=source.model, agent_extra_args=extra, label=label,
-            reuse_session_id=source.parent_id, claude_account=account_plan.account_id)
+        with copy_prompt_launch.resuming_from(previous) if previous is not None else nullcontext():
+            return await app_state.session_manager.create_session(
+                session_id=f"ses_{uuid_lib.uuid4().hex[:8]}", working_dir=source.working_dir, project_name=tmux_safe_name,
+                agent_type=source.agent_type, model=source.model, agent_extra_args=extra, label=label,
+                reuse_session_id=source.parent_id, claude_account=account_plan.account_id)
     except ReuseRowTakenError as exc:
         raise RowTakenOver(str(exc), exc.held_tmux_name) from exc
+    except ResumePrefixNotApproved:
+        raise
     except Exception as exc:  # noqa: BLE001
         raise ReplacementCreateFailed(str(exc), replaced_session_uuid=session_uuid, label=label) from exc
 
@@ -148,8 +154,20 @@ async def _restart_remote(session_manager: Any, session_uuid: str, host_key: str
     return RestartSessionResponse(**result)
 
 
+def _refuse_unapproved_resume(source: Any) -> None:
+    from src.core.launch_profiles import resume_preflight  # noqa: PLC0415
+
+    wanted = source.outcome == session_restart.RESTART_RESUMABLE or (
+        source.outcome == session_restart.RESTART_CONVERSATION_MISSING and bool(source.offloaded))
+    if wanted and source.claude_session_uuid:
+        resume_preflight.refuse_unapproved(
+            settings, source.agent_type, session_restart.resume_arguments(source.claude_session_uuid, family=get_family(source.agent_type).name),
+            str(getattr(source, "tmux_name", "") or ""))
+
+
 async def _restart_unclaimed(app_state: Any, session_uuid: str,
-                             unconfirmed_note: Callable[[BaseException], str] = _default_unconfirmed_note) -> RestartSessionResponse:
+                             unconfirmed_note: Callable[[BaseException], str] = _default_unconfirmed_note,
+                             auto_restored: bool = False) -> RestartSessionResponse:
     db_path = db_path_for(settings.get_state_dir())
     if not db_path.exists():
         raise NoDatastore("no datastore yet, so there is no session to restart")
@@ -162,15 +180,20 @@ async def _restart_unclaimed(app_state: Any, session_uuid: str,
     if host_key != "local":
         return await _restart_remote(app_state.session_manager, session_uuid, host_key, source)
     await _refuse_if_running(db_path, session_uuid)
+    _refuse_unapproved_resume(source)
     if source.outcome == session_restart.RESTART_CONVERSATION_MISSING:
         logger.warning("restart_refused_conversation_missing", replaced_session_uuid=session_uuid, replaced_session_id=source.parent_id,
                        conversation_row_id=source.conversation_row_id, claude_session_uuid=source.claude_session_uuid, offloaded=source.offloaded)
         if source.offloaded:
-            from src.core.backup_health import offload_guard
+            from src.core.backup_health import offload_autorestore, offload_guard
 
+            auto = offload_autorestore.NOT_ATTEMPTED if auto_restored else await offload_autorestore.restore(source.claude_session_uuid)
+            if auto.ok:
+                return await _restart_unclaimed(app_state, session_uuid, unconfirmed_note, auto_restored=True)
             info = offload_guard.lookup(source.claude_session_uuid)
             if info is not None:
-                raise ConversationOffloaded(offload_guard.refusal_body(info))
+                body = offload_guard.refusal_body(info)
+                raise ConversationOffloaded({**body, "detail": auto.refusal_detail(body["detail"])})
         raise ConversationMissing(source.detail or "the conversation this session names is not on disk")
     resumable = source.outcome == session_restart.RESTART_RESUMABLE
     label = (source.title or "").strip() or None
@@ -184,6 +207,7 @@ async def _restart_unclaimed(app_state: Any, session_uuid: str,
         row_reused=reused, title_carried=label, detail=detail)
 
 
+@resume_refusal.as_http
 async def restart_stopped_session(app_state: Any, session_uuid: str, *,
                                   unconfirmed_note: Callable[[BaseException], str] = _default_unconfirmed_note) -> RestartSessionResponse:
     with restart_inflight.claim(session_uuid):

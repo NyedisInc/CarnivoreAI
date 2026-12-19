@@ -30,6 +30,13 @@ def limit_rotation(
     ))
 
 
+def resume_failed(session: str) -> None:
+    contracts.emit(contracts.NotifyEvent(
+        type_id="account.switched", kind="provider_account.switched", title=common.type_title("account.switched"),
+        ts=common.now(), instance_key=f"resume_failed:{session}:{common.now():.0f}", session_ref=session, copy_variant="resume_failed",
+    ))
+
+
 def account_switched(entry: Mapping[str, Any]) -> None:
     contracts.emit(contracts.NotifyEvent(
         type_id="account.switched", kind="provider_account.switched", title=common.type_title("account.switched"),

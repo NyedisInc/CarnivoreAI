@@ -147,7 +147,7 @@ def test_a_local_change_wakes_the_loop_and_a_local_only_change_does_not(cluster,
     async def go():
         a.manager.attach()
         a.manager._wake.clear()
-        await asyncio.to_thread(ticks.put_default, a.service.docs, "session.finished", False)
+        await asyncio.to_thread(ticks.put_default, a.service.docs, "session.died", False)
         await asyncio.sleep(0.05)
         woke_global = a.manager._wake.is_set()
         a.manager._wake.clear()

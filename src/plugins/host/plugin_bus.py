@@ -16,6 +16,7 @@ import structlog
 from src.core.session_change_notice import STATUS_NOTICE_KEYS
 from src.models.websocket import WSMessageType
 from src.plugins.host import risk, sidecar_registry, state as owner_state
+from src.plugins.host.sidecar_task_manager_decl import HOST_CONTRACTS
 from src.plugins.runtime import frames, guards, sandbox
 from src.plugins.runtime.dispatch import _BUS_CALL_TOKEN, PluginContext, _Window
 from src.plugins.runtime.process import ProcessEnded, REQUEST_TIMEOUT
@@ -113,6 +114,8 @@ class PluginBus:
         raise guards.Refused("invalid_params", "method_not_declared", {"service": service, "method": method})
 
     async def call_service(self, ctx: PluginContext, service: str, method: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        if service in HOST_CONTRACTS:
+            raise guards.Refused("permission_denied", "host_contract", {"service": service, "reason": "host_contract"})
         inbound_token = _BUS_CALL_TOKEN.get()
         if inbound_token is not None:
             entry_tok = self._inflight_calls.get(inbound_token)

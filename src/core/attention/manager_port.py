@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, List, Mapping, MutableMapping, Optional, Protocol
 
+from src.core.auto_sleep.read_times import ReadTimeLog
 from src.models import SessionInfo, Toast
 from src.models.notifications import ToastDetail
 
@@ -23,6 +24,8 @@ class _HookTokens(Protocol):
 
 
 class _UnreadStore(Protocol):
+
+    read_times: ReadTimeLog
 
     def set_flag(self, tmux_name: Optional[str], field_name: str, value: bool, epoch: Optional[int] = None) -> None:
         pass

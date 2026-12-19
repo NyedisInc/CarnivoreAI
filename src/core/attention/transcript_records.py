@@ -19,6 +19,9 @@ LOCAL_COMMAND_PREFIXES: tuple = ("<command-name>", "<local-command-stdout>")
 LOCAL_COMMAND_SUBTYPE: str = "local_command"
 
 ENQUEUE_OPERATION: str = "enqueue"
+REMOVE_OPERATION: str = "remove"
+DEQUEUE_OPERATION: str = "dequeue"
+POP_ALL_OPERATION: str = "popAll"
 
 TASK_NOTIFICATION_MARKER: str = "<task-notification>"
 

@@ -71,8 +71,8 @@ def test_create_seeds_ticks_with_kind_exclusions(service):
     slack = create(client)["destination"]["id"]
     pd = create(client, kind="pagerduty", name="pd", secrets={"routing_key": "rk"})["destination"]["id"]
     ticks_all = client.get(f"{BASE}/settings").json()["ticks"]
-    assert ticks_all[slack]["session.finished"]["value"] is True
-    assert ticks_all[pd]["session.finished"]["value"] is False
+    assert ticks_all[slack]["agent.review"]["value"] is True
+    assert ticks_all[pd]["agent.review"]["value"] is False
     assert ticks_all[pd]["provider.needs_login"]["value"] is True
     for col in (slack, pd):
         assert ticks_all[col]["alert.notifications"] == {"value": False, "source": "locked", "locked": True}
@@ -89,23 +89,23 @@ def test_locked_cells_refused_and_needs_you_screen_cell_can_be_unticked(service)
         assert client.get(f"{BASE}/settings").json()["screen"][type_id]["value"] is False
     r = client.put(f"{BASE}/ticks", json={"column": dest, "type_id": "alert.notifications", "value": True})
     assert r.status_code == 409
-    assert client.put(f"{BASE}/ticks", json={"column": "d_ffffffffffff", "type_id": "session.finished", "value": True}).status_code == 404
+    assert client.put(f"{BASE}/ticks", json={"column": "d_ffffffffffff", "type_id": "agent.review", "value": True}).status_code == 404
     assert client.put(f"{BASE}/ticks", json={"column": dest, "type_id": "nope", "value": True}).status_code == 422
 
 
 def test_pin_then_reset(service):
     client = make_client(service)
     dest = create(client)["destination"]["id"]
-    put = lambda **b: client.put(f"{BASE}/ticks", json={"column": dest, "type_id": "session.finished", **b})  # noqa: E731
+    put = lambda **b: client.put(f"{BASE}/ticks", json={"column": dest, "type_id": "agent.review", **b})  # noqa: E731
     cell = put(value=False, scope="local").json()["cell"]
     assert cell == {"value": False, "source": "local", "locked": False}
     assert put(value=False).json()["cell"]["source"] == "local"
     doc = service.docs.snapshot()
-    assert doc["global"][doc_model.tick_path(dest, "session.finished")]["val"] is True
-    r = client.delete(f"{BASE}/overrides", params={"path": doc_model.tick_path(dest, "session.finished")})
+    assert doc["global"][doc_model.tick_path(dest, "agent.review")]["val"] is True
+    r = client.delete(f"{BASE}/overrides", params={"path": doc_model.tick_path(dest, "agent.review")})
     assert r.json()["reset"] is True
-    assert client.get(f"{BASE}/settings").json()["ticks"][dest]["session.finished"] == {"value": True, "source": "global", "locked": False}
-    assert client.delete(f"{BASE}/overrides", params={"path": doc_model.tick_path(dest, "session.finished")}).json()["reset"] is False
+    assert client.get(f"{BASE}/settings").json()["ticks"][dest]["agent.review"] == {"value": True, "source": "global", "locked": False}
+    assert client.delete(f"{BASE}/overrides", params={"path": doc_model.tick_path(dest, "agent.review")}).json()["reset"] is False
     assert client.delete(f"{BASE}/overrides", params={"path": "bogus"}).status_code == 422
 
 
@@ -211,11 +211,11 @@ def test_every_write_path_notifies_the_topic(service, notified):
     calls = [
         lambda: client.patch(f"{BASE}/destinations/{dest}", json={"name": "n2"}),
         lambda: client.put(f"{BASE}/destinations/{dest}/extras", json={"away": True}),
-        lambda: client.put(f"{BASE}/ticks", json={"column": "screen", "type_id": "session.finished", "value": False}),
-        lambda: client.put(f"{BASE}/defaults", json={"type_id": "session.finished", "value": False}),
+        lambda: client.put(f"{BASE}/ticks", json={"column": "screen", "type_id": "agent.review", "value": False}),
+        lambda: client.put(f"{BASE}/defaults", json={"type_id": "agent.review", "value": False}),
         lambda: client.put(f"{BASE}/settings", json={"paused": True}),
-        lambda: client.put(f"{BASE}/ticks", json={"column": "screen", "type_id": "session.finished", "value": True, "scope": "local"}),
-        lambda: client.delete(f"{BASE}/overrides", params={"path": "tick/screen/session.finished"}),
+        lambda: client.put(f"{BASE}/ticks", json={"column": "screen", "type_id": "agent.review", "value": True, "scope": "local"}),
+        lambda: client.delete(f"{BASE}/overrides", params={"path": "tick/screen/agent.review"}),
         lambda: asyncio.run(service.routing.disable_locally(dest, "t")),
         lambda: asyncio.run(service.destinations.seed_destination_ticks("webpush:abc", "webpush")),
         lambda: client.delete(f"{BASE}/destinations/{dest}"),
@@ -251,7 +251,7 @@ def test_every_route_refuses_unauthenticated(service):
 def test_view_honors_locks_overrides_pause_and_webpush(service):
     client = make_client(service)
     dest = create(client)["destination"]["id"]
-    client.put(f"{BASE}/ticks", json={"column": dest, "type_id": "session.finished", "value": False, "scope": "local"})
+    client.put(f"{BASE}/ticks", json={"column": dest, "type_id": "agent.review", "value": False, "scope": "local"})
     client.put(f"{BASE}/settings", json={"paused": True})
     asyncio.run(service.destinations.seed_destination_ticks("webpush:abc", "webpush"))
     rows = [{"id": "abc", "endpoint": "https://fcm.googleapis.com/fcm/send/x"}]
@@ -260,7 +260,7 @@ def test_view_honors_locks_overrides_pause_and_webpush(service):
     assert v.paused is True and v.revision == service.docs.revision
     assert v.is_ticked("screen", "session.permission") is True
     assert v.is_ticked(dest, "alert.notifications") is False
-    assert v.is_ticked(dest, "session.finished") is False
+    assert v.is_ticked(dest, "agent.review") is False
     assert v.is_ticked(dest, "session.question") is True
     assert v.is_ticked("webpush:abc", "session.question") is True
     assert v.is_ticked("webpush:abc", "approval.folder_trust") is False
@@ -268,7 +268,7 @@ def test_view_honors_locks_overrides_pause_and_webpush(service):
     assert ids == [dest, "webpush:abc"]
     push = v.destinations()[1]
     assert (push.kind, push.scope, push.enabled, push.config, push.details) == ("webpush", "local", True, {}, False)
-    assert v.is_ticked("nope", "session.finished") is False
+    assert v.is_ticked("nope", "agent.review") is False
     asyncio.run(service.routing.disable_locally(dest, "five failures"))
     assert not service.routing.view().destinations()[0].enabled
     doc = service.docs.snapshot()
@@ -289,10 +289,10 @@ def test_settings_body_shape_and_defaults_seeded(service):
     assert body["sync"] == {"available": False, "peers": []} and body["paused"] is False
     assert set(body["link"]) == {"kind", "base", "reason"}
     assert len(body["defaults"]) == len(types.TYPES) and sum(body["defaults"].values()) == len(types.seed_type_ids())
-    put = client.put(f"{BASE}/defaults", json={"type_id": "session.finished", "value": False}).json()
-    assert put["defaults"]["session.finished"] is False
+    put = client.put(f"{BASE}/defaults", json={"type_id": "agent.review", "value": False}).json()
+    assert put["defaults"]["agent.review"] is False
     dest = create(client)["destination"]["id"]
-    assert client.get(f"{BASE}/settings").json()["ticks"][dest]["session.finished"]["value"] is False
+    assert client.get(f"{BASE}/settings").json()["ticks"][dest]["agent.review"]["value"] is False
 
 
 def test_install_id_and_counters(service):
@@ -313,7 +313,7 @@ def test_tombstones_pruned_on_write(service, config_path):
 
     clock = {"t": 1000.0}
     store = SettingsDocStore(config_path, clock=lambda: clock["t"])
-    p = doc_model.default_path("session.finished")
+    p = doc_model.default_path("agent.review")
     store.update(lambda d, me: doc_model.delete_global(d, p, me, clock["t"]))
     assert "tomb" in store.snapshot()["global"][p]
     clock["t"] += doc_model.TOMBSTONE_TTL_SECONDS + 10

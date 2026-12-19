@@ -154,6 +154,18 @@ Vendor-marker detectors, run by default on files:
 | `openai_api_key` | `sk-proj-` / `sk-svcacct-` / `sk-admin-` plus 40 to 255 url-safe chars |
 | `carnivore_api_key` | `cak_` plus exactly 43 url-safe chars: Carnivore's own script API key (`docs/api-keys.md`) |
 | `catalog_bot_token` | `cbt_` plus exactly 43 url-safe chars: the catalog publish bot's service token (`hosted/catalog/api/bot_tokens.py`) |
+| `cmcp_token` | `cmcp_` plus exactly 43 url-safe chars: an MCP client token (`src/core/mcp/token_store.py`); a normal detector, so it also gates commits and publishes |
+
+**Redaction-only detectors** (`REDACTION_ONLY_DETECTORS`) find a credential by the shape around it, with no
+vendor marker. They are too loose to block a commit, so `scan_text` runs them only in redaction mode
+(`trust_vendor_marker=True`: the server log, the spectator stream, MCP output), never for the file scanner,
+the archive or the publish gates:
+
+| detector | what it keys off |
+|---|---|
+| `url_userinfo_password` | the password in `scheme://user:PASSWORD@host` (a user-only `ssh://git@host` is not a match) |
+| `assigned_credential` | `NAME=value` with no spaces where NAME ends in `secret`, `token`, `password`, `passwd`, `api_key`, `apikey`, `private_key`, `access_key` or `credential(s)`, value 6 or more characters; covers `?api_key=`, `&access_token=`, `password=` and `API_TOKEN=`. A placeholder (`${X}`, `op://`, `your_..._here`) is kept. `max_tokens=100` is not a match |
+| `webhook_url` | the path of a Slack (`hooks.slack.com/services/...`) or Discord (`/api/webhooks/id/token`) incoming-webhook URL |
 
 Two of these are **contextual** rather than prefix-matched, because the
 credential itself carries no marker. An AWS secret access key is 40
@@ -300,7 +312,9 @@ Limit: an old-style OLE `.bin` embedding is not unpacked. Details: `docs/reviewb
 ## Adding a detector
 
 Add a row to `_VENDOR_PATTERNS` in `src/core/message_model_secrets.py`,
-a name constant, and an entry in `VENDOR_DETECTORS`. Then add a row to
+a name constant, and an entry in `VENDOR_DETECTORS` (or, for a shape with no
+vendor marker, `REDACTION_ONLY_DETECTORS` with `redaction_only=True` and a
+test in `tests/python/secrets_hygiene/test_log_secret_redaction.py`). Then add a row to
 `CASES` in `tests/test_secret_detectors.py` carrying one sample that must
 fire and the placeholder, reference and indirection samples that must
 not. The parametrised tests pick it up automatically, and

@@ -17,7 +17,7 @@ from src.plugins.save.vault import constants as K
 from src.plugins.save.offload import ledger as offload_ledger
 from src.plugins.save.vault import gone_watch
 from src.plugins.save.vault.manifest import Manifest, ManifestError, ManifestStore
-from src.plugins.save.vault.summary import PointSummary, probe_of
+from src.plugins.save.vault.summary import PointSummary, is_agy_probe, probe_of
 from src.plugins.sdk import exports as sx
 from src.plugins.sdk import transcript_files as tf
 from src.plugins.sdk.blob_codec import Throttle
@@ -175,6 +175,7 @@ class _Tally:
     keep: Set[str]
     other: Set[str]
     counts: Dict[str, int]
+    agy: Set[str] = field(default_factory=set)
     gone: Dict[str, str] = field(default_factory=dict)
     from_disk: Set[str] = field(default_factory=set)
 
@@ -194,6 +195,8 @@ def _walk_unit(vault: "Vault", unit: str, exported: Mapping[str, float], max_poi
     if tally is not None and gone:
         probe = probe_of(newest)
         tally.gone[unit] = os.path.dirname(probe[0]) if probe else ""
+        if is_agy_probe(unit, probe):
+            tally.agy.add(unit)
     survivors = [p for p in (_summary_logged(store, unit, pid) for pid in ids[:newest_at]) if p is not None] + [newest]
     if tally is not None and any(p.reason not in K.REASONS_NOT_FROM_DISK for p in survivors):
         tally.from_disk.add(unit)
@@ -267,7 +270,7 @@ def assess(vault: "Vault", cap_bytes: Union[int, Callable[[], int]] = K.DEFAULT_
         state = _history(vault, tally)
         state["mass_gone"] = gone_watch.observe(vault.root, tally.gone, time.time() if now is None else now,
                                                    intentional=_moved_units(tally.gone, moved_folders) | offload_ledger.intentional_units(vault.root),
-                                                   seen_on_disk=tally.from_disk)
+                                                   seen_on_disk=tally.from_disk, agy_units=tally.agy)
         state.update(cap_bytes=cap, over_cap=state["history_bytes"] > cap, checked_at=time.time() if now is None else now)
         if state["over_cap"]:
             logger.warning("vault_over_cap", history_bytes=state["history_bytes"], cap_bytes=cap,

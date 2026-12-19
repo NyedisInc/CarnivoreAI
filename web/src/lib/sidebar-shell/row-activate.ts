@@ -3,7 +3,11 @@ import { runWake } from '../drawer/row-menu-sleep';
 import { activate as activateBrowserRow } from '../drawer/browser-rows';
 import { runRestart as runRestartFlow } from '../drawer/restart-click';
 import { closeMenuPagesExcept } from '../menu-page/menu-page-shell.svelte';
+import { handOpenRowToPane } from '../session-faces/open-row-focus';
+import { endArrivalHold } from '../session-faces/arrival-hold';
+import { isMobile } from '../drawer/pin';
 import { announce } from './interaction-globals';
+import { onHomeScreen } from './screen-showing';
 import {
     closestTo, dataOf, rg, type NavToken, type RowController,
 } from './row-globals';
@@ -95,14 +99,16 @@ export async function wakeFromArm(ctrl: RowController, rowEl: Element): Promise<
     }
 }
 
-function openLayoutMember(ctrl: RowController, rowEl: Element): boolean {
+function openLayoutMember(ctrl: RowController, rowEl: Element, viaClick: boolean): boolean {
     const band = dataOf(rowEl, 'band');
     if (band.indexOf('layout:') !== 0) return false;
     const open = rg().CloudeWeb?.layoutPage?.openLayout;
     if (typeof open !== 'function') return false;
     const sessionUuid = dataOf(rowEl, 'sessionUuid');
     if (!sessionUuid) return false;
-    void open(band.slice('layout:'.length), sessionUuid);
+    const keyboard = viaClick && !isMobile();
+    void open(band.slice('layout:'.length), sessionUuid, keyboard);
+    if (viaClick && !keyboard) endArrivalHold();
     ctrl._closeAfterSwitch?.();
     return true;
 }
@@ -115,7 +121,7 @@ async function markActiveRowRead(name: string): Promise<void> {
     }
 }
 
-export async function activateRow(ctrl: RowController, rowEl: Element): Promise<void> {
+export async function activateRow(ctrl: RowController, rowEl: Element, viaClick = false): Promise<void> {
     const g = rg();
     const name = dataOf(rowEl, 'name');
     if (!name) return;
@@ -124,24 +130,26 @@ export async function activateRow(ctrl: RowController, rowEl: Element): Promise<
     if (dataOf(rowEl, 'archived') === '1') return;
     if (activateBrowserRow(ctrl, name)) return;
     if (g.SessionSidebarLayouts?.activate?.(ctrl, name)) return;
-    if (openLayoutMember(ctrl, rowEl)) return;
+    if (openLayoutMember(ctrl, rowEl, viaClick)) return;
     const NG = g.NavigationGeneration;
     if (ctrl._pendingSelection?.name === name && (!NG || NG.isCurrent(ctrl._pendingSelection.nav))) return;
     if (name === ctrl._activeTmuxName && !ctrl._pendingSelection && g.CloudeWeb?.browsers?.showing?.()) {
         g.CloudeWeb.browsers.dismiss?.();
         ctrl._closeAfterSwitch?.();
+        if (viaClick) handOpenRowToPane(rowEl);
         return;
     }
-    const onHome = g.App?.currentScreen === 'launchpad';
+    const onHome = onHomeScreen();
     if (name === ctrl._activeTmuxName && !ctrl._pendingSelection && !onHome) {
         closeMenuPagesExcept(null);
         ctrl._closeAfterSwitch?.();
         void markActiveRowRead(name);
+        if (viaClick) handOpenRowToPane(rowEl);
         return;
     }
     const sessionId = dataOf(rowEl, 'sessionId') || null;
     if (sessionId && await g.SoloWindow?.focusIfOpen?.(sessionId)) return;
-    const nav: NavToken = NG ? NG.begin(`session:${name}`) : null;
+    const nav: NavToken = NG ? NG.begin(`session:${name}`, { gesture: true }) : null;
     const stillOurs = (): boolean => !NG || NG.keep(nav, `sidebar switch to ${name}`);
     ctrl._pendingSelection = { name, nav };
     paintSelection(ctrl);

@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Dict, Optional, Sequence, Set, Tuple
+import time
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import structlog
 
 from src.core import session_change_notice
 from src.core.attention.raise_gate import resolve_raise
+from src.core.stuck import constants as stuck_constants, expected
+from src.core.stuck.model import agent_identity, item_key
 from src.core.subagents.stall import StalledAgent
 from src.models import ToastNewMessage
 
@@ -32,18 +35,40 @@ def notice_copy(agents: Sequence[StalledAgent]) -> Tuple[str, str]:
             f"{len(agents)} sub-agents have written nothing for {minutes}m or more. nothing was stopped.")
 
 
+def agent_stuck_key(agent: StalledAgent) -> str:
+    return item_key(agent_identity(agent.agent_id))
+
+
 def make_stall_notice_raiser(
     manager: Any, app_state: Any, send: Callable[[str, str], None],
+    is_expected: Optional[Callable[[str, StalledAgent], Optional[bool]]] = None,
+    clock: Callable[[], float] = time.monotonic,
 ) -> Callable[[Any, Sequence[StalledAgent]], None]:
     announced: Dict[str, Set[_StallKey]] = {}
+    marked = is_expected or (lambda session_id, agent: expected.expectation(manager, session_id, agent_stuck_key(agent)))
+    held_since: Dict[_StallKey, float] = {}
 
     def raise_notice(target: Any, stalled: Sequence[StalledAgent]) -> None:
         session_id = target.session_id
         present = {stall_key(session_id, agent): agent for agent in stalled}
         before = announced.get(session_id, set())
-        fresh = [agent for key, agent in present.items() if key not in before]
-        if present:
-            announced[session_id] = set(present)
+        now = clock()
+        for gone in [k for k in held_since if k[0] == session_id and k not in present]:
+            del held_since[gone]
+        fresh: List[StalledAgent] = []
+        remembered = set(present)
+        for key, agent in present.items():
+            if key in before:
+                continue
+            answer = marked(session_id, agent)
+            if answer is None and now - held_since.setdefault(key, now) < stuck_constants.EXPECTED_HOLD_SECONDS:
+                remembered.discard(key)
+                continue
+            held_since.pop(key, None)
+            if not answer:
+                fresh.append(agent)
+        if remembered:
+            announced[session_id] = remembered
         else:
             announced.pop(session_id, None)
         if not fresh:
@@ -75,4 +100,4 @@ def _raise(manager: Any, app_state: Any, send: Callable[[str, str], None],
     return toast.id
 
 
-__all__ = ["TOAST_KIND", "make_stall_notice_raiser", "notice_copy", "stall_key"]
+__all__ = ["TOAST_KIND", "agent_stuck_key", "make_stall_notice_raiser", "notice_copy", "stall_key"]

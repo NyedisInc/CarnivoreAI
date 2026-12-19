@@ -91,7 +91,7 @@ class HitOpener:
         found = extract(raw, rules_for(self._overrides, family, row["live_kind"]), family)
         if not found:
             return ("", None, None)
-        stamp, uuid = record_identity(raw)
+        stamp, uuid = record_identity(raw, family)
         return (snippet(found[1], tokens), stamp, uuid)
 
     def open(self, row: sqlite3.Row, tokens: List[str]) -> Optional[str]:

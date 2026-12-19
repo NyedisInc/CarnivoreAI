@@ -227,6 +227,15 @@ describe('the routing screen', () => {
         expect(qa('[data-ins="caption"] .ins-cap__k').map((e) => e.textContent)).toEqual(['what this is', 'when it shows', 'where it appears']);
     });
 
+    test('toggling the corner card switches the preview to desktop and shows the floating corner card', async () => {
+        await render();
+        expect(qa('[data-frame]').map((e) => e.dataset.frame)).toEqual(['phone']);
+        const cornerSwitch = qa('[data-ins="route"][data-target="corner"]')[0]!;
+        await press(cornerSwitch);
+        await vi.waitFor(() => expect(q('[data-frame="desk"]')).not.toBeNull());
+        expect(q('[data-ins="corner-card"]')).not.toBeNull();
+    });
+
     test('the link back is absent in basic and present in advanced; the warning shows only with no working link', async () => {
         await render();
         expect(q('[data-ins="link-panel"]')).toBeNull();

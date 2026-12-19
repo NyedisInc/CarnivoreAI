@@ -1,0 +1,3 @@
+run this command?
+  rm -rf build
+  approve   allow all for this session   deny with feedback

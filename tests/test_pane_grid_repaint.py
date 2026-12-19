@@ -158,3 +158,63 @@ def test_the_read_loop_routes_repaint():
     src = inspect.getsource(ws_receive.receive_messages)
     assert "WSMessageType.REPAINT" in src
     assert "ws_repaint.repaint(websocket, session_id, stream)" in src
+
+
+class FakeBackendWithGeometry(FakeBackend):
+
+    def __init__(self, screen: bytes, geometry: tuple[int, int]) -> None:
+        super().__init__(screen)
+        self.geometry = geometry
+
+    def capture_visible_screen_with_geometry(self) -> tuple[bytes, tuple[int, int]]:
+        return self.screen, self.geometry
+
+
+@pytest.mark.asyncio
+async def test_repaint_sends_measured_paint_size_before_screen():
+    backend = FakeBackendWithGeometry(b"row one\r\nrow two", (135, 36))
+    ws = _socket(backend)
+    stream = viewer_fanout.new_viewer_stream("t")
+    assert await ws_repaint.repaint(ws, "s", stream) == "queued"
+    stream.close()
+    await asyncio.wait_for(_drain_viewer(ws, stream), timeout=2)
+    assert len(ws.sent) == 2
+    assert ws.sent[0][0] == "text"
+    assert json.loads(ws.sent[0][1]) == {
+        "type": "terminal_size",
+        "cols": 135,
+        "rows": 36,
+        "measured": True,
+        "paint_follows": True,
+    }
+    assert ws.sent[1] == ("bytes", _CLEAR_AND_HOME + b"row one\r\nrow two")
+
+
+@pytest.mark.asyncio
+async def test_resume_and_resync_send_measured_paint_size_before_screen():
+    backend = FakeBackendWithGeometry(b"fresh", (120, 40))
+    ws = _socket(backend)
+    stream = viewer_fanout.new_viewer_stream("t")
+    stream.paused = True
+    assert await ws_repaint.resume(ws, "s", stream) == "queued"
+    stream.close()
+    await asyncio.wait_for(_drain_viewer(ws, stream), timeout=2)
+    assert json.loads(ws.sent[0][1])["paint_follows"] is True
+    assert json.loads(ws.sent[0][1])["cols"] == 120
+    assert ws.sent[1] == ("bytes", _CLEAR_AND_HOME + b"fresh")
+
+    ws2 = _socket(backend)
+    stream2 = viewer_fanout.ResyncViewerStream(max_items=16, max_bytes=1 << 20, label="t2")
+    stream2.resync_now()
+    stream2.close()
+    await asyncio.wait_for(_drain_viewer(ws2, stream2), timeout=2)
+    assert len(ws2.sent) == 3
+    assert json.loads(ws2.sent[0][1])["type"] == "terminal.resync"
+    assert json.loads(ws2.sent[1][1]) == {
+        "type": "terminal_size",
+        "cols": 120,
+        "rows": 40,
+        "measured": True,
+        "paint_follows": True,
+    }
+    assert ws2.sent[2] == ("bytes", _CLEAR_AND_HOME + b"fresh")

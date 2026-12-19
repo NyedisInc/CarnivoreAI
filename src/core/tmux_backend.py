@@ -41,8 +41,9 @@ from src.core.tmux_control import route as control_route
 from src.core.tmux_listing_parse import LISTING_FORMAT, split_listing_rows
 from src.core.tmux_listing import TmuxListing, classify_listing_failure
 from src.core.tmux_stderr import listing_env
-from src.core.scrollback_replay import normalize_replay_newlines, with_cursor_restore
+from src.core.scrollback_replay import normalize_replay_newlines, mode_flag, with_cursor_restore, with_input_modes
 from src.core.session_backend import SessionBackend
+from src.core.session_delivery.typed_watch import TYPED
 from src.core.tmux_transport.local import LIST_TIMEOUT_SECONDS, PIPE_SUFFIX, LocalTransport
 from src.core.tmux_transport.protocol import TmuxTransport
 from src.core.sessions.pane_listing_cache import PANE_LISTING_CACHE
@@ -1073,6 +1074,7 @@ class TmuxBackend(SessionBackend):
             raise RuntimeError("TmuxBackend is not running")
         if not data:
             return
+        TYPED.note(self.tmux_session, data)
         if len(data) <= PASTE_THRESHOLD_BYTES:
             data = await control_route.write(self, data)
             if not data:
@@ -1089,12 +1091,15 @@ class TmuxBackend(SessionBackend):
         self,
         text: str,
         gate: Optional[Callable[[], Awaitable[None]]] = None,
+        require_empty_input: bool = False,
+        family: Optional[str] = None,
     ) -> None:
         from src.core import tmux_one_shot
 
         if not self._running:
             raise RuntimeError("TmuxBackend is not running")
-        await tmux_one_shot.paste_and_submit(self, text, gate)
+        TYPED.note(self.tmux_session, text.encode("utf-8", errors="replace"))
+        await tmux_one_shot.paste_and_submit(self, text, gate, require_empty_input=require_empty_input, family=family)
 
     async def _write_via_send_keys_literal(self, data: bytes) -> None:
         if self._lifecycle.literal_needs_hex(data):
@@ -1206,6 +1211,7 @@ class TmuxBackend(SessionBackend):
             new=new_name,
             socket=self.socket_name,
         )
+        TYPED.renamed(self.tmux_session, new_name)
         self.tmux_session = new_name
 
     def discover_existing(self) -> TmuxListing:
@@ -1294,6 +1300,53 @@ class TmuxBackend(SessionBackend):
         return with_cursor_restore(
             normalize_replay_newlines(body), self.pane_cursor_position())
 
+    def capture_visible_screen_with_geometry(
+        self,
+    ) -> Tuple[bytes, Optional[Tuple[int, int]]]:
+        marker = b"<<<CARNIVORE_SCREEN_META>>>"
+        target = exact_pane_target(self.tmux_session)
+        rc, out, _ = self._run_tmux_sync(
+            "capture-pane",
+            "-p",
+            "-e",
+            "-S",
+            "0",
+            "-t",
+            target,
+            ";",
+            "display-message",
+            "-p",
+            "-t",
+            target,
+            "<<<CARNIVORE_SCREEN_META>>> #{cursor_x} #{cursor_y} #{pane_width} #{pane_height}",
+            check=False,
+        )
+        idx = out.rfind(marker) if rc == 0 else -1
+        if idx < 0:
+            return self.capture_visible_screen(), None
+        raw_screen = out[:idx]
+        meta_parts = out[idx + len(marker):].decode("utf-8", errors="replace").strip().split()
+        cursor: Optional[Tuple[int, int]] = None
+        if len(meta_parts) >= 2:
+            try:
+                cx, cy = int(meta_parts[0]), int(meta_parts[1])
+                if cx >= 0 and cy >= 0:
+                    cursor = (cx, cy)
+            except ValueError:
+                cursor = None
+        geometry: Optional[Tuple[int, int]] = None
+        if len(meta_parts) >= 4:
+            try:
+                pw, ph = int(meta_parts[2]), int(meta_parts[3])
+                if pw > 0 and ph > 0:
+                    geometry = (pw, ph)
+            except ValueError:
+                geometry = None
+        body = raw_screen.rstrip(b"\r\n")
+        if not body.strip():
+            return b"", geometry
+        return with_cursor_restore(normalize_replay_newlines(body), cursor), geometry
+
     def capture_attach_snapshot(self) -> Tuple[Optional[bool], bytes]:
         marker = b"<<<CARNIVORE_ATTACH_META>>>"
         target = exact_pane_target(self.tmux_session)
@@ -1310,11 +1363,13 @@ class TmuxBackend(SessionBackend):
             "-p",
             "-t",
             target,
-            "<<<CARNIVORE_ATTACH_META>>> #{alternate_on} #{cursor_x} #{cursor_y}",
+            "<<<CARNIVORE_ATTACH_META>>> #{alternate_on} #{cursor_x} #{cursor_y} #{keypad_cursor_flag} #{keypad_flag} #{mouse_sgr_flag} #{mouse_standard_flag} #{mouse_button_flag} #{mouse_any_flag} #{pane_width} #{pane_height}",
             check=False,
         )
         idx = out.rfind(marker) if rc == 0 else -1
         if idx < 0:
+            self._last_attach_mouse_sgr = None
+            self._last_attach_geometry = None
             try:
                 alt = bool(self.pane_in_alternate_screen())
             except Exception:
@@ -1325,6 +1380,22 @@ class TmuxBackend(SessionBackend):
         alternate_known: Optional[bool] = None
         if len(meta_parts) >= 1 and meta_parts[0] in ("0", "1"):
             alternate_known = meta_parts[0] == "1"
+        mouse_sgr_known: Optional[bool] = None
+        if len(meta_parts) >= 9:
+            sgr_flag = mode_flag(meta_parts[5])
+            btn_flags = [mode_flag(part) for part in meta_parts[6:9]]
+            if sgr_flag is not None and all(flag is not None for flag in btn_flags):
+                mouse_sgr_known = bool(sgr_flag and any(btn_flags))
+        self._last_attach_mouse_sgr = mouse_sgr_known
+        geometry: Optional[Tuple[int, int]] = None
+        if len(meta_parts) >= 11:
+            try:
+                pw, ph = int(meta_parts[9]), int(meta_parts[10])
+                if pw > 0 and ph > 0:
+                    geometry = (pw, ph)
+            except ValueError:
+                geometry = None
+        self._last_attach_geometry = geometry
         cursor: Optional[Tuple[int, int]] = None
         if len(meta_parts) >= 3:
             try:
@@ -1336,7 +1407,8 @@ class TmuxBackend(SessionBackend):
         body = raw_screen.rstrip(b"\r\n")
         if not body.strip():
             return alternate_known, b""
-        return alternate_known, with_cursor_restore(normalize_replay_newlines(body), cursor)
+        cursor_keys, keypad = (mode_flag(part) for part in (meta_parts[3:5] + [None, None])[:2])
+        return alternate_known, with_input_modes(with_cursor_restore(normalize_replay_newlines(body), cursor), cursor_keys, keypad)
 
     def pane_cursor_position(self) -> Optional[Tuple[int, int]]:
         rc, out, _ = self._run_tmux_sync(

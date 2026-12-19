@@ -111,33 +111,57 @@ async def _deals(now: float, counts: Dict[str, int]) -> None:
             counts["resent"] += 1
 
 
+_UNBLOCKED: Set[int] = set()
+
+
+async def _unblocked(counts: Dict[str, int]) -> None:
+    port = card_port.get()
+    ready = (await port.policy_read("unblocked", {}))["unblocked"]
+    fresh = [c for c in ready if c["id"] not in _UNBLOCKED]
+    for key in sorted({c["list_key"] for c in fresh}):
+        await port.policy("request_deal", {"project_key": key, "reason": "unblocked"}, "server")
+        counts["unblocked"] += 1
+    _UNBLOCKED.clear()
+    _UNBLOCKED.update(c["id"] for c in ready)
+
+
 async def _slots(app_state: Any, counts: Dict[str, int]) -> None:
+    from src.core.swarm import spawn as swarm_spawn
+
     port = card_port.get()
     by_project: Dict[str, List[Mapping[str, Any]]] = {}
     for card in (await port.policy_read("waiting", {}))["waiting"]:
         by_project.setdefault(card["list_key"], []).append(card)
     for key, cards in by_project.items():
         project_id = int(key) if key.isdigit() else None
-        grants = await capacity.grants_by_scope()
+        served: Set[int] = set()
 
-        def judge(conn: sqlite3.Connection) -> Optional[Tuple[Mapping[str, Any], bool]]:
-            for card in cards:
-                agent = store.get_agent(conn, card["dealt_to"])
-                if agent is None or agent["torn_down_at"] is not None:
-                    return card, True
-                if deliver.slot_refusal(conn, agent, project_id, grants) is None:
-                    return card, False
-            return None
+        while cards:
+            async with swarm_spawn.ADMISSION_LOCK:
+                grants = await capacity.grants_by_scope()
 
-        verdict = await body.run_db(judge)
-        if verdict is None:
-            continue
-        if await _act(app_state, verdict[0]["id"], "complete_slot", {}, drop_tells=verdict[1]):
-            counts["slotted"] += 1
+                def judge(conn: sqlite3.Connection) -> Optional[Tuple[Mapping[str, Any], bool]]:
+                    for card in cards:
+                        if card["dealt_to"] in served:
+                            continue
+                        agent = store.get_agent(conn, card["dealt_to"])
+                        if agent is None or agent["torn_down_at"] is not None:
+                            return card, True
+                        if deliver.slot_refusal(conn, agent, project_id, grants) is None:
+                            return card, False
+                    return None
+
+                verdict = await body.run_db(judge)
+                if verdict is None:
+                    break
+                cards = [c for c in cards if c["id"] != verdict[0]["id"]]
+                served.add(verdict[0]["dealt_to"])
+                if await _act(app_state, verdict[0]["id"], "complete_slot", {}, drop_tells=verdict[1]):
+                    counts["slotted"] += 1
 
 
 async def run(app_state: Any, now: Optional[float] = None) -> Dict[str, int]:
-    counts = {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0}
+    counts = {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0, "unblocked": 0}
     try:
         card_port.get()
     except card_port.CardsOff:
@@ -146,7 +170,7 @@ async def run(app_state: Any, now: Optional[float] = None) -> Dict[str, int]:
     await asyncio.to_thread(capacity.sample, time.monotonic())
     stamp = time.time() if now is None else now
     for name, job in (("leases", lambda: _leases(app_state, stamp, counts)), ("deals", lambda: _deals(stamp, counts)),
-                      ("slots", lambda: _slots(app_state, counts))):
+                      ("slots", lambda: _slots(app_state, counts)), ("unblocked", lambda: _unblocked(counts))):
         try:
             await job()
         except _ERRORS as exc:

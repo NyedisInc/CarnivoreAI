@@ -66,7 +66,7 @@ describe('PANELWRAP', () => {
   test('the terminal door opens the roster session through the drawer row switch, and never wakes an awake agent', async () => {
     swarmRoster.agents = ROSTER as never;
     expect(await openAgentTerminal(4)).toBe(true);
-    expect(door.openSession).toHaveBeenCalledWith('ses_4', 'cloude_loki');
+    expect(door.openSession).toHaveBeenCalledWith('ses_4', 'cloude_loki', { gesture: true });
     door.openSession.mockClear();
     expect(await openAgentTerminal(99)).toBe(false);
     expect(door.authFetch).not.toHaveBeenCalled();
@@ -82,7 +82,7 @@ describe('PANELWRAP', () => {
     });
     expect(await openAgentTerminal(4)).toBe(true);
     expect(woke).toBe(true);
-    expect(door.openSession).toHaveBeenCalledWith('ses_4', 'cloude_loki');
+    expect(door.openSession).toHaveBeenCalledWith('ses_4', 'cloude_loki', { gesture: true });
   });
 
   test('TERMFIX: a refused wake opens nothing and never throws', async () => {

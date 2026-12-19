@@ -132,6 +132,8 @@ async def send(session_manager: Any, session_id: str, text: Any, *, limiter: Opt
         raise AgentNotifyError(404, "that session is not live") from exc
     finally:
         toast_source.CARD_HINT.reset(token)
+    if hint:
+        toast_source.remember_hint(toast.id, hint)
     await _broadcast(toast, app_state=app_state)
     logger.info("agent_notify_sent", session_id=session_id, length=len(scrubbed), review=review,
                 attachment=("link" if hint and "url" in hint else hint["media"]["kind"] if hint else None))

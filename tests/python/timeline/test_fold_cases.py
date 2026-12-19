@@ -4,10 +4,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List
 
+import pytest
+
 from src.core.attention.transcript_facts import FACTS_FOUND, FACTS_NO_RECORD, FACTS_SHAPE_UNRECOGNIZED
-from src.core.attention.transcript_records import TURN_END_INTERRUPT, TURN_END_NO_MODEL_TURN
+from src.core.attention.transcript_records import TURN_END_DURATION, TURN_END_INTERRUPT, TURN_END_NO_MODEL_TURN
 from src.core.claude_title_sync import read_tail_records
 from src.core.timeline.facts_adapter import TURN_END_FIELDS
+from src.core.timeline.facts_window import choose_window
 from tests.python.timeline.fold_fixtures import (
     NO_SKIP,
     TAIL,
@@ -114,6 +117,71 @@ def test_esc_over_an_unanswered_tool_is_not_a_turn_end_and_over_an_answered_one_
     answered = [user(1, "go"), assistant(2, [call("t_a", "Bash")]), result(3, "t_a"), esc(4)]
     _case, _got, legacy = _same(tmp_path, "esc_done", answered)
     assert legacy.turn_end_kind == TURN_END_INTERRUPT and legacy.pending_background_agents == 0
+
+
+@pytest.mark.parametrize("result_first", [False, True], ids=["call-first", "result-first"])
+def test_esc_after_answered_call_widens_in_either_file_order(tmp_path: Path, result_first: bool) -> None:
+    tool_call = assistant(60, [call("t_a", "TaskUpdate")])
+    tool_result = result(61, "t_a")
+    pair = [tool_result, tool_call] if result_first else [tool_call, tool_result]
+    records = [
+        user(1, "go"), turn_end(2, pending=1),
+        *[pad(10 + i, i) for i in range(16)],
+        *pair, esc(62),
+        {"type": "queue-operation", "operation": "enqueue", "timestamp": at(63), "content": "next"},
+        {"type": "queue-operation", "operation": "dequeue", "timestamp": at(63)},
+    ]
+    case = build(tmp_path, "esc_answer_order", records)
+    narrow = case.legacy(wide=TAIL)
+    legacy = case.legacy()
+    assert narrow.turn_end_outside_window
+    assert legacy.turn_end_kind == TURN_END_INTERRUPT
+    assert legacy.turn_end_at is not None and legacy.turn_end_at.isoformat() == at(62).replace(".000Z", "+00:00")
+    assert not legacy.turn_end_outside_window
+    assert legacy.mcp_window_from != narrow.mcp_window_from
+    assert differences(case.fold(), legacy, NO_SKIP) == []
+
+
+def test_esc_keeps_the_duration_when_a_call_is_replayed_without_its_old_result(tmp_path: Path) -> None:
+    old_call = assistant(2, [call("t_a", "Bash")], msg="m1")
+    records = [user(1, "go"), old_call, result(3, "t_a"), turn_end(4, pending=1),
+               *[pad(10 + i, i) for i in range(3)], old_call, esc(62)]
+    case = build(tmp_path, "replayed_call", records)
+    tail = case.size - case.lines[2][2]
+    assert read_tail_records(str(case.path), tail_bytes=tail).scanned_from == case.lines[2][2]
+    legacy = case.legacy(tail=tail)
+    assert legacy.turn_end_kind == TURN_END_DURATION
+    assert legacy.pending_field_present
+    assert differences(case.fold(tail=tail), legacy, NO_SKIP) == []
+
+
+def test_window_opening_between_result_and_call_does_not_reuse_the_result(tmp_path: Path) -> None:
+    case = build(tmp_path, "window_between", [
+        user(1, "go"), result(3, "t_a"), assistant(2, [call("t_a", "Bash")]), esc(4),
+    ])
+    bound = case.lines[1][2]
+    tail = case.size - bound
+    assert read_tail_records(str(case.path), tail_bytes=tail).scanned_from == bound
+    window = choose_window(case.state, case.size, tail, TAIL)
+    legacy = case.legacy(tail=tail)
+    assert window.bound == bound
+    assert window.view.kind == legacy.turn_end_kind is None
+    assert not window.outside
+    assert differences(case.fold(tail=tail), legacy, TURN_END_FIELDS) == []
+
+
+def test_mid_file_seed_recognizes_a_result_written_before_its_call(tmp_path: Path) -> None:
+    case = build(tmp_path, "seeded_early_result", [
+        user(1, "before seed"), result(3, "t_a"), assistant(2, [call("t_a", "Bash")]), esc(4),
+    ])
+    seeded = fold_lines(case.lines, from_line=1)
+    tail = case.size - seeded.coverage_start
+    assert seeded.coverage_start == case.lines[0][2] > 0
+    assert read_tail_records(str(case.path), tail_bytes=tail).scanned_from == seeded.coverage_start
+    legacy = case.legacy(tail=tail, wide=tail)
+    assert legacy.turn_end_kind == TURN_END_INTERRUPT
+    assert legacy.turn_end_outside_window
+    assert differences(case.fold(tail=tail, wide=tail, state=seeded), legacy, NO_SKIP) == []
 
 
 def test_a_second_mcp_call_and_a_call_from_before_the_window_join_like_the_legacy_history(tmp_path: Path) -> None:

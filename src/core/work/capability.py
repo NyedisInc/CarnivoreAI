@@ -21,6 +21,9 @@ class WorkCapability:
     def storage(self) -> WorkStorage:
         return self._storage
 
+    def is_ready(self) -> bool:
+        return self._storage.is_ready()
+
     def open(self) -> None:
         self._storage.ensure_ready()
 

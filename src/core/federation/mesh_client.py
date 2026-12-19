@@ -23,8 +23,8 @@ class MeshTransport:
 
     def __init__(self, session: MeshSession, self_iid: str, fed_dir: Path) -> None:
         self.session = session
-        tag = hashlib.sha256(f"{self_iid}\0{session.peer}".encode()).hexdigest()[:16]
-        self.path = str(Path(fed_dir) / f"mesh-out-{tag}-{secrets.token_hex(4)}.sock")
+        tag = hashlib.sha256(f"{self_iid}\0{session.peer}".encode()).hexdigest()[:12]
+        self.path = str(Path(fed_dir) / f"mo-{tag}-{secrets.token_hex(3)}.sock")
         self._socket: Optional[LocalSocket] = None
 
     async def establish(self) -> Route:

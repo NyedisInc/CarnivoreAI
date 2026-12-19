@@ -31,7 +31,7 @@
         {@const st = groupState(routes, ids(g))}
         {@const name = t(g.family.label_key)}
         {@const unfolded = open[g.family.id] === true}
-        <div class="ins-group">
+        <div class="ins-group" data-open={unfolded ? '' : undefined}>
             <div class="ins-grow" data-group={g.family.id} data-off={st === 'none' ? '' : undefined} data-selected={selection.family === g.family.id && !selection.type ? '' : undefined}>
                 <Button variant="quiet" size="bare" data-ins="caret" aria-expanded={unfolded} aria-label={t(unfolded ? 'notify.routing.group.fold' : 'notify.routing.group.unfold', { group: name })} onclick={() => onToggleOpen(g.family.id)}>{unfolded ? '−' : '+'}</Button>
                 <Button variant="quiet" size="bare" data-ins="gname" aria-pressed={selection.family === g.family.id && !selection.type} data-select={g.family.id} onclick={() => onSelect(g.family.id, null)}>{name}</Button>

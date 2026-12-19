@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import os
 import sqlite3
-import threading
-import time
 from contextlib import closing
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
@@ -13,6 +11,7 @@ import structlog
 from src.core.machine_stats import libproc_snapshot
 from src.core.pack.load import process_tree
 from src.core.pack.reserve import throttle as throttle_mod
+from src.core.session_delivery.input_lock import KEYSTROKES
 from src.core.tmux_discovery import TmuxVersionSkewError, tmux_argv_prefix
 from src.core.tmux_transport.run import tmux_argv_stdout
 
@@ -24,22 +23,16 @@ _AGENT_NAMES = ("claude", "codex")
 _SESSIONS_SQL = ("SELECT DISTINCT tmux_socket FROM sessions WHERE tmux_socket IS NOT NULL AND tmux_name IS NOT NULL "
                  "AND origin != 'peer'")
 
-_last_input: Dict[str, float] = {}
-_input_lock = threading.Lock()
-
-
 def note_viewer_input(tmux_name: Optional[str], *, now: Optional[float] = None) -> None:
-    if tmux_name:
-        with _input_lock:
-            _last_input[tmux_name] = time.monotonic() if now is None else now
+    KEYSTROKES.note(tmux_name, now=now)
+
+
+def input_age(tmux_name: Optional[str], *, now: Optional[float] = None) -> Optional[float]:
+    return KEYSTROKES.age(tmux_name, now=now)
 
 
 def focused_sessions(*, now: Optional[float] = None, window: float = FOCUS_SECONDS) -> Set[str]:
-    t = time.monotonic() if now is None else now
-    with _input_lock:
-        for name in [n for n, at in _last_input.items() if t - at >= window]:
-            del _last_input[name]
-        return set(_last_input)
+    return KEYSTROKES.names_within(window, now=now)
 
 
 def is_agent_argv(argv: Iterable[str]) -> bool:

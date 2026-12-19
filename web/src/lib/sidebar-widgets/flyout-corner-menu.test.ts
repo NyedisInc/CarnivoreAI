@@ -4,10 +4,12 @@ import { flushSync } from 'svelte';
 
 import { setLocale } from '../i18n/index.svelte';
 import { editorSeams } from '../../opscenter/layout-editor/editor.svelte';
-import { SWARM_FLYOUT } from './widget-ids';
+import { QUESTIONS_FLYOUT } from './widget-ids';
 import { installPopoverPolyfill } from '../popover-jsdom-polyfill';
-import { flyout, press, railOn, setupRail, teardownRail } from './fixtures/rail-harness';
+import { askOne, flyout, press, railOn, setupRail, teardownRail } from './fixtures/rail-harness';
 import { registerSwarmFlyout } from '../../plugins/taskmanager/swarm-flyout';
+import { TASK_MANAGER_TAB } from '../../plugins/taskmanager/huddle-tab-id';
+import { sidebarWidgets } from './registry';
 import { setPages } from '../cplug-ui/page-views.svelte';
 import { setPluginTabs } from '../cplug-ui/plugin-tabs.svelte';
 import { cplugEnablement } from '../../plugins/host/enablement.svelte';
@@ -52,7 +54,8 @@ function rightClick(el: Element): MouseEvent {
 
 test('the title row\'s top-left icon is the title strip\'s menu button, not a bare icon', async () => {
   await railOn();
-  await press(SWARM_FLYOUT);
+  await askOne();
+  await press(QUESTIONS_FLYOUT);
   const icon = corner();
   expect(icon, 'the icon is a CornerMenu button').not.toBeNull();
   expect(icon!.getAttribute('aria-haspopup')).toBe('menu');
@@ -60,7 +63,8 @@ test('the title row\'s top-left icon is the title strip\'s menu button, not a ba
 
 test('a right-click on it opens the widget menu in place of the browser\'s, and the pin is not in it', async () => {
   await railOn();
-  await press(SWARM_FLYOUT);
+  await askOne();
+  await press(QUESTIONS_FLYOUT);
   const icon = corner()!;
   expect(document.querySelector('.acm-menu')).toBeNull();
   const event = rightClick(icon);
@@ -73,7 +77,8 @@ test('a right-click on it opens the widget menu in place of the browser\'s, and 
 
 test('the focused icon takes the same event (Shift+F10 in a browser)', async () => {
   await railOn();
-  await press(SWARM_FLYOUT);
+  await askOne();
+  await press(QUESTIONS_FLYOUT);
   const icon = corner()!;
   icon.focus();
   expect(document.activeElement).toBe(icon);
@@ -85,7 +90,8 @@ test('a page with nothing to edit still offers remove widget, written once, and 
   Object.assign(editorSeams, realSeams);
   editorSeams.wide = () => false;
   await railOn();
-  await press(SWARM_FLYOUT);
+  await askOne();
+  await press(QUESTIONS_FLYOUT);
   const icon = corner()!;
   expect(icon, 'the icon is a live menu button, not inert').not.toBeNull();
   rightClick(icon);
@@ -99,21 +105,35 @@ test('a page with nothing to edit still offers remove widget, written once, and 
   remove!.click();
   flushSync();
   await Promise.resolve();
-  expect(writes).toEqual([['rail_hidden_icons', [SWARM_FLYOUT]]]);
+  expect(writes).toEqual([['rail_hidden_icons', [QUESTIONS_FLYOUT]]]);
   delete g.PreferenceBridge;
 });
 
 test('flyout title row renders popout IconButton for popout:true dynamic tab and opens /static/popout.html?tab=... on click', async () => {
   cplugEnablement.enabled = { taskmanager: true };
   cplugEnablement.read = true;
+  const id = 'test.popout-tm';
+  if (!sidebarWidgets.has(id)) {
+    sidebarWidgets.register({
+      id,
+      titleKey: 'sidebar.rail.swarm',
+      icon: 'swarm',
+      kind: 'registered',
+      surface: 'flyout',
+      tint: '--oc-green',
+      order: 48,
+      present: () => cplugEnablement.enabled.taskmanager === true,
+      parts: { body: { tab: TASK_MANAGER_TAB } },
+    });
+  }
   const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
   await railOn();
-  await press(SWARM_FLYOUT);
-  const popBtn = flyout().querySelector<HTMLButtonElement>('[data-flyout-popout="huddle"]');
+  await press(id);
+  const popBtn = flyout().querySelector<HTMLButtonElement>(`[data-flyout-popout="${TASK_MANAGER_TAB}"]`);
   expect(popBtn).not.toBeNull();
   popBtn!.click();
   expect(openSpy).toHaveBeenCalledTimes(1);
-  expect(String(openSpy.mock.calls[0]?.[0])).toContain('/static/popout.html?tab=huddle');
+  expect(String(openSpy.mock.calls[0]?.[0])).toContain(`/static/popout.html?tab=${TASK_MANAGER_TAB}`);
 });
 
 test('flyout renders runtime popout:true sidebar_tab popout button and keeps HostFrame bar inside flyout', async () => {

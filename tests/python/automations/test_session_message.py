@@ -66,7 +66,7 @@ def world(tmp_path, monkeypatch):
             asyncio.get_running_loop().call_later(0.05, turn_events.publish_turn_end, session_id)
             raise PasteRefused("pane_dialog_open", "a dialog is open")
         pasted.append((session_id, text))
-        return SimpleNamespace(pasted_bytes=len(text), submitted=True)
+        return SimpleNamespace(pasted_bytes=len(text), submitted=True, sent_text=text)
 
     monkeypatch.setattr(guarded_paste, "paste_through_gates", paste)
     monkeypatch.setattr(bring_up, "ops_for_app", lambda app_state: w.ops)

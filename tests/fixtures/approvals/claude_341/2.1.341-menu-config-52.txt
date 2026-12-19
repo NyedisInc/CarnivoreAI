@@ -1,0 +1,40 @@
+
+  ⎿  Kept model as rig-model[1m] (default)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings  Status   Config   Usage   Stats
+
+  ⌕ Search settings…
+
+  ❯ Auto-compact
+      on
+    Auto-compact window
+      auto ›
+    Idle compaction
+      on
+    Continue automatically at usage limit
+      on
+    Switch models when a message is flagged
+      Switch automatically ›
+    Show tips
+      on
+    Reduce motion
+      off
+    Thinking mode
+      on
+    Session recap
+      on
+    Rewind code (checkpoints)
+      on
+    Dynamic workflows
+      on
+    Ultracode keyword trigger
+      on
+    Dynamic workflow size
+      medium (default)
+    Verbose output
+      off
+    Terminal progress bar
+      on
+    ↓ 26 more
+
+  ↑ to switch tabs · esc to go back

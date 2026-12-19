@@ -4,12 +4,15 @@ import { adoptGroups, cloneTabs, openTab, tabsFor } from '../engine/tab-groups.s
 import { bindPrimary, setBindClaim } from '../engine/primary-bind';
 import { gestureActive } from '../engine/pointer';
 import { focusTab } from '../engine/tab-drag';
+import { keyboardMayLand } from '../../lib/session-faces/focus-claim';
 import { inputFocus } from '../lib/input-focus.svelte';
+import { announceKeyboardRequest, arriveAtPane } from '../../lib/session-faces/pane-face.svelte';
+import { endArrivalHold } from '../../lib/session-faces/arrival-hold';
 import { PRIMARY_SLOT } from '../engine/model';
 import { currentNav, beginNav, type NavToken } from '../../lib/launchpad/nav-generation';
 import { t } from '../../lib/i18n/index.svelte';
 import { openSession, primarySessionId, primaryTmuxEpoch, primaryTmuxName } from '../api/host';
-import { sessions, subscribe, startEvents } from '../api';
+import { sessions, subscribe, startEvents, type SessionInfo } from '../api';
 import { openModal } from '../../lib/modal';
 import { closeMenuPagesExcept } from '../../lib/menu-page/menu-page-shell.svelte';
 import AllDownModal from './AllDownModal.svelte';
@@ -135,7 +138,7 @@ async function offerAllDown(saved: SavedLayout, nav: NavToken, uuid: string, fro
   landHomeIfBlank();
   const revived = await openModal(AllDownModal, { layout: saved });
   if (currentNav() !== nav) return;
-  if (revived) await openLayout(uuid, fromUrl);
+  if (revived) await openLayout(uuid, { gesture: !fromUrl, fromUrl });
 }
 
 function applyLayout(layout: SavedLayout, anchorRowId: number, anchorSessionId: string, anchorTmux: string, push: boolean): boolean {
@@ -197,7 +200,7 @@ export function pathFor(slug: string): string | null {
   return null;
 }
 
-/* could not be read */
+/* the list could not be read */
 async function fetchLayout(uuid: string): Promise<{ saved: SavedLayout | null; held: boolean; error?: string }> {
   try {
     const list = await listLayouts();
@@ -208,15 +211,26 @@ async function fetchLayout(uuid: string): Promise<{ saved: SavedLayout | null; h
   }
 }
 
-function takeKeyboard(tab: string): void {
+const SETTLE_MS = 1500;
+const RETRY_MS = 150;
+const MAX_TRIES = 40;
+
+function takeKeyboard(tab: string, row: SessionInfo | null): void {
   inputFocus.claim(tab);
   const nav = currentNav();
+  const inPane = (): boolean => document.activeElement?.closest<HTMLElement>('[data-tab-pane]')?.dataset['tabPane'] === tab;
   let tries = 0;
+  let heldUntil = 0;
   const attempt = (): void => {
-    if (currentNav() !== nav) return;
-    focusTab(tab);
-    const held = document.activeElement?.closest<HTMLElement>('[data-tab-pane]')?.dataset['tabPane'] === tab;
-    if (!held && ++tries < 40) setTimeout(attempt, 150);
+    if (currentNav() !== nav) { endArrivalHold(); return; }
+    if (arriveAtPane(row)) { endArrivalHold(); return; }
+    if (heldUntil > 0 && Date.now() >= heldUntil) { endArrivalHold(); return; }
+    const fell = document.activeElement === null || document.activeElement === document.body || document.activeElement === document.documentElement;
+    if (!inPane() && (heldUntil === 0 ? keyboardMayLand() : fell)) focusTab(tab);
+    else if (!inPane()) { endArrivalHold(); return; }
+    if (heldUntil === 0 && inPane()) { heldUntil = Date.now() + SETTLE_MS; endArrivalHold(); }
+    if (heldUntil === 0 && ++tries >= MAX_TRIES) { endArrivalHold(); return; }
+    setTimeout(attempt, RETRY_MS);
   };
   void tick().then(attempt);
 }
@@ -228,23 +242,32 @@ export function focusMember(sessionUuid: string, keyboard = false): boolean {
   for (const slot of terminalComponents(terminalLayout.state.layout)) {
     if (tabsFor(terminalLayout, slot).includes(tab)) {
       openTab(terminalLayout, slot, tab);
-      if (keyboard) takeKeyboard(tab);
+      if (keyboard) takeKeyboard(tab, sessions.data?.find((row) => row.session_row_id === member.session_row_id) ?? null);
       return true;
     }
   }
   return false;
 }
 
+export interface OpenLayoutOptions {
+  gesture: boolean;
+  fromUrl?: boolean;
+  focusSession?: string;
+  keyboard?: boolean;
+}
+
 /* on the terminal screen */
-export async function openLayout(uuid: string, fromUrl = false, focusSession = ''): Promise<void> {
+export async function openLayout(uuid: string, options: OpenLayoutOptions): Promise<void> {
+  const { gesture, fromUrl = false, focusSession = '', keyboard = false } = options;
   start();
+  if (keyboard) announceKeyboardRequest();
   const alreadyOpen = layoutActive() && layoutMode.uuid === uuid && onTerminalScreen();
   if (alreadyOpen) closeMenuPagesExcept(null);
   if (focusSession && alreadyOpen) {
-    focusMember(focusSession);
+    focusMember(focusSession, keyboard);
     return;
   }
-  const nav = beginNav('layout:' + uuid);
+  const nav = beginNav('layout:' + uuid, { gesture });
   if (layoutActive()) void flushShape();
   // a newer revision
   const heldRow = layoutByUuid(uuid);
@@ -277,7 +300,7 @@ export async function openLayout(uuid: string, fromUrl = false, focusSession = '
   const inPlace = anchor.sessionId === primarySessionId() && onTerminalScreen();
   applyLayout(saved, anchor.member.session_row_id, anchor.sessionId, anchor.tmux, push);
   if (found.held) void followRemote();
-  if (focusSession) focusMember(focusSession);
+  if (focusSession) focusMember(focusSession, keyboard);
   if (inPlace) {
     setHolding(false);
     return;
@@ -287,7 +310,7 @@ export async function openLayout(uuid: string, fromUrl = false, focusSession = '
 }
 
 export function openFromUrl(uuid: string): Promise<void> {
-  return openLayout(uuid, true);
+  return openLayout(uuid, { gesture: false, fromUrl: true });
 }
 
 function landOnSurvivor(write: LayoutWrite): void {
@@ -297,7 +320,7 @@ function landOnSurvivor(write: LayoutWrite): void {
   const name = row ? displayName(row.label, row.tmux_session) : '';
   announce(t('layout.removed_to_one', { name }));
   if (row?.session?.id && row.session.id !== primarySessionId()) {
-    openSession(row.session.id, row.tmux_session ?? null);
+    openSession(row.session.id, row.tmux_session ?? null, { gesture: false });
     return;
   }
   bindPrimary(terminalLayout, primarySessionId(), primaryTmuxName(), primaryTmuxEpoch());
@@ -322,12 +345,12 @@ export async function removeAnchor(): Promise<void> {
     landOnSurvivor(write);
     return;
   }
-  await openLayout(uuid);
+  await openLayout(uuid, { gesture: false });
 }
 
 export async function anchorGone(): Promise<void> {
   if (!layoutActive()) return;
-  await openLayout(layoutMode.uuid);
+  await openLayout(layoutMode.uuid, { gesture: false });
 }
 
 function startLease(uuid: string): void {
@@ -384,7 +407,7 @@ function adoptStored(saved: SavedLayout): void {
     applyLayout(saved, anchorRowId, layoutMode.anchorSessionId, layoutMode.anchorTmux, false);
     return;
   }
-  void openLayout(saved.layout_uuid);
+  void openLayout(saved.layout_uuid, { gesture: false });
 }
 
 export function noteSurface(which: 'grid' | 'phone', up: boolean): void {
@@ -400,7 +423,7 @@ export function noteSurface(which: 'grid' | 'phone', up: boolean): void {
 }
 
 function enterSaved(layout: SavedLayout, anchorSessionId: string, anchorRowId: number): void {
-  beginNav('layout:' + layout.layout_uuid);
+  beginNav('layout:' + layout.layout_uuid, { gesture: true });
   whileApplying(() => cloneTabs(PENDING_KEY, layoutKeyOf(layout.layout_uuid)));
   applyLayout(layout, anchorRowId, anchorSessionId, primaryTmuxName(), true);
 }
@@ -454,7 +477,7 @@ export function start(): void {
 
 export const layoutPageApi = {
   openFromUrl,
-  openLayout: (uuid: string, focusSession = '') => openLayout(uuid, false, focusSession),
+  openLayout: (uuid: string, focusSession = '', keyboard = false, gesture = true) => openLayout(uuid, { gesture, focusSession, keyboard }),
   focusMember,
   pathFor,
   isActive: layoutActive,

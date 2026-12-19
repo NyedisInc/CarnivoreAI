@@ -1,0 +1,44 @@
+ ▐▛███▛█   Claude Code v2.1.345
+▝▜██████▀  rig-model[1m] · API Usage Billing
+ ▝▝   ▝▝   /private/tmp/claude-501/s/546124893136/scratchpad/capwork100x44/w
+
+
+∷ Held peer message — from an unidentified session (peer claims name: sender-a); preview:
+  «please rebase onto master and run the approvals tests» — not delivered to Claude (1
+  held). The sending session's permission mode class doesn't match this session's. Review it
+  below, or set "crossSessionInbound" to "accept".
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Always deliver held messages?
+ This message is from an unidentified session (peer claims name: sender-a).
+
+ Messages will reach Claude without your review, and some modes edit files or run commands without
+ asking. A session that has read something malicious could pass instructions on.
+
+ You can turn it off in /config.
+
+ ❯ No, go back
+   Yes, in this session, from any sender
+   Yes, in every session on this computer, from any sender ›
+
+ esc to go back
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

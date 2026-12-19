@@ -205,35 +205,35 @@ describe('what claims a click before the row switch', () => {
 
 describe('activateRow', () => {
     test('an asleep row, a browser row and a Layout row never reach the network', async () => {
-        await activateRow(ctrl as never, addRow('cloude_z', { 'data-asleep': '1', 'data-session-id': 'ses_z' }));
+        await activateRow(ctrl as never, addRow('cloude_z', { 'data-asleep': '1', 'data-session-id': 'ses_z' }), { gesture: true });
         vi.mocked(activateBrowserRow).mockImplementationOnce(rec('browser.activate', true) as never);
-        await activateRow(ctrl as never, addRow('browser:1'));
+        await activateRow(ctrl as never, addRow('browser:1'), { gesture: true });
         win.SessionSidebarLayouts = { activate: rec('layout.activate', true) };
-        await activateRow(ctrl as never, addRow('layout:u'));
+        await activateRow(ctrl as never, addRow('layout:u'), { gesture: true });
         expect((win.API as any).getSession).not.toHaveBeenCalled();
         expect((win.API as any).adoptSession).not.toHaveBeenCalled();
     });
 
     test('the row already attached only closes the drawer; on Home it switches', async () => {
         ctrl._activeTmuxName = 'cloude_a';
-        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }));
+        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }), { gesture: true });
         expect(ctrl._closeAfterSwitch).toHaveBeenCalledTimes(1);
         expect((win.API as any).getSession).not.toHaveBeenCalled();
         win.App = { currentScreen: 'launchpad', returnToExistingTerminal: vi.fn(async () => {}) };
-        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }));
+        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }), { gesture: true });
         expect((win.API as any).getSession).toHaveBeenCalledTimes(1);
     });
 
     test('a second click on the row being switched to is ignored while its navigation is current', async () => {
         win.NavigationGeneration = { begin: () => 7, isCurrent: () => true, keep: () => true };
         ctrl._pendingSelection = { name: 'cloude_a', nav: 7 };
-        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }));
+        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }), { gesture: true });
         expect((win.API as any).getSession).not.toHaveBeenCalled();
     });
 
     test('a popped-out session is focused in its own window and not bound here', async () => {
         win.SoloWindow = { focusIfOpen: vi.fn(async () => true) };
-        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }));
+        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }), { gesture: true });
         expect((win.SoloWindow as any).focusIfOpen).toHaveBeenCalledWith('ses_a');
         expect((win.API as any).getSession).not.toHaveBeenCalled();
     });
@@ -243,7 +243,7 @@ describe('activateRow', () => {
         const on = (e: Event): void => { seen.push(e as CustomEvent); };
         window.addEventListener('session-created', on);
         (win.API as any).adoptSession = vi.fn(async () => ({ session: { id: 'adopted' }, initial_scrollback_b64: 'QQ==', fifo_start_offset: 12 }));
-        await activateRow(ctrl as never, addRow('ext_one'));
+        await activateRow(ctrl as never, addRow('ext_one'), { gesture: true });
         window.removeEventListener('session-created', on);
         expect((win.API as any).adoptSession).toHaveBeenCalledWith('ext_one', true);
         expect(seen[0]!.detail).toEqual({ session: { id: 'adopted' }, initialScrollbackB64: 'QQ==', fifoStartOffset: 12, adopted: true });
@@ -251,7 +251,7 @@ describe('activateRow', () => {
 
     test('a click superseded during the fetch paints nothing over the newer pick', async () => {
         win.NavigationGeneration = { begin: () => 1, isCurrent: () => false, keep: () => false };
-        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }));
+        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }), { gesture: true });
         expect((win.App as any).returnToExistingTerminal).not.toHaveBeenCalled();
         expect(ctrl._closeAfterSwitch).not.toHaveBeenCalled();
     });
@@ -261,7 +261,7 @@ describe('activateRow', () => {
         (win as any).WriteFailureNotice = { notify };
         const err = vi.spyOn(console, 'error').mockImplementation(() => {});
         (win.API as any).getSession = vi.fn(async () => { throw new Error('boom'); });
-        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }));
+        await activateRow(ctrl as never, addRow('cloude_a', { 'data-session-id': 'ses_a' }), { gesture: true });
         expect(notify).toHaveBeenCalledTimes(1);
         expect(notify.mock.calls[0]![0]).toBe('session.row.switch_agent.failed');
         expect(notify.mock.calls[0]![1]).toEqual({ detail: 'boom' });

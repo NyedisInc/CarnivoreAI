@@ -20,14 +20,16 @@ def build_census(inventory: Dict[str, Any], by_skill: Optional[Dict[str, List[in
     rows: List[Dict[str, Any]] = []
     for group in inventory["skills"]:
         locs = group["locations"]
-        counts = None if by_skill is None else by_skill.get(group["name"], [0] * len(WINDOWS))
+        measured = any(loc["harness"] in ("claude", "codex") for loc in locs)
+        loaded = [loc for loc in locs if not loc.get("not_loaded")]
+        counts = None if by_skill is None or not measured else by_skill.get(group["name"], [0] * len(WINDOWS))
         rows.append({
             "name": group["name"],
             "harnesses": sorted({loc["harness"] for loc in locs}),
             "scopes": sorted({loc["scope"] for loc in locs}),
             "locations": len(locs),
-            "states": {loc["harness"]: loc["state"] for loc in reversed(locs) if loc["shadowed_by"] is None},
-            "tokens_est": max((loc["description_tokens_est"] for loc in locs), default=0),
+            "states": {loc["harness"]: loc["state"] for loc in reversed(loaded) if loc["shadowed_by"] is None},
+            "tokens_est": max((loc["description_tokens_est"] for loc in loaded), default=0),
             "fires": None if counts is None else {f"d{d}": counts[i] for i, d in enumerate(WINDOWS)},
         })
     return {

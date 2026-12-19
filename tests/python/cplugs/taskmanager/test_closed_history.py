@@ -135,3 +135,24 @@ def test_the_route_pages_searches_and_refuses_a_bad_cursor(client):
     bad = client.get(CLOSED, params={"cursor": "zzz"})
     assert bad.status_code == 400 and bad.json()["detail"]["code"] == "closed_cursor_invalid"
     assert client.get(CLOSED, params={"limit": 0}).status_code == 422
+
+
+def test_one_task_read_carries_its_closure_when_closed_and_none_when_open(client):
+    made = client.post(ITEMS, json={"text": "single read task"}).json()
+    one = f"/api/v1/cplugs/huddle/items/{made['id']}"
+    assert client.get(one).json()["closure"] is None
+    assert client.patch(one, json={"state": "done"}).status_code == 200
+    closure = client.get(one).json()["closure"]
+    assert closure["outcome"] == "completed" and closure["known"] is True and closure["closed_at"] is not None and closure["closed_by"]
+
+
+def test_one_task_read_says_whether_the_completion_can_be_undone_as_the_closed_list_does(client):
+    made = client.post(ITEMS, json={"text": "undo rule task"}).json()
+    one = f"/api/v1/cplugs/huddle/items/{made['id']}"
+    assert client.patch(one, json={"state": "done"}).status_code == 200
+    assert client.get(one).json()["closure"]["can_undo"] is True
+    listed = [row for row in client.get(CLOSED).json()["items"] if row["item"]["id"] == made["id"]][0]
+    assert listed["closure"]["can_undo"] is True
+    assert client.patch(one, json={"state": "open"}).status_code == 200
+    assert client.patch(one, json={"state": "done"}).status_code == 200
+    assert client.get(one).json()["closure"]["can_undo"] is True

@@ -52,6 +52,7 @@
                             <span class="rpt-why__k">{t(reasonKey(point.reason))}</span>
                             {#if point.pinned}<span class="ph-tag rpt-tag">{t('cplug.save.tab.pinned')}</span>{/if}
                             {#if point.imported}<span class="ph-tag rpt-tag" data-imported title={t('cplug.save.tab.imported_title')}>{t('cplug.save.tab.imported')}</span>{/if}
+                            {#if point.databaseMissing}<span class="ph-tag ph-tag--dash" data-database-missing title={t('cplug.save.tab.database_missing_title')}>{t('cplug.save.tab.database_missing')}</span>{/if}
                             {#each point.labels ?? [] as label (label)}<span class="ph-tag ph-tag--dash" data-label>{label}</span>{/each}
                         </span>
                     </td>

@@ -27,6 +27,7 @@ class PolicyVerdict:
     verdict: str
     session_uuid: Optional[str] = None
     generation: Optional[int] = None
+    agent_managed: bool = False
 
     @property
     def suppresses(self) -> bool:
@@ -46,6 +47,7 @@ class _PolicyRecord:
     session_uuid: str
     muted: bool
     generation: int
+    agent_managed: bool = False
 
 
 class NotificationPolicyStore:
@@ -75,6 +77,7 @@ class NotificationPolicyStore:
                 session_uuid=str(session_uuid),
                 muted=bool(row.get("muted")),
                 generation=int(row.get("generation") or 0),
+                agent_managed=bool(row.get("agent_managed")),
             )
             by_uuid[record.session_uuid] = record
             name = row.get("tmux_name")
@@ -92,13 +95,28 @@ class NotificationPolicyStore:
         self._hydrated = True
         return len(by_uuid)
 
-    def apply(self, session_uuid: str, *, muted: bool, generation: int) -> None:
+    def apply(
+        self,
+        session_uuid: str,
+        *,
+        muted: bool,
+        generation: int,
+        agent_managed: Optional[bool] = None,
+    ) -> None:
         if not session_uuid:
             return
+        prev = self._by_uuid.get(str(session_uuid))
+        if agent_managed is not None:
+            resolved_agent_managed = bool(agent_managed)
+        elif not bool(muted) and prev is not None and prev.agent_managed:
+            resolved_agent_managed = False
+        else:
+            resolved_agent_managed = prev.agent_managed if prev is not None else False
         record = _PolicyRecord(
             session_uuid=str(session_uuid),
             muted=bool(muted),
             generation=int(generation),
+            agent_managed=resolved_agent_managed,
         )
         updated = dict(self._by_uuid)
         updated[record.session_uuid] = record
@@ -142,6 +160,7 @@ class NotificationPolicyStore:
             verdict=POLICY_MUTED if record.muted else POLICY_UNMUTED,
             session_uuid=record.session_uuid,
             generation=record.generation,
+            agent_managed=record.agent_managed,
         )
 
     def for_instance(

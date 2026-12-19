@@ -6,7 +6,7 @@ from typing import Any, Dict, Mapping, Optional, Sequence
 
 import structlog
 
-from src.plugins.taskmanager import actor_log, inbox, lineage, rules, structured
+from src.plugins.taskmanager import actor_log, inbox, lineage, rules, structured, wait_stuck_form
 from src.plugins.taskmanager.cards import flow
 from src.plugins.taskmanager.roles import wait_stuck
 
@@ -18,7 +18,7 @@ TAG_CATEGORIES = (SESSION_GONE, WAKE_FAILED)
 OWNER_GONE, OWNER_WAKE_FAILED = "owner_gone", "owner_wake_failed"
 OWNER_CATEGORIES = (OWNER_GONE, OWNER_WAKE_FAILED)
 INBOX_STUCK = inbox.STUCK_CATEGORY
-WAIT_STUCK = "wait_stuck"
+WAIT_STUCK = wait_stuck_form.CATEGORY
 LEAD_GONE = "lead_gone"
 CARNIVORE_CATEGORIES = (STALL, *TAG_CATEGORIES, *OWNER_CATEGORIES, INBOX_STUCK, WAIT_STUCK, LEAD_GONE)
 FILE_MYSELF, START_SESSION, WAIT = "file", "session", "wait"

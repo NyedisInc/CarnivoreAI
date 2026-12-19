@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { endArrivalHold } from '../session-faces/arrival-hold';
 import { loadRowInteractions, settle } from './row-interaction-fixture';
 import { legacyRun, names, play, ROW, same } from './row-interaction-play';
 import { sidebarShell } from './shell.svelte';
@@ -14,6 +15,8 @@ let w: Record<string, any>;
 beforeAll(() => {
     w = loadRowInteractions(sidebarShell);
 });
+
+beforeEach(() => endArrivalHold());
 
 describe('selecting and opening a row', () => {
     it('a click on an open session opens it through GET and returns to its terminal', async () => {

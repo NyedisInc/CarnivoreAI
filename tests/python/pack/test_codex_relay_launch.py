@@ -33,8 +33,8 @@ def home(tmp_path, monkeypatch):
     return accounts / CODEX, config
 
 
-def test_codex_provider_is_switchable_but_never_auto_switched():
-    assert "codex" in PROVIDERS and AUTO_SWITCH_PROVIDERS == ("claude",)
+def test_codex_provider_is_switchable_and_auto_switched():
+    assert "codex" in PROVIDERS and AUTO_SWITCH_PROVIDERS == ("claude", "codex")
 
 
 def test_relayed_codex_account_is_listed_and_launchable_only_for_codex(home):
@@ -97,9 +97,9 @@ def test_restart_plan_picks_the_relay_for_a_codex_session_only(home):
     assert restart_account._resolve_blocking(config, "u2", "codex", None, False).account_id == CODEX
 
 
-def test_auto_switch_never_moves_a_codex_pointer(home):
+def test_auto_switch_includes_codex_provider(home):
     _home, config = home
-    assert "codex" not in AUTO_SWITCH_PROVIDERS and auto_switch.AUTO_SWITCH_PROVIDERS == ("claude",)
+    assert "codex" in AUTO_SWITCH_PROVIDERS and auto_switch.AUTO_SWITCH_PROVIDERS == ("claude", "codex")
 
 
 def test_launch_record_names_the_relay_account(home, monkeypatch):

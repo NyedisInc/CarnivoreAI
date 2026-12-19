@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import threading
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional
 
 KEY_LENGTH = 12
 
@@ -39,9 +40,12 @@ _KEY_CACHE: dict[str, tuple[int, int, str]] = {}
 _PATH_CACHE: dict[tuple[str, str], Optional[Path]] = {}
 
 
-def content_key(path: Path) -> Optional[str]:
+StatFile = Callable[[Path], os.stat_result]
+
+
+def content_key(path: Path, *, stat_file: StatFile = Path.stat) -> Optional[str]:
     try:
-        stat_result = path.stat()
+        stat_result = stat_file(path)
     except OSError:
         return None
     stamp = (stat_result.st_size, stat_result.st_mtime_ns)
@@ -88,7 +92,7 @@ def url_to_path(url: str, client_dir: Path) -> Optional[Path]:
     return candidate
 
 
-def render(html: str, client_dir: Path) -> str:
+def render(html: str, client_dir: Path, *, stat_file: StatFile = Path.stat) -> str:
     def rewrite(match: "re.Match[str]") -> str:
         url = match.group(1)
         if "?" in url or url in UNKEYED_MODULE_ENTRIES:
@@ -96,7 +100,7 @@ def render(html: str, client_dir: Path) -> str:
         path = url_to_path(url, client_dir)
         if path is None:
             return match.group(0)
-        key = content_key(path)
+        key = content_key(path, stat_file=stat_file)
         if not key:
             return match.group(0)
         return match.group(0).replace(url, f"{url}?v={key}", 1)
@@ -154,15 +158,16 @@ def _shell_asset_paths(client_dir: Path, name: str = SHELL_NAME) -> tuple[Path, 
     return result
 
 
-def client_build_key(client_dir: Path = DEFAULT_CLIENT_DIR) -> str:
+def client_build_key(client_dir: Path = DEFAULT_CLIENT_DIR, *, stat_file: StatFile = Path.stat) -> str:
     paths = _shell_asset_paths(client_dir)
     if not paths:
         return ""
     for name in EXTRA_SHELL_NAMES:
-        paths += tuple(p for p in _shell_asset_paths(client_dir, name) if p not in paths)
+        previous = set(paths)
+        paths += tuple(p for p in _shell_asset_paths(client_dir, name) if p not in previous)
     folded = hashlib.sha256()
     for path in paths:
-        folded.update((content_key(path) or "-").encode("ascii"))
+        folded.update((content_key(path, stat_file=stat_file) or "-").encode("ascii"))
         folded.update(b"\n")
     return folded.hexdigest()[:KEY_LENGTH]
 

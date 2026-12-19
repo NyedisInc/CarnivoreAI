@@ -7,7 +7,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NamedTuple, Optional
+from typing import Any, Callable, NamedTuple, Optional
 
 import structlog
 
@@ -80,6 +80,16 @@ MIRROR_CURSOR_SPEC = PersistSpec(
 )
 _MIRROR_CURSORS = IncrementalCache(max_entries=1024, persist=MIRROR_CURSOR_SPEC)
 _WRAPPER = re.compile(r'^<cross-session-message\b[^>]*\bfrom-name="([^"<>]+)"[^>]*>\n(.*)\n</cross-session-message>$', re.DOTALL)
+
+
+def _shadow(path: Path, call: Callable[[Any], Any]) -> Any:
+    try:
+        from src.core.timeline import shadow_mirror  # noqa: PLC0415
+
+        return call(shadow_mirror)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_mirror_shadow_failed", conversation=path.stem, error_type=type(exc).__name__)
+        return None
 
 
 def _read_head(path: Path) -> Optional[bytes]:
@@ -210,6 +220,8 @@ def _events(path: Path) -> tuple[list[tuple[str, str, str, str]], Optional[_Snap
     pending = _pending.setdefault(key, {})
     refs = _refs.setdefault(key, {})
     head = b""
+    already, first = len(found), offset
+    snapshot = _shadow(path, lambda shadow: shadow.begin(path))
     try:
         with path.open("rb") as stream:
             head = stream.read(HEAD_BYTES)
@@ -225,6 +237,7 @@ def _events(path: Path) -> tuple[list[tuple[str, str, str, str]], Optional[_Snap
     except OSError as exc:
         logger.warning("crosstalk_mirror_read_failed", error_type=type(exc).__name__)
         return found, None
+    _shadow(path, lambda shadow: shadow.submit(path, shadow.old_events(found[already:], refs), first, _positions[key], snapshot))
     calls = tuple((tool_id, to, body, start, length) for tool_id, (to, body, start, length) in pending.items())
     return found, _Snapshot(max(size, _positions[key]), stat.st_mtime_ns, head, _positions[key],
                             stat_signature(stat), calls)

@@ -34,7 +34,7 @@ console.log('[TerminalEmptyEntry Module] Loading...');
         }
         var nav = window.NavigationGeneration;
         var before = nav ? nav.current() : null;
-        if (app.currentScreen && nav) nav.begin('terminal-empty');
+        if (app.currentScreen && nav) nav.begin('terminal-empty', { gesture: false });
         if (window.Router && typeof window.Router.clearError === 'function') {
             window.Router.clearError(before);
         }

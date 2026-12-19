@@ -289,6 +289,8 @@ class PTYBackend(SessionBackend):
         self,
         text: str,
         gate: Optional[Callable[[], Awaitable[None]]] = None,
+        require_empty_input: bool = False,
+        family: Optional[str] = None,
     ) -> None:
         raise NotImplementedError(
             "one-shot paste needs tmux: a PTY backend cannot mark a payload "

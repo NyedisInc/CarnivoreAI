@@ -5,7 +5,7 @@ import functools
 import time
 from pathlib import Path
 import sqlite3
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional
 
 import structlog
 
@@ -73,6 +73,17 @@ def write_state(key: str, value: str, state_dir: Optional[Path] = None) -> bool:
     doc = read_json_object(path, log_event="notify_source_state_unreadable") or {}
     doc[key] = value
     return atomic_write_json(path, doc, log_event="notify_source_state_write_failed")
+
+
+def prune_state(prefix: str, drop: Callable[[str, str], bool], state_dir: Optional[Path] = None) -> int:
+    path = _state_path(state_dir)
+    doc = read_json_object(path, log_event="notify_source_state_unreadable") or {}
+    gone = [k for k, v in doc.items() if k.startswith(prefix) and isinstance(v, str) and drop(k, v)]
+    for key in gone:
+        del doc[key]
+    if gone and not atomic_write_json(path, doc, log_event="notify_source_state_write_failed"):
+        return 0
+    return len(gone)
 
 
 def fire_once(slot: str, version: str, event: contracts.NotifyEvent, state_dir: Optional[Path] = None) -> bool:

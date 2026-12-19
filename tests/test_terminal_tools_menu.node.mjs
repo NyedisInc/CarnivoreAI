@@ -9,6 +9,7 @@ import { createEnvironment } from './mini-dom.mjs';
 import CATALOG from '../client/js/i18n/catalog.en.js';
 import { terminalKeyBarLabels } from '../client/js/labels/terminal-key-bar.js';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -380,7 +381,7 @@ test('the two kebab session rows carry distinguishable glyphs, in the same set',
 });
 
 test('GEOMETRY: the retired floating controls stay deleted', () => {
-    const base = clientFile('css', 'styles.css');
+    const base = readAppCss();
     const ios = clientFile('css', 'ios-chrome.css');
     for (const gone of ['.dpad-float-button', '.slash-commands-btn']) {
         assert.ok(!cssRules(base).includes(gone),
@@ -395,7 +396,7 @@ test('GEOMETRY: the retired floating controls stay deleted', () => {
 });
 
 test('GEOMETRY: the session editor left the header entirely, and the rail is gone', () => {
-    const base = clientFile('css', 'styles.css');
+    const base = readAppCss();
     const tools = clientFile('css', 'terminal-tools.css');
     const ios = clientFile('css', 'ios-chrome.css');
     const html = clientFile('index.html');
@@ -433,7 +434,7 @@ test('GEOMETRY: the session editor left the header entirely, and the rail is gon
 });
 
 test('CHANGE 1: the terminal tools menu is MOBILE ONLY', () => {
-    const base = clientFile('css', 'styles.css');
+    const base = readAppCss();
     const tools = clientFile('css', 'terminal-tools.css');
     const gate = /@media \(min-width: 769px\) \{\s*\n\s*\.terminal-tools-menu \{\s*\n\s*display: none !important;/;
     assert.match(tools, gate,
@@ -465,7 +466,7 @@ test('the top-right corner is empty, and no strip ever comes back', () => {
         'the top-right tool strip must not be reintroduced');
     const onRail = (cssRules(tools).match(/top:\s*var\(--fab-top-edge\)/g) || []).length;
     assert.equal(onRail, 0, 'nothing may sit on the retired top-right rail');
-    assert.ok(!/--fab-top-slot-\d+\s*:/.test(cssRules(clientFile('css', 'styles.css'))),
+    assert.ok(!/--fab-top-slot-\d+\s*:/.test(cssRules(readAppCss())),
         'the top rail is retired - do not build a row there');
     assert.ok(!html.includes('id="sessionEditorBtn"'));
 });
@@ -492,12 +493,12 @@ test('NOTHING MOVED INSIDE #terminal, so the scroll guard cannot eat a tap', () 
     assert.ok(!fab.includes("getElementById('terminal')"));
     assert.ok(!clientFile('js', 'terminal-tools-menu.js').includes("getElementById('terminal')"),
         'terminal-tools-menu.js must not mount anything inside #terminal');
-    assert.match(clientFile('css', 'styles.css'),
+    assert.match(readAppCss(),
         /\.terminal-container \{[^}]*overscroll-behavior: contain;/s);
 });
 
 test('GEOMETRY: desktop leaves no hole in the bottom row', () => {
-    const base = clientFile('css', 'styles.css');
+    const base = readAppCss();
     const tools = clientFile('css', 'terminal-tools.css');
     assert.match(clientFile('css', 'terminal-key-bar.css'),
         /@media \(min-width: 769px\) \{\s*\n\s*#terminal-key-bar \{\s*\n\s*display: none;/,

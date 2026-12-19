@@ -69,6 +69,7 @@ export interface CplugWidget {
   meta: CellMeta;
   component: Component<any>;
   extras: CoreExtras;
+  infoKeys?: { about: string; data: string };
 }
 
 export interface CplugCell {

@@ -1,0 +1,31 @@
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~/project
+
+
+❯ Use your AskUserQuestion tool once with TWO questions: question 1 is single select (fruit: apple
+  or pear), question 2 is multiSelect (toppings: cream, nuts, honey). Nothing else.
+
+
+⏺ Answered Claude's questions:
+  ⎿  · Which fruit do you want? → Apple
+     · Which toppings do you want? Select all that apply. → Cream, Nuts
+
+⏺ You picked Apple for fruit and Cream and Nuts for toppings. Honey was not selected.
+
+✻ Brewed for 3s · done 3:55 PM
+
+❯ Use your AskUserQuestion tool once, one question: your favorite number, choices 7 or 9. Nothing
+  else.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Number
+
+  What is your favorite number?
+    1. 7
+       The number seven.
+    2. 9
+       The number nine.
+  ❯ 3. Type something else
+
+  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel

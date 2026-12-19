@@ -79,6 +79,7 @@ struct WebView: UIViewRepresentable {
         let dataStore = WKWebsiteDataStore(forIdentifier: computer.id)
         config.websiteDataStore = dataStore
         config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
 
         context.coordinator.bridge.install(on: config)
 

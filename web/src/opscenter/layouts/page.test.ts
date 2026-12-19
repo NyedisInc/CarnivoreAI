@@ -22,7 +22,10 @@ vi.mock('../cells/terminal-live/client', () => ({
 }));
 
 const bridge = vi.hoisted(() => ({ held: null as unknown }));
-vi.mock('../../lib/layouts-bridge/api.svelte', () => ({ layoutByUuid: () => bridge.held }));
+vi.mock('../../lib/layouts-bridge/api.svelte', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/layouts-bridge/api.svelte')>()),
+  layoutByUuid: () => bridge.held,
+}));
 vi.mock('../api/host', async (actual) => ({
   ...(await actual<typeof import('../api/host')>()),
   openSession: (id: string, tmux: string) => {
@@ -32,6 +35,15 @@ vi.mock('../api/host', async (actual) => ({
   primarySessionId: () => host.primary,
   primaryTmuxName: () => host.tmux,
   primaryTmuxEpoch: () => null,
+}));
+
+const faced = vi.hoisted(() => ({ rows: new Set<number>(), told: [] as unknown[] }));
+vi.mock('../../lib/session-faces/pane-face.svelte', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/session-faces/pane-face.svelte')>()),
+  arriveAtPane: (row: { session_row_id?: number } | null) => {
+    faced.told.push(row);
+    return row?.session_row_id !== undefined && faced.rows.has(row.session_row_id);
+  },
 }));
 
 const STORED = {
@@ -85,20 +97,25 @@ import { terminalLayout } from '../engine/layout.svelte';
 import { bindPrimary } from '../engine/primary-bind';
 import { activeTabFor, resetTabCache, tabsFor } from '../engine/tab-groups.svelte';
 import { PRIMARY_SLOT } from '../engine/model';
-import { LEASE_MS, layoutPageApi, openFromUrl, openLayout, pathFor, start } from './page.svelte';
+import { LEASE_MS, anchorGone, layoutPageApi, openFromUrl, openLayout, pathFor, start } from './page.svelte';
 import { readLastView } from '../../lib/drawer/last-view';
+import { arrivalHoldActive, beginArrivalHold, endArrivalHold } from '../../lib/session-faces/arrival-hold';
+import { arriveAtPane } from '../../lib/session-faces/pane-face.svelte';
+import { noteKeyboardRequest } from '../../lib/session-faces/focus-claim';
 import { layoutActive, layoutMode } from './mode.svelte';
 
 const win = globalThis as unknown as Record<string, unknown>;
 let generation = 0;
 const rejected: string[] = [];
+const begun: Array<boolean | undefined> = [];
 const entered: string[] = [];
 
 beforeEach(() => {
   vi.useFakeTimers();
   generation = 0;
+  begun.length = 0;
   win.NavigationGeneration = {
-    begin: () => ++generation,
+    begin: (_target: string, options?: { gesture?: boolean }) => { begun.push(options?.gesture); return ++generation; },
     current: () => generation,
     keep: (token: number) => token === generation,
   };
@@ -137,7 +154,7 @@ afterEach(() => {
 });
 
 async function openAndArrive(): Promise<void> {
-  await openLayout('L1');
+  await openLayout('L1', { gesture: true });
   expect(entered).toEqual(['s-a']);
   expect(layoutMode.holding).toBe(true);
   host.primary = 's-a';
@@ -183,7 +200,7 @@ test('a bind of another session under a newer navigation leaves the Layout', asy
 test('the grid is drawn BEFORE the anchor is entered: no single-session step (issue #835)', async () => {
   let release: () => void = () => undefined;
   capture.gate = new Promise<void>((resolve) => (release = resolve));
-  const opening = openLayout('L1');
+  const opening = openLayout('L1', { gesture: true });
   await vi.advanceTimersByTimeAsync(0);
   expect(terminalLayout.session).toBe('layout:L1');
   expect(tabsFor(terminalLayout, 'terminal:row:2')).toEqual(['terminal:row:2']);
@@ -198,7 +215,7 @@ test('while holding, a bind of the session the pane is leaving keeps the grid an
   host.primary = 's-b';
   host.tmux = 'cloude_web';
   terminalLayout.bindSession('cloude_web', null);
-  await openLayout('L1');
+  await openLayout('L1', { gesture: true });
   bindPrimary(terminalLayout, 's-b', 'cloude_web', null);
   expect(terminalLayout.session).toBe('layout:L1');
   expect(tabsFor(terminalLayout, 'terminal:row:2')).toEqual(['terminal:row:2']);
@@ -208,7 +225,7 @@ test('while holding, a bind of the session the pane is leaving keeps the grid an
 test('a newer navigation while the anchor capture is in flight enters nothing', async () => {
   let release: () => void = () => undefined;
   capture.gate = new Promise<void>((resolve) => (release = resolve));
-  const opening = openLayout('L1');
+  const opening = openLayout('L1', { gesture: true });
   await vi.advanceTimersByTimeAsync(0);
   generation += 1;
   release();
@@ -218,7 +235,7 @@ test('a newer navigation while the anchor capture is in flight enters nothing', 
 
 test('the drawer\'s held Layout is drawn with no round trip', async () => {
   bridge.held = STORED;
-  const opening = openLayout('L1');
+  const opening = openLayout('L1', { gesture: true });
   expect(terminalLayout.session).toBe('layout:L1');
   await opening;
   expect(entered).toEqual(['s-a']);
@@ -227,7 +244,7 @@ test('the drawer\'s held Layout is drawn with no round trip', async () => {
 test('the anchor already on the terminal screen: drawn in place, nothing entered', async () => {
   host.primary = 's-a';
   host.tmux = 'cloude_api';
-  await openLayout('L1');
+  await openLayout('L1', { gesture: true });
   expect(entered).toEqual([]);
   expect(layoutMode.holding).toBe(false);
   expect(terminalLayout.session).toBe('layout:L1');
@@ -243,7 +260,7 @@ test('an unknown Layout link goes through rejectTarget and opens nothing', async
 test('no live member: the all-down modal is offered instead of a bare error, and opens nothing on cancel', async () => {
   listing.data = [];
   allDown.resolve = false;
-  await openLayout('L1');
+  await openLayout('L1', { gesture: true });
   expect(allDown.calls).toEqual([{ layout: STORED }]);
   expect(entered).toEqual([]);
   expect(layoutActive()).toBe(false);
@@ -256,7 +273,7 @@ test('no live member: a revival in the modal re-opens the Layout for real', asyn
   allDown.onClose = () => {
     listing.data = original;
   };
-  await openLayout('L1');
+  await openLayout('L1', { gesture: true });
   expect(entered).toEqual(['s-a']);
 });
 
@@ -281,14 +298,14 @@ test('opening a Layout at a member focuses that member\'s background tab; a seco
     groups: { 'terminal:row:1': { tabs: ['terminal:row:1', 'terminal:row:2'] } },
   } as typeof STORED.shape;
   bridge.held = tabbed;
-  await openLayout('L1');
+  await openLayout('L1', { gesture: true });
   expect(activeTabFor(terminalLayout, PRIMARY_SLOT)).toBe(PRIMARY_SLOT);
   const before = generation;
-  await openLayout('L1', false, 'u2');
+  await openLayout('L1', { gesture: true, focusSession: 'u2' });
   expect(generation).toBe(before);
   expect(layoutActive()).toBe(true);
   expect(activeTabFor(terminalLayout, PRIMARY_SLOT)).toBe('terminal:row:2');
-  await openLayout('L1', false, 'u1');
+  await openLayout('L1', { gesture: true, focusSession: 'u1' });
   expect(activeTabFor(terminalLayout, PRIMARY_SLOT)).toBe(PRIMARY_SLOT);
 });
 
@@ -307,11 +324,11 @@ test('clicking the open Layout, or a session in it, while a menu page is up take
   await openAndArrive();
   const before = entered.length;
   const page = raiseSettingsPage();
-  await openLayout('L1');
+  await openLayout('L1', { gesture: true });
   expect(page.firstElementChild).toBeNull();
   page.remove();
   const again = raiseSettingsPage();
-  await openLayout('L1', false, 'u2');
+  await openLayout('L1', { gesture: true, focusSession: 'u2' });
   expect(again.firstElementChild).toBeNull();
   expect(entered.length).toBe(before);
   page.remove();
@@ -338,7 +355,7 @@ test('when TerminalHistoryGate is loaded, bindAnchor enters the terminal immedia
     },
   };
   try {
-    await openLayout('L1');
+    await openLayout('L1', { gesture: true });
     expect(entered).toEqual(['s-a']);
     expect(received[0]?.initial_scrollback_pending).toBeInstanceOf(Promise);
     releaseCapture();
@@ -347,4 +364,147 @@ test('when TerminalHistoryGate is loaded, bindAnchor enters the terminal immedia
     delete win.TerminalHistoryGate;
     capture.gate = null;
   }
+});
+
+function drawGrid(tabs: string[]): Record<string, HTMLTextAreaElement> {
+  document.body.innerHTML = '<div id="terminal-grid"></div>';
+  const inputs: Record<string, HTMLTextAreaElement> = {};
+  for (const tab of tabs) {
+    const pane = document.createElement('div');
+    pane.setAttribute('data-tab-pane', tab);
+    inputs[tab] = document.createElement('textarea');
+    pane.append(inputs[tab]);
+    document.getElementById('terminal-grid')!.append(pane);
+  }
+  return inputs;
+}
+
+const TABBED = (() => {
+  const tabbed = structuredClone(STORED);
+  tabbed.shape = {
+    ...tabbed.shape,
+    layout: { ...tabbed.shape.layout, rows: [{ id: 'r1', kind: 'flex', size: 1, slots: [{ id: 'terminal:row:1', fr: 1 }] }] },
+    groups: { 'terminal:row:1': { tabs: ['terminal:row:1', 'terminal:row:2'] } },
+  } as typeof STORED.shape;
+  return tabbed;
+})();
+
+test('a click on a member row of the open Layout puts the keyboard in that member\'s terminal and gives the row its letters back (#3515)', async () => {
+  bridge.held = TABBED;
+  await openLayout('L1', { gesture: true });
+  const inputs = drawGrid(['terminal:row:1', 'terminal:row:2']);
+  const before = document.createElement('div');
+  before.tabIndex = 0;
+  document.body.append(before);
+  before.focus();
+  noteKeyboardRequest(true);
+  beginArrivalHold();
+  expect(layoutPageApi.focusMember('u2', true)).toBe(true);
+  await vi.advanceTimersByTimeAsync(400);
+  expect(document.activeElement).toBe(inputs['terminal:row:2']);
+  expect(arrivalHoldActive()).toBe(false);
+});
+
+test('a member on the chat is told to take the keyboard in its box, the terminal under it is left alone, and the hold ends (#3515)', async () => {
+  bridge.held = TABBED;
+  await openLayout('L1', { gesture: true });
+  const inputs = drawGrid(['terminal:row:1', 'terminal:row:2']);
+  faced.rows = new Set([2]);
+  faced.told.length = 0;
+  beginArrivalHold();
+  layoutPageApi.focusMember('u2', true);
+  await vi.advanceTimersByTimeAsync(400);
+  expect(faced.told).toContainEqual(expect.objectContaining({ session_row_id: 2 }));
+  expect(document.activeElement).not.toBe(inputs['terminal:row:2']);
+  expect(arrivalHoldActive()).toBe(false);
+  faced.rows = new Set();
+});
+
+test('a member whose pane never mounts frees the row letters when the wait gives up', async () => {
+  bridge.held = TABBED;
+  await openLayout('L1', { gesture: true });
+  drawGrid([]);
+  beginArrivalHold();
+  layoutPageApi.focusMember('u2', true);
+  await vi.advanceTimersByTimeAsync(7000);
+  expect(arrivalHoldActive()).toBe(false);
+  endArrivalHold();
+});
+
+test('opening a Layout at a member with the keyboard asks for it once the grid is drawn', async () => {
+  bridge.held = TABBED;
+  drawGrid(['terminal:row:1', 'terminal:row:2']);
+  beginArrivalHold();
+  await layoutPageApi.openLayout('L1', 'u2', true);
+  await vi.advanceTimersByTimeAsync(400);
+  expect(activeTabFor(terminalLayout, PRIMARY_SLOT)).toBe('terminal:row:2');
+  expect(arrivalHoldActive()).toBe(false);
+});
+
+test('a member\'s pane that is redrawn right after it took the keyboard (the grid settling) gets the keyboard again, but not once the owner moved on (#3515)', async () => {
+  bridge.held = TABBED;
+  await openLayout('L1', { gesture: true });
+  const inputs = drawGrid(['terminal:row:1', 'terminal:row:2']);
+  beginArrivalHold();
+  layoutPageApi.focusMember('u2', true);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(document.activeElement).toBe(inputs['terminal:row:2']);
+  const pane = inputs['terminal:row:2']!.parentElement as HTMLElement;
+  inputs['terminal:row:2']!.remove();
+  const fresh = document.createElement('textarea');
+  pane.append(fresh);
+  expect(document.activeElement).toBe(document.body);
+  await vi.advanceTimersByTimeAsync(400);
+  expect(document.activeElement).toBe(fresh);
+  const mine = document.createElement('input');
+  document.body.append(mine);
+  mine.focus();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(document.activeElement).toBe(mine);
+  endArrivalHold();
+});
+
+test('a member opened while the owner already moved into a menu (before the pane mounted) keeps the menu, and a row he focuses in the settle window is not taken back (#3515)', async () => {
+  bridge.held = TABBED;
+  await openLayout('L1', { gesture: true });
+  const inputs = drawGrid(['terminal:row:1', 'terminal:row:2']);
+  const menu = document.createElement('div');
+  menu.setAttribute('role', 'menu');
+  const item = document.createElement('button');
+  menu.append(item);
+  document.body.append(menu);
+  beginArrivalHold();
+  noteKeyboardRequest(true);
+  item.focus();
+  layoutPageApi.focusMember('u2', true);
+  await vi.advanceTimersByTimeAsync(400);
+  expect(document.activeElement).toBe(item);
+  expect(document.activeElement).not.toBe(inputs['terminal:row:2']);
+  menu.remove();
+  endArrivalHold();
+  const second = drawGrid(['terminal:row:1', 'terminal:row:2']);
+  beginArrivalHold();
+  layoutPageApi.focusMember('u2', true);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(document.activeElement).toBe(second['terminal:row:2']);
+  const row = document.createElement('div');
+  row.className = 'session-sidebar-row';
+  row.tabIndex = 0;
+  document.body.append(row);
+  row.focus();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(document.activeElement).toBe(row);
+  endArrivalHold();
+});
+
+test('who asked for a Layout: a click is a gesture; a deep link, and the page moving to the next member when one goes away, are automatic (#3515)', async () => {
+  bridge.held = TABBED;
+  await openAndArrive();
+  expect(begun).toEqual([true]);
+  await anchorGone();
+  expect(begun.at(-1)).toBe(false);
+  await openFromUrl('L1');
+  expect(begun.at(-1)).toBe(false);
+  await layoutPageApi.openLayout('L1');
+  expect(begun.at(-1)).toBe(true);
 });

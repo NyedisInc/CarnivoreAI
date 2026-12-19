@@ -65,7 +65,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="hdq-prompt" data-ask-inline-prompt onclick={(event) => { if (!isDismissClick(event)) return; event.stopPropagation(); void act(event, null, ''); }}><TaskManagerMarkdown text={question.prompt} inline /></div>
     {#if question.help}<div class="hdq-help"><TaskManagerMarkdown text={question.help} /></div>{/if}
-    {#if question.command}<div class="hdq-command" data-ask-command={question.id}><TaskManagerCommandBox text={question.command.text} lang={question.command.lang ?? ''} /></div>{/if}
+    {#if question.command}<div class="hdq-command" data-ask-command={question.id}><TaskManagerCommandBox text={question.command.text} lang={question.command.lang ?? ''} actions /></div>{/if}
     {#if answered}
       <div class="hdq-answer" data-ask-answer={question.id}><TaskManagerMarkdown text={words} inline /></div>
     {:else}

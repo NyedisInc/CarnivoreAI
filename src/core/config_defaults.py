@@ -23,6 +23,7 @@ def shipped_defaults() -> dict[str, Any]:
         "agents": {},
         "uploads": {},
         "providers": {},
+        "retention": {},
     }
 
 

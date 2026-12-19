@@ -131,3 +131,11 @@ def test_a_join_whose_resume_fails_is_undone_and_the_session_wakes_plain(members
         _join(members, confirm_restart=True)
     assert members.plain == ["u-other"] and _db(members, lambda c: launch.swarm_launch_args(row, conn=c)) == []
     assert _db(members, lambda c: store.get_agent_by_session_row(c, row)) is None
+
+
+def test_leave_refuses_an_upper_rank_and_stops_nothing(members):
+    members.live.add(_row_id(members, "lead"))
+    with pytest.raises(membership.MembershipRefused, match="a project agent, not a member") as refused:
+        asyncio.run(membership.leave(SimpleNamespace(), "u-lead", confirm_restart=True))
+    assert refused.value.code == "refused" and members.slept == [] and members.plain == []
+    assert _db(members, lambda c: store.get_agent(c, members.leader["id"]))["torn_down_at"] is None

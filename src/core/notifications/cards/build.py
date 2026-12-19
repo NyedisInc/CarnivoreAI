@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
+from urllib.parse import quote
 
 from src.core.notifications import card_contract as cc
 from src.core.notifications.cards import builders, sources
@@ -65,8 +66,18 @@ async def build_card(event: Any, dest_id: str = "", *, detail: Optional[bool] = 
     card = fit_card({**base, **part.card})
     full = {**base, **part.card, **part.full}
     thread = f"{event.origin}|{event.session_id}" if event.session_id else str(fixed.get("thread", ""))
+    path = fixed["path"]
+    if kind in ("image", "video") and part.media:
+        params = []
+        if getattr(event, "toast_id", None):
+            params.append(f"notify_toast={quote(str(event.toast_id), safe='')}")
+        if part.media.get("id"):
+            params.append(f"notify_media={quote(str(part.media['id']), safe='')}")
+        if params:
+            sep = "&" if "?" in path else "?"
+            path = f"{path}{sep}{'&'.join(params)}"
     return Built(kind=kind, type_id=event.type_id, title=_title(kind, ctx, fixed["title"]), body=_body(part.card, fixed["body"]),
-                 sub=_sub(kind, ctx), path=fixed["path"], thread=thread, card=card, full=full, acts=part.acts,
+                 sub=_sub(kind, ctx), path=path, thread=thread, card=card, full=full, acts=part.acts,
                  target=part.target, ask=part.ask, media=part.media, session_id=event.session_id or "",
                  fingerprint=str((dialog or {}).get("fingerprint") or ""),
                  item=str(hint.get("item")) if kind == "swarm" and str(hint.get("item") or "").isdigit() else "")

@@ -26,7 +26,7 @@ from src.core.federation import peer_terminal_proxy
 from src.api.ws_connections import ConnectionManager, connection_manager, _resolve_backend
 from src.api.ws_viewer_drain import _drain_viewer, _pump_text
 from src.api.resize_negotiation import apply_negotiated_resize, measured_size_frame
-from src.api import size_master
+from src.api import size_master, ws_viewer_track
 from src.api.ws_startup_paint import paint_on_attach
 from src.api.ws_receive import receive_messages
 from src.api import terminal_socket_role as socket_role
@@ -87,6 +87,7 @@ async def websocket_terminal(websocket: WebSocket):
 
     await connection_manager.connect(websocket, viewer_stream)
     connection_manager.bind_session(websocket, target_sid)
+    ws_viewer_track.attached(websocket, target_sid, role.accepts_input)
 
     local_servers_queue = local_servers.subscribe()
 
@@ -143,11 +144,13 @@ async def websocket_terminal(websocket: WebSocket):
 
         if handshake_focus is not None:
             viewer_focus.report_focus(
-                session_manager, target_sid, websocket, handshake_focus, marks_viewed=role.marks_viewed)
+                session_manager, target_sid, websocket, handshake_focus,
+                marks_viewed=role.marks_viewed, app_state=websocket.app.state)
 
         if handshake_cols and handshake_rows:
             logger.info(
                 "ws_handshake_resize",
+                session_id=target_sid,
                 cols=handshake_cols,
                 rows=handshake_rows,
                 hidden=handshake_hidden,
@@ -254,6 +257,7 @@ async def websocket_terminal(websocket: WebSocket):
         if role.negotiates_size:
             await size_master.release_client(
                 session_manager, target_sid, websocket, connection_manager)
+        ws_viewer_track.left(websocket, target_sid)
         connection_manager.disconnect(websocket)
         return
     except Exception as exc:
@@ -310,4 +314,5 @@ async def websocket_terminal(websocket: WebSocket):
         if role.negotiates_size:
             await size_master.release_client(
                 session_manager, target_sid, websocket, connection_manager)
+        ws_viewer_track.left(websocket, target_sid)
         connection_manager.disconnect(websocket)

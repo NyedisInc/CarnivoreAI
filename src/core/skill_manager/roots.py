@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import os
 import unicodedata
@@ -10,8 +11,10 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 import structlog
 
 from src.config.provider_accounts import profile_dir_for
+from src.core.agy import skill_roots as agy_roots
 from src.core.provider_ledger import accounts_store
 from src.core.skill_manager.types import (
+    AGY,
     CLAUDE,
     CODEX,
     SCOPE_PERSONAL,
@@ -155,7 +158,22 @@ def git_root(working_dir: str, *, home: Path) -> Optional[str]:
     return None
 
 
-def _root(kind: str, harness: str, scope: str, path: str, **extra: Any) -> SkillRoot:
+def path_ident(path: str) -> Any:
+    try:
+        info = os.stat(path)
+    except OSError:
+        return os.path.realpath(path)
+    return (info.st_dev, info.st_ino)
+
+
+def linked_below(path: str, base: str) -> bool:
+    rel = os.path.relpath(path, base)
+    if rel == ".." or rel.startswith(".." + os.sep):
+        return True
+    return os.path.realpath(path) != os.path.join(os.path.realpath(base), rel)
+
+
+def _root(kind: str, harness: str, scope: str, path: str, *, below: Optional[str] = None, **extra: Any) -> SkillRoot:
     real = os.path.realpath(path)
     return SkillRoot(
         root_key=make_key(kind, f"{harness}:{real}"),
@@ -163,6 +181,7 @@ def _root(kind: str, harness: str, scope: str, path: str, **extra: Any) -> Skill
         scope=scope,
         path=real,
         is_symlink=os.path.islink(path),
+        linked_parent=below is not None and linked_below(path, below),
         exists=_is_dir(real),
         **extra,
     )
@@ -184,6 +203,35 @@ def _plugin_roots(plugin_scope: Callable[[], Dict[str, list]]) -> List[SkillRoot
     ]
 
 
+def _agy_user_roots(home: Path) -> List[SkillRoot]:
+    out: List[SkillRoot] = []
+    for found in agy_roots.user_skill_roots(home):
+        if found.kind in ("personal", "cli"):
+            out.append(_root("ag", AGY, SCOPE_PERSONAL, found.path, below=str(home), agy_rank=found.rank))
+        elif found.kind == "plugin":
+            out.append(_root("ag", AGY, SCOPE_PLUGIN, found.path, below=str(home), read_only=True, plugin=found.plugin))
+        elif found.kind == "builtin":
+            out.append(_root("ag", AGY, SCOPE_SYSTEM, found.path, below=str(home), read_only=True, agy_rank=found.rank))
+    return out
+
+
+def _fold_shared(roots: List[SkillRoot]) -> List[SkillRoot]:
+    owner_at: Dict[Any, int] = {path_ident(r.path): i for i, r in reversed(list(enumerate(roots))) if r.harness != AGY}
+    kept: List[SkillRoot] = list(roots)
+    folded: set = set()
+    for index, root in enumerate(roots):
+        owner = owner_at.get(path_ident(root.path)) if root.harness == AGY else None
+        if owner is None:
+            continue
+        folded.add(index)
+        have = kept[owner]
+        ranks = [r for r in (have.agy_rank, root.agy_rank) if r >= 0]
+        kept[owner] = dataclasses.replace(
+            have, shared_with=tuple(dict.fromkeys(have.shared_with + (AGY,))), agy_rank=min(ranks) if ranks else -1
+        )
+    return [r for i, r in enumerate(kept) if i not in folded]
+
+
 def enumerate_roots(
     *,
     group: ProfileGroup,
@@ -202,15 +250,35 @@ def enumerate_roots(
     roots.append(
         _root("cs", CODEX, SCOPE_SYSTEM, str(codex_skills / ".system"), read_only=True)
     )
+    has_agy = agy_roots.agy_installed(home)
+    if has_agy:
+        roots.extend(_agy_user_roots(home))
     if project_path:
-        for directory in project_dirs(project_path, home=home):
+        chain = project_dirs(project_path, home=home)
+        for directory in chain:
             for harness, rel in PROJECT_SKILL_DIRS:
                 path = os.path.join(directory, rel)
                 if os.path.isdir(path):
-                    roots.append(
-                        _root("pj", harness, SCOPE_PROJECT, path, project_path=project_path)
-                    )
+                    roots.append(_root("pj", harness, SCOPE_PROJECT, path, project_path=project_path))
+        if has_agy:
+            for found in agy_roots.project_skill_roots(chain):
+                roots.append(_root("pj", AGY, SCOPE_PROJECT, found.path, below=os.path.dirname(os.path.dirname(found.path)), project_path=project_path, agy_rank=found.rank))
+    if has_agy:
+        shared_home = os.path.join(str(home), ".agents", "skills")
+        roots = [
+            dataclasses.replace(r, shared_with=agy_roots.SHARED_WITH, agy_rank=agy_roots.RANK_AGENTS_HOME)
+            if r.harness == CODEX and r.scope == SCOPE_PERSONAL and r.path == os.path.realpath(shared_home) else r
+            for r in roots
+        ]
+        roots = _fold_shared(roots)
     unique: Dict[Tuple[str, str], SkillRoot] = {}
     for root in roots:
-        unique.setdefault((root.harness, root.path), root)
+        have = unique.setdefault((root.harness, root.path), root)
+        if have is root:
+            continue
+        prefer_clean = root.harness == AGY and (have.is_symlink or have.linked_parent) and not (root.is_symlink or root.linked_parent)
+        base = root if prefer_clean else have
+        ranks = [r for r in (have.agy_rank, root.agy_rank) if r >= 0]
+        unique[(root.harness, root.path)] = dataclasses.replace(
+            base, agy_rank=min(ranks) if ranks else -1, shared_with=tuple(dict.fromkeys(have.shared_with + root.shared_with)))
     return tuple(unique.values())

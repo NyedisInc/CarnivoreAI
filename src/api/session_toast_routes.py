@@ -2,11 +2,15 @@
 import json
 
 import structlog
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
 from src.api import peer_ws_auth
+from src.api.auth import require_auth
+from src.api.one_shot_routes import paste_refusal_to_http
 from src.api.peer_auth import require_peer_sessions
 from src.api.websocket import connection_manager
 from src.core import session_change_notice, toast_auto_ack
+from src.core.sessions import guarded_paste
 from src.models import (
     CreateToastRequest,
     SuccessResponse,
@@ -150,3 +154,62 @@ async def ack_toast(request: Request, toast_id: str, session_id: str):
         )
 
     return SuccessResponse(success=True, message="Toast acknowledged")
+
+
+class ToastReplyRequest(BaseModel):
+    """Owner inline reply to a review/notification toast, delivered through guarded paste."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(..., min_length=1, max_length=256)
+    text: str = Field(..., min_length=1, max_length=4000)
+    ack: bool = True
+
+
+@router.post(
+    "/toasts/{toast_id}/reply",
+    response_model=SuccessResponse,
+    dependencies=[Depends(require_auth)],
+)
+async def reply_toast(request: Request, toast_id: str, body: ToastReplyRequest) -> SuccessResponse:
+    """Deliver an owner reply straight to the toast's session through guarded paste and mark it answered.
+
+    Inputs: toast_id (str); body (ToastReplyRequest: session_id, text, ack=True).
+    Output: SuccessResponse.
+    Raises: HTTPException 422 (blank text); HTTPException 404/409/500 (guarded paste refusal).
+    """
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail={"code": "empty_reply", "message": "Reply text cannot be empty"})
+
+    session_id = _owner_key(request, body.session_id)
+    try:
+        await guarded_paste.paste_through_gates(
+            request.app.state,
+            session_id,
+            text,
+            guarded_paste.GateOptions(fresh_dialog_check=True, owner_words=True),
+        )
+    except guarded_paste.PasteRefused as exc:
+        raise paste_refusal_to_http(exc) from exc
+
+    if body.ack:
+        changed = request.app.state.services.toasts.ack(
+            session_id, toast_id, toast_auto_ack.ACK_REASON_ANSWERED
+        )
+        if changed:
+            try:
+                await connection_manager.broadcast_to_session(
+                    session_id,
+                    ToastAckMessage(toast_id=toast_id).model_dump_json(),
+                )
+            except Exception as exc:
+                logger.warning(
+                    "toast_reply_ack_broadcast_failed",
+                    session_id=session_id,
+                    toast_id=toast_id,
+                    error=str(exc),
+                )
+
+    logger.info("toast_reply_delivered", session_id=session_id, toast_id=toast_id, ack=body.ack)
+    return SuccessResponse(success=True, message="Reply delivered")

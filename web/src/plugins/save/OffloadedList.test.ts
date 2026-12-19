@@ -19,7 +19,7 @@ const LOOSE = row({ kind: 'conversation', session_uuid: null, conversation_id: '
 
 interface Call { path: string; method: string; body: Record<string, unknown> | null }
 
-function harness(pages: OffloadRow[][], opts: { enabled?: boolean; restore?: unknown; settings?: Record<string, unknown>; batch?: Record<string, unknown> | null; restoreBatch?: Record<string, unknown> | null } = {}) {
+function harness(pages: OffloadRow[][], opts: { enabled?: boolean; agentDaily?: boolean; idleDaily?: boolean; restore?: unknown; settings?: Record<string, unknown>; batch?: Record<string, unknown> | null; restoreBatch?: Record<string, unknown> | null } = {}) {
     const calls: Call[] = [];
     const fetcher = (async (path: string, init?: RequestInit) => {
         const call = { path, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null };
@@ -33,7 +33,7 @@ function harness(pages: OffloadRow[][], opts: { enabled?: boolean; restore?: unk
         const cursor = new URL(path, 'http://x').searchParams.get('cursor');
         const index = cursor ? Number(cursor) : 0;
         const rows = pages[index] ?? [];
-        return { enabled: opts.enabled ?? false, batch: opts.batch ?? null, restore_batch: opts.restoreBatch ?? null, totals: { rows: pages.flat().length, conversations: 4, bytes: 4 * 1024 * 1024 }, rows, next_cursor: index + 1 < pages.length ? String(index + 1) : null };
+        return { enabled: opts.enabled ?? false, agent_daily: opts.agentDaily ?? false, idle_daily: opts.idleDaily ?? false, idle_daily_days: 30, idle_daily_max: 100, batch: opts.batch ?? null, restore_batch: opts.restoreBatch ?? null, totals: { rows: pages.flat().length, conversations: 4, bytes: 4 * 1024 * 1024 }, rows, next_cursor: index + 1 < pages.length ? String(index + 1) : null };
     }) as unknown as Fetcher;
     return { fetcher, calls };
 }
@@ -160,6 +160,53 @@ describe('the offload switch', () => {
     });
 });
 
+describe('the daily idle offload switch (#3460)', () => {
+    test('is off by default, says what off means, and is out of reach while the offload switch is off', async () => {
+        const el = await render(harness([[row()]]).fetcher);
+        expect(q(el, 'offload-idle-daily-switch')!.getAttribute('aria-checked')).toBe('false');
+        expect(q(el, 'offload-idle-daily-hint')!.textContent).toContain('idle for 30 days or more are only offloaded when you start a batch');
+        expect(q(el, 'offload-idle-daily-switch')!.hasAttribute('disabled')).toBe(true);
+    });
+
+    test('flipping it writes only offloadIdleDaily with the revision', async () => {
+        const { fetcher, calls } = harness([[row()]], { enabled: true });
+        const el = await render(fetcher);
+        q(el, 'offload-idle-daily-switch')!.click();
+        await settle();
+        expect(calls.find((c) => c.method === 'PUT')).toEqual({ path: '/cplugs/save', method: 'PUT', body: { revision: 4, settings: { offloadIdleDaily: true } } });
+    });
+
+    test('shows on from the list answer and leaves the agent switch alone', async () => {
+        const el = await render(harness([[row()]], { enabled: true, idleDaily: true }).fetcher);
+        expect(q(el, 'offload-idle-daily-switch')!.getAttribute('aria-checked')).toBe('true');
+        expect(q(el, 'offload-idle-daily-hint')!.textContent).toContain('idle for 30 days or more is offloaded, up to 100 a day');
+        expect(q(el, 'offload-agent-daily-switch')!.getAttribute('aria-checked')).toBe('false');
+    });
+});
+
+describe('the daily agent offload switch (#3477)', () => {
+    test('is off by default, says what off means, and is out of reach while the offload switch is off', async () => {
+        const el = await render(harness([[row()]]).fetcher);
+        expect(q(el, 'offload-agent-daily-switch')!.getAttribute('aria-checked')).toBe('false');
+        expect(q(el, 'offload-agent-daily-hint')!.textContent).toContain('never offloaded on their own');
+        expect(q(el, 'offload-agent-daily-switch')!.hasAttribute('disabled')).toBe(true);
+    });
+
+    test('flipping it writes only offloadAgentDaily with the revision', async () => {
+        const { fetcher, calls } = harness([[row()]], { enabled: true });
+        const el = await render(fetcher);
+        q(el, 'offload-agent-daily-switch')!.click();
+        await settle();
+        expect(calls.find((c) => c.method === 'PUT')).toEqual({ path: '/cplugs/save', method: 'PUT', body: { revision: 4, settings: { offloadAgentDaily: true } } });
+    });
+
+    test('shows on from the list answer', async () => {
+        const el = await render(harness([[row()]], { enabled: true, agentDaily: true }).fetcher);
+        expect(q(el, 'offload-agent-daily-switch')!.getAttribute('aria-checked')).toBe('true');
+        expect(q(el, 'offload-agent-daily-hint')!.textContent).toContain('once a day');
+    });
+});
+
 describe('the switch when the list cannot be read', () => {
     function listDown(settings: Record<string, unknown> | null): Fetcher {
         return (async (path: string, init?: RequestInit) => {
@@ -181,6 +228,11 @@ describe('the switch when the list cannot be read', () => {
     test('with neither read answering, the switch is not offered at all rather than guessed', async () => {
         const el = await render(listDown(null));
         expect(q(el, 'offload-switch')!.hasAttribute('disabled')).toBe(true);
+    });
+
+    test('the daily agent switch is never drawn from the settings row: it stays out of reach until the list answers', async () => {
+        const el = await render(listDown({ offloadEnabled: true, offloadAgentDaily: true }));
+        expect(q(el, 'offload-agent-daily-switch')!.hasAttribute('disabled')).toBe(true);
     });
 });
 

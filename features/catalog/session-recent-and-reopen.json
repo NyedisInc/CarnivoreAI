@@ -9,12 +9,14 @@
   ],
   "examples": [
     "You closed a session by accident: reopen it from the recent list instead of starting over.",
-    "The computer restarted overnight: bring back every session that was running with one click."
+    "The computer restarted overnight: bring back every session that was running with one click.",
+    "After a crash, every reopened session learns its background agents and servers died, and the ones that were mid-work are told so."
   ],
   "how_to": [
     "Look in RECENTLY CLOSED SESSIONS on the home screen for sessions that ended.",
     "Click one to reopen it; a claude session resumes its conversation.",
-    "After a reboot, tick the sessions you want back in the reopen offer and accept."
+    "After a reboot, tick the sessions you want back in the reopen offer and accept.",
+    "The offer ticks \"tell each session it was interrupted\" by default and marks rows that were mid-work; each reopened session is typed a short note once its pane is ready."
   ],
   "id": "session-recent-and-reopen",
   "issues": [],
@@ -38,7 +40,7 @@
   "surfaces": [
     "web/src/opscenter/cells/closed-sessions/Cell.svelte"
   ],
-  "updated": "2026-09-27",
+  "updated": "2026-12-03",
   "where": [
     "Home screen, the RECENTLY CLOSED SESSIONS card.",
     "After a restart of the computer, a reopen offer lists what was running."

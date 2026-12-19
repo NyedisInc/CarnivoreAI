@@ -134,3 +134,24 @@ def test_a_measured_session_login_decides_the_usage_gate(monkeypatch):
     assert gates.login_of(target, None) == ("default", None)
     assert gates.login_of(target, "gone") == ("default", None)
     assert os.environ.get("CARNIVORE_TEST_SECRET_VAR") is None
+
+
+def test_a_restart_refused_for_an_unapproved_resume_prefix_ends_restart_refused_in_plain_words(store, monkeypatch):
+    from src.core.launch_profiles import resume_refusal
+    from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
+    from src.core.session_ops import restart as restart_ops
+
+    monkeypatch.setattr(bring_up, "ops_for_app", lambda app_state: None)
+
+    async def find_live(ops, session_uuid):
+        return None
+
+    async def refused(app_state, session_uuid, **_kw):
+        raise resume_refusal.refuse(ResumePrefixNotApproved("agy"))
+
+    monkeypatch.setattr(bring_up, "find_live", find_live)
+    monkeypatch.setattr(restart_ops, "restart_stopped_session", refused)
+    outcome = _go(store, {"kind": "recipe", "recipe": "restart_session",
+                          "params": {"session_uuid": "0f6c2d6e-1111-4c4c-9e9e-000000000003"}})
+    assert outcome.status == m.FAILED and outcome.reason == "restart_refused"
+    assert "agy is not approved" in (outcome.error or "") and "{" not in (outcome.error or "")

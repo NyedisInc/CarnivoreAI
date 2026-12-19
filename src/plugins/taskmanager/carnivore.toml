@@ -79,6 +79,7 @@ tests = ["tests/python/cplugs/taskmanager/"]
 style_guide = [
   "web/src/cplugs/taskmanager/HuddleSwarmSettings.svelte",
   "web/src/cplugs/taskmanager/swarm/SwarmMemberFace.svelte",
+  "web/src/cplugs/taskmanager/peek/TaskPeek.svelte",
 ]
 contributions = [
   "chat.widget_kind",

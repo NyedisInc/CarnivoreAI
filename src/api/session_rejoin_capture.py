@@ -6,7 +6,7 @@ from typing import Optional, Tuple
 import structlog
 
 from src.config import settings
-from src.core.scrollback_replay import with_cursor_restore
+from src.core.scrollback_replay import restore_scrollback_cursor
 
 logger = structlog.get_logger()
 
@@ -17,23 +17,11 @@ def resize_and_capture(
     session_manager,
     *,
     session_id: str,
-    cols: Optional[int],
-    rows: Optional[int],
+    cols: Optional[int] = None,
+    rows: Optional[int] = None,
     lines: Optional[int] = None,
 ) -> bytes:
-    if cols and rows and cols > 0 and rows > 0:
-        try:
-            session_manager.resize_terminal(
-                cols=cols, rows=rows, session_id=session_id
-            )
-        except Exception as exc:
-            logger.warning(
-                "rejoin_pre_resize_failed",
-                session_id=session_id,
-                cols=cols,
-                rows=rows,
-                error=str(exc),
-            )
+    _ = (cols, rows)
 
     try:
         depth = (
@@ -53,7 +41,7 @@ def resize_and_capture(
         )
         return b""
 
-    return with_cursor_restore(raw, pane_cursor(session_manager, session_id))
+    return restore_scrollback_cursor(raw, pane_cursor(session_manager, session_id))
 
 
 def pane_cursor(session_manager, session_id: str) -> Optional[Tuple[int, int]]:

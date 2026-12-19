@@ -10,6 +10,7 @@ from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple
 
 import structlog
 
+from src.core.subagents.activity_rule import is_injected
 from src.core.subagents.contract import (
     FILE_KIND_LINE,
     SHAPE_OK,
@@ -87,19 +88,8 @@ def _first_record(handle, size: int) -> Tuple[Optional[Any], bool]:
         window *= 2
 
 
-def _is_injected(record: Any) -> bool:
-    if not isinstance(record, dict):
-        return False
-    kind = record.get("type")
-    if kind == "assistant":
-        return False
-    if kind == "user":
-        return record.get("isMeta") is True
-    return True
-
-
 def last_record(
-    handle: BinaryIO, size: int, skip: Callable[[Any], bool] = _is_injected
+    handle: BinaryIO, size: int, skip: Callable[[Any], bool] = is_injected
 ) -> Tuple[Optional[Any], bool]:
     window = WINDOW_BYTES
     fallback: Optional[Any] = None

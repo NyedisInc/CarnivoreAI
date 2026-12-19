@@ -78,12 +78,17 @@ test('a missing glyph bridge costs the icon, never the menu', () => {
 
 test('the locally drawn glyphs still work, at the size asked for', () => {
     const icons = load(true);
-    for (const id of ['rename', 'fork', 'mute', 'restart', 'close']) {
+    for (const id of ['rename', 'fork', 'mute', 'restart', 'rotate', 'close']) {
         const out = icons.svg(id, 14);
         assert.ok(out.includes('<path'), `${id} drew nothing`);
         assert.ok(out.includes('width="14"'), `${id} ignored the size`);
         assert.ok(out.includes('aria-hidden="true"'), `${id} lost its aria-hidden`);
     }
+    assert.notEqual(
+        icons.svg('rotate', 14),
+        icons.svg('restart', 14),
+        'rotate must draw its own square recycle loop, distinct from circular restart',
+    );
 });
 
 test('an unknown id is a blank, not a throw', () => {

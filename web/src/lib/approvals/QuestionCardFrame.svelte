@@ -3,15 +3,16 @@
   import { t } from '../i18n/index.svelte';
   import { reviewLines } from '../code-review/risk';
   import { detailLabel } from './approval-display';
-  import { factText, say, type CardContract } from './card-contract';
+  import { FACTS_SAID_BY_CHAT, factText, say, type CardContract } from './card-contract';
 
-  let { id, contract, open = $bindable(true), foldable = false, age = '', onToggle, onHeadOpen, children, foot, headEnd }: {
-    id: string; contract: CardContract; open?: boolean; foldable?: boolean; age?: string;
+  let { id, contract, open = $bindable(true), foldable = false, age = '', detailsOpen = false, bare = false, hideHeadline = false, onToggle, onHeadOpen, children, foot, headEnd }: {
+    id: string; contract: CardContract; open?: boolean; foldable?: boolean; age?: string; detailsOpen?: boolean; bare?: boolean; hideHeadline?: boolean;
     onToggle?: (open: boolean) => void; onHeadOpen?: () => void; children?: Snippet; foot?: Snippet; headEnd?: Snippet;
   } = $props();
 
   const lines = $derived(contract.raw?.kind === 'code' ? reviewLines(contract.raw.code) : []);
   const shown = $derived(open || !foldable || onHeadOpen !== undefined);
+  const facts = $derived(bare ? contract.facts.filter((fact) => !FACTS_SAID_BY_CHAT.has(fact.id)) : contract.facts);
 
   function toggle(): void {
     open = !open;
@@ -20,19 +21,21 @@
 </script>
 
 {#snippet head()}
-  <span class="qc-head">
+  {#if !bare}<span class="qc-head">
     <span class="qc-badge" data-qc-badge>{contract.badge ? say(contract.badge) : t(`approvals.card.badge.${contract.kind}`)}</span>
     {#if contract.who}<span class="qc-who" data-qc-who>{contract.who}</span>{/if}
     <span class="qc-where">{contract.where}</span>
     {#if contract.host}<span class="qc-host" data-approval-host>{contract.host}</span>{/if}
     {#if age}<span class="qc-age" data-qc-age>{age}</span>{/if}
     {#if foldable && !onHeadOpen}<span class="qc-chev" aria-hidden="true">{open ? '-' : '+'}</span>{/if}
-  </span>
-  <span class="qc-hl" data-qc-headline>{say(contract.headline)}</span>
+  </span>{/if}
+  {#if !(bare && hideHeadline)}<span class="qc-hl" data-qc-headline>{say(contract.headline)}</span>{/if}
 {/snippet}
 
-<div class="qc-card" data-qc-card={id} data-tone={contract.tone} data-qc-folded={shown ? undefined : ''}>
-  {#if foldable}
+<div class="qc-card" data-qc-card={id} data-tone={contract.tone} data-qc-folded={shown ? undefined : ''} data-qc-bare={bare ? '' : undefined}>
+  {#if bare && hideHeadline}
+    
+  {:else if foldable}
     <div class="qc-headrow">
       <button type="button" class="qc-toggle" data-base-exempt="the whole card head is one fold trigger holding a badge, who, where, age and headline; the base Card needs a plain title and has no untitled or two-line head yet (base-gaps)" data-qc-toggle data-qc-open-page={onHeadOpen ? '' : undefined} aria-expanded={onHeadOpen ? undefined : open} onclick={onHeadOpen ?? toggle}>{@render head()}</button>
       {#if !open && headEnd}<span class="qc-head-open" data-qc-head-open>{@render headEnd()}</span>{/if}
@@ -41,9 +44,9 @@
     <div class="qc-toggle qc-toggle--still">{@render head()}</div>
   {/if}
   {#if shown}
-    {#if contract.facts.length}
+    {#if facts.length}
       <dl class="qc-facts" data-qc-facts>
-        {#each contract.facts as fact, i (i)}
+        {#each facts as fact, i (i)}
           <dt class="qc-fact__key">{t(`approvals.card.fact.${fact.id}`)}</dt>
           <dd class="qc-fact__value" class:qc-fact__value--wrap={fact.wrap} class:qc-fact__value--warn={fact.tone === 'warn'}
             data-qc-fact={fact.id} title={fact.full}>{factText(fact)}</dd>
@@ -54,7 +57,7 @@
     {#if contract.raw}
       <div class="qc-more-row">
         {#if contract.raw}
-          <details class="qc-more" data-qc-details open={contract.raw.kind === 'code'}>
+          <details class="qc-more" data-qc-details open={detailsOpen || contract.raw.kind === 'code'}>
             <summary class="qc-more__toggle">{t('approvals.display.details')}</summary>
             {#if contract.raw.kind === 'code'}
               <div class="qc-raw" role="group" data-approval-body data-approval-code aria-label={t('approvals.body_label')}>{#each lines as line (line.n)}<code class="ap-line" class:ap-line--risk={line.risks.length > 0} data-risk={line.risks.length > 0 ? line.risks.join(' ') : undefined}>{line.text}</code>{/each}</div>
@@ -99,6 +102,7 @@
     .qc-card[data-tone='codex'] { --_k: var(--oc-text-secondary); }
     .qc-card[data-tone='raw'] { --_k: var(--oc-text-dim); }
     .qc-card[data-qc-folded] { gap: 0; }
+    .qc-card[data-qc-bare] { box-shadow: none; padding: 0; }
 
     .qc-toggle {
       display: flex;

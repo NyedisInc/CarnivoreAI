@@ -190,7 +190,9 @@
         {t(family === 'codex' ? 'skills.session.writes_codex' : 'skills.session.writes_claude')}
       </p>
     {/if}
-    {#if skills.some((s) => s.scope === 'plugin' || s.scope === 'system')}
+    {#if family === 'agy'}
+      <p class="sal-note" data-session-skills-agy>{t('skills.session.agy_no_switch')}</p>
+    {:else if skills.some((s) => s.scope === 'plugin' || s.scope === 'system')}
       <p class="sal-note">{t('skills.session.no_switch')}</p>
     {/if}
     {#if toggleError}<p class="sal-error" role="alert" data-session-skills-error>{toggleError}</p>{/if}

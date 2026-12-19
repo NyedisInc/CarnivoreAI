@@ -63,7 +63,7 @@ async function mountBody(): Promise<HTMLElement> {
 }
 
 const click = async (host: HTMLElement, selector: string): Promise<void> => {
-  host.querySelector<HTMLElement>(selector)!.click();
+  document.querySelector<HTMLElement>(selector)!.click();
   await settle();
 };
 
@@ -102,9 +102,9 @@ describe('defaultProject', () => {
 describe('the scheduled section with nothing scheduled', () => {
   test('all projects shows the scheduled header, "+ schedule" and the quiet line, once', async () => {
     const host = await mountBody();
-    expect(host.querySelectorAll('[data-task-manager-schedule-strip]')).toHaveLength(1);
-    expect(host.querySelector('[data-task-manager-schedule-none]')?.textContent).toBe('nothing scheduled');
-    const add = host.querySelector('[data-task-manager-schedule-add]');
+    expect(document.querySelectorAll('[data-task-manager-schedule-strip]')).toHaveLength(1);
+    expect(document.querySelector('[data-task-manager-schedule-none]')?.textContent).toBe('nothing scheduled');
+    const add = document.querySelector('[data-task-manager-schedule-add]');
     expect(add?.textContent?.trim()).toBe('');
     expect(add?.getAttribute('aria-label')).toBe('+ schedule');
     expect(add?.getAttribute('title')).toBe('+ schedule');
@@ -113,8 +113,8 @@ describe('the scheduled section with nothing scheduled', () => {
   test('all projects with a scheduled item keeps that section\'s own header and draws no second strip', async () => {
     server.scheduled = true;
     const host = await mountBody();
-    expect(host.querySelector('[data-task-manager-schedule-strip]')).toBeNull();
-    expect(host.querySelectorAll('[data-task-manager-schedule-add]')).toHaveLength(1);
+    expect(document.querySelector('[data-task-manager-schedule-strip]')).toBeNull();
+    expect(document.querySelectorAll('[data-task-manager-schedule-add]')).toHaveLength(1);
   });
 });
 
@@ -122,20 +122,20 @@ describe('the editor\'s project picker', () => {
   test('from all projects it defaults to the first project and a pick is remembered for next time', async () => {
     const host = await mountBody();
     await click(host, '[data-task-manager-schedule-add]');
-    const pick = host.querySelector<HTMLSelectElement>('[data-task-manager-schedule-project="new"]')!;
+    const pick = document.querySelector<HTMLSelectElement>('[data-task-manager-schedule-project="new"]')!;
     expect(pick.value).toBe('12');
     expect([...pick.options].map((o) => o.textContent)).toEqual(['shared', 'alpha', 'beta']);
     pick.value = '18';
     pick.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
     expect(localStorage.getItem(SCHEDULE_PROJECT_KEY)).toBe('18');
-    const text = host.querySelector<HTMLTextAreaElement>('[data-task-manager-schedule-text="new"]')!;
+    const text = document.querySelector<HTMLTextAreaElement>('[data-task-manager-schedule-text="new"]')!;
     text.value = 'check beta';
     text.dispatchEvent(new Event('input', { bubbles: true }));
     await click(host, '[data-task-manager-schedule-save="new"]');
     expect(server.writes.find((w) => w.method === 'POST')?.path).toBe('/cplugs/huddle/lists/18/items');
     await click(host, '[data-task-manager-schedule-add]');
-    expect(host.querySelector<HTMLSelectElement>('[data-task-manager-schedule-project="new"]')!.value).toBe('18');
+    expect(document.querySelector<HTMLSelectElement>('[data-task-manager-schedule-project="new"]')!.value).toBe('18');
   });
 
   test('an existing item shows its project read-only', async () => {
@@ -143,7 +143,7 @@ describe('the editor\'s project picker', () => {
     const host = await mountBody();
     await click(host, '[data-task-manager-toggle="1"]');
     await click(host, '[data-task-manager-schedule-edit="1"]');
-    expect(host.querySelector('[data-task-manager-schedule-project]')).toBeNull();
-    expect(host.querySelector('[data-task-manager-schedule-project-fixed="1"]')?.textContent).toBe('alpha');
+    expect(document.querySelector('[data-task-manager-schedule-project]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule-project-fixed="1"]')?.textContent).toBe('alpha');
   });
 });

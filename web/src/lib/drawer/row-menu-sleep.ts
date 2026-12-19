@@ -41,7 +41,7 @@ interface SleepGlobals {
         ws?: { close(): void } | null;
         _intentionalClose?: boolean;
     };
-    NavigationGeneration?: { begin(label: string): unknown };
+    NavigationGeneration?: { begin(label: string, options: { gesture: boolean }): unknown };
     WakeFocus?: { afterWake(sessionUuid: string, nav: unknown, sessionId?: string | null): unknown };
 }
 
@@ -143,7 +143,7 @@ export async function runWakeWithId(ctx: SleepCtx): Promise<WakeOutcome> {
     let started = false;
     let sessionId: string | null = null;
     if (!ctx.sessionUuid) { say(ctx, tr('session.wake.no_uuid')); return { started: false, sessionId: null }; }
-    const nav = g().NavigationGeneration ? g().NavigationGeneration!.begin('wake:' + ctx.name) : null;
+    const nav = g().NavigationGeneration ? g().NavigationGeneration!.begin('wake:' + ctx.name, { gesture: true }) : null;
     try {
         const res = await resolveRefusal(ctx, name, await g().API!.wakeSession(ctx.sessionUuid));
         if (res === 'cancelled') { await refresh(); return { started: false, sessionId: null }; }
@@ -196,7 +196,7 @@ export async function runKillAsleep(ctx: SleepCtx): Promise<boolean> {
 export async function runReopen(ctx: SleepCtx): Promise<boolean> {
     const name = ctx.label || ctx.name;
     if (!ctx.sessionUuid) { say(ctx, tr('session.wake.no_uuid')); return false; }
-    const nav = g().NavigationGeneration ? g().NavigationGeneration!.begin('reopen:' + ctx.name) : null;
+    const nav = g().NavigationGeneration ? g().NavigationGeneration!.begin('reopen:' + ctx.name, { gesture: true }) : null;
     let started = false;
     let answer: RestartAnswer | null = null;
     try {

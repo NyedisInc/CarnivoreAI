@@ -6,11 +6,13 @@ import threading
 import time
 from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Set, Tuple
 
 import structlog
 
 from src.core.agent_family_display import resolve_family_for_display
+from src.core.attention.shell_only import FAMILY_SHELL, ShellSettle, pane_runs_only_shell, panes_run_no_agent
 from src.core.attention.agy_conversation import agy_pid_under, conversation_for_pane
 from src.core.copilot.conversation import conversation_for_pane as copilot_conversation_for_pane
 from src.core.attention.codex_gather import gather_codex_evidence, rollout_path_in_sessions
@@ -36,6 +38,7 @@ from src.core.attention.screen_demand import ScreenDemand, decide, stays_sticky
 from src.core.attention.screen_read import CAPTURE_TIMEOUT_SECONDS, capture_screen, read_screen
 from src.core.attention.screen_reuse import ScreenReuse
 from src.core.attention.startup_screen import StartupScreenMemory, read_startup_screen
+from src.core.attention.startup_undecoded import UndecodedStartupWatch
 from src.core.claude_config.profile_roots import registry_file_path
 from src.core.attention.output_holders import open_file_path
 from src.core.background_work.measured import (
@@ -55,7 +58,10 @@ from src.core.session_status_seed_read import read_instance_row
 from src.core.subagents.parked_work import ParkedWorkReader
 from src.core.subagents.reader import subagents_dir_for
 from src.core.subagents.tally import SubagentTallyCache, process_start_for
+from src.core.session_rotate.conversation_size import ConversationSizeCache
 from src.core.skill_fires.tally import SkillTallyCache
+from src.core.stuck.allow_store import configured_patterns as _stuck_allow_patterns
+from src.core.stuck.monitor import StuckMonitor
 from src.core.timers.tally import TimerTallyCache
 
 logger = structlog.get_logger()
@@ -74,8 +80,10 @@ class AttentionEvidenceReader:
         ask_open: Callable[[str], bool] = lambda key: False,
         record_identity: Optional[RecordIdentity] = None,
         screens: Optional[ScreenReuse] = None,
+        new_screens: Optional[Any] = None,
     ) -> None:
         self._manager = manager
+        self._new_screens = new_screens
         self._restart_floors = restart_floors
         self._watch_codex_rollouts = watch_codex_rollouts
         self._publish_status_map = publish_status_map
@@ -95,18 +103,22 @@ class AttentionEvidenceReader:
         self._subagents = SubagentTallyCache()
         self._timers = TimerTallyCache()
         self._skills = SkillTallyCache()
+        self._sizes = ConversationSizeCache()
         self._parked = ParkedWorkReader()
         self._background = BackgroundCountReader()
         self._servers = ServerProbe()
+        self._stuck = StuckMonitor(allow_source=_stuck_allow_patterns, is_server=self._servers.server_state)
         self._paths: Dict[str, Tuple[str, ...]] = {}
         self._transcripts: Dict[str, Tuple[str, str]] = {}
         self._codex_rollouts: Dict[str, str] = {}
         self._agy_transcripts: Dict[str, str] = {}
         self._startup_screens = StartupScreenMemory()
+        self._undecoded_startup = UndecodedStartupWatch()
         self._remote = RemotePass()
         self._pane_facts = PaneFactsWatch()
         self._screens = screens if screens is not None else ScreenReuse()
         self._demand = ScreenDemand()
+        self._shell_settle = ShellSettle()
         self._suggestions = PromptSuggestions()
         self._ask_open = ask_open
         self._owns_record_identity = record_identity is not None
@@ -183,6 +195,26 @@ class AttentionEvidenceReader:
 
     def __call__(self, target: WatchTarget, now: datetime, *,
                  force_screen: bool = False) -> Optional[Evidence]:
+        evidence = self._gather(target, now, force_screen=force_screen)
+        if evidence is None or evidence.identity is None:
+            return evidence
+        return replace(evidence, stuck=self._stuck_for(target.session_id, evidence, now))
+
+    def _stuck_for(self, session_id: str, evidence: Evidence, now: datetime) -> Any:
+        if evidence.agent_family not in (None, FAMILY_CLAUDE, FAMILY_CODEX) or evidence.tmux_liveness != LIVENESS_LIVE:
+            return None
+        try:
+            with self._lock:
+                paths = self._transcripts.get(session_id)
+            return self._stuck.evaluate(
+                session_id, evidence, transcript_path=Path(paths[0]) if paths else None,
+                rollout_path=self.rollout_for(session_id), snapshot=lambda: self._process_snapshot(now), now=now)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("stuck_monitor_failed", session_id=session_id, error_type=type(exc).__name__)
+            return None
+
+    def _gather(self, target: WatchTarget, now: datetime, *,
+                force_screen: bool = False) -> Optional[Evidence]:
         backend = self._manager._registry.backends.get(target.session_id)
         if is_remote_backend(backend):
             return read_remote_evidence(self._manager, self._remote, target.session_id,
@@ -224,6 +256,17 @@ class AttentionEvidenceReader:
         if recorded is not None:
             family = recorded[0]
         family_name = family.name if family else None
+        shell_only = None
+        no_agent = None
+        flip_to_shell = False
+        if liveness == LIVENESS_LIVE:
+            table = self._process_snapshot(now)
+            shell_only = pane_runs_only_shell(pane_row.get("pid"), table)
+            panes = pane_row.get("pane_pids") or [pane_row.get("pid")]
+            no_agent = panes_run_no_agent(panes, table) if recorded is None else None
+            settled = self._shell_settle.settled(
+                target.session_id, True if (shell_only is True or no_agent is True) else shell_only, table)
+            flip_to_shell = family_name in (None, FAMILY_CLAUDE) and settled
         uuid = row.get("claude_session_uuid")
         cwd = row.get("working_dir") or getattr(session, "working_dir", None)
         floors = self._restart_floors
@@ -236,6 +279,10 @@ class AttentionEvidenceReader:
             process_parents=lambda: self._process_parents(now),
             process_floor_at=restarted_at,
         )
+        if registry.known and (flip_to_shell or shell_only is True or no_agent is True):
+            flip_to_shell, shell_only, no_agent = False, None, None
+        if flip_to_shell:
+            family_name = FAMILY_SHELL
         picked_uuid = None
         codex = None
         codex_home = pane_codex_home(socket, name) if family_name == FAMILY_CODEX else None
@@ -260,6 +307,7 @@ class AttentionEvidenceReader:
             family_name, uuid, str(cwd) if cwd else None, started, now,
         )
         parked = None
+        conversation_bytes = None
         background_open = None
         background_process = None
         leftovers = None
@@ -271,6 +319,7 @@ class AttentionEvidenceReader:
         if family_name in (None, FAMILY_CLAUDE):
             transcript_path = self._subagents.transcript_path(uuid, str(cwd) if cwd else None)
             skill_source = transcript_path
+            conversation_bytes = self._sizes.size(transcript_path)
             self._remember_paths(target.session_id, registry, transcript_path)
             claude_pid = registry.pid if started is not None else None
             background_open = self._background.read(
@@ -292,6 +341,7 @@ class AttentionEvidenceReader:
                 skip_task_ids=leftovers or frozenset(),
                 process_commands=lambda: self._process_snapshot(now).commands,
             )
+            self._subagents.note_parked(uuid, parked)
             if family_name == FAMILY_CLAUDE or registry.known:
                 background_process = measure_background(
                     claude_pid, self._process_snapshot(now), stdout_of=lambda pid: open_file_path(pid, 1),
@@ -313,13 +363,13 @@ class AttentionEvidenceReader:
             registry=registry, transcript=transcript, pane=None, codex=codex,
             now=now, identity=EvidenceIdentity(socket, name, epoch, pane_row.get("pid"), uuid),
             codex_bind_uuid=picked_uuid, agent_bind_uuid=agent_bind_uuid, subagents=subagents, timers=timers, skills=skills,
-            parked_work=parked, background_open=background_open,
+            parked_work=parked, background_open=background_open, conversation_bytes=conversation_bytes,
             background_process=background_process, background_leftovers=leftovers,
-            process_floor_at=evidence_process_floor(epoch, restarted_at),
+            process_floor_at=evidence_process_floor(epoch, restarted_at), shell_only=shell_only, no_agent=no_agent,
         )
+        seen: list = []
         if liveness == LIVENESS_LIVE and family_name not in (None, FAMILY_CLAUDE, FAMILY_CODEX):
             snapshot = self._process_snapshot(now)
-            seen: list = []
 
             def screen() -> Optional[str]:
                 seen.append(self._screen_text(socket, name, pane_row))
@@ -350,8 +400,10 @@ class AttentionEvidenceReader:
                 dialog=cli_trust.decode(seen[-1]) if seen and seen[-1] else None,
             )
         if liveness != LIVENESS_LIVE or family_name not in (None, FAMILY_CLAUDE, FAMILY_CODEX):
-            return replace(evidence, startup_screen=self._startup_screen(
+            out = replace(evidence, startup_screen=self._startup_screen(
                 target.session_id, None, evidence, None, pane_row, now))
+            self._note_screen(target.session_id, out, seen[-1] if seen else None)
+            return out
         return self._with_screen(target, evidence, socket, name, pane_row, now, force_screen)
 
     def _with_screen(self, target: WatchTarget, evidence: Evidence, socket: Optional[str], name: str,
@@ -371,16 +423,19 @@ class AttentionEvidenceReader:
                      reason=decision.reason, registry_status=registry.status if registry.known else None,
                      paneless_state=paneless.state, paneless_tier=paneless.tier)
         if not decision.read:
-            return replace(evidence, screen_decision=decision, startup_screen=self._startup_screen(
+            skipped = replace(evidence, screen_decision=decision, startup_screen=self._startup_screen(
                 target.session_id, None, evidence, None, pane_row, now),
                 prompt_suggestion=self._suggestion(target.session_id, evidence, None, socket, name))
+            self._note_screen(target.session_id, skipped, None)
+            return skipped
         text = self._screen_text(socket, name, pane_row)
+        self._stuck.pane.record(target.session_id, text, now, claude=evidence.agent_family != FAMILY_CODEX)
         pane = dialog = None
         codex = evidence.codex
         more = lambda: self._capture(socket, name, DIALOG_SCROLLBACK_LINES)  # noqa: E731
         if text is not None and evidence.agent_family == FAMILY_CODEX:
             codex = replace(codex, pane=classify_codex_pane(text))
-            if codex.pane.approval_dialog or codex.pane.trust_dialog:
+            if codex.pane.approval_dialog or codex.pane.trust_dialog or "Update available" in text:
                 dialog = extract_dialog_scrolled(text, FAMILY_CODEX, more)
         elif text is not None:
             pane = classify_pane_tail(text.splitlines())
@@ -388,12 +443,24 @@ class AttentionEvidenceReader:
                     or (registry.known and registry.waiting_for)):
                 dialog = extract_dialog_scrolled(text, FAMILY_CLAUDE, more)
         startup_screen = self._startup_screen(target.session_id, text, evidence, pane, pane_row, now)
+        self._undecoded_startup.observe(target.session_id, evidence.identity.instance, startup_screen, dialog=dialog,
+                                        family=evidence.agent_family)
         sticky = stays_sticky(text=text, pane=codex.pane if codex is not None else pane, dialog=dialog,
                               startup_screen=startup_screen, paneless=paneless, registry=registry)
         self._demand.record_read(target.session_id, mono, sticky)
-        return replace(evidence, pane=pane, codex=codex, dialog=dialog, startup_screen=startup_screen,
-                       screen_decision=decision,
-                       prompt_suggestion=self._suggestion(target.session_id, evidence, text, socket, name))
+        out = replace(evidence, pane=pane, codex=codex, dialog=dialog, startup_screen=startup_screen,
+                      screen_decision=decision,
+                      prompt_suggestion=self._suggestion(target.session_id, evidence, text, socket, name))
+        self._note_screen(target.session_id, out, text)
+        return out
+
+    def _note_screen(self, session_id: str, evidence: Evidence, text: Optional[str]) -> None:
+        if self._new_screens is None:
+            return
+        try:
+            self._new_screens.observe(session_id, evidence.identity.instance, text, evidence)
+        except (ValueError, TypeError, AttributeError) as exc:
+            logger.warning("new_screen_observe_failed", session_id=session_id, error=type(exc).__name__)
 
     def _suggestion(self, session_id: str, evidence: Evidence, text: Optional[str], socket: Optional[str],
                     name: str) -> Optional[str]:
@@ -455,7 +522,9 @@ class AttentionEvidenceReader:
 
     def watch_paths(self, session_ids: Set[str]) -> Dict[str, Tuple[str, ...]]:
         self._pane_facts.retain(session_ids)
+        self._stuck.retain(session_ids)
         self._demand.retain_only(session_ids)
+        self._shell_settle.retain_only(session_ids)
         self._suggestions.retain_only(session_ids)
         with self._lock:
             self._paths = {k: v for k, v in self._paths.items() if k in session_ids}

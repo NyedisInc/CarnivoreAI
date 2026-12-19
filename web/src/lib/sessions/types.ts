@@ -1,5 +1,5 @@
 
-import type { LoginExpired, UsageLimit } from '../../opscenter/api/types';
+import type { LoginExpired, StuckItem, UsageLimit } from '../../opscenter/api/types';
 
 export interface ScheduledMark {
     name: string;
@@ -30,6 +30,7 @@ export interface SessionListItem {
     status_source?: string | null;
     usage_limit?: UsageLimit | null;
     login_expired?: LoginExpired | null;
+    stuck?: StuckItem[] | null;
     automation?: { automation_id: string; run_id: string; name: string } | null;
     messaging?: { directions: string[]; held: number } | null;
     /* there is nothing */
@@ -102,6 +103,7 @@ export interface RunningSessionRow extends AttachableSession {
     parked_summary?: string | null;
     usage_limit?: UsageLimit | null;
     login_expired?: LoginExpired | null;
+    stuck?: StuckItem[] | null;
     host_key?: string | null;
     host_label?: string | null;
     host_state?: string | null;

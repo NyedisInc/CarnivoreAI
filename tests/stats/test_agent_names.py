@@ -82,3 +82,104 @@ def test_peer_rollup_names_resolve_without_names_stay_unnamed_and_local_wins(sto
     assert names["peer1"] == "nostromo api" and "peer2" not in names
     assert names["aaa"] == "api work"
     assert "peer1" not in agent_names.local_names(store)
+
+
+def test_external_harness_names_resolve_and_fold_subagents_in_timeline_and_live(tmp_path):
+    import json
+
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    store = StatsStore(state_dir)
+    store.initialize()
+    config.ensure_schema(store)
+
+    app = sqlite3.connect(db_path_for(state_dir))
+    app.execute("CREATE TABLE sessions (id INTEGER PRIMARY KEY, session_uuid TEXT, claude_session_uuid TEXT, title TEXT, tmux_name TEXT)")
+    app.execute("CREATE TABLE session_conversations (id INTEGER PRIMARY KEY, session_uuid TEXT, conversation_id TEXT)")
+    app.execute("INSERT INTO sessions VALUES (1, 'su-1', 'cur-1', 'Carnivore Owned', 'carnivore_owned')")
+    app.execute("INSERT INTO session_conversations VALUES (1, 'su-1', 'old-rot-1')")
+    app.commit()
+    app.close()
+
+    codex_home = tmp_path / ".codex"
+    codex_sess = codex_home / "sessions" / "2026" / "12" / "04"
+    codex_sess.mkdir(parents=True)
+    codex_root = codex_sess / "rollout-codex-root.jsonl"
+    codex_sub = codex_sess / "rollout-codex-sub.jsonl"
+    codex_root.write_text(json.dumps({"type": "session_meta", "payload": {"cwd": "/tmp/polymail"}}) + "\n", encoding="utf-8")
+    codex_sub.write_text("{}\n", encoding="utf-8")
+    (codex_home / "session_index.jsonl").write_text(
+        json.dumps({"id": "codex-root", "thread_name": "Draft name"}) + "\n"
+        + json.dumps({"id": "codex-root", "thread_name": "Build a Rust Polymail prototype"}) + "\n"
+        + json.dumps({"id": "cur-1", "thread_name": "Must not override Carnivore"}) + "\n",
+        encoding="utf-8",
+    )
+
+    agy_home = tmp_path / ".gemini" / "antigravity-cli"
+    agy_root_log = agy_home / "brain" / "agy-root" / ".system_generated" / "logs" / "transcript.jsonl"
+    agy_sub_log = agy_home / "brain" / "agy-sub" / ".system_generated" / "logs" / "transcript.jsonl"
+    agy_root_log.parent.mkdir(parents=True)
+    agy_sub_log.parent.mkdir(parents=True)
+    agy_root_log.write_text("{}\n", encoding="utf-8")
+    agy_sub_log.write_text("{}\n", encoding="utf-8")
+    agy_db = sqlite3.connect(agy_home / "conversation_summaries.db")
+    agy_db.execute("CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, title TEXT, agent_name TEXT, preview TEXT, workspace_uris TEXT, parent_conversation_id TEXT)")
+    agy_db.executemany("INSERT INTO conversation_summaries VALUES (?,?,?,?,?,?)", [
+        ("agy-root", "Cv-Stats", "", "", '["file:///Users/alice/cloudecode"]', ""),
+        ("agy-sub", "", "research", "", '["file:///Users/alice/cloudecode"]', "agy-root"),
+    ])
+    agy_db.commit()
+    agy_db.close()
+
+    claude_dir = tmp_path / ".claude" / "projects" / "-Users-alice-cloudecode"
+    claude_dir.mkdir(parents=True)
+    claude_file = claude_dir / "claude-ext.jsonl"
+    claude_file.write_text(json.dumps({"type": "custom-title", "customTitle": "Question Forms"}) + "\n", encoding="utf-8")
+
+    with store.connect() as db:
+        db.executemany(
+            "INSERT INTO plugin_cursors (path, conversation_id, family, file_kind, offset, lines, inherit_state, inherited_start, inherited_end, updated_at) "
+            "VALUES (?,?,?,?,0,1,'{}',0,0,0.0)",
+            [
+                (str(codex_root), "codex-root", "codex", "session"),
+                (str(codex_sub), "codex-sub", "codex", "subagent"),
+                (str(agy_root_log), "agy-root", "agy", "session"),
+                (str(agy_sub_log), "agy-sub", "agy", "subagent"),
+                (str(claude_file), "claude-ext", "claude", "session"),
+            ],
+        )
+        rows = [
+            (NOW, "local", "codex", "codex-root", "/p", "gpt-5", "session", 100, 0, 0, 0, None, None, 1, 0, 1, "ok"),
+            (NOW, "local", "codex", "codex-sub", "/p", "gpt-5", "subagent", 50, 0, 0, 0, None, None, 1, 0, 1, "ok"),
+            (NOW, "local", "antigravity", "agy-root", "/p", "gemini", "session", 40, 0, 0, 0, None, None, 1, 0, 1, "ok"),
+            (NOW, "local", "antigravity", "agy-sub", "/p", "gemini", "subagent", 20, 0, 0, 0, None, None, 1, 0, 1, "ok"),
+            (NOW, "local", "claude", "claude-ext", "/p", "opus", "session", 30, 0, 0, 0, None, None, 1, 0, 1, "ok"),
+            (NOW, "local", "claude", "old-rot-1", "/p", "opus", "session", 15, 0, 0, 0, None, None, 1, 0, 1, "ok"),
+            (NOW, "local", "claude", "cur-1", "/p", "opus", "session", 10, 0, 0, 0, None, None, 1, 0, 1, "ok"),
+        ]
+        seed.executemany(db, "INSERT INTO minute_usage VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+        db.execute("UPDATE dim_source SET parent_conversation_id = 'codex-root' WHERE conversation_id = 'codex-sub'")
+
+    agent_names.forget()
+    full = queries.execute(store, _timeline(10))
+    labels: dict[str, int] = {}
+    for s in full["series"]:
+        labels[s["label"]] = labels.get(s["label"], 0) + sum(p["value"] or 0 for p in s["points"])
+    assert labels == {
+        "Codex: Build a Rust Polymail prototype": 150,
+        "Antigravity: Cv-Stats": 60,
+        "Claude: Question Forms": 30,
+        "Carnivore Owned": 25,
+    }
+    assert agent_names.UNNAMED not in labels
+
+    live = live_view.live_v2(store, now=NOW + 5)["agents_5m"]
+    live_by_name: dict[str, int] = {}
+    for a in live:
+        live_by_name[a["name"]] = live_by_name.get(a["name"], 0) + a["tokens"]
+    assert live_by_name["Codex: Build a Rust Polymail prototype"] == 150
+    assert live_by_name["Antigravity: Cv-Stats"] == 60
+    assert live_by_name["Claude: Question Forms"] == 30
+    assert live_by_name["Carnivore Owned"] == 25
+    assert agent_names.UNNAMED not in live_by_name
+

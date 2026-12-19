@@ -24,3 +24,13 @@ export function formAnswerRows(message: Pick<TaskManagerMessage, 'answers'>, tr:
     return { id, prompt: id === EXTRA_KEY ? '' : (a.prompt ?? named.get(id) ?? id), words, state, note: (a.note ?? '').trim() };
   });
 }
+
+const PLUGIN_SOURCE = 'plugin:';
+const CALLBACK_SOURCE = 'callback';
+
+export function answerSourceLabel(message: Pick<TaskManagerMessage, 'source'>, tr: Translate): string {
+  const source = message.source ?? '';
+  if (source === CALLBACK_SOURCE) return tr('cplug.taskmanager.thread.form_answer_callback');
+  if (source.startsWith(PLUGIN_SOURCE)) return tr('cplug.taskmanager.thread.form_answer_plugin', { plugin: source.slice(PLUGIN_SOURCE.length) });
+  return '';
+}

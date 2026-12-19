@@ -1,4 +1,4 @@
-import { newClientId, sendOutbox, type OutboxResult } from '../sdk';
+import { discardOutbox, newClientId, outboxEntries, sendOutbox, type OutboxResult } from '../sdk';
 import { serverKey, type HuddleItem } from './huddle-model';
 
 export interface OutboxPost {
@@ -37,4 +37,10 @@ export function itemWhere(item: Pick<HuddleItem, 'title' | 'text'>): string {
 
 export function answersText(answers: Record<string, Record<string, unknown>>): string {
   return Object.entries(answers).map(([question, answer]) => `${question}: ${JSON.stringify(answer)}`).join('\n');
+}
+
+export function settleRefusedAnswers(path: string): number {
+  const refused = outboxEntries().filter((e) => e.kind === 'answer' && e.state === 'failed' && e.request.path === path);
+  refused.forEach((e) => discardOutbox(e.id));
+  return refused.length;
 }

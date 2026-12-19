@@ -86,6 +86,10 @@ Every cell lives in the same frame: <code>CellFrame</code> draws the hairline bo
         <code>--oc-text-*</code>. A cell of a pinned session is painted inside its own <code>[data-session-theme]</code> subtree,
         so two cells in two themes sit side by side. Home cell borders are the lighter <code>--oc-line-frame</code> so a cell's edge
         reads brighter than its row dividers.</dd>
+    <dt id="cells-terminal-face">the chat over a terminal cell</dt>
+    <dd><code>.oc-tl-face</code> (<code>terminal-live/PaneFaceLayer.svelte</code>, used by both terminal cells) is the face laid over the terminal's pane when the terminal | chat switch is on chat: absolute over the stage, exactly the pane's box, opaque
+        (<code>--oc-ground-page</code>), so the terminal under it, still connected, never shows through and its own box (and the fit that reads it) never moves. The pane's body is its own stacking context, so
+        nothing xterm draws rises over the face. A face hidden again stays mounted (<code>data-shown="false"</code>, <code>visibility: hidden</code>) so a scroll position and a half-read question survive a flip.</dd>
 </dl>
 
 <h3 class="sg-h3" id="cells-widget-header">the widget header</h3>
@@ -583,9 +587,11 @@ facts use the server's period summaries and keep missing data distinct from zero
     <dt>themes</dt>
     <dd>The skills cell's name treatment: the clock mark in <code>--oc-cyan</code>, the name in
         <code>--oc-text-bright</code>, the rest in <code>--oc-text-secondary</code> and <code>--oc-text-dim</code>.</dd>
-    <dt>terminal kebab actions row</dt>
-    <dd>In the terminal cell's kebab menu (<code>.cell-options</code>), the "actions" row takes <code>.after-tools</code>
-        while folded tools sit above it: a hairline in <code>--oc-line-rule</code> sets it apart from them.</dd>
+    <dt>terminal kebab icon row</dt>
+    <dd>Clicking a terminal cell's kebab opens the one session row menu directly (<code>CascadeMenu.svelte</code>) with its
+        terminal tools evenly distributed across the top in <code>.acm-icon-row</code> (a hairline in
+        <code>--oc-line-rule</code> separates them from the rows below; <code>.acm-icon-row--only</code> drops the rule when no
+        rows follow).</dd>
 </dl>
 
 <h3 class="sg-h3" id="cells-machine-stats">the machine stats cell</h3>
@@ -625,6 +631,45 @@ facts use the server's period summaries and keep missing data distinct from zero
         paired computer and an error with "try again" are the base state (<code>.oc-state--inline</code>, the retry its small secondary button).</dd>
     <dt>themes</dt>
     <dd>Plate text <code>--oc-text-dim</code>; the terminal wears the page theme.</dd>
+</dl>
+
+<h3 class="sg-h3" id="cells-run-log">the run log</h3>
+<dl class="sg-facts">
+    <dt>use</dt>
+    <dd>Every run terminal, newest first (<code>web/src/lib/runs/RunsScreen.svelte</code>, issue #3359, <code>docs/run-terminals.md</code>):
+        a column page frame like the logs page, opened by <code>#runs</code> and by the automations page's "runs" button. One confirming
+        button in the title strip, "start a run", asks for a command, a folder and an optional name
+        (<code>StartRunModal.svelte</code>). The rows are the base <code>List</code> and <code>ListRow</code>
+        (<code>RunRow.svelte</code>): the outcome <code>Tag</code> (running info, a clean exit ok, a bad exit or a failed start danger,
+        a stop or a lost pane warn), the title over "computer, folder, started by", "started, length" and the actions, always shown: open and
+        stop on a live run, and an output toggle that draws the full command and the stored output tail under the row
+        (<code>.rr-block</code>, its small label <code>.rr-label</code> and the framed mono text <code>.rr-pre</code>, tokens only). The list is
+        pushed on the <code>runs</code> topic; nothing is polled while the push is live.</dd>
+    <dt>run terminal</dt>
+    <dd>A live run opens as a temporary panel (<code>RunTerminalModal.svelte</code>, see dialogs), never as a sidebar row. Its body
+        (<code>RunTerminal.svelte</code>, <code>.run-term</code>, <code>.run-term__body</code> holding the terminal pane
+        <code>.run-pane</code>) is the same primary terminal client every terminal cell uses, claimed under a <code>run:&lt;id&gt;</code> slot,
+        so a run can never become the files and notes scope. An ended run draws <code>.run-term__ended</code>: the base state plate with
+        its outcome over the stored output (<code>.run-term__tail</code>).</dd>
+    <dt>themes</dt>
+    <dd>Tokens only: <code>--oc-text-muted</code> and <code>--oc-text-secondary</code> for the words, <code>--oc-ground-panel</code> and
+        <code>--oc-line-hairline</code> for the output block.</dd>
+</dl>
+
+<h3 class="sg-h3" id="cells-runs">the runs widget and the foot bar run count</h3>
+<dl class="sg-facts">
+    <dt>use</dt>
+    <dd>The runs going now and the last ten finished ones (<code>web/src/opscenter/cells/runs/Cell.svelte</code>, id <code>runs</code>, issue #3359),
+        from the same pushed run list as the run log. Under a small tracked label (<code>.rw-label</code>, "running now", "last runs") each row is the
+        base <code>List</code> and <code>ListRow</code> with one row button (<code>.rw-row</code>): the outcome <code>Tag</code> (the exit code reads in it),
+        the title (<code>.rw-row__title</code>) and how long it ran (<code>.rw-row__length</code>). A press opens the run in the temporary run panel: the live
+        terminal while it runs, its stored output once it ended. A row has no menu; "start a run" and "open the run log" are items of the widget's one menu.</dd>
+    <dt>foot bar</dt>
+    <dd><code>web/src/lib/runs/FootRuns.svelte</code>: in the terminal foot bar's row, between the work segments and the account tag, the terminal mark and the number
+        of runs going (<code>.oc-tfr-seg</code>, the count <code>.oc-tfr-num</code> in <code>--oc-green-bright</code>). It is drawn only while a run is going and a press opens the
+        run log page. It wears the work segments' look: <code>--oc-text-secondary</code>, a <code>--oc-line-rule</code> hairline at its left, <code>--oc-ground-hover</code> on hover.</dd>
+    <dt>placement</dt>
+    <dd>Hidden by default everywhere: the owner adds the widget to a bar. The main menu has a "runs" row next to automations.</dd>
 </dl>
 
 <h3 class="sg-h3" id="cells-files-path">open a file path</h3>
@@ -1071,8 +1116,7 @@ facts use the server's period summaries and keep missing data distinct from zero
         the Task Manager cell. What stays is the row list it drew (<code>web/src/lib/task-status-list/</code>): <code>ListBody.svelte</code> and
         <code>ListRow.svelte</code> with the <code>.hl-*</code> classes, one row per item, a question wearing a yellow stripe, a review carrying the approve key
         (<code>ApproveKey.svelte</code>), a compact one-line row or a two-line row with the latest post under the title, and a press opening the row in place
-        (<code>ListRowOpen.svelte</code>, its "open in task manager" icon key opening the Task Manager widget, with <code>MissingPopup.svelte</code> when
-        none is placed). It is drawn by the Task Manager's project row status modal (<code>StatusList.svelte</code>) and the plugin SDK's
+        (<code>ListRowOpen.svelte</code>, its "open in task manager" icon key opening the Task Manager widget, or the pop-over when none is drawn). It is drawn by the Task Manager's project row status modal (<code>StatusList.svelte</code>) and the plugin SDK's
         <code>TaskStatusList</code>.</dd>
     <dt>reads from the theme</dt>
     <dd>Rows are separated by <code>--oc-line-rule</code>, hover on <code>--oc-ground-hover</code>, an open row sits on <code>--oc-ground-card</code>; titles are <code>--oc-text-primary</code>, the second line <code>--oc-text-muted</code>. No hardcoded color.</dd>
@@ -1112,7 +1156,7 @@ facts use the server's period summaries and keep missing data distinct from zero
     <dt>use</dt>
     <dd>What the selected session has loaded or can load, named "session resources" and wearing the <code>library</code> icon (<code>web/src/opscenter/cells/session-contents/Cell.svelte</code>, Joe (ccsliinc), issue #1873; the widget id stays <code>core.session-contents</code> so saved layouts keep working): for a Claude or Codex session, its instruction files (the CLAUDE.md or AGENTS.md chain), skills, agents, commands, hooks, output styles, settings layers, MCP servers and plugins, read only from <code>GET /sessions/{id}/contents</code>. It follows the session the widget rail hands it (<code>scope</code>), else the focused terminal, and reads when that session changes or its refresh key is pressed, never on a timer. A press on a row only selects it and shows its details; the open key at the right of a file row is the only thing that opens the file in the Files tab, and an item with no file (an MCP server, a settings key) has no open key.</dd>
     <dt>looks</dt>
-    <dd>A 26px sub row (<code>.sc-sub</code>) names the agent family and account in <code>--oc-text-dim</code> (<code>.sc-sub__who</code>) and carries the controls (<code>.sc-sub__controls</code>) when the widget header has no room for them. Under it the filter box is the shared field in <code>.sc-filter</code>. Each section is a fold row (the base fold: a caret that turns, the label, the count at the right, on <code>--oc-ground-titlerow</code>) over item rows (the base <code>List</code> and <code>ListRow</code>, dense): a scope icon at the left of the name (<code>.sc-row__scope</code>, a <code>folder</code> for project in <code>--oc-cyan</code>, a <code>globe</code> for global, a <code>plug</code> for a plugin in <code>--oc-orange</code>, each with its own tooltip and <code>aria-label</code>, never a letter), the name, the line count at the right (<code>.sc-row__lines</code>: "19 lines", which becomes "19L" when the row itself is narrow, by a container query on <code>.sc-row__body</code>, never the viewport; no separating dot), and for a file the open key (a quiet base <code>IconButton</code>, the <code>files</code> icon). The selected row is the base selected row (the accent bar and the selected layer). The sections scroll in <code>.sc-body</code>; under them the details footer (<code>.sc-details</code>) shows the selected item's name and its scope icon and word (<code>.sc-details__scope</code>), its line count and kind, the first eight lines of a prose file (<code>.sc-details__head</code>, read through the Files tab's guarded <code>/config-files/read</code> route; never for settings, MCP servers, hooks, plugins or profiles, and never for a file the server flags sensitive), its full source path (<code>.sc-details__path</code>) and its load status, and the bottom strip (<code>.sc-strip</code>) reads "selected item details" and "lines &ne; context tokens". A message (base state line) stands in for the list when no session is followed, the read failed or the session has no such files.</dd>
+    <dd>A 26px sub row (<code>.scon-sub</code>) names the agent family and account in <code>--oc-text-dim</code> (<code>.scon-sub__who</code>) and carries the controls (<code>.scon-sub__controls</code>) when the widget header has no room for them. Under it the filter box is the shared field in <code>.scon-filter</code>. Each section is a fold row (the base fold: a caret that turns, the label, the count at the right, on <code>--oc-ground-titlerow</code>) over item rows (the base <code>List</code> and <code>ListRow</code>, dense): a scope icon at the left of the name (<code>.scon-row__scope</code>, a <code>folder</code> for project in <code>--oc-cyan</code>, a <code>globe</code> for global, a <code>plug</code> for a plugin in <code>--oc-orange</code>, each with its own tooltip and <code>aria-label</code>, never a letter), the name, the line count at the right (<code>.scon-row__lines</code>: "19 lines", which becomes "19L" when the row itself is narrow, by a container query on <code>.scon-row__body</code>, never the viewport; no separating dot), and for a file the open key (a quiet base <code>IconButton</code>, the <code>files</code> icon). The selected row is the base selected row (the accent bar and the selected layer). The sections scroll in <code>.scon-body</code>; under them the details footer (<code>.scon-details</code>) shows the selected item's name and its scope icon and word (<code>.scon-details__scope</code>), its line count and kind, the first eight lines of a prose file (<code>.scon-details__head</code>, read through the Files tab's guarded <code>/config-files/read</code> route; never for settings, MCP servers, hooks, plugins or profiles, and never for a file the server flags sensitive), its full source path (<code>.scon-details__path</code>) and its load status, and the bottom strip (<code>.scon-strip</code>) reads "selected item details" and "lines &ne; context tokens". A message (base state line) stands in for the list when no session is followed, the read failed or the session has no such files.</dd>
     <dt>the title row</dt>
     <dd>Four controls, in the widget header when it takes controls, else in the sub row: the scope option group (the base <code>Segmented</code> in its <code>iconOnly</code> form, with an icon per option: <code>folder</code> local, <code>globe</code> global, <code>list</code> all, one active, no cycling button), the empty sections toggle (a quiet <code>IconButton</code>, <code>folder-eye</code> while empty sections show, <code>folder-eye-off</code> while they hide; while the filter box has text, hiding also drops the sections the text emptied), the show path toggle (a quiet <code>IconButton</code>, the <code>path</code> icon: a route of two end points joined by a bending line, in <code>icons.ts</code>) and refresh. Pressed toggles take the base pressed look. The widget header's own icon menu and right-click menu apply, with local, global and all as a radio set, show empty sections and show path as ticks, and refresh. A plugin counts as global. The scope and the empty choice are the copy's own placement options (<code>options.scope</code>, <code>options.show_empty</code>), so two copies keep two choices; a host with no option writer remembers them per device and per copy.</dd>
     <dt>reads from the theme</dt>

@@ -61,6 +61,7 @@ _BINARY = "moves bytes the JSON peer link cannot carry"
 _CONVERSATIONS = "the conversation lineage is kept in the owning computer's own datastore"
 _SHARE = "needs a share scope no peer grant carries yet"
 _OWNER_DISK = "reads or writes the owning computer's own vault and files, and no peer scope covers it yet; do it on that computer"
+_STUCK_MARK = "\"this is expected\" is the owner's own click on the computer that runs the session, never a peer's"
 _TRANSCRIPT = "bookmarks, turns, branch and rewind read and write the owning computer's own transcript and checkpoints"
 
 TABLE: Tuple[Rule, ...] = (
@@ -80,6 +81,10 @@ TABLE: Tuple[Rule, ...] = (
     _f("POST", "/sessions/{session_uuid}/sleep", _SUUID),
     _f("POST", "/sessions/{session_uuid}/wake", _SUUID),
     _f("POST", "/sessions/{session_uuid}/move", _SUUID),
+    _f("POST", "/sessions/{session_id}/rotate", _SID),
+    _f("GET", "/sessions/{session_id}/rotate/{job_id}", _SID),
+    _l("GET", "/sessions/data"),
+    _l("GET", "/sessions/{session_id}/whoami"),
     _r("POST", "/sessions/{session_uuid}/send", "send to is the owner's own action on a session of this computer (#1653); a paired computer's row is sent from that computer"),
     _r("POST", "/sessions/{session_uuid}/send/check", "send to is the owner's own action on a session of this computer (#1653); a paired computer's row is sent from that computer"),
     _f("DELETE", "/sessions/{session_uuid}/asleep", _SUUID),
@@ -106,6 +111,8 @@ TABLE: Tuple[Rule, ...] = (
     _f("GET", "/sessions/{session_id}/dialog", _SID),
     _f("POST", "/sessions/{session_id}/dialog/answer", _SID),
     _f("POST", "/sessions/{session_id}/dialog/answer-all", _SID, ANSWER_ALL_MINOR),
+    _f("POST", "/sessions/{session_id}/response-question/reply", _SID),
+    _f("POST", "/sessions/{session_id}/response-question/dismiss", _SID),
     _f("POST", "/sessions/{session_id}/skills/one-shot", _SID),
     _f("GET", "/sessions/{session_id}/skills", _SID),
     _f("GET", "/sessions/{session_id}/skills/scout", _SID),
@@ -118,6 +125,9 @@ TABLE: Tuple[Rule, ...] = (
     _f("GET", "/sessions/{session_id}/pane-facts", _SID),
     _f("GET", "/sessions/{session_id}/timers", _SID),
     _f("GET", "/sessions/{session_id}/subagents", _SID),
+    _f("GET", "/sessions/{session_id}/stuck", _SID),
+    _r("POST", "/sessions/{session_id}/stuck/expected", _STUCK_MARK),
+    _r("DELETE", "/sessions/{session_id}/stuck/expected/{item_id}", _STUCK_MARK),
     _f("GET", "/sessions/{session_id}/token-usage", _SID),
     _f("GET", "/sessions/{session_id}/token-usage/requests", _SID),
     _f("GET", "/sessions/{session_id}/background-work", _SID),
@@ -157,6 +167,11 @@ TABLE: Tuple[Rule, ...] = (
     _r("GET", "/sessions/{session}/timeline/events/{event_id}", "the timeline reads the owning computer's own cold index and transcript files"),
     _r("GET", "/sessions/{session}/timeline/turns", "the timeline reads the owning computer's own cold index and transcript files"),
     _r("GET", "/sessions/{session}/timeline/threads", "the timeline reads the owning computer's own cold index and transcript files"),
+    _r("GET", "/sessions/{session}/timeline/steps", "the timeline reads the owning computer's own cold index and transcript files"),
+    _r("GET", "/sessions/{session}/timeline/steps/{event_id}", "the timeline reads the owning computer's own cold index and transcript files"),
+    _r("GET", "/cplugs/sessionchat/sessions/{session}/rows", "the chat rows are kept in the owning computer's own store, read there"),
+    _r("POST", "/cplugs/sessionchat/sessions/{session}/rows", "a chat message queues into the owning computer's own store and pane; send it on that computer"),
+    _r("POST", "/cplugs/sessionchat/sessions/{session}/keys", "a key press types into the owning computer's own pane, checked against its own dialog state; press it on that computer"),
     _l("POST", "/sessions/auto"),
     _r("POST", "/sessions/{session_uuid}/move-folder", "moves the owning computer's working folder on its own disk; the owner stays the only owner, so move it on that computer"),
     _r("GET", "/cplugs/save/offload/sessions/{session_uuid}", _OWNER_DISK),
@@ -171,6 +186,7 @@ TABLE: Tuple[Rule, ...] = (
         ("GET", "/sessions/list"), ("GET", "/sessions/recent"), ("GET", "/sessions/records"),
         ("GET", "/sessions/asleep"), ("GET", "/sessions/list-and-asleep"), ("GET", "/sessions/companions"), ("GET", "/sessions/attachable"), ("GET", "/sessions/attention"),
         ("GET", "/sessions/background"), ("GET", "/sessions/import-status"), ("GET", "/sessions/logs"),
+        ("GET", "/sessions/attention/new-screens"), ("GET", "/sessions/attention/state-audit"),
         ("GET", "/sessions/scrollback-search"), ("POST", "/sessions/command"),
         ("GET", "/sessions/restore-offer"), ("POST", "/sessions/restore-offer/accept"),
         ("POST", "/sessions/restore-offer/decline"), ("GET", "/session-backgrounds"),

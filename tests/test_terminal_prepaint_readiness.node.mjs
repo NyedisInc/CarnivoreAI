@@ -38,6 +38,34 @@ function harness() {
     };
 }
 
+test('a held layout connects without retrying an explicitly withdrawn fit', async () => {
+    const h = harness();
+    h.verdict({ fitted: false, reason: 'withdrawn' });
+    const result = await h.window.TerminalReadiness.measure(h.controller, {
+        boundMs: 48, retryMs: 0, now: () => h.counts.fits * 16,
+    });
+    assert.equal(result.fitted, false);
+    assert.equal(result.reason, 'withdrawn');
+    assert.equal(result.attempts, 1);
+    assert.equal(h.counts.fits, 1);
+    assert.deepEqual([h.controller.term.cols, h.controller.term.rows], [80, 24]);
+
+    h.verdict({ fitted: true, reason: 'ok' });
+    assert.equal((await h.window.TerminalReadiness.measure(h.controller)).fitted, true);
+});
+
+test('a transient CSS refusal still retries and uses the measured grid', async () => {
+    const h = harness();
+    h.window.TerminalMetrics.guardedFit = () => ++h.counts.fits === 1
+        ? { fitted: false, reason: 'xterm-css-not-applied' }
+        : { fitted: true, reason: 'ok' };
+    const result = await h.window.TerminalReadiness.measure(h.controller, {
+        boundMs: 48, retryMs: 0, now: () => h.counts.fits * 16,
+    });
+    assert.equal(result.fitted, true);
+    assert.equal(result.attempts, 2);
+});
+
 test('verified prepaint skips the duplicate font/frame wait exactly once and still measures for connect', async () => {
     const h = harness();
     assert.equal(await h.paint(), 'painted');

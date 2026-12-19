@@ -223,6 +223,23 @@ test('Back or Forward onto an old /session entry goes home and opens the session
     assert.ok(!screen.classList.contains(EMPTY), 'the empty terminal page was shown');
 });
 
+test('a popstate whose hash is a chat link (#chat/<uuid>, issue #3554) is the chat-link module\'s, the router does not navigate', () => {
+    const { app, ctx, calls, listeners } = load({ pathname: '/session', currentScreen: 'terminal' });
+    let home = 0;
+    app.showLaunchpad = () => { home += 1; };
+    ctx.CloudeWeb.openSessionsScreen = () => { calls.sessionsView = (calls.sessionsView || 0) + 1; return true; };
+    ctx.Router.init = undefined;
+    vm.runInContext(js('router.js'), ctx);
+    ctx.Router.init();
+    calls.replaced.length = 0;
+    ctx.location.pathname = '/session';
+    ctx.location.hash = '#chat/5e550000-0000-4000-9000-0000000000aa';
+    for (const fn of listeners.get('popstate') || []) fn({});
+    assert.deepEqual(calls.replaced, [], 'a chat link popstate re-applied the path and undid the link');
+    assert.equal(home, 0);
+    assert.equal(calls.sessionsView || 0, 0);
+});
+
 test('a popstate whose hash names a menu page is the page shell\'s, the router does not navigate', () => {
     const { app, ctx, calls, listeners } = load({ pathname: '/session', currentScreen: 'terminal' });
     let home = 0;

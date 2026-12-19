@@ -1,3 +1,4 @@
+/* the first window */
 import { readCached, writeCached } from '../../lib/data-cache/cache';
 
 const CHANNEL_NAME = 'carnivore-stats-bus';

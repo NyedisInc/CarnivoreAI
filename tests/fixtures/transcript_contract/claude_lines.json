@@ -35,6 +35,10 @@
    "line": "{\"agentId\":\"<str>\",\"attachment\":{\"organizationUuid\":\"<str>\",\"type\":\"credential_org\"},\"cwd\":\"<str>\",\"entrypoint\":\"<str>\",\"gitBranch\":\"<str>\",\"isSidechain\":false,\"parentUuid\":\"<str>\",\"rendered\":[],\"renderedInHumanTurn\":[],\"renderedRole\":\"<str>\",\"sessionId\":\"<str>\",\"session_id\":\"<str>\",\"slug\":\"<str>\",\"timestamp\":\"<str>\",\"type\":\"attachment\",\"userType\":\"<str>\",\"uuid\":\"<str>\",\"version\":\"<str>\"}"
   },
   {
+   "shape": "attachment:critical_system_reminder",
+   "line": "{\"attachment\":{\"content\":\"<str>\",\"onlyAsSystemMessage\":false,\"type\":\"critical_system_reminder\"},\"cwd\":\"<str>\",\"entrypoint\":\"<str>\",\"gitBranch\":\"<str>\",\"isSidechain\":false,\"parentUuid\":\"<str>\",\"rendered\":[],\"renderedInHumanTurn\":[],\"renderedRole\":\"<str>\",\"sessionId\":\"<str>\",\"session_id\":\"<str>\",\"slug\":\"<str>\",\"timestamp\":\"<str>\",\"type\":\"attachment\",\"userType\":\"<str>\",\"uuid\":\"<str>\",\"version\":\"<str>\"}"
+  },
+  {
    "shape": "attachment:date",
    "line": "{\"agentId\":\"<str>\",\"attachment\":{\"changed\":false,\"date\":\"<str>\",\"type\":\"date\"},\"cwd\":\"<str>\",\"entrypoint\":\"<str>\",\"gitBranch\":\"<str>\",\"isSidechain\":false,\"parentUuid\":\"<str>\",\"rendered\":[],\"renderedInHumanTurn\":[],\"renderedRole\":\"<str>\",\"sessionId\":\"<str>\",\"session_id\":\"<str>\",\"slug\":\"<str>\",\"timestamp\":\"<str>\",\"type\":\"attachment\",\"userType\":\"<str>\",\"uuid\":\"<str>\",\"version\":\"<str>\"}"
   },

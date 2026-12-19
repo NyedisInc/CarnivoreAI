@@ -53,7 +53,7 @@ def test_the_shared_list_is_told_as_itself_not_as_every_list(client, app, pasted
     note(app, "ses_new", "all", 100.0)
     body = client.post(URL, json={"lists": ["all"]}).json()["results"]
     assert body[0]["status"] == "sent"
-    assert "the shared swarm list changed" in pasted[0][1] and "(list all, since 0)" in pasted[0][1]
+    assert "the shared Task Manager list changed" in pasted[0][1] and "(list all, since 0)" in pasted[0][1]
     assert "list 12" not in pasted[0][1]
     assert untold(client, "all") is False and untold(client, "12") is True
 
@@ -65,7 +65,7 @@ def test_a_refused_paste_is_reported_for_that_list_and_the_others_still_go(clien
         if session_id == "ses_old":
             raise HTTPException(status_code=409, detail={"code": "paste_dialog_open", "detail": "a dialog is open"})
         sent.append(session_id)
-        return SimpleNamespace(pasted_bytes=len(text), submitted=True)
+        return SimpleNamespace(pasted_bytes=len(text), submitted=True, sent_text=text)
 
     patch_paste(monkeypatch, paste)
     client.post("/api/v1/cplugs/huddle/lists/12/items", json={"text": "x"})

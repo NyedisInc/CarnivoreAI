@@ -161,7 +161,7 @@ class AgentTails:
     def _advance(pos: _AgentPos, conv: str, agent_id: str, real: str, family: Family, stat: os.stat_result) -> Tuple[List[TimelineEvent], bool]:
         from src.core.timeline import subscribe  # noqa: PLC0415
 
-        if not subscribe.listening() or stat.st_size - pos.end > MAX_STEP_BYTES:
+        if not subscribe.wants_events() or stat.st_size - pos.end > MAX_STEP_BYTES:
             last = read_last_line(Path(real), stat.st_size)
             pos.end, pos.serial, pos.ctx = last.end or 0, last.serial if last.end else None, None
             return [], True

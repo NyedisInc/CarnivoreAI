@@ -62,43 +62,74 @@ console.log('[AttachmentToast Module] Loading...');
         return window.SessionLabel.seedFromElement(el);
     }
 
+    function trayBridge() {
+        var web = window.CloudeWeb;
+        return web && web.terminalAttachments ? web.terminalAttachments : null;
+    }
+
     function show(term, opts) {
         var o = opts || {};
         var mgr = window.ToastManager;
-        if (!mgr || typeof mgr.add !== 'function') return Promise.resolve();
+        var tray = trayBridge();
         var sessionId = (term && typeof term._sessionId === 'function')
             ? term._sessionId() : null;
+        var trayOwns = !!(tray && typeof tray.hasTrayForSession === 'function'
+            && sessionId && tray.hasTrayForSession(sessionId));
+        if (!trayOwns && (!mgr || typeof mgr.add !== 'function')) return Promise.resolve();
         var spec = thumbSpecFor(o.filename, o.blob && o.blob.type);
         var id = 'attach:' + (sessionId || 'none') + ':' + Date.now()
             + ':' + Math.random().toString(36).slice(2, 8);
-        var record = {
-            id: id,
-            session_id: sessionId,
-            kind: mgr.ATTACHMENT_KIND,
-            title: 'attached',
-            body: null,
-            local: true,
-            attachment_name: o.filename || '',
-            thumb_label: spec.label,
-            thumb_url: null,
-            full_blob: spec.image ? (o.blob || null) : null,
-            session_label: o.sessionLabel || headerSessionLabel() || null,
-        };
-        mgr.add(record);
+        if (tray && typeof tray.add === 'function' && sessionId) {
+            tray.add({
+                id: id,
+                sessionId: sessionId,
+                filename: o.filename || '',
+                thumbLabel: spec.label,
+                thumbUrl: null,
+                fullBlob: spec.image ? (o.blob || null) : null,
+            });
+        }
+        if (!trayOwns && mgr && typeof mgr.add === 'function') {
+            var record = {
+                id: id,
+                session_id: sessionId,
+                kind: mgr.ATTACHMENT_KIND,
+                title: 'attached',
+                body: null,
+                local: true,
+                attachment_name: o.filename || '',
+                thumb_label: spec.label,
+                thumb_url: null,
+                full_blob: spec.image ? (o.blob || null) : null,
+                session_label: o.sessionLabel || headerSessionLabel() || null,
+            };
+            mgr.add(record);
+        }
 
         if (!spec.image) return Promise.resolve();
         return previewDataUrl(o.blob).then(function (url) {
             if (!url) return;
-            if (typeof mgr.updateLocal !== 'function') return;
-            mgr.updateLocal(id, { thumb_url: url });
+            if (tray && typeof tray.updateThumb === 'function') {
+                tray.updateThumb(id, url);
+            }
+            if (!trayOwns && mgr && typeof mgr.updateLocal === 'function') {
+                mgr.updateLocal(id, { thumb_url: url });
+            }
         });
     }
 
     function noteUserInput(sessionId, data) {
         var mgr = window.ToastManager;
         if (!sessionId || !isPromptSubmit(data)) return 0;
-        if (!mgr || typeof mgr.dismissKindForSession !== 'function') return 0;
-        return mgr.dismissKindForSession(mgr.ATTACHMENT_KIND, sessionId);
+        var cleared = 0;
+        var tray = trayBridge();
+        if (tray && typeof tray.clearForSession === 'function') {
+            cleared += tray.clearForSession(sessionId);
+        }
+        if (mgr && typeof mgr.dismissKindForSession === 'function') {
+            cleared += mgr.dismissKindForSession(mgr.ATTACHMENT_KIND, sessionId);
+        }
+        return cleared;
     }
 
     window.AttachmentToast = {

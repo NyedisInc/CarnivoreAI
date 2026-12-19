@@ -195,3 +195,25 @@ Alex (example-owner), 2026-10-14.</p>
     <dd><code>web/src/lib/sessions-page/</code>: <code>TimelineView.svelte</code>, <code>timeline.css</code>,
         <code>timeline-lanes.svelte.ts</code>, <code>timeline-model.ts</code>.</dd>
 </dl>
+
+<h3 class="sg-h3" id="sessions-page-data">data view</h3>
+<dl class="sg-facts">
+    <dt>shape</dt>
+    <dd><code>DataView.svelte</code> is the data monitor (#3478, Joe (ccsliinc)'s pick of layout A, 2026-12-03): ONE TABLE GROUPED BY PROJECT, drawn by the shared <code>DataTable</code>
+        (<code>opscenter/ui/DataTable.svelte</code>). A project band row (<code>.sd-band</code>: the project's <code>Tag</code> and its figures) and then one row per session with the columns state,
+        created, last active, idle, size, backup, offload and by. The title strip's sub is its totals (<code>DataSummary.svelte</code>, the same <code>.sp-sum</code> and <code>.sp-pair</code> as the fleet summary).</dd>
+    <dt>marks</dt>
+    <dd>No mark of its own. The state is the real <code>StatusLed</code> (live, asleep, closed, unknown) or the <code>archive</code> glyph for an offloaded session, in a <code>.sd-state</code> cell with its word;
+        backup is a base <code>Tag</code> (covered ok, behind warn, none danger), the offload cell a <code>Tag</code> (info, with the hold date) and the creator a neutral or info <code>Tag</code>.</dd>
+    <dt>controls</dt>
+    <dd>Base controls only, always shown: three <code>Segmented</code> groups with a caption (state, offload, backup), a <code>Select</code> sort inside <code>.sp-g</code>, the view switch and the count. The find is the page's find box.</dd>
+    <dt>not measured</dt>
+    <dd>A column the server could not measure (the save plugin off, nothing on disk) reads <code>n/m</code>, never 0 and never "none"; a notice names the reason from the catalog.</dd>
+    <dt>phone</dt>
+    <dd>The table's own compact form (<code>compact</code>): no head, two lines per session, the identity with its idle time and creator, then state, size, backup and offload.</dd>
+    <dt>reads</dt>
+    <dd>One <code>GET /sessions/data</code> when the view opens, then again on the <code>projects</code> and <code>cplug.save.offload</code> topics and <code>sessions.changed</code>; a poll only while the push channel is down.</dd>
+    <dt>files</dt>
+    <dd><code>web/src/lib/sessions-page/</code>: <code>DataView.svelte</code>, <code>DataSummary.svelte</code>, <code>sessions-data.css</code> (layout only),
+        <code>data-model.ts</code>, <code>sessions-data-monitor.svelte.ts</code>.</dd>
+</dl>

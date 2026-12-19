@@ -1,5 +1,6 @@
 // WHY THIS FILE EXISTS
 // we know nothing
+// pass against the
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

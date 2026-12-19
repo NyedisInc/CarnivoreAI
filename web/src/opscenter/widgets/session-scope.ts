@@ -27,3 +27,7 @@ export function sessionScopeFor(rows: readonly ScopeRow[] | null | undefined, se
 export function scopeForWidget(manifest: Pick<WidgetManifest, 'scope'> | undefined, scope: SessionScope | null): SessionScope | null {
   return manifest?.scope === 'session' ? scope : null;
 }
+
+export function tabScopeFor(rows: readonly ScopeRow[] | null | undefined, sessionId: string): SessionScope {
+  return sessionScopeFor(rows, sessionId) ?? { sessionId: '', rowId: null, workingDir: '', projectId: null };
+}

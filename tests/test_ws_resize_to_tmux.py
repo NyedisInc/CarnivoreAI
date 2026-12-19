@@ -140,3 +140,86 @@ async def test_resize_for_a_dead_session_is_a_no_op_not_a_crash():
 
     assert calls == []
     assert ws.sent == []
+
+
+@pytest.mark.asyncio
+async def test_micro_flap_row_oscillation_coalesces_to_no_extra_sigwinch(monkeypatch):
+    import asyncio
+    from src.api import ws_receive
+
+    monkeypatch.setattr(ws_receive, "MICRO_FLAP_DEBOUNCE_SECONDS", 0.05)
+
+    calls: list[list[str]] = []
+    backend = make_backend(calls)
+    manager = make_session_manager(backend, "sess-resize-flap-1")
+
+    class _TimedWS:
+        def __init__(self) -> None:
+            self._items = [
+                (0.0, {"text": json.dumps({"type": "pty_resize", "cols": 148, "rows": 48})}),
+                (0.01, {"text": json.dumps({"type": "pty_resize", "cols": 148, "rows": 49})}),
+                (0.01, {"text": json.dumps({"type": "pty_resize", "cols": 148, "rows": 50})}),
+                (0.01, {"text": json.dumps({"type": "pty_resize", "cols": 148, "rows": 48})}),
+                (0.12, None),
+            ]
+            self.sent: list[str] = []
+
+        async def receive(self) -> dict:
+            delay, item = self._items.pop(0)
+            if delay:
+                await asyncio.sleep(delay)
+            if item is None:
+                raise _StopLoop()
+            return item
+
+        async def send_text(self, text: str) -> None:
+            self.sent.append(text)
+
+    ws = _TimedWS()
+    with pytest.raises(_StopLoop):
+        await receive_messages(ws, manager, session_id="sess-resize-flap-1")
+
+    resizes = [c for c in calls if c and c[0] == "resize-window"]
+    assert len(resizes) == 1, f"expected flap bounce to coalesce to 1 resize, got {resizes}"
+    assert resizes[0][resizes[0].index("-x") + 1] == "148"
+    assert resizes[0][resizes[0].index("-y") + 1] == "48"
+
+
+@pytest.mark.asyncio
+async def test_micro_flap_settled_new_height_applies_final_only(monkeypatch):
+    import asyncio
+    from src.api import ws_receive
+
+    monkeypatch.setattr(ws_receive, "MICRO_FLAP_DEBOUNCE_SECONDS", 0.05)
+
+    calls: list[list[str]] = []
+    backend = make_backend(calls)
+    manager = make_session_manager(backend, "sess-resize-flap-2")
+
+    class _TimedWS:
+        def __init__(self) -> None:
+            self._items = [
+                (0.0, {"text": json.dumps({"type": "pty_resize", "cols": 148, "rows": 48})}),
+                (0.01, {"text": json.dumps({"type": "pty_resize", "cols": 148, "rows": 49})}),
+                (0.01, {"text": json.dumps({"type": "pty_resize", "cols": 148, "rows": 50})}),
+                (0.12, None),
+            ]
+            self.sent: list[str] = []
+
+        async def receive(self) -> dict:
+            delay, item = self._items.pop(0)
+            if delay:
+                await asyncio.sleep(delay)
+            if item is None:
+                raise _StopLoop()
+            return item
+
+        async def send_text(self, text: str) -> None:
+            self.sent.append(text)
+
+    ws = _TimedWS()
+    with pytest.raises(_StopLoop):
+        await receive_messages(ws, manager, session_id="sess-resize-flap-2")
+
+    resizes = [c for c in calls if c and c[0] == "resize-window"]
+    assert [r[r.index("-y") + 1] for r in resizes] == ["48", "50"], resizes

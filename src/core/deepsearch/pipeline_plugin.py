@@ -263,7 +263,9 @@ def on_events(conn: sqlite3.Connection, events: Sequence[C.Event]) -> None:
 
 FILE_KINDS = frozenset({C.FILE_CONVERSATION, C.FILE_SUBAGENT})
 
-DEEPSEARCH = C.Plugin(id=PLUGIN_ID, db_name=DB_NAME, schema_version=SCHEMA_VERSION, migrate=migrate,
+FAMILIES = frozenset({C.FAMILY_CLAUDE, C.FAMILY_CODEX, C.FAMILY_AGY})
+
+DEEPSEARCH = C.Plugin(id=PLUGIN_ID, db_name=DB_NAME, schema_version=SCHEMA_VERSION, migrate=migrate, families=FAMILIES,
                       on_events=on_events, on_caught_up=on_caught_up, in_state_dir=True, file_kinds=FILE_KINDS,
                       catch_up=catch_up, file_kinds_fn=index_scope.file_kinds, before_scan=scope_reconcile.settle,
                       per_file_removal=True, before_removal=before_removal)

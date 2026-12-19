@@ -291,4 +291,4 @@ def test_done_edge_runs_after_unread_before_toast() -> None:
     transition = Transition(target.key, verdict.state, verdict.reason,
                             verdict, STATE_NEEDS_USER, START)
     w._act(target, transition)
-    assert events == ['unread', 'done', 'toast']
+    assert events == ['unread', 'done']

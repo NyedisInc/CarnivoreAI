@@ -67,6 +67,7 @@ def env(tmp_path, monkeypatch, tmux_test_socket):
         return SimpleNamespace(
             agents=AgentsConfig(wrappers=[AgentWrapper(id=p.id, label=p.id, script="claude") for p in profiles]),
             session=SessionConfig(tmux_socket_name=tmux_test_socket), mcp=SimpleNamespace(channels=False, enabled=False),
+            workspace=SimpleNamespace(codex_fold_commands=False),
             launch_profiles=SimpleNamespace(profiles=list(profiles), approved_resume_prefixes=[]), byoai=SimpleNamespace(connections=[connection]))
 
     monkeypatch.setattr(type(settings), "load_auth_config", _auth)

@@ -1,3 +1,4 @@
+/* from the first */
 import {
     PROJECT_CREATE_KEYS,
     nameRefusal,
@@ -138,11 +139,13 @@ export function buildCreatePayload(
         auto_start_claude: true,
         copy_templates: isLocal,
         project_name: name,
+        // from the first
         label: name,
         ...dims,
     };
     const isPeer = hostKey.startsWith('peer-');
     if (isLocal || isPeer) {
+        // the same folder
         payload.project_parent_dir = parent;
         if (isPeer) payload.host_key = hostKey;
     } else {
@@ -166,7 +169,7 @@ export async function createProjectFlow(
     agentType: string | null = null,
 ): Promise<CreateResult> {
     const refused: CreateResult = { outcome: 'failed', session: null, payload: null };
-    const nav = beginNav('create');
+    const nav = beginNav('create', { gesture: true });
     try {
         const hostChoice = await chooseHost(host, modals, t);
         if (!hostChoice) return { ...refused, outcome: 'cancelled_host' };
@@ -301,7 +304,7 @@ export async function createConsoleFlow(
 ): Promise<CreateResult> {
     const sessionName = options.sessionName ?? `console-${Date.now().toString(36)}`;
     const quiet = options.quiet === true;
-    const nav = quiet ? undefined : beginNav('console');
+    const nav = quiet ? undefined : beginNav('console', { gesture: true });
     try {
         if (!quiet) host.updateStatus(t(PROJECT_CREATE_KEYS.createConsoleStatus));
         const payload: CreatePayload = {

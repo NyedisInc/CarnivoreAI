@@ -114,7 +114,7 @@ class LocalLifecycle:
 
         presence = family_conversation_presence(
             family, uuid, working_dir=str(self._backend.working_dir),
-            codex_home=codex_home_for_row(family, self._backend.socket_name, self._backend.tmux_session),
+            codex_home=codex_home_for_row(family, self._backend.socket_name, self._backend.tmux_session, thread_uuid=uuid),
         )
         return presence.outcome, presence.detail
 

@@ -26,7 +26,7 @@ def server_context() -> Context:
     from src.config import settings
     from src.core.db import db_path_for
     from src.core.sessions.agent_update import CLAUDE_INSTALL_CANDIDATES
-    from src.core.sessions.codex_update import CODEX_INSTALL_CANDIDATES
+    from src.core.sessions.codex_update import codex_install_candidates
     from src.core.tmux_discovery import resolve_tmux_path
     from src.core.tmux_socket_resolution import configured_tmux_socket_name, resolve_probe_socket
 
@@ -39,7 +39,7 @@ def server_context() -> Context:
     return Context(code_dir=Path(__file__).resolve().parents[3], claude_dir=Path.home() / ".claude",
                    state_dir=state, db_file=db_path_for(state), resolve_socket=resolve_socket,
                    tmux_path=resolve_tmux_path(), claude_candidates=tuple(CLAUDE_INSTALL_CANDIDATES),
-                   codex_candidates=tuple(CODEX_INSTALL_CANDIDATES))
+                   codex_candidates=codex_install_candidates())
 
 
 def apply(results: List[CheckResult]) -> List[str]:
@@ -79,6 +79,9 @@ def run_once(ctx: Optional[Context] = None, io: Optional[SystemIO] = None) -> Li
     from src.core.codex_helpers import runtime as codex_helpers  # noqa: PLC0415
 
     codex_helpers.check_now()
+    from src.core.codex_helpers import update as codex_update  # noqa: PLC0415
+
+    codex_update.refresh_notice()
     return results
 
 

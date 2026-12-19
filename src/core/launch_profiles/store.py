@@ -22,6 +22,10 @@ class NotFound(LaunchProfileError):
     pass
 
 
+class AlreadyPresent(LaunchProfileError):
+    pass
+
+
 class StaleRevision(LaunchProfileError):
     pass
 
@@ -114,6 +118,15 @@ class LaunchProfileStore:
             return profile.id if profile.default else None
 
         return self._write(change, expected_revision)
+
+    def add_unless(self, profile: LaunchProfile, exists: Callable[[LaunchProfile], bool]) -> LaunchProfilesConfig:
+        def change(block: LaunchProfilesConfig) -> Optional[str]:
+            if any(exists(p) or p.id == profile.id for p in block.profiles):
+                raise AlreadyPresent(profile.id)
+            block.profiles.append(profile)
+            return None
+
+        return self._write(change, None)
 
     def delete(self, profile_id: str, *, expected_revision: Optional[int] = None) -> LaunchProfilesConfig:
         aside = {s.id for s in self.read_all().set_aside}

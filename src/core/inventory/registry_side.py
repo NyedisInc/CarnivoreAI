@@ -134,12 +134,18 @@ EXCLUDED_STORES: Tuple[ExcludedStore, ...] = (
     ExcludedStore("catalog_tokens.db", K.SECRET, "credentials: never exported, never listed"),
     ExcludedStore("hook_tokens.json", K.SECRET, "credentials: never exported, never listed"),
     ExcludedStore("mcp_tokens.json", K.SECRET, "credentials: never exported, never listed"),
+    ExcludedStore("swarm_lockdown.db", K.TRANSIENT, "the lead lockdown's refusal audit log: ids and an argument hash only, pruned after 90 days"),
     ExcludedStore("agent_actions.db", K.TRANSIENT, "pending and recent approval cards: a card expires, and its body names sessions only for the moment it is open"),
     ExcludedStore("byoai.db", K.GLOBAL, "the call log of the install's own AI connections: keyed by connection and feature, not by session or project"),
     ExcludedStore("summary_spend.db", K.GLOBAL, "a spend ledger by engine and day, no subject"),
     ExcludedStore("mcp_usage.db", K.GLOBAL, "daily MCP tool counts by tool, no subject"),
     ExcludedStore("phone_link.db", K.GLOBAL, "phone pairing of this install"),
     ExcludedStore("skill_watch.db", K.GLOBAL, "skill drift baselines of this install"),
+    ExcludedStore("state_audit.db", K.GLOBAL, "the state audit's daily counts by shape (state, reason, tier, family), no session id"),
+    ExcludedStore("new_screens.db", K.GLOBAL, "skeletons of screens no reader recognized: emails, paths, urls, ids, numbers and input box "
+                  "drafts are already replaced by placeholders, keyed by a hash of the skeleton, no session id"),
+    ExcludedStore("stuck_expected.db", K.TRANSIENT, "the owner's \"this is expected\" marks on stuck items, keyed by session_uuid: a hash, the kind, a redacted "
+                  "one-line detail and a start, never a command; pruned by the app when the session row is gone and after 30 days unmatched"),
     ExcludedStore("cplugs/activity.db", K.GLOBAL, "the audit log of plugin calls, keyed by plugin id"),
     ExcludedStore("cplugs/ai_budget.db", K.GLOBAL, "daily AI budget per plugin feature"),
     ExcludedStore("cplugs/egress.db", K.GLOBAL, "network egress log per plugin"),

@@ -50,7 +50,7 @@ export function browserConversationOpenHost(): ConversationOpenHost {
                 return null;
             }
         },
-        switchTo: (session) => sessions.navigate(session.sessionId, session.tmuxName),
+        switchTo: (session) => sessions.navigate(session.sessionId, session.tmuxName, { gesture: true }),
         showHash(hash) {
             const w = hostWindow();
             if (w) w.location.hash = hash;

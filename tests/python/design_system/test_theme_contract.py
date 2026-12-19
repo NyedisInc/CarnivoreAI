@@ -9,6 +9,7 @@ from structlog.testing import capture_logs
 from src.api import themes_routes
 from src.core.design_base import theme_contract
 from src.core.design_base.theme_contract import check, load_contract
+from tests.helpers.app_css import read_app_css
 
 REPO = Path(__file__).resolve().parents[3]
 THEMES = sorted((REPO / "client" / "css" / "themes").glob("*/theme.json"))
@@ -49,11 +50,11 @@ def test_no_bundled_theme_sets_a_deprecated_name() -> None:
 
 
 def test_base_stylesheet_maps_old_radius_names_onto_the_corner_scale() -> None:
-    css = (REPO / "client" / "css" / "styles.css").read_text(encoding="utf-8")
+    css = read_app_css()
     rungs = {"sm": "--oc-radius-tight", "md": "--oc-radius-sm", "lg": "--oc-radius-lg"}
     for old, rung in rungs.items():
         chunks = css.split(f"--radius-{old}:")[1:]
-        assert chunks, f"styles.css no longer defines --radius-{old}"
+        assert chunks, f"app-*.css no longer defines --radius-{old}"
         for chunk in chunks:
             assert f"var(--legacy-radius-{old}, var({rung}))" in chunk.split(";", 1)[0]
 

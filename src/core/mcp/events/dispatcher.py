@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from collections import deque
 import time
+import dataclasses
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Deque, Mapping, Optional, Sequence
 
@@ -11,6 +12,7 @@ import structlog
 
 from src.core.mcp import token_store
 from src.core.mcp.caller import TOKEN_ID_PREFIX
+from src.core.mcp.events import owner_link
 from src.core.mcp.events.catalog import (
     EVENT_AGENT_MESSAGE,
     build_crosstalk_message_payload,
@@ -132,6 +134,7 @@ class EventDispatcher:
 
     def revoke_principal(self, principal_id: str) -> int:
         self.verification_cache.invalidate_principal(principal_id)
+        owner_link.get_store().revoke_principal(principal_id)
         removed = self.store.delete_for_principal(principal_id)
         if removed:
             logger.info("mcp_events_principal_revoked", principal_id=principal_id, removed=removed)
@@ -188,13 +191,14 @@ class EventDispatcher:
         occurred_at: Optional[float] = None,
         correlation_id: Optional[str] = None,
         source_principal: Optional[str] = None,
+        log_data: Optional[Mapping[str, Any]] = None,
     ) -> None:
         if not self._enabled_check():
             return
         try:
             stored = self.store.record_event(
                 event_name=event_name,
-                data=data,
+                data=data if log_data is None else log_data,
                 target_principal=target_principal,
                 event_id=event_id,
                 occurred_at=occurred_at,
@@ -204,6 +208,8 @@ class EventDispatcher:
         except Exception as exc:  # noqa: BLE001
             logger.warning("mcp_events_record_failed", event_name=event_name, error=type(exc).__name__)
             return
+        if log_data is not None:
+            stored = dataclasses.replace(stored, data=dict(data))
         self._schedule(self.dispatch_stored(stored))
 
     def emit_crosstalk_message(self, message: Mapping[str, Any]) -> None:

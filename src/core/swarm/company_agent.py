@@ -115,7 +115,7 @@ async def turn_on(app_state: Any, company_id: int, launch_profile: Optional[str]
                   owner_message_ref: Optional[str] = None) -> Dict[str, Any]:
     switch.require_on()
     if launch_profile:
-        launch_profile = await asyncio.to_thread(profiles.require_known, launch_profile)
+        launch_profile = await asyncio.to_thread(profiles.require_upper_capable, launch_profile)
     company, existing = await body.run_db(lambda c: _company_state(c, company_id))
     if company is None:
         raise CompanyMissing("no such company")

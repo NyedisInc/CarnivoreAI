@@ -4,7 +4,7 @@
     "src/api/hero_image_routes.py"
   ],
   "area": "sessions",
-  "description": "A company is a named group of projects, the tier above them (company, then project, then agent). Create, rename and delete companies, nest one company under another (up to four levels), and file any project under one or take it out. A project with no company is orphaned. A project whose folder sits inside another project's folder shows under that project. Deleting a company orphans its projects and moves its child companies up a level, and touches nothing else. Every browser updates live, and agents can read companies through the carnivore MCP server. A company can store a folder its new projects go under, a default that moves nothing on disk.",
+  "description": "A company is a named group of projects, the tier above them (company, then project, then agent). Create, rename and delete companies, nest one company under another (up to four levels), and file any project under one or take it out. A project with no company is orphaned. A project whose folder sits inside another project's folder shows under that project. Deleting a company orphans its projects and moves its child companies up a level, and touches nothing else. Every browser updates live, and agents can read companies through the carnivore MCP server. A company can store a folder its new projects go under, a default that moves nothing on disk. An unregistered session folder inside a company folder is filed under that company. An agent creating a project outside company folders passes on its company and project lineage.",
   "docs": [
     "docs/mcp-server.md",
     "docs/new-project-form.md"
@@ -60,7 +60,7 @@
     "PUT/GET/DELETE /api/v1/companies/{id}/image and /api/v1/projects/{project}/image (hero images)",
     "the company_folder_set and project_company_set MCP tools"
   ],
-  "updated": "2026-11-11",
+  "updated": "2026-12-04",
   "where": [
     "The agents tab of the sidebar: every top-level company is a foldable heading, A to Z, with its projects and their agents inside it, then its child companies, each one step further in; a project inside another project's folder sits under it; an orphaned projects heading comes last.",
     "The routes under /api/v1/companies.",

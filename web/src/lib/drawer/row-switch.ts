@@ -1,3 +1,4 @@
+import { handOpenRowToPane } from '../session-faces/open-row-focus';
 import { activate as activateBrowserRow } from './browser-rows';
 import { clickEnv, notifyAgentFailure, type ClickCtrl, type RowLike } from './click-env';
 
@@ -35,7 +36,7 @@ function alreadyPending(ctrl: ClickCtrl, name: string): boolean {
     return !nav || nav.isCurrent(pending.nav);
 }
 
-function handledWithoutSwitch(ctrl: ClickCtrl, rowEl: RowLike, name: string): boolean {
+function handledWithoutSwitch(ctrl: ClickCtrl, rowEl: RowLike, name: string, viaClick: boolean): boolean {
     const env = clickEnv();
     if (rowEl.dataset.asleep === '1') return true;
     if (activateBrowserRow(ctrl, name)) return true;
@@ -43,6 +44,7 @@ function handledWithoutSwitch(ctrl: ClickCtrl, rowEl: RowLike, name: string): bo
     if (alreadyPending(ctrl, name)) return true;
     if (name === ctrl._activeTmuxName && !ctrl._pendingSelection && !(env.App && env.App.currentScreen === 'launchpad')) {
         ctrl._closeAfterSwitch();
+        if (viaClick) handOpenRowToPane(rowEl as unknown as Element);
         return true;
     }
     return false;
@@ -63,14 +65,20 @@ async function adoptAndAnnounce(ctrl: ClickCtrl, name: string, stillOurs: () => 
     }));
 }
 
-export async function activateRow(ctrl: ClickCtrl, rowEl: Element | null): Promise<void> {
+export interface ActivateOptions {
+    gesture: boolean;
+    viaClick?: boolean;
+}
+
+export async function activateRow(ctrl: ClickCtrl, rowEl: Element | null, options: ActivateOptions): Promise<void> {
+    const viaClick = options.viaClick === true;
     const row = rowEl as RowLike | null;
     const name = row && row.dataset.name;
-    if (!row || !name || handledWithoutSwitch(ctrl, row, name)) return;
+    if (!row || !name || handledWithoutSwitch(ctrl, row, name, viaClick)) return;
     const env = clickEnv();
     const sessionId = row.dataset.sessionId || null;
     if (sessionId && env.SoloWindow && await env.SoloWindow.focusIfOpen(sessionId)) return;
-    const nav = env.NavigationGeneration ? env.NavigationGeneration.begin('session:' + name) : null;
+    const nav = env.NavigationGeneration ? env.NavigationGeneration.begin('session:' + name, { gesture: options.gesture }) : null;
     const stillOurs = (): boolean => !env.NavigationGeneration || env.NavigationGeneration.keep(nav, 'sidebar-switch:' + name);
     ctrl._pendingSelection = { name, nav };
     paintSelection(ctrl);

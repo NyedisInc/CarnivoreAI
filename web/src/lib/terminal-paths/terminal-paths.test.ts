@@ -4,7 +4,7 @@ vi.mock('../file-drawer/file-drawer', () => ({ showFilesCell: vi.fn(() => true) 
 vi.mock('../open-files/open-bridge', () => ({ openFromPath: vi.fn(async () => undefined) }));
 vi.mock('./api', () => ({ openOutside: vi.fn(async () => undefined) }));
 
-import { findPathCandidates, looksLikePath } from './detect';
+import { findPathCandidates, looksLikePath, pickNonOverlapping } from './detect';
 import { termPathNodes } from '../item-menu/menus/termpath';
 import { showFilesCell } from '../file-drawer/file-drawer';
 import { openFromPath } from '../open-files/open-bridge';
@@ -30,6 +30,20 @@ describe('path candidates on a row', () => {
         expect(texts('v1.16.5 r6 ok 3.14 done')).toEqual([]);
         expect(looksLikePath('/')).toBe(false);
         expect(looksLikePath('hello')).toBe(false);
+    });
+
+    it('detects absolute, home and quoted paths with spaces and picks longest non-overlapping matches (#3579)', () => {
+        const pdf = '/Users/alice/cloude-projects/Home/sites/sample-proj/release/Altar and Sky/Altar and Sky.pdf';
+        expect(texts(`  ${pdf}`)).toContain(pdf);
+        expect(texts(`Open ${pdf} right now.`)).toContain(pdf);
+        expect(texts('  /Users/alice/Projects/My Projects/Cloude Code Repos')).toContain('/Users/alice/Projects/My Projects/Cloude Code Repos');
+        expect(texts('check "/Users/alice/Projects/My Projects/foo bar.pdf" please')).toContain('/Users/alice/Projects/My Projects/foo bar.pdf');
+
+        const picked = pickNonOverlapping([
+            { text: '/Users/alice/Projects/My', start: 0, end: 24 },
+            { text: '/Users/alice/Projects/My Projects/foo bar.pdf', start: 0, end: 45 },
+        ]);
+        expect(picked).toEqual([{ text: '/Users/alice/Projects/My Projects/foo bar.pdf', start: 0, end: 45 }]);
     });
 });
 

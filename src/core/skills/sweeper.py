@@ -5,12 +5,14 @@ import asyncio
 import os
 import time
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Optional
 
 import structlog
 
 from src.core.sessions.ports import InstallRoots
+from src.core.agy import skill_roots as agy_skill_roots
 from src.core.live_install_roots import TRASH_DIR_NAME
+from src.core.skill_manager.roots import linked_below
 from src.core.skills.targets import ensure_trash_gitignore, remove_tree
 
 logger = structlog.get_logger()
@@ -23,7 +25,7 @@ SWEEP_INTERVAL_SECONDS = 6 * 60 * 60
 
 MAX_CONCURRENT_STAGING = 8
 
-PROJECT_TRASH_PARENTS = (".claude", ".agents", ".codex")
+PROJECT_TRASH_PARENTS = (".claude", ".agents", ".codex", ".agent", "_agents", "_agent")
 
 KEEP_ENTRY = ".gitignore"
 
@@ -89,6 +91,20 @@ def sweep_project_trashes(
     return removed
 
 
+def agy_trashes(home: Path) -> list:
+    if not agy_skill_roots.agy_installed(home):
+        return []
+    found: list = []
+    for root in agy_skill_roots.user_skill_roots(home):
+        if root.kind not in ("personal", "cli"):
+            continue
+        trash = Path(root.path).parent / TRASH_DIR_NAME
+        if linked_below(str(trash), str(home)) or not trash.is_dir() or trash in found:
+            continue
+        found.append(trash)
+    return found
+
+
 class SkillSweeper:
 
     def __init__(
@@ -99,9 +115,11 @@ class SkillSweeper:
         trash_ttl_seconds: int = TRASH_TTL_SECONDS,
         interval_seconds: int = SWEEP_INTERVAL_SECONDS,
         project_roots: Callable[[], Iterable[str]] = lambda: (),
+        agy_home: Optional[Path] = None,
     ) -> None:
         self._install_roots = install_roots
         self._project_roots = project_roots
+        self._agy_home = agy_home
         self.staging_ttl_seconds = staging_ttl_seconds
         self.trash_ttl_seconds = trash_ttl_seconds
         self.interval_seconds = interval_seconds
@@ -168,6 +186,8 @@ class SkillSweeper:
                 self.trash_ttl_seconds,
                 now,
             )
+        for trash in (agy_trashes(self._agy_home) if self._agy_home is not None else ()):
+            trash_removed += sweep_directory(trash, self.trash_ttl_seconds, now)
         for target in self._install_roots.legacy_targets_for(
             "skill", "global", None
         ):

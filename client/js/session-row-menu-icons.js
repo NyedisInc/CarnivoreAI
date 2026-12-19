@@ -90,6 +90,15 @@ console.log('[SessionRowMenuIcons Module] Loading...');
         restart: LOOP,
         'update-restart': LOOP,
         'restart-now': LOOP,
+        rotate:
+            '<path d="M3 7.2V3.5h9.5" stroke="currentColor" stroke-width="1.3" '
+            + 'stroke-linecap="round" stroke-linejoin="round"/>'
+            + '<path d="M10.5 1.75L12.5 3.5L10.5 5.25" stroke="currentColor" stroke-width="1.3" '
+            + 'stroke-linecap="round" stroke-linejoin="round"/>'
+            + '<path d="M13 8.8v3.7H3.5" stroke="currentColor" stroke-width="1.3" '
+            + 'stroke-linecap="round" stroke-linejoin="round"/>'
+            + '<path d="M5.5 10.75L3.5 12.5L5.5 14.25" stroke="currentColor" stroke-width="1.3" '
+            + 'stroke-linecap="round" stroke-linejoin="round"/>',
         'reconnect-mcp':
             '<path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0zM8 11v3" stroke="currentColor" '
             + 'stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',

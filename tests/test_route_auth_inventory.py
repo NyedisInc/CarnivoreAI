@@ -31,6 +31,8 @@ PUBLIC_HTTP = {
     ("GET", "/api/v1/notify/card"): "the X-Carnivore-Cap capability token is the credential, checked by notify_caps.verify (unknown, expired or unpaired is a uniform 404/410); passes the phone gate only through is_cap_route, R4",
     ("GET", "/api/v1/notify/media/{media_id}"): "the X-Carnivore-Cap capability token is the credential, checked by notify_caps.verify (unknown, expired or unpaired is a uniform 404/410); passes the phone gate only through is_cap_route, R4",
     ("GET", "/api/v1/notify/media/{media_id}/poster"): "the X-Carnivore-Cap capability token is the credential, checked by notify_caps.verify (unknown, expired or unpaired is a uniform 404/410); passes the phone gate only through is_cap_route, R4",
+    ("GET", "/api/v1/notifications/media/stream/{ticket}"): "iOS WKWebView AVPlayer cannot send a bearer header and may omit cookies on HTTP Range requests; the signed 5-minute HMAC ticket minted by owner-authenticated POST /api/v1/notifications/media/{media_id}/ticket is the credential (signed_links, #3540), uniform 404/429 on miss",
+    ("GET", "/api/v1/dev/attachment-probe/{ticket}"): "TEMPORARY probe (card 1892): ChatGPT opens the link with no bearer; the signed ten-minute ticket in the path names one kept file and is the credential (signed_links), and the route answers 404 while developer mode is off",
     ("POST", "/api/v1/auth/verify"): "the TOTP login itself",
     ("POST", "/api/v1/auth/refresh"): "exchanges a refresh token, which is its own credential",
     ("POST", "/api/v1/auth/logout"): "revokes the presented refresh token; harmless unauthenticated",

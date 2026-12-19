@@ -189,7 +189,7 @@ def test_codex_work_permission_work_completion_uses_one_observation(tmp_path, mo
     run.screen = "Ask Codex to do anything"
     assert run.tick().verdict.state == "done_idle"
     run.tick()
-    assert [toast.kind for toast in run.manager.toasts] == ["PermissionRequest", "Stop"]
+    assert [toast.kind for toast in run.manager.toasts] == ["PermissionRequest"]
     assert run.led() == {"inner": "done", "outer": "unread"}
     assert len(run.captures) == 8
 
@@ -249,7 +249,8 @@ def test_codex_subagent_delivery_cannot_acknowledge_completion(tmp_path, monkeyp
     run.screen = "Ask Codex to do anything"
     run.tick()
     run.tick()
-    assert [toast.kind for toast in run.manager.toasts] == ["Stop"]
+    assert run.manager.toasts == []
+    assert run.manager.unread_writes, "the completion edge must still settle unread"
     acks, work = list(run.manager.acks), list(run.manager.work_stamps)
     with run.rollout.open("a") as stream:
         stream.write(json.dumps({
@@ -292,5 +293,5 @@ def test_codex_permission_directly_to_rest_acknowledges_old_ask(tmp_path, monkey
     run.tick()
     assert permission.acknowledged is True
     assert [(toast.kind, toast.acknowledged) for toast in run.manager.toasts] == [
-        ("PermissionRequest", True), ("Stop", False),
+        ("PermissionRequest", True),
     ]

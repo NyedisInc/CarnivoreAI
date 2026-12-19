@@ -1,7 +1,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import select
 import struct
@@ -13,6 +12,7 @@ from typing import Optional
 import structlog
 
 from src.core.codex_helpers import constants as K
+from src.core.codex_helpers.probe_child import stop_child
 
 logger = structlog.get_logger(__name__)
 
@@ -34,24 +34,27 @@ class HandshakeResult:
         return {"outcome": self.outcome, "answered": self.answered, "elapsed_ms": self.elapsed_ms, "detail": self.detail}
 
 
-def hello_frame() -> bytes:
-    body = json.dumps(K.HELLO_MESSAGE).encode()
-    return struct.pack("<I", len(body)) + body
+def client_preface() -> bytes:
+    return K.H2_CLIENT_PREFACE + frame_header(0, K.H2_TYPE_SETTINGS, 0, 0)
+
+
+def frame_header(length: int, kind: int, flags: int, stream: int) -> bytes:
+    return struct.pack(">I", length)[1:] + bytes((kind, flags)) + struct.pack(">I", stream)
 
 
 def judge_reply(buffer: bytes) -> Optional[str]:
-    if len(buffer) < 4:
-        return None if len(buffer) < K.MAX_REPLY_BYTES else K.HS_BAD_REPLY
-    size = struct.unpack("<I", buffer[:4])[0]
-    if size > K.MAX_REPLY_BYTES:
-        return K.HS_BAD_REPLY
-    if len(buffer) < 4 + size:
-        return None
-    try:
-        message = json.loads(buffer[4:4 + size])
-    except ValueError:
-        return K.HS_BAD_REPLY
-    return K.HS_READY if isinstance(message, dict) and message.get("type") == K.READY_TYPE else K.HS_BAD_REPLY
+    offset = 0
+    while len(buffer) - offset >= K.H2_FRAME_HEADER_BYTES:
+        length = int.from_bytes(buffer[offset:offset + 3], "big")
+        kind, flags = buffer[offset + 3], buffer[offset + 4]
+        if length > K.MAX_REPLY_BYTES or kind == K.H2_TYPE_GOAWAY:
+            return K.HS_BAD_REPLY
+        if offset == 0 and (kind != K.H2_TYPE_SETTINGS or flags & K.H2_FLAG_ACK):
+            return K.HS_BAD_REPLY
+        if offset > 0 and kind == K.H2_TYPE_SETTINGS and flags & K.H2_FLAG_ACK:
+            return K.HS_READY
+        offset += K.H2_FRAME_HEADER_BYTES + length
+    return None if len(buffer) < K.MAX_REPLY_BYTES else K.HS_BAD_REPLY
 
 
 def _child_env() -> dict:
@@ -59,12 +62,7 @@ def _child_env() -> dict:
 
 
 def _reap(proc: "subprocess.Popen[bytes]") -> None:
-    if proc.poll() is None:
-        proc.kill()
-    try:
-        proc.wait(timeout=K.REAP_TIMEOUT_SECONDS)
-    except subprocess.TimeoutExpired:
-        logger.warning("codex_helper_probe_child_unreaped", pid=proc.pid)
+    stop_child(proc)
     for stream in (proc.stdin, proc.stdout):
         if stream is not None:
             try:
@@ -96,7 +94,7 @@ def _await_reply(proc: "subprocess.Popen[bytes]", deadline: float) -> str:
 def probe_host(host_path: str, timeout: float = K.HANDSHAKE_TIMEOUT_SECONDS) -> HandshakeResult:
     started = time.monotonic()
     try:
-        proc = subprocess.Popen([host_path], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        proc = subprocess.Popen([host_path, *K.HOST_ARGS], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, env=_child_env(), process_group=0, close_fds=True)
     except OSError as exc:
         return HandshakeResult(K.HS_SPAWN_FAILED, 0, type(exc).__name__)
@@ -104,7 +102,7 @@ def probe_host(host_path: str, timeout: float = K.HANDSHAKE_TIMEOUT_SECONDS) -> 
     try:
         assert proc.stdin is not None
         try:
-            proc.stdin.write(hello_frame())
+            proc.stdin.write(client_preface())
             proc.stdin.flush()
         except BrokenPipeError:
             outcome = K.HS_EXITED

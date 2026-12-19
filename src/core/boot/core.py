@@ -14,6 +14,7 @@ from src.core.boot.steps import BootStep, FailureMode, teardown_slot
 from src.core.boot.teardown import stop_task
 from src.core.cli_command import service as cli_shim
 from src.core.companion_shell import index as companion_index
+from src.core.runs.service import RunService
 from src.core.composition import build_services
 from src.core.event_hub import EventHub
 from src.core.local_servers import LocalServersTracker
@@ -38,10 +39,14 @@ async def _start_core_services(ctx: "BootContext") -> None:
     ctx.app.state.services = services
     ctx.app.state.companion_index = await asyncio.to_thread(
         companion_index.install, services.session_manager._registry, settings.get_state_dir())
+    ctx.app.state.run_service = await asyncio.to_thread(
+        RunService(services.session_manager, settings.get_state_dir()).install)
     await services.session_manager.lifespan_startup()
+    await ctx.app.state.run_service.reattach()
 
 
 async def _close_remote_hosts(ctx: "BootContext") -> None:
+    await ctx.app.state.run_service.shutdown()
     await ctx.session_manager.hosts.close_all()
 
 

@@ -9,6 +9,7 @@ if (typeof ToastManager !== 'function') {
 }
 
 extendPrototype(ToastManager, {
+    /* one more thing */
     _isTerminalVisible() {
       if (document.hidden || document.visibilityState === 'hidden') return false;
       if (typeof document.hasFocus !== 'function' || !document.hasFocus()) return false;
@@ -33,7 +34,7 @@ extendPrototype(ToastManager, {
       if (toast.acknowledged) return;
       if (!this._container()) return;
       if (window.NotifyScreen && window.NotifyScreen.shows(toast) === false) return;
-      if (!toast.local && this._isActiveSession(toast)) return;
+      if (!toast.local && toast.notify_type !== 'agent.review' && this._isActiveSession(toast)) return;
       if (this._byId.has(toast.id)) {
         const held = this._byId.get(toast.id);
         if (window.ToastVersionArbitration
@@ -120,6 +121,16 @@ extendPrototype(ToastManager, {
       return stale.length;
     },
 
+    dismissLocalWhere(done) {
+      if (typeof done !== 'function') return 0;
+      const gone = [];
+      for (const [id, toast] of this._byId) {
+        if (toast && toast.local && done(toast) === true) gone.push(id);
+      }
+      for (const id of gone) this.dismiss(id, { syncToServer: false });
+      return gone.length;
+    },
+
     pruneHidden(shows) {
       if (typeof shows !== 'function') return;
       const hidden = [];
@@ -201,7 +212,7 @@ extendPrototype(ToastManager, {
       if (!this._isTerminalVisible()) return 0;
       const ids = [];
       for (const [id, toast] of this._byId.entries()) {
-        if (!toast || toast.local) continue;
+        if (!toast || toast.local || toast.notify_type === 'agent.review') continue;
         if ((sessionId && toast.session_id === sessionId)
             || (tmuxName && toast.session_name === tmuxName)) {
           ids.push(id);
@@ -221,7 +232,7 @@ extendPrototype(ToastManager, {
       const ids = [];
       for (const [id, toast] of this._byId.entries()) {
         if (!toast || toast.session_id !== sessionId) continue;
-        if (SURVIVES_TYPING.has(toast.kind)) continue;
+        if (SURVIVES_TYPING.has(toast.kind) || toast.notify_type === 'agent.review') continue;
         ids.push(id);
       }
       for (const id of ids) this.dismiss(id, { syncToServer: true });

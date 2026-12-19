@@ -71,7 +71,7 @@ export interface HeadingGlobals {
         validate?(raw: string): { ok: boolean; value?: string; reason?: string };
         LABEL_MAX_CHARS?: number;
     };
-    WriteFailureNotice?: { report?(text: string): void };
+    WriteFailureNotice?: { report?(text: string, opts?: FailureCardOptions): void };
     API?: HeadingApi;
     CloudeWeb?: {
         openBlueprintsScreen?(): void;
@@ -102,10 +102,16 @@ export function announce(text: string): void {
     if (region) region.textContent = text;
 }
 
-export function announceFailure(text: string): void {
+export interface FailureCardOptions {
+    title?: string;
+    surface?: string;
+    body?: string;
+}
+
+export function announceFailure(text: string, opts: FailureCardOptions = {}): void {
     announce(text);
     const notice = hg().WriteFailureNotice;
-    if (notice && typeof notice.report === 'function') notice.report(text);
+    if (notice && typeof notice.report === 'function') notice.report(opts.body ?? text, { title: opts.title, surface: opts.surface });
 }
 
 export function reasonOf(err: unknown): string {

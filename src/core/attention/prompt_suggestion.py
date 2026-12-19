@@ -5,7 +5,7 @@ import re
 import threading
 from typing import Callable, Dict, Iterable, Optional, Sequence, Tuple
 
-from src.core.attention.pane_prompt_box import _is_rule_line
+from src.core.attention.pane_prompt_box import is_rule_line
 
 PROMPT_GLYPH = "❯"
 
@@ -20,7 +20,7 @@ def input_row(lines: Sequence[str]) -> Optional[Tuple[int, str]]:
         above = row - 1
         while above >= 0 and not lines[above].strip():
             above -= 1
-        if above >= 0 and _is_rule_line(lines[above]):
+        if above >= 0 and is_rule_line(lines[above]):
             return row, body[len(PROMPT_GLYPH):].replace("\xa0", " ").strip()
         return None
     return None

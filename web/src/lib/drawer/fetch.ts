@@ -1,4 +1,4 @@
-import type { LoginExpired, UsageLimit } from '../../opscenter/api/types';
+import type { LoginExpired, StuckItem, UsageLimit } from '../../opscenter/api/types';
 import { addRows } from './asleep';
 import { addClosedRows } from './closed';
 import { closedShown } from './closed-visibility.svelte';
@@ -38,10 +38,14 @@ export interface LiveInfo {
     parked_summary?: string | null;
     usage_limit?: UsageLimit | null;
     login_expired?: LoginExpired | null;
+    stuck?: StuckItem[] | null;
+    stuck_expected?: number | null;
     background_open?: number | null;
     stalled_agents?: number | null;
     agent_update?: { running: string; installed: string; ready: boolean } | null;
     codex_helpers?: { verdict: string; version: string | null; text: string | null; checked_at: string } | null;
+    conversation_bytes?: number | null;
+    rotate_offer?: boolean;
     mcp_health?: {
         servers?: { name: string; transport: string; state: string; reason: string; source: string;
                     detail?: string | null; at?: string | null; exact?: boolean }[];
@@ -57,6 +61,7 @@ export interface LiveInfo {
     local_servers?: { port: number; url: string; address?: string | null }[] | null;
     pr?: Record<string, unknown> | null;
     notifications_muted?: boolean;
+    agent_managed?: boolean;
     task_lead?: boolean | null;
     do_not_disturb?: boolean | null;
     claude_session_uuid?: string | null;
@@ -227,6 +232,8 @@ function liveFields(info: LiveInfo): Partial<DrawerRow> {
         parked_summary: orNull(info.parked_summary),
         usage_limit: orNull(info.usage_limit),
         login_expired: orNull(info.login_expired),
+        stuck: orNull(info.stuck),
+        stuck_expected: orNull(info.stuck_expected),
         project_id: orNull(info.project_id),
         project_name: orNull(info.project_name),
         claude_session_uuid: orNull(info.claude_session_uuid),
@@ -249,6 +256,8 @@ function liveFields(info: LiveInfo): Partial<DrawerRow> {
         stalled_agents: orNull(info.stalled_agents),
         agent_update: orNull(info.agent_update),
         codex_helpers: orNull(info.codex_helpers),
+        conversation_bytes: orNull(info.conversation_bytes),
+        rotate_offer: info.rotate_offer === true,
         mcp_health: orNull(info.mcp_health),
         account_id: orNull(info.account_id),
         automation: orNull(info.automation),
@@ -256,6 +265,7 @@ function liveFields(info: LiveInfo): Partial<DrawerRow> {
         local_servers: orNull(info.local_servers),
         pr: orNull(info.pr),
         notifications_muted: !!info.notifications_muted,
+        agent_managed: !!info.agent_managed,
         task_lead: orNull(info.task_lead),
         do_not_disturb: orNull(info.do_not_disturb),
         host_key: info.host_key ?? 'local',

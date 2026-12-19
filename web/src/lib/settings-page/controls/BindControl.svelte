@@ -2,6 +2,7 @@
 <script lang="ts">
     import Field from '../../base/Field.svelte';
     import type { Translate } from '../../sessions/types';
+    import { commitOnFinish } from './commit-on-finish';
     import { bindState, settingsDoc } from '../settings-doc.svelte';
 
     interface Props {
@@ -26,6 +27,7 @@
     spellcheck={false}
     {value}
     oninput={(event) => settingsDoc.setDraft('bind_address', (event.currentTarget as HTMLInputElement).value)}
+    {@attach commitOnFinish('bind_address')}
 />
 <div class="st-facts">
     <p class="sf__hint" data-bind-state={state}>

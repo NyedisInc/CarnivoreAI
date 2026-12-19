@@ -32,6 +32,7 @@ AI_TOOL, AI_ONRAMP = "ai_models_list", "ai_connections_list"
 def cfg(monkeypatch) -> McpConfig:
     block = McpConfig()
     monkeypatch.setattr(agent_tool_switches, "settings", SimpleNamespace(load_auth_config=lambda: SimpleNamespace(mcp=block)))
+    monkeypatch.setattr(agent_tool_switches, "swarm_switch", SimpleNamespace(is_on=lambda: True))
     return block
 
 

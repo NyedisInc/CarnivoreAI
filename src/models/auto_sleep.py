@@ -24,7 +24,7 @@ class SleepHoldInfo(BaseModel):
 
 VERDICT_CODES = (
     "not_agent", "status_unmeasured", "not_idle", "shell_running", "unread", "idle_waiting", "open_in_window",
-    "layout_open", "keep_awake_list", "no_conversation", "cannot_sleep", "swarm_pending", "work_running",
+    "layout_open", "keep_awake_list", "project_lead", "no_conversation", "cannot_sleep", "swarm_pending", "work_running",
     "work_unmeasured", "listening", "ports_unmeasured", "no_record", "due",
 )
 
@@ -70,6 +70,10 @@ class AutoSleepState(BaseModel):
     unread_idle_minutes: int = Field(
         60,
         description="idle minutes an unread session needs before it is slept; used only when unread_blocks_sleep is false",
+    )
+    leads_sleep: bool = Field(
+        False,
+        description="true lets a project lead sleep by the normal idle rules; false keeps every lead awake. A keep-awake session never sleeps either way",
     )
     min_idle_minutes: int = Field(..., description="the smallest idle_minutes accepted")
     max_idle_minutes: int = Field(..., description="the largest idle_minutes accepted")
@@ -126,6 +130,7 @@ class AutoSleepWrite(BaseModel):
     idle_minutes: Optional[int] = None
     unread_blocks_sleep: Optional[bool] = None
     unread_idle_minutes: Optional[int] = None
+    leads_sleep: Optional[bool] = None
 
 
 class KeepAwakeWrite(BaseModel):

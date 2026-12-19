@@ -6,7 +6,7 @@ from typing import Optional
 
 import structlog
 
-from src.plugins.save.offload import alerts, purge, scrub, settings
+from src.plugins.save.offload import alerts, daily, purge, scrub, settings
 from src.plugins.save.offload.ledger import Ledger, LedgerUnreadable, offloaded_units
 from src.plugins.save.offload.move import holding_root
 from src.plugins.save.vault.store import Vault
@@ -25,6 +25,7 @@ def run(vault: Vault, state_dir: Path, now: float, pace: Optional[Throttle] = No
     ledger = Ledger(vault.root, state_dir)
     if not _ledger_readable(ledger, state_dir, now):
         return
+    daily.tick(vault.root, state_dir, now)
     try:
         if not ledger.path.exists():
             return

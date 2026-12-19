@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, NamedTuple, Optional, Set, Tuple
 
@@ -14,7 +14,8 @@ from src.core import session_change_notice
 from src.core.account_switch.auto_restart import at_rest
 from src.config.auto_sleep import AutoSleepConfig
 from src.core.attention.registry_record import REG_OK
-from src.core.auto_sleep import live_work, swarm_rule, pane_listeners, store
+from src.core import unread_identity
+from src.core.auto_sleep import live_work, read_times as read_times_mod, swarm_rule, pane_listeners, store
 from src.models.activity_status import RESTING
 from src.core.auto_sleep.idle_clock import IdleClock
 from src.core.swarm import settings as swarm_settings
@@ -37,6 +38,8 @@ def is_sleepable_agent(info: Any) -> bool:
     return info.agent_family in AGENT_FAMILIES or info_is_agy(info)
 
 MAX_SLEEPS_PER_PASS = 3
+
+BOOT_GRACE_SECONDS = 600.0
 
 
 def leased_member_rows(db_path: Path) -> Set[int]:
@@ -120,6 +123,7 @@ class AutoSleeper:
         now: Optional[Callable[[], datetime]] = None,
         pass_seconds: float = PASS_SECONDS,
         listeners: Optional[Callable[[], pane_listeners.ListenerSnapshot]] = None,
+        boot_grace_seconds: float = BOOT_GRACE_SECONDS,
     ) -> None:
         self._app_state = app_state
         self._clock = clock
@@ -128,6 +132,7 @@ class AutoSleeper:
         self._db_path = db_path or _default_db_path
         self._now = now or (lambda: datetime.now(timezone.utc))
         self.pass_seconds = pass_seconds
+        self._grace_until = self._now() + timedelta(seconds=boot_grace_seconds)
         self._take_listeners = listeners or pane_listeners.take_snapshot
         self._running = False
         self.holds: Dict[str, Tuple[str, live_work.SleepHold]] = {}
@@ -210,6 +215,12 @@ class AutoSleeper:
         if manager is None:
             return []
         self._clock.prune(manager._registry.sessions.keys())
+        read_times = getattr(getattr(manager, "_unread_store", None), "read_times", None)
+        if read_times is not None and getattr(manager, "boot_readopt_finished", True):
+            epochs = getattr(manager, "_unread_epochs", {})
+            read_times_mod.prune_to_live(read_times, [
+                (n, unread_identity.resolve_epoch(epochs, n))
+                for n in (getattr(x, "tmux_session", None) for x in manager._registry.sessions.values())])
         try:
             config = await asyncio.to_thread(self._read_config)
         except (OSError, ValueError) as exc:
@@ -239,19 +250,20 @@ class AutoSleeper:
                 self._waiting_verdict(manager, sid, now, settings, swarm_cfg, swarm_names)
         if not due:
             return []
-        keep_awake = set(settings.keep_awake)
-        try:
-            leased = await asyncio.to_thread(leased_member_rows, self._db_path())
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("auto_sleep_layout_leases_unreadable", error_type=type(exc).__name__)
+        if due and now < self._grace_until:
+            for sid in due:
+                unread = self._clock.is_unread(sid)
+                self._keep(sid, "idle_waiting", idle_since=self._clock.idle_since(sid, unread=unread), detail="boot_grace",
+                           threshold_minutes=settings.unread_idle_minutes if unread else settings.idle_minutes)
             return []
+        keep_awake = set(settings.keep_awake)
         slept: List[str] = []
         snapshot = pane_listeners.PassSnapshot(self._take_listeners)
         for session_id in due:
             if len(slept) >= MAX_SLEEPS_PER_PASS:
                 break
             chosen = await self._eligible(
-                manager, session_id, keep_awake, leased, snapshot, settings=settings, members=members,
+                manager, session_id, keep_awake, snapshot, settings=settings, members=members,
                 swarm_cfg=swarm_cfg
             )
             if chosen is None:
@@ -309,7 +321,7 @@ class AutoSleeper:
 
     async def _eligible(
         self, manager: Any, session_id: str, keep_awake: Set[str],
-        leased: Optional[Set[int]], snapshot: pane_listeners.PassSnapshot,
+        snapshot: pane_listeners.PassSnapshot,
         *, settings: AutoSleepConfig, members: Optional[swarm_rule.Members] = None, swarm_cfg: Any = None,
     ) -> Optional[Eligible]:
         from src.core import session_sleep
@@ -347,12 +359,8 @@ class AutoSleeper:
                               threshold_minutes=settings.unread_idle_minutes if unread else settings.idle_minutes)
         since = self._clock.idle_since(session_id, unread=False if swarm is not None else unread)
         minutes = swarm_cfg.auto_sleep_idle_minutes if swarm is not None else settings.idle_minutes
-        if viewer_count(manager, session_id):
-            return self._keep(session_id, "open_in_window", tmux)
         if info.session_row_id is None:
             return self._keep(session_id, "no_record", tmux)
-        if leased and info.session_row_id in leased:
-            return self._keep(session_id, "layout_open", tmux)
         try:
             row = await asyncio.to_thread(_read_row, self._db_path(), info.session_row_id)
         except Exception as exc:  # noqa: BLE001
@@ -364,6 +372,8 @@ class AutoSleeper:
         uuid = str(row["session_uuid"])
         if uuid in keep_awake:
             return self._keep(session_id, "keep_awake_list", tmux)
+        if not settings.leads_sleep and members is not None and swarm_rule.is_lead(uuid, members):
+            return self._keep(session_id, "project_lead", tmux)
         if swarm is None:
             refusal = session_sleep.sleep_refusal(row)
             if refusal is not None:

@@ -5,7 +5,8 @@ const blobCalls: string[] = [];
 vi.mock('../../opscenter/api/auth.svelte', () => ({
   authFetchBlob: (path: string) => { blobCalls.push(path); return Promise.resolve(new Blob(['x'])); },
 }));
-vi.mock('../../opscenter/api/host', () => ({ openSession: () => true, openSessions: () => undefined }));
+const hostOpened = vi.hoisted(() => ({ calls: [] as unknown[][] }));
+vi.mock('../../opscenter/api/host', () => ({ openSession: (...args: unknown[]) => { hostOpened.calls.push(args); return true; }, openSessions: () => undefined }));
 
 afterEach(() => { blobCalls.length = 0; vi.unstubAllGlobals(); });
 
@@ -20,3 +21,10 @@ test('downloadAttachment fetches through the authenticated door and clicks a blo
   expect(clicked).toEqual(['a b.csv']);
   click.mockRestore();
 }, 30000);
+
+test('opening the one session of a run is the owner\'s own click: a gesture (#3515)', async () => {
+  hostOpened.calls.length = 0;
+  const { openRunSessions } = await import('./run-actions');
+  openRunSessions([{ session_id: 'ses_a', tmux_session: 'carnivore_a' }]);
+  expect(hostOpened.calls).toEqual([['ses_a', 'carnivore_a', { gesture: true }]]);
+});

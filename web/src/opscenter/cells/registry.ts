@@ -42,6 +42,8 @@ import { titleCount as keepAwakeCount, phoneTotal as keepAwakeTotal } from './ke
 import Questions from './questions/Cell.svelte';
 import Developer from './developer/Cell.svelte';
 import SessionContents from './session-contents/Cell.svelte';
+import Runs from './runs/Cell.svelte';
+import { titleCount as runsCount, phoneTotal as runsTotal } from './runs/meta';
 import { titleCount as sessionContentsCount, phoneTotal as sessionContentsTotal } from './session-contents/meta';
 import { titleCount as questionsCount, phoneTotal as questionsTotal } from './questions/meta';
 
@@ -83,7 +85,7 @@ export interface RegisteredCell extends CellBinding {
   meta: CellMeta;
 }
 
-export const PLUGIN_CELL_IDS = ['task-manager-mk2', 'task-manager-mk2-all'] as const;
+export const PLUGIN_CELL_IDS = ['task-manager-mk2', 'task-manager-mk2-all', 'sessionchat'] as const;
 
 export type PluginCellId = (typeof PLUGIN_CELL_IDS)[number];
 
@@ -195,6 +197,7 @@ export const REGISTRY: Readonly<Record<Exclude<CellId, PluginCellId>, Registered
     phoneTotal: sessionContentsTotal,
   },
   developer: { meta: META.developer, component: Developer },
+  runs: { meta: META.runs, component: Runs, count: runsCount, phoneTotal: runsTotal },
 };
 
 export const INSTANCE_REGISTRY: Readonly<Partial<Record<InstanceKind, CellBinding>>> = {
@@ -224,7 +227,7 @@ export function entryFor(slotId: SlotId): CellBinding | undefined {
   const kind = kindOf(slotId);
   if (kind) return INSTANCE_REGISTRY[kind] ?? PLUGIN_BINDINGS.get(kind);
   const id = slotId as CellId;
-  return (REGISTRY as Partial<Record<CellId, RegisteredCell>>)[id] ?? PLUGIN_CELLS.get(id as PluginCellId);
+  return (REGISTRY as Partial<Record<CellId, RegisteredCell>>)[id] ?? PLUGIN_CELLS.get(id as PluginCellId) ?? PLUGIN_BINDINGS.get(slotId as InstanceKind);
 }
 
 export function registeredInstanceKinds(): InstanceKind[] {

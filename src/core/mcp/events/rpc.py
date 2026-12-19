@@ -11,6 +11,7 @@ from src.core.mcp.caller import AgentCaller
 from src.core.mcp.events.catalog import (
     FilterAuthorizationError,
     FilterValidationError,
+    is_bridge_event,
     list_events_for_caller,
     principal_id_for,
     validate_and_authorize_filters,
@@ -18,7 +19,9 @@ from src.core.mcp.events.catalog import (
 from src.core.mcp.events.dispatcher import EventDispatcher, get_dispatcher, is_events_enabled
 from src.core.mcp.events.signing import SigningError, decode_secret
 from src.core.mcp.events.store import (
+    DuplicateSubscriptionError,
     SubscriptionLimitError,
+    SubscriptionRecord,
     compute_granted_ttl_ms,
     derive_subscription_id,
 )
@@ -43,6 +46,20 @@ def _err(msg_id: Any, code: int, message: str, data: Optional[dict[str, Any]] = 
     if data is not None:
         err["data"] = data
     return {"jsonrpc": "2.0", "id": msg_id, "error": err}
+
+
+def _already_subscribed(msg_id: Any, existing: SubscriptionRecord) -> dict[str, Any]:
+    return _err(
+        msg_id,
+        INVALID_PARAMS,
+        "this client already has a live subscription for this event; "
+        "reuse it or unsubscribe it before subscribing a different callback url",
+        data={
+            "reason": "already_subscribed",
+            "subscriptionId": existing.id,
+            "refreshBefore": existing.refresh_before_iso(),
+        },
+    )
 
 
 def _default_thread_participant_check(thread_id: str, principal_key: str) -> Optional[bool]:
@@ -147,7 +164,24 @@ async def _handle_subscribe(
     if cursor is not None and (not isinstance(cursor, str) or not cursor.isdigit()):
         return _err(msg_id, INVALID_PARAMS, "cursor must be a decimal sequence string or null")
 
+    if arguments and is_bridge_event(name, principal_id):
+        bridge = await asyncio.to_thread(disp.store.live_for_key, principal_id, name, {}, disp._clock())
+        if bridge is not None:
+            return _already_subscribed(msg_id, bridge)
+        return _err(
+            msg_id,
+            INVALID_PARAMS,
+            "agent.message is one bridge per account: subscribe it with arguments {} and "
+            "correlate replies by the thread_id and session_id each event carries",
+            data={"reason": "bridge_takes_no_filters"},
+        )
+
     sub_id = derive_subscription_id(principal_id, str(url or ""), name, arguments)
+    holder = await asyncio.to_thread(
+        disp.store.live_for_key, principal_id, name, arguments, disp._clock()
+    )
+    if holder is not None and holder.id != sub_id:
+        return _already_subscribed(msg_id, holder)
     try:
         await verify_callback(
             principal_id=principal_id,
@@ -180,6 +214,8 @@ async def _handle_subscribe(
             ttl_ms=granted_ttl_ms,
             now=disp._clock(),
         )
+    except DuplicateSubscriptionError as exc:
+        return _already_subscribed(msg_id, exc.existing)
     except SubscriptionLimitError as exc:
         return _err(msg_id, INVALID_PARAMS, str(exc))
 

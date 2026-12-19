@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, FrozenSet, NamedTuple, Optional
+from typing import TYPE_CHECKING, Any, FrozenSet, NamedTuple, Optional, Tuple
 
 from src.core.agent_families import DEFAULT_FAMILY
 from src.core.attention.registry_record import RegistryRecord
@@ -75,9 +75,17 @@ REASON_RESTING_PROMPT: str = "resting_prompt"
 
 REASON_STARTING: str = "starting"
 
+REASON_SHELL_ONLY: str = "shell_only"
+
+REASON_NO_AGENT: str = "no_agent"
+
+NO_AGENT_REASONS: frozenset = frozenset({REASON_SHELL_ONLY, REASON_NO_AGENT})
+
 ALL_REASONS: frozenset = frozenset(
     {
         REASON_TURN_ENDED,
+        REASON_SHELL_ONLY,
+        REASON_NO_AGENT,
         REASON_QUESTION,
         REASON_PERMISSION,
         REASON_PLAN_APPROVAL,
@@ -128,6 +136,8 @@ class PaneVerdict:
 
     trust_dialog: Optional[bool] = None
 
+    login_code: Optional[bool] = None
+
     resting_prompt: Optional[bool] = None
 
     detail: str = ""
@@ -138,15 +148,16 @@ class PaneVerdict:
             self.permission_dialog is not None
             or self.question_dialog is not None
             or self.trust_dialog is not None
+            or self.login_code is not None
         )
 
     @property
     def shows_dialog(self) -> bool:
-        return self.permission_dialog is True or self.question_dialog is True
+        return self.permission_dialog is True or self.question_dialog is True or self.login_code is True
 
     @property
     def shows_no_dialog(self) -> bool:
-        return self.permission_dialog is False and self.question_dialog is False
+        return self.permission_dialog is False and self.question_dialog is False and self.login_code is not True
 
 
 class EvidenceIdentity(NamedTuple):
@@ -195,6 +206,12 @@ class Evidence:
 
     identity: Optional[EvidenceIdentity] = None
 
+    conversation_bytes: Optional[int] = None
+
+    shell_only: Optional[bool] = None
+
+    no_agent: Optional[bool] = None
+
     codex_bind_uuid: Optional[str] = None
 
     agent_bind_uuid: Optional[str] = None
@@ -220,6 +237,8 @@ class Evidence:
     background_process: Optional[BackgroundMeasure] = None
 
     background_leftovers: Optional[FrozenSet[str]] = None
+
+    stuck: Optional[Tuple[Any, ...]] = None
 
     process_floor_at: Optional[datetime] = None
 
@@ -263,3 +282,5 @@ class AttentionVerdict:
     pane_may_veto: bool = False
 
     activity_hint: Optional[str] = None
+
+    rest_unconfirmed: bool = False

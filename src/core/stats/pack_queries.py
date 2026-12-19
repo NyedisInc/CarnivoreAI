@@ -11,7 +11,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from src.core.db import db_path_for
 from src.core.safe_io.readonly_db import READONLY_TIMEOUT_QUICK_S, connect_readonly
-from src.core.stats import pack_scope
+from src.core.stats import pack_scope, project_sql
 from src.core.stats.answers import digest
 from src.core.stats.batch_store import BatchStore
 from src.core.stats.project_groups import OTHER_GROUP, ProjectGroups, other_label
@@ -226,8 +226,11 @@ def read_coverage_snapshot(store: StatsStoreLike, open_read_ctx: Callable[[Stats
 
 def _peer_dimension_counts(app: sqlite3.Connection, dimension: str, table: str, filters: StatsFilters,
                            start: Optional[int], end: Optional[int], deadline: float,
-                           dim_where_fn: Callable[[str, StatsFilters, Optional[int], Optional[int]], Tuple[str, List[Any]]]) -> Dict[Any, int]:
+                           dim_where_fn: Callable[..., Tuple[str, List[Any]]],
+                           groups: Optional[ProjectGroups] = None) -> Dict[Any, int]:
     counts: Dict[Any, int] = defaultdict(int)
+    if groups is not None:
+        project_sql.install(app, groups)
     if filters.host == pack_scope.LOCAL:
         return counts
     if filters.hosts is not None and not any(h != pack_scope.LOCAL for h in filters.hosts):
@@ -250,7 +253,7 @@ def _peer_dimension_counts(app: sqlite3.Connection, dimension: str, table: str, 
                 usage_filters = StatsFilters.model_validate({
                     k: v for k, v in filters.model_dump(exclude_none=True).items() if k != "window"
                 })
-                u_where, u_args = dim_where_fn("minute_usage", usage_filters, start, end)
+                u_where, u_args = dim_where_fn("minute_usage", usage_filters, start, end, groups)
                 source = pack_scope.peer_usage_sql(app)
                 for row in app.execute(
                         f"SELECT account_id AS value, COUNT(*) AS count FROM {source} "
@@ -259,10 +262,11 @@ def _peer_dimension_counts(app: sqlite3.Connection, dimension: str, table: str, 
             return counts
         if not pack_scope.has_table(app, pack_scope.USAGE_TABLE):
             return counts
-        where, args = dim_where_fn("minute_usage", filters, start, end)
+        where, args = dim_where_fn("minute_usage", filters, start, end, groups)
         source = pack_scope.peer_usage_sql(app)
+        column = project_sql.key_expr(groups) if dimension == "project" else dimension
         for row in app.execute(
-                f"SELECT {dimension} AS value, COUNT(*) AS count FROM {source} WHERE {where} GROUP BY {dimension}", args):
+                f"SELECT {column} AS value, COUNT(*) AS count FROM {source} WHERE {where} GROUP BY {column}", args):
             counts[row["value"]] += int(row["count"])
     except sqlite3.OperationalError as exc:
         if "interrupted" in str(exc):
@@ -282,17 +286,17 @@ def merge_dimension_counts(store: StatsStoreLike, *, dimension: str, table: str,
     combined: Dict[Any, int] = defaultdict(int, local_counts)
     effective_groups = groups
     if scope == "pack":
+        if effective_groups is not None:
+            effective_groups = pack_scope.pack_groups(store, effective_groups)
         app = pack_scope._open_app(store)
         if app is not None:
             with closing(app):
                 peer_counts = _peer_dimension_counts(
-                    app, dimension, table, filters, start, end, deadline, dim_where_fn,
+                    app, dimension, table, filters, start, end, deadline, dim_where_fn, effective_groups,
                 )
             for value, count in peer_counts.items():
                 combined[value] += count
-        if effective_groups is not None:
-            effective_groups = pack_scope.pack_groups(store, effective_groups)
-    if effective_groups is not None:
+    if effective_groups is not None and dimension == "project":
         folded: Dict[str, int] = defaultdict(int)
         members: Dict[str, int] = {}
         for raw, count in combined.items():
@@ -340,9 +344,10 @@ def _row_dict(conv: str, project: str, model: str, value: Any, tokens: int, firs
 def insights_grouped_with_pack(store: StatsStoreLike, filters: StatsFilters, start: int, end: int, metric: str,
                                metric_sql: str, deadline: float, max_rows: int, *, scope: str,
                                usage_source_fn: Callable[[StatsFilters, Optional[str]], str],
-                               where_fn: Callable[..., Tuple[str, List[Any]]]) -> List[Any]:
+                               where_fn: Callable[..., Tuple[str, List[Any]]],
+                               groups: Optional[ProjectGroups] = None) -> List[Any]:
     norm = pack_scope.normalize_filters_for_self(store, filters)
-    where, args = where_fn("minute_usage", norm, start, end)
+    where, args = where_fn("minute_usage", norm, start, end, None, groups)
     local_source = usage_source_fn(norm, None)
     owned: Optional[pack_scope.Ownership] = None
     if scope == "pack":
@@ -362,6 +367,8 @@ def insights_grouped_with_pack(store: StatsStoreLike, filters: StatsFilters, sta
             l_args.append(json.dumps(sorted(owned.local_loses)))
         db = store.connect(readonly=True)
         try:
+            if groups is not None:
+                project_sql.install(db, groups)
             db.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
             local_rows = db.execute(
                 f"SELECT conversation_id,project,model,{metric_sql} AS value,"
@@ -392,6 +399,8 @@ def insights_grouped_with_pack(store: StatsStoreLike, filters: StatsFilters, sta
     seen_convs: Set[str] = {str(r["conversation_id"]) for r in rows}
     with closing(app):
         try:
+            if groups is not None:
+                project_sql.install(app, groups)
             app.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
             if pack_scope.has_table(app, pack_scope.USAGE_TABLE):
                 p_where, p_args = where, list(args)
@@ -423,7 +432,12 @@ def insights_grouped_with_pack(store: StatsStoreLike, filters: StatsFilters, sta
                     c_args.extend(norm.hosts)
                 for field in ("provider", "project", "model", "agent_kind", "conversation_id", "account_id", "subagent_type"):
                     val = getattr(norm, field, None)
-                    if val is not None:
+                    if val is None:
+                        continue
+                    if field == "project" and groups is not None:
+                        c_clauses.append(project_sql.FILTER_SQL)
+                        c_args.extend((val, val))
+                    else:
                         c_clauses.append(f"{field} = ?")
                         c_args.append(val)
                 conv_rows = app.execute(

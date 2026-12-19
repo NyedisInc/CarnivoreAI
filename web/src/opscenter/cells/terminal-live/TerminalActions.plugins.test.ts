@@ -29,9 +29,13 @@ vi.mock('../../api/host', async (importOriginal) => {
 vi.mock('../../lib/input-focus.svelte', () => ({
     inputFocus: { select: selectMock, claim: vi.fn() },
 }));
+const openRowMock = vi.hoisted(() => vi.fn(() => true));
+
 vi.mock('./row-menu', () => ({
     closeRowMenu: vi.fn(),
-    openRowMenu: vi.fn(() => false),
+    openRowMenu: openRowMock,
+    openTerminalFallbackMenu: vi.fn(() => true),
+    refreshRowMenu: vi.fn(),
     uuidOfTmuxName: () => 'uuid-second',
 }));
 
@@ -65,6 +69,7 @@ beforeEach(() => {
     pluginsStore.resetForTest();
     authFetchMock.mockClear();
     selectMock.mockClear();
+    openRowMock.mockClear();
 });
 
 afterEach(async () => {
@@ -79,8 +84,6 @@ function setup(width: number): HTMLElement {
     document.body.append(target);
     mounted.push(mount(TerminalActions, { target, props: { slot: 'terminal:second', sessionId: 'ses_second', width } }));
     flushSync();
-    const menu = target.querySelector('.cell-options') as HTMLElement | null;
-    if (menu) menu.hidePopover = vi.fn();
     return target;
 }
 
@@ -125,8 +128,12 @@ test('acquires slots, places strip vs position:menu controls at wide width, and 
     expect(stripBtn).toBeTruthy();
     expect(stripBtn.getAttribute('data-button-root')).toBe('true');
     expect(wide.querySelector('.cell-tools [data-cplug-tool="acme.term:snap"]')).toBeNull();
-    expect(wide.querySelector('.cell-options [data-cplug-tool="acme.term:snap"][role="menuitem"]')).toBeTruthy();
     expect(wide.querySelector('[data-cplug-tool="noconsent.term:hidden"]')).toBeNull();
+
+    wide.querySelector<HTMLButtonElement>('[data-tool="overflow"]')!.click();
+    flushSync();
+    const wideOpts = (openRowMock.mock.calls.at(-1) as unknown[])[3] as { extraNodes?: Array<{ id: string; run?: () => void }> };
+    expect(wideOpts.extraNodes?.map((n) => n.id)).toEqual(['cplug:acme.term:snap']);
 
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
     stripBtn.dispatchEvent(down);
@@ -146,8 +153,11 @@ test('acquires slots, places strip vs position:menu controls at wide width, and 
 
     const narrow = setup(360);
     expect(narrow.querySelector('.cell-tools [data-cplug-tool="acme.term:lint"]')).toBeNull();
-    const folded = narrow.querySelector<HTMLButtonElement>('.cell-options [data-cplug-tool="acme.term:lint"][role="menuitem"]')!;
+    narrow.querySelector<HTMLButtonElement>('[data-tool="overflow"]')!.click();
+    flushSync();
+    const narrowOpts = (openRowMock.mock.calls.at(-1) as unknown[])[3] as { extraNodes?: Array<{ id: string; run?: () => void }> };
+    const folded = narrowOpts.extraNodes?.find((n) => n.id === 'cplug:acme.term:lint');
     expect(folded).toBeTruthy();
-    folded.click();
+    folded?.run?.();
     expect(selectMock).toHaveBeenCalledTimes(2);
 });

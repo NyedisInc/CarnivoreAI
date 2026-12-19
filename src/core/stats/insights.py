@@ -38,9 +38,12 @@ _UNITS = {"estimated_cost_nano_usd": "nano_usd", "usage_count": "observations"}
 def _grouped(store: StatsStoreLike, filters: StatsFilters, start: int, end: int, metric: str, *,
              scope: str = "pack") -> list[sqlite3.Row]:
     deadline = time.monotonic() + DEADLINE_SECONDS
+    groups = project_groups.groups_for(store) if filters.project is not None else None
+    if groups is not None and scope == "pack":
+        groups = pack_scope.pack_groups(store, groups)
     return pack_queries.insights_grouped_with_pack(
         store, filters, start, end, metric, _METRIC_SQL[metric], deadline, MAX_ROWS,
-        scope=scope, usage_source_fn=_usage_source, where_fn=_where,
+        scope=scope, usage_source_fn=_usage_source, where_fn=_where, groups=groups,
     )
 
 
@@ -86,7 +89,7 @@ def conversations(store: StatsStoreLike, *, start: int, end: int, filters: Stats
         last = entry["last"] if last is None else last
         items.append({
             "conversation_id": conversation,
-            "project": groups.conversation_label(entry["project"]) if groups else other_label(1),
+            "project": groups.conversation_label(entry["project"], conversation) if groups else other_label(1),
             "model": entry["model"], "model_label": readable_model_name(entry["model"]) or None,
             "tokens": entry["tokens"], "cost_nano_usd": entry["value"],
             "first_minute": first, "last_minute": last, "duration_seconds": max(60, last - first + 60),

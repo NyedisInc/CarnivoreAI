@@ -88,10 +88,18 @@ export interface LocalRow {
   words: string;
 }
 
+function reasonWords(e: OutboxEntry, t: Translate): string {
+  const answered = e.error?.code === 'task_manager_answered' || e.error?.message === 'task_manager_answered';
+  if (!answered) return e.error?.message ?? '';
+  if (e.error?.reason === 'replaced') return t('opscenter.sent.local.replaced');
+  if (e.error?.reason === 'answered') return t('opscenter.sent.local.answered_elsewhere');
+  return t('opscenter.sent.local.answered_or_replaced');
+}
+
 export function localRows(entries: readonly OutboxEntry[], nowMs: number, t: Translate): LocalRow[] {
   return entries.map((e) => {
     const name = `${t(`opscenter.sent.kind.${e.kind}`)}: ${oneLine(e.label.text)}`;
-    const reason = e.error?.message === 'task_manager_answered' ? t('opscenter.sent.local.answered_elsewhere') : (e.error?.message ?? '');
+    const reason = reasonWords(e, t);
     let words: string;
     if (e.state === 'failed') words = t('opscenter.sent.local.failed', { reason });
     else if (e.state === 'sending') words = t('opscenter.sent.local.sending');

@@ -80,6 +80,25 @@ def test_keep_caps_matches_but_not_the_count():
     assert found[0]["line"] == 49
 
 
+@pytest.mark.parametrize(
+    "text, query, keep, expected, accepted",
+    [
+        ("aBaBa\n\nABAba\n", "ABA", 2, 2, [(2, "ABA", "", "ba"), (0, "aBa", "", "Ba")]),
+        ("xxİo ſs\n\nio", "io", 4, 2, [(2, "io", "", ""), (0, "İo", "xx", " ſs")]),
+        ("aa\nbb", "a\nb", 10, 0, []),
+        ("hit\n\nhit HIT x\n", "hit", 2, 3, [(2, "HIT", "hit ", " x"), (2, "hit", "", " HIT x")]),
+        ("hit\n\nmiss\nHiT\n", "hit", 2, 2, [(3, "HiT", "", ""), (0, "hit", "", "")]),
+        ("hit" * 10000, "hit", 0, 10000, []),
+        ("aa" * 10000, "aa", 0, 10000, []),
+    ],
+)
+def test_bounded_matching_keeps_the_original_jumps_and_row_context(text, query, keep, expected, accepted):
+    total, found = xs.find_matches(text, query, keep)
+    assert total == expected
+    assert [(m["line"], m["match"], m["before"], m["after"]) for m in found] == accepted
+    assert [m["occurrence_from_end"] for m in found] == list(range(len(accepted)))
+
+
 
 
 def _targets(n: int):

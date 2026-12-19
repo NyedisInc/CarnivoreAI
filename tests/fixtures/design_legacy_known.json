@@ -2,6 +2,94 @@
  "about": "legacy listings the top-down gate does not read; may only fall (scripts/design/legacy_listing.py, site review TDC-3)",
  "sections": {
   "css_raw_values": {
+   "client/css/app-auth.css": {
+    "border-width": 2,
+    "fallback": 7,
+    "font": 4,
+    "line-height": 2,
+    "spacing": 11,
+    "tracking": 1
+   },
+   "client/css/app-folder-picker.css": {
+    "duration": 2,
+    "font": 5,
+    "spacing": 12
+   },
+   "client/css/app-header-controls.css": {
+    "border-width": 1,
+    "duration": 3,
+    "font": 1,
+    "spacing": 1
+   },
+   "client/css/app-header.css": {
+    "border-width": 1,
+    "duration": 3,
+    "fallback": 2,
+    "font": 8,
+    "line-height": 1,
+    "spacing": 8
+   },
+   "client/css/app-home-mechanics.css": {
+    "spacing": 2
+   },
+   "client/css/app-launchpad.css": {
+    "border-width": 5,
+    "color": 1,
+    "duration": 3,
+    "fallback": 7,
+    "font": 10,
+    "line-height": 1,
+    "spacing": 21,
+    "tracking": 2,
+    "weight": 2
+   },
+   "client/css/app-modals.css": {
+    "duration": 5,
+    "font": 11,
+    "line-height": 3,
+    "spacing": 21,
+    "weight": 3
+   },
+   "client/css/app-notices-fab.css": {
+    "border-width": 6,
+    "color": 2,
+    "duration": 19,
+    "fallback": 2,
+    "font": 6,
+    "line-height": 2,
+    "radius": 1,
+    "spacing": 12,
+    "tracking": 3,
+    "z-index": 2
+   },
+   "client/css/app-root.css": {
+    "color-def": 69
+   },
+   "client/css/app-session-rows.css": {
+    "border-width": 1,
+    "duration": 1,
+    "fallback": 2,
+    "font": 1,
+    "spacing": 4,
+    "tracking": 1,
+    "weight": 2
+   },
+   "client/css/app-settings.css": {
+    "border-width": 7,
+    "fallback": 1,
+    "font": 14,
+    "line-height": 1,
+    "spacing": 38,
+    "tracking": 2,
+    "weight": 2
+   },
+   "client/css/app-toasts-touch.css": {
+    "border-width": 3,
+    "duration": 3,
+    "font": 3,
+    "spacing": 4,
+    "weight": 1
+   },
    "client/css/config-drawer.css": {
     "border-width": 1,
     "duration": 1
@@ -204,20 +292,6 @@
     "color-def": 1,
     "duration": 2,
     "fallback": 9
-   },
-   "client/css/styles.css": {
-    "border-width": 26,
-    "color": 3,
-    "color-def": 69,
-    "duration": 39,
-    "fallback": 21,
-    "font": 63,
-    "line-height": 10,
-    "radius": 1,
-    "spacing": 134,
-    "tracking": 9,
-    "weight": 10,
-    "z-index": 2
    },
    "client/css/subagent-count.css": {
     "border-width": 1,

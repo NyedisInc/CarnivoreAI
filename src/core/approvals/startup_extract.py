@@ -8,7 +8,8 @@ from src.core.approvals.extract import (
     BODY_MAX_BYTES, FAMILY_CLAUDE, KIND_OTHER, KIND_TRUST, ROLE_OPTION, Dialog, Row, fingerprint_for,
     normalize_body, squash, startup_footer_index,
 )
-from src.core.session_startup_gate import SCREEN_EXTERNAL_IMPORTS, SCREEN_TRUST, named_startup_marker_spans
+from src.core.approvals import live_dialog
+from src.core.session_startup_gate import SCREEN_ACCOUNT_COPY, SCREEN_EXTERNAL_IMPORTS, SCREEN_TRUST, lowest_named_marker, named_startup_marker_spans
 from src.core.timers.redact import redact
 
 MIN_ROWS: int = 2
@@ -19,7 +20,7 @@ IMPORTS_HEADLESS_QUESTION: str = "Allow external CLAUDE.md file imports?"
 SUBSTANCE_LINES_ABOVE: int = 15
 
 _ROW: Pattern[str] = re.compile(r"^(\s*)([❯›>]\s*)?(?:(\d+)\.\s+)?(\S.*?)\s*$")
-_RULE: Pattern[str] = re.compile(r"^\s*[─━╌-]{10,}\s*$")
+_RULE: Pattern[str] = live_dialog.RULE
 _BORDER: Pattern[str] = re.compile("[─-▟]")
 
 
@@ -79,6 +80,7 @@ def decode_startup_choice(lines: List[str]) -> Optional[Dialog]:
     foot = startup_footer_index(lines)
     if foot is None:
         return None
+    lines, foot = live_dialog.join_wrapped_copy_row(lines, foot)
     block = _rows_block(lines, foot)
     if block is None:
         return None
@@ -86,9 +88,15 @@ def decode_startup_choice(lines: List[str]) -> Optional[Dialog]:
     above = "\n".join(lines[:start])
     spans = named_startup_marker_spans(above)
     if spans:
-        screen_kind, offset, _ = spans[0]
+        lowest = lowest_named_marker(above)
+        screen_kind = lowest[0] if lowest is not None else spans[0][0]
+        offset = next(sp[1] for sp in spans if sp[0] == screen_kind)
+        if screen_kind == SCREEN_ACCOUNT_COPY and lowest is not None:
+            offset = lowest[1]
         q_line = above.count("\n", 0, offset)
         top, bottom = _paragraph(lines, q_line, start)
+        if screen_kind == SCREEN_ACCOUNT_COPY and not live_dialog.is_live_bottom_dialog(lines, top, foot):
+            return None
         question = " ".join(ln.strip() for ln in lines[top:bottom + 1])
     elif {r.label for r in rows} == IMPORTS_LABELS and _rule_above(lines, start):
         screen_kind, top, question = SCREEN_EXTERNAL_IMPORTS, start, IMPORTS_HEADLESS_QUESTION

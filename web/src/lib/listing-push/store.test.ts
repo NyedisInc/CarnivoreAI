@@ -95,6 +95,41 @@ describe('ListingStore', () => {
         await failing.hello();
         expect(failing.isLive()).toBe(false);
     });
+
+    it('applies compact session.status notices immediately without touching seq, and reconciles with listing.delta', async () => {
+        await store.hello();
+        const seen: string[][] = [];
+        store.onChange((names) => seen.push(names));
+        expect(store.applyStatusNotice({ type: 'session.status', session_id: 'ses_a', activity_status: 'finished_unread', unread: true })).toBe(true);
+        expect(store.rows<Record<string, unknown>>('list')![0]!.activity_status).toBe('finished_unread');
+        expect(store.rows<Record<string, unknown>>('list')![0]!.unread).toBe(true);
+        expect(seen).toEqual([['list']]);
+        expect(store.applyStatusNotice({ type: 'session.status', session_id: 'ses_a', activity_status: 'finished_unread', unread: true })).toBe(false);
+        store.frame({ type: 'listing.delta', stream: 's1', seq: 4, changes: { list: {
+            upsert: [{ key: 'ses_a', fields: { activity_status: 'idle', unread: false } }],
+        } } });
+        expect(store.rows<Record<string, unknown>>('list')![0]!.activity_status).toBe('idle');
+        expect(store.rows<Record<string, unknown>>('list')![0]!.unread).toBe(false);
+    });
+
+    it('clearUnreadAtRest clears finished_unread and unread-at-rest on frame 0 without touching working or question rows', async () => {
+        await store.hello();
+        store.frame({ type: 'listing.delta', stream: 's1', seq: 4, changes: { list: {
+            upsert: [
+                { key: 'ses_a', fields: { activity_status: 'finished_unread', unread: true } },
+                { key: 'ses_b', fields: { activity_status: 'question', unread: true } },
+            ],
+        } } });
+        const seen: string[][] = [];
+        store.onChange((names) => seen.push(names));
+        expect(store.clearUnreadAtRest('ses_a')).toBe(true);
+        expect(store.rows<Record<string, unknown>>('list')![0]!.activity_status).toBe('idle');
+        expect(store.rows<Record<string, unknown>>('list')![0]!.unread).toBe(false);
+        expect(seen).toEqual([['list']]);
+        expect(store.clearUnreadAtRest('ses_b')).toBe(false);
+        expect(store.rows<Record<string, unknown>>('list')![1]!.activity_status).toBe('question');
+        expect(store.rows<Record<string, unknown>>('list')![1]!.unread).toBe(true);
+    });
 });
 
 describe('pushOrPoll', () => {

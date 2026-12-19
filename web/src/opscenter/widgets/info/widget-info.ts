@@ -3,7 +3,7 @@ import { suggestedSizes } from '../fits';
 import { declaredGlanceHeight } from '../glance-declarations';
 import { sizeNameKey, type WidgetSizeName } from '../named-sizes';
 import type { WidgetManifest } from '../types';
-import { panels } from '../../engine/plugin-kinds';
+import { panels, pluginInfoKeys } from '../../engine/plugin-kinds';
 
 export interface InfoLine {
   key: string;
@@ -30,7 +30,7 @@ export function infoSuffix(id: string): string {
 }
 
 export function infoKeys(id: string): { about: string; data: string } {
-  return panels().info(id) ?? { about: `widgets.info.about.${infoSuffix(id)}`, data: `widgets.info.data.${infoSuffix(id)}` };
+  return panels().info(id) ?? pluginInfoKeys(id) ?? { about: `widgets.info.about.${infoSuffix(id)}`, data: `widgets.info.data.${infoSuffix(id)}` };
 }
 
 export function widgetSizeNames(manifest: WidgetManifest): WidgetSizeName[] {

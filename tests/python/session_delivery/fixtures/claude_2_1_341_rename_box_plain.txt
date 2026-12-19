@@ -1,0 +1,40 @@
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Opus 5.5 with medium effort · Claude Ultra
+ ▝▝   ▝▝   ~/Development/Org/Tooling/CloudeCode
+
+▎ Channels (experimental) messages from plugin:carnivore@carnivore inject directly in this session · restart without --channels to
+▎ stop
+
+  /remote-control is active · Continue here, on your phone, or at https://claude.ai/code/session_01XfugbBpw587NtaLn7gBhGo
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ZZ Rename Box ─
+❯ /rename ZZ Rename Box With A Long Name To See The Wrap
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  jsugamele@mac-mini-m4:⌂/⚒/Org/Tooling/CloudeCode ⎇(master) ✦[Opus 5.5] ◔[??????????]                          ◐ medium · /effort
+  ⏵⏵ bypass permissions on (shift+tab to cycle)                                                                                /rc
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

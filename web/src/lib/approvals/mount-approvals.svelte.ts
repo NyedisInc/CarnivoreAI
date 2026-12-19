@@ -42,7 +42,7 @@ function openPanel(): void {
   panelOpen = mountPanel(APPROVALS_PANEL_ID, QuestionModal as never, { onClose: () => closePanel(), onJump: jumpToApproval } as never) !== null;
 }
 
-/* could not be read */
+/* the list could not be read */
 export type OpenApprovalOutcome = 'opened' | 'gone' | 'unknown';
 
 const GONE_CARD_KIND = 'ApprovalGone';

@@ -5,6 +5,8 @@ from typing import Optional, Pattern, Union
 
 import structlog
 
+from src.core.attention.key_hints import hint_regex
+
 AGENT_FINGERPRINTS: dict[str, list[Union[str, Pattern[str]]]] = {
     "openclaw": [
         "🦞 OpenClaw",
@@ -29,7 +31,7 @@ AGENT_FINGERPRINTS: dict[str, list[Union[str, Pattern[str]]]] = {
         re.compile(r"▐▛███▜▌\s+Claude Code(?:\s+v[\d.]+)?"),
         "⏵⏵ bypass permissions on",
         "⏸ manual mode on",
-        "Showing detailed transcript · ctrl+o to toggle",
+        hint_regex(r"Showing detailed transcript · ctrl\+o to toggle"),
         re.compile(r"claude\.com/cai/oauth/authorize"),
     ],
 }

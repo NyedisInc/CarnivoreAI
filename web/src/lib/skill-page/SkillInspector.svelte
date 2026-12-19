@@ -1,7 +1,7 @@
 
 <script lang="ts">
     import { CLAUDE_STATE_KEYS, type ContextChoice } from '../skills-page/skills-model';
-    import type { SkillGroupRow, SkillLocationRow } from '../skills-page/skills-types';
+    import type { SkillGroupRow, SkillHarness, SkillLocationRow } from '../skills-page/skills-types';
     import type { Translate } from '../sessions/types';
     import { canSwitchHarness, deciderOf, shapeOf } from './model';
     import { originOf, whyNot, writesNote } from './skill-words';
@@ -9,7 +9,7 @@
 
     interface Props {
         group: SkillGroupRow;
-        harnesses: readonly ('claude' | 'codex')[];
+        harnesses: readonly SkillHarness[];
         context: ContextChoice;
         writing: readonly string[];
         writeError: string | null;
@@ -25,7 +25,7 @@
 
     let showAll = $state(false);
 
-    const states = $derived(harnesses.map((h) => ({ harness: h, state: deciderOf(group, h)?.state ?? 'off' })));
+    const states = $derived(harnesses.map((h) => ({ harness: h, state: h === 'agy' ? 'on' : (deciderOf(group, h)?.state ?? 'off') })));
     const stateWord = (state: string): string => t(CLAUDE_STATE_KEYS[state] ?? 'skills.state.off');
     const harnessWord = (h: string): string => t(`skills.harness.${h}`);
     const sentence = $derived.by(() => {
@@ -40,6 +40,7 @@
     });
 
     const shown = $derived(showAll ? group.locations : group.locations.slice(0, 1));
+    const switchable = $derived(harnesses.filter((h): h is 'claude' | 'codex' => h !== 'agy'));
     const restHarnesses = $derived([...new Set(group.locations.slice(1).map((l) => l.harness))].join(', '));
 
     function effectOf(state: string): string {
@@ -78,6 +79,7 @@
                         <div class="skp-sc" data-harness={harness}>
                             <div class="skp-sc__row">
                                 <span class="skp-sc__who">{harnessWord(harness)}</span>
+                                {#if harness !== 'agy'}
                                 <div class="skp-sc__chips" role="group" aria-label={t('skills.detail.state_label', { harness: harnessWord(harness), name: group.name })}>
                                     {#each CHOICES[harness] as choice (choice)}
                                         <button
@@ -91,8 +93,9 @@
                                         ><StateShape name={shapeOf(choice)} />{stateWord(choice)}</button>
                                     {/each}
                                 </div>
+                                {/if}
                             </div>
-                            <div class="skp-eff" data-skill-eff>{effectOf(deciderOf(group, harness)?.state ?? 'off')}</div>
+                            {#if harness !== 'agy'}<div class="skp-eff" data-skill-eff>{effectOf(deciderOf(group, harness)?.state ?? 'off')}</div>{/if}
                             {#if !can}<div class="skp-sc__write" data-skill-locked>{whyNot(group, harness, t)}</div>{/if}
                             {#if harness === 'codex'}<div class="skp-sc__write" data-skill-codex-note>{t('skills.detail.codex_note')}</div>{/if}
                         </div>
@@ -131,14 +134,14 @@
                 </div>
                 {#if art.routed === false}<p class="skp-note" data-skill-art-note>{t('skp.art.no_route')}</p>
                 {:else if art.message}<p class="skp-note" role="status" data-skill-art-note>{art.message}</p>{/if}
-                {#each harnesses as harness (harness)}<p class="skp-note">{harnessWord(harness)}: {writesNote(context, harness, t)}</p>{/each}
+                {#each switchable as harness (harness)}<p class="skp-note">{harnessWord(harness)}: {writesNote(context, harness, t)}</p>{/each}
             </section>
         {/if}
     </div>
     {#if harnesses.length > 0 && group.locations.length === 0}
         <div class="skp-insp__quiet">
             <section class="skp-sec skp-writes" aria-label={t('skp.insp.writes')}>
-                {#each harnesses as harness (harness)}<p class="skp-note">{harnessWord(harness)}: {writesNote(context, harness, t)}</p>{/each}
+                {#each switchable as harness (harness)}<p class="skp-note">{harnessWord(harness)}: {writesNote(context, harness, t)}</p>{/each}
             </section>
         </div>
     {/if}

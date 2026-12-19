@@ -7,6 +7,7 @@ from src.api.peer_auth import require_peer_sessions
 from src.api.remote_route_guard import refuse_remote
 from src.config import settings
 from src.core import debug_trace
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.session_name_claim import sanitize_tmux_name
 from src.models import ForkSessionResponse
 from src.api.error_response import api_error, soft_failure
@@ -111,7 +112,7 @@ async def fork_session(request: Request, session_name: str):
             db_path=db_path,
             socket=socket,
         )
-    except ProjectMovedAway:
+    except (ProjectMovedAway, ResumePrefixNotApproved):
         raise
     except Exception as exc:
         logger.warning(

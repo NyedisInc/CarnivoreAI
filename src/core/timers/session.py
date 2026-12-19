@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+import structlog
+
 from src.core.agent_families import DEFAULT_FAMILY
 from src.core.attention.registry_record import REG_ABSENT, REG_OK, REG_STALE
 from src.core.session_token_usage import claude_reader
@@ -24,6 +26,9 @@ from src.core.timers.reader import (
 from src.models.timers import SessionTimers, TimerCounts
 
 
+logger = structlog.get_logger(__name__)
+
+
 def process_fact_for(record: Any, conversation_uuid: Optional[str]) -> ProcessFact:
     if record is None or not conversation_uuid:
         return UNKNOWN_PROCESS
@@ -39,6 +44,27 @@ def process_fact_for(record: Any, conversation_uuid: Optional[str]) -> ProcessFa
     if started is None:
         return UNKNOWN_PROCESS
     return ProcessFact(PROCESS_ALIVE, started)
+
+
+def _shadow_begin(conversation_uuid: str, path: Path) -> Optional[int]:
+    try:
+        from src.core.timeline import shadow_timers  # noqa: PLC0415
+
+        return shadow_timers.begin(conversation_uuid, path)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_timers_shadow_begin_failed", conversation=conversation_uuid, error=type(exc).__name__)
+        return None
+
+
+def _shadow_submit(conversation_uuid: str, path: Path, index: Any, snapshot: Optional[int]) -> None:
+    if snapshot is None:
+        return
+    try:
+        from src.core.timeline import shadow_timers  # noqa: PLC0415
+
+        shadow_timers.submit(conversation_uuid, path, index, snapshot)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_timers_shadow_submit_failed", conversation=conversation_uuid, error=type(exc).__name__)
 
 
 def _zero_counts() -> TimerCounts:
@@ -73,15 +99,20 @@ def read_session_timers(
     if location.outcome != CONVERSATION_PRESENT or location.path is None:
         return SessionTimers(state="unchecked",
                              detail="the transcript corpus could not be read", **base)
+    snapshot = _shadow_begin(subject.conversation_uuid, location.path)
     index = read_timer_index(location.path)
     if index is None:
-        return SessionTimers(state="unchecked",
-                             detail="the transcript is still being read or could not be read", **base)
-    rows, counts, upcoming = derive_timers(index, process, instant)
-    if process.state == PROCESS_UNKNOWN and counts.unknown > 0:
-        return SessionTimers(
-            state="unchecked", timers=rows,
-            detail="the claude process holding this conversation could not be measured, "
-                   "so whether its timers are live is not known", **base)
-    return SessionTimers(state="ok", counts=counts, timers=rows,
-                         next_fire_at=iso(upcoming), **base)
+        answer = SessionTimers(state="unchecked",
+                               detail="the transcript is still being read or could not be read", **base)
+    else:
+        rows, counts, upcoming = derive_timers(index, process, instant)
+        if process.state == PROCESS_UNKNOWN and counts.unknown > 0:
+            answer = SessionTimers(
+                state="unchecked", timers=rows,
+                detail="the claude process holding this conversation could not be measured, "
+                       "so whether its timers are live is not known", **base)
+        else:
+            answer = SessionTimers(state="ok", counts=counts, timers=rows,
+                                   next_fire_at=iso(upcoming), **base)
+    _shadow_submit(subject.conversation_uuid, location.path, index, snapshot)
+    return answer

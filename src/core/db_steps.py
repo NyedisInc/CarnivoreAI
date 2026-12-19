@@ -102,6 +102,8 @@ from src.core.skills.provenance_ddl import apply_v112
 from src.core.plugin_registry.marker import apply_v104
 from src.core.project_ids.ddl import apply_v110
 from src.core.mcp.session_creators import apply_v106
+from src.core.mcp.session_creators_ddl import apply_v114
+from src.core.sessions.ghost_mode_ddl import apply_v115
 from src.core.skills.consent_via_ddl import (
     CONSENT_VIA_COLUMN,
     DDL_V41_ADD_CONSENT_VIA,
@@ -872,6 +874,14 @@ def _step_v112_to_v113(conn: sqlite3.Connection) -> None:
     apply_v113(conn)
 
 
+def _step_v113_to_v114(conn: sqlite3.Connection) -> None:
+    apply_v114(conn)
+
+
+def _step_v114_to_v115(conn: sqlite3.Connection) -> None:
+    apply_v115(conn)
+
+
 STEPS: Dict[int, Callable[[sqlite3.Connection], None]] = {
     0: _step_v0_to_v1,
     1: _step_v1_to_v2,
@@ -986,6 +996,8 @@ STEPS: Dict[int, Callable[[sqlite3.Connection], None]] = {
     110: _step_v110_to_v111,
     111: _step_v111_to_v112,
     112: _step_v112_to_v113,
+    113: _step_v113_to_v114,
+    114: _step_v114_to_v115,
 }
 
 

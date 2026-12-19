@@ -100,3 +100,12 @@ def test_an_air_gapped_project_refuses_at_export_time(tmp_path: Path) -> None:
     with pytest.raises(ExportRefused):
         run_export(env, plan, JobHandle("a"))
     assert _share_folder_empty(w)
+
+
+def test_a_url_password_and_a_plain_assignment_do_not_fail_the_residual_check() -> None:
+    for text in ("git clone https://joe:hunter2x9@host.example/x.git", "postgres://user:password@localhost:5432/db"):
+        line = json.dumps({"content": text}).encode() + b"\n"
+        out = S.share_line(line, S.ShareStats(), S.HomeScrub.of(None), member="m.jsonl", number=1, may_be_torn=False)
+        assert out is not None and b"hunter2x9" not in out and b":password@" not in out
+    assert cs.scan_counts("https://joe:****@host") == {}
+    assert cs.scan_counts("key " + "ghp_" + "aB3dE5gH7jK9mN1pQ3sT5vX7zA9cE1gI3kM5") != {}

@@ -39,7 +39,7 @@ async def test_lists_destinations_without_secrets(service, monkeypatch):
     body = json.loads(text)
     row = body["destinations"][0]
     assert (row["kind"], row["name"], row["enabled"], row["scope"], row["status"]) == ("slack", "team", True, "global", "ok")
-    assert "session.finished" in row["ticked_types"] and "alert.notifications" not in row["ticked_types"]
+    assert "session.died" in row["ticked_types"] and "alert.notifications" not in row["ticked_types"]
     assert SENTINEL not in text and "hooks.slack.com" not in text and set(row) == {
         "kind", "name", "enabled", "scope", "status", "ticked_types"}
 

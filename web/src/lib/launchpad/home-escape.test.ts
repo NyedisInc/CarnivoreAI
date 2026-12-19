@@ -34,7 +34,7 @@ it('Escape on the dashboard goes back to the previous session', () => {
   rememberLastView({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
   const event = escape();
   expect(handleMenuPageEscape(event, { pageOpen: () => false, close: () => {} })).toBe(true);
-  expect(d.openSession).toHaveBeenCalledWith('ses_a', 'carnivore_a');
+  expect(d.openSession).toHaveBeenCalledWith('ses_a', 'carnivore_a', { gesture: true });
   expect(event.defaultPrevented).toBe(true);
 });
 

@@ -189,6 +189,13 @@ class SessionRecord(BaseModel):
             "column does not exist and nothing can have been muted"
         ),
     )
+    agent_managed: bool = Field(
+        default=False,
+        description=(
+            "True when this row is an agent-managed Ghost Agent (#3578) that has "
+            "not been taken over by the owner."
+        ),
+    )
     notification_policy_generation: int = Field(
         default=0,
         description=(

@@ -18,6 +18,8 @@ if str(ROOT) not in sys.path:
 
 from src.core.scrollback_replay import (  # noqa: E402
     normalize_replay_newlines,
+    restore_scrollback_cursor,
+    strip_trailing_newline,
     with_cursor_restore,
 )
 from src.core import tmux_backend as tmux_backend_mod  # noqa: E402
@@ -121,3 +123,18 @@ def test_the_suffix_is_ascii_and_leaves_the_body_untouched():
     out = with_cursor_restore(body, (1, 1))
     assert out.startswith(body)
     assert out[len(body):] == b"\x1b[2;2H"
+
+
+def test_strip_trailing_newline_removes_at_most_one_terminator():
+    assert strip_trailing_newline(b"row0\r\nrow1\r\n") == b"row0\r\nrow1"
+    assert strip_trailing_newline(b"row0\nrow1\n") == b"row0\nrow1"
+    assert strip_trailing_newline(b"scroll\r\nrow0\r\n\r\n") == b"scroll\r\nrow0\r\n"
+    assert strip_trailing_newline(b"no-eol") == b"no-eol"
+    assert strip_trailing_newline(b"") == b""
+
+
+def test_restore_scrollback_cursor_prevents_off_by_one_scroll():
+    assert restore_scrollback_cursor(b"row0\r\nrow1\r\n", (2, 1)) == b"row0\r\nrow1\x1b[2;3H"
+    assert restore_scrollback_cursor(b"scroll\r\nrow0\r\n\r\n", (2, 0)) == b"scroll\r\nrow0\r\n\x1b[1;3H"
+    assert restore_scrollback_cursor(b"row0\r\n", None) == b"row0\r\n"
+    assert restore_scrollback_cursor(b"", (2, 1)) == b""

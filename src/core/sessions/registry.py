@@ -18,6 +18,8 @@ from src.models.utc_time import utc_now
 
 logger = structlog.get_logger()
 
+COMPANION_KIND = "companion"
+
 
 def _retire_replaced_reader(session_id: str, backend: SessionBackend) -> None:
     stopped = backend.detach_reader()
@@ -46,21 +48,38 @@ class SessionRegistry:
         self.log_buffers: Dict[str, List[LogEntry]] = {}
         self.command_counts: Dict[str, int] = {}
         self.last_session_id: Optional[str] = None
-        self._hidden: Optional[Callable[[Session], bool]] = None
+        self._hidden_kinds: Dict[str, Callable[[Session], bool]] = {}
         self._log_cap = log_cap
 
 
-    def hide_when(self, predicate: Optional[Callable[[Session], bool]]) -> None:
-        self._hidden = predicate
+    def hide_kind(self, kind: str, predicate: Optional[Callable[[Session], bool]]) -> None:
+        if predicate is None:
+            self._hidden_kinds.pop(kind, None)
+        else:
+            self._hidden_kinds[kind] = predicate
+
+    def hidden_kind(self, session_id: str) -> Optional[str]:
+        session = self.sessions.get(session_id)
+        return None if session is None else self._kind_of(session, self.backends.get(session_id))
+
+    def ids_of_kind(self, kind: str) -> List[str]:
+        return [sid for sid in list(self.sessions) if self.hidden_kind(sid) == kind]
+
+    def companion_ids(self) -> List[str]:
+        return self.ids_of_kind(COMPANION_KIND)
 
     def is_hidden(self, session_id: str) -> bool:
-        session = self.sessions.get(session_id)
-        return session is not None and self._hides(session, self.backends.get(session_id))
+        return self.hidden_kind(session_id) is not None
 
-    def _hides(self, session: Session, backend: Any) -> bool:
+    def _kind_of(self, session: Session, backend: Any) -> Optional[str]:
         from src.core.hosts.identity import is_remote_backend
 
-        return self._hidden is not None and not is_remote_backend(backend) and bool(self._hidden(session))
+        if not self._hidden_kinds or is_remote_backend(backend):
+            return None
+        return next((kind for kind, predicate in self._hidden_kinds.items() if predicate(session)), None)
+
+    def _hides(self, session: Session, backend: Any) -> bool:
+        return self._kind_of(session, backend) is not None
 
     def listable_ids(self) -> List[str]:
         return [sid for sid in list(self.sessions) if not self.is_hidden(sid)]

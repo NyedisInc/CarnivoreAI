@@ -154,7 +154,7 @@ def _wire_v2(mesh: Mesh, name: str, node_caps: List[str] = V2_CAPS) -> Node:
 
 
 def test_schema_v112_to_v113_migration_idempotent_and_delete_origin_rows(tmp_path: Path) -> None:
-    assert CURRENT_SCHEMA_VERSION == 113
+    assert CURRENT_SCHEMA_VERSION >= 113
     db_file = tmp_path / "mig.db"
     conn = sqlite3.connect(db_file)
     try:

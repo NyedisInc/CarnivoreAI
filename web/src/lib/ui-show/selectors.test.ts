@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const h = vi.hoisted(() => ({
     order: [] as string[],
     select: vi.fn((id: string) => { h.order.push(`select ${id}`); return true; }),
-    navigate: vi.fn(async (_id: string, _tmux: string) => true),
-    openLayout: vi.fn(async (_uuid: string) => {}),
+    navigate: vi.fn(async (_id: string, _tmux: string, _options: { gesture: boolean }) => true),
+    openLayout: vi.fn(async (_uuid: string, _options: { gesture: boolean }) => {}),
     showTaskManager: vi.fn(async () => 'raised' as string),
     files: vi.fn(async () => { h.order.push('files'); }),
     browsers: vi.fn(async () => { h.order.push('browsers'); }),
@@ -56,9 +56,9 @@ describe('browserSelectors', () => {
     test('a session goes through the drawer switch, a layout through openLayout, the Task Manager through showTaskManager', async () => {
         const s = browserSelectors();
         expect(await s.session('ses_1', 'carnivore_a')).toBe(true);
-        expect(h.navigate).toHaveBeenCalledWith('ses_1', 'carnivore_a');
+        expect(h.navigate).toHaveBeenCalledWith('ses_1', 'carnivore_a', { gesture: false });
         expect(await s.layout('5f0c')).toBe(true);
-        expect(h.openLayout).toHaveBeenCalledWith('5f0c');
+        expect(h.openLayout).toHaveBeenCalledWith('5f0c', { gesture: false });
         expect(await s.taskManager()).toBe(true);
         h.showTaskManager.mockResolvedValueOnce('missing');
         expect(await s.taskManager()).toBe(false);

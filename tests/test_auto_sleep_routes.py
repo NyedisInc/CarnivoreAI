@@ -177,6 +177,15 @@ def test_unread_settings_round_trip_through_the_store(world):
     assert world.frames[-1]["type"] == WSMessageType.AUTO_SLEEP_CHANGED
 
 
+def test_leads_sleep_defaults_off_and_round_trips_through_the_store(world):
+    assert world.client.get("/auto-sleep").json()["leads_sleep"] is False
+    got = world.client.put("/auto-sleep", json={"leads_sleep": True}).json()
+    assert got["leads_sleep"] is True
+    assert json.loads(world.config.read_text())["auto_sleep"]["leads_sleep"] is True
+    assert world.client.put("/auto-sleep", json={"idle_minutes": 90}).json()["leads_sleep"] is True, "an omitted field is left alone"
+    assert world.client.put("/auto-sleep", json={"leads_sleep": "nope"}).status_code == 422
+
+
 def test_unread_idle_minutes_out_of_range_is_refused_and_writes_nothing(world):
     before = world.config.read_text()
     res = world.client.put("/auto-sleep", json={"unread_idle_minutes": 1})

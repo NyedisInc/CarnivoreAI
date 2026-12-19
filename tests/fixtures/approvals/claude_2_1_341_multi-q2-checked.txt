@@ -1,0 +1,23 @@
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~/project
+
+
+❯ Use your AskUserQuestion tool once with TWO questions: question 1 is single select (fruit: apple
+  or pear), question 2 is multiSelect (toppings: cream, nuts, honey). Nothing else.
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Fruit ✔   Toppings ✔   Submit
+
+  Which toppings do you want? Select all that apply.
+    1. [✔] Cream
+           Whipped cream on top.
+  ❯ 2. [✔] Nuts
+           Chopped nuts on top.
+    3. [ ] Honey
+           A drizzle of honey.
+    4. [ ] Type something else
+       Next
+
+  ↑/↓ to navigate · ←/→ to switch · space to toggle · esc to cancel

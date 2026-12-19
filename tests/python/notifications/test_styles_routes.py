@@ -67,26 +67,26 @@ def test_unknown_type_is_422(client):
 
 def test_desktop_tick_round_trips_and_is_never_synced(client):
     row = client.get(f"{BASE}/settings").json()["desktop"]
-    assert row["session.finished"] == {"value": True, "source": "default", "locked": False}
+    assert row["session.died"] == {"value": True, "source": "default", "locked": False}
     assert row["swarm.alert"]["value"] is False
-    r = client.put(f"{BASE}/ticks", json={"column": "desktop", "type_id": "session.finished", "value": False})
+    r = client.put(f"{BASE}/ticks", json={"column": "desktop", "type_id": "session.died", "value": False})
     assert r.status_code == 200, r.text
-    assert client.get(f"{BASE}/settings").json()["desktop"]["session.finished"]["value"] is False
+    assert client.get(f"{BASE}/settings").json()["desktop"]["session.died"]["value"] is False
     doc = client.service.docs.snapshot()
-    assert doc_model.tick_path("desktop", "session.finished") in doc["local"]
+    assert doc_model.tick_path("desktop", "session.died") in doc["local"]
     assert not any("desktop" in p for p in doc["global"])
-    planted = {doc_model.tick_path("desktop", "session.finished"): {"val": True, "ver": [9, "n_peer"]}}
+    planted = {doc_model.tick_path("desktop", "session.died"): {"val": True, "ver": [9, "n_peer"]}}
     assert sanitize.clean_map(planted, time.time()) == {}
 
 
 def test_styles_sync_globally_and_corner_stays_local(client):
-    client.put(f"{BASE}/styles/session.finished", json={"sound": "ask", "urgency": "time-sensitive", "corner": False})
+    client.put(f"{BASE}/styles/session.died", json={"sound": "ask", "urgency": "time-sensitive", "corner": False})
     doc = client.service.docs.snapshot()
     synced = sanitize.clean_map(doc["global"], time.time())
-    assert synced[doc_model.style_path("session.finished")]["val"] == {"sound": "ask", "urgency": "time-sensitive"}
+    assert synced[doc_model.style_path("session.died")]["val"] == {"sound": "ask", "urgency": "time-sensitive"}
     assert "corner" not in json.dumps(doc["global"]) and "corner" not in json.dumps(synced)
-    assert doc["local"][doc_model.corner_key("session.finished")] is False
-    bad = {doc_model.style_path("session.finished"): {"val": {"sound": "nope", "urgency": "active"}, "ver": [1, "n_peer"]}}
+    assert doc["local"][doc_model.corner_key("session.died")] is False
+    bad = {doc_model.style_path("session.died"): {"val": {"sound": "nope", "urgency": "active"}, "ver": [1, "n_peer"]}}
     assert sanitize.clean_map(bad, time.time()) == {}
 
 

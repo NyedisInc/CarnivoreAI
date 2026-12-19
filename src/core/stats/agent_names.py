@@ -9,6 +9,7 @@ import structlog
 
 from src.core.db import DatastoreUnreadableError, connect, db_path_for
 from src.core.product_identity import strip_session_prefix
+from src.core.stats import external_agent_names
 from src.core.stats.store_port import StatsStoreLike
 
 logger = structlog.get_logger()
@@ -36,11 +37,12 @@ def root_of(conversation_id: str, parents: Optional[Mapping[str, str]] = None) -
 
 
 def resolve_parents(store: StatsStoreLike) -> Dict[str, str]:
+    parents = external_agent_names.resolve_external_parents(store)
     try:
         conn = store.connect(readonly=True)
     except (OSError, sqlite3.Error) as exc:
         logger.debug("stats_parent_map_unreadable", error=str(exc))
-        return {}
+        return parents
     try:
         rows = conn.execute(
             "SELECT conversation_id, parent_conversation_id FROM dim_source "
@@ -48,10 +50,13 @@ def resolve_parents(store: StatsStoreLike) -> Dict[str, str]:
         ).fetchall()
     except sqlite3.Error as exc:
         logger.debug("stats_parent_map_failed", error=str(exc))
-        return {}
+        return parents
     finally:
         conn.close()
-    return {cid.split(":", 1)[0]: parent.split(":", 1)[0] for cid, parent in rows if cid and parent}
+    for cid, parent in rows:
+        if cid and parent:
+            parents[cid.split(":", 1)[0]] = parent.split(":", 1)[0]
+    return parents
 
 
 def parent_map_for(store: StatsStoreLike, *, now: Optional[float] = None) -> Dict[str, str]:
@@ -89,28 +94,61 @@ def local_names(store: StatsStoreLike) -> Dict[str, str]:
     return resolve(store, peers=False)
 
 
+def _historical_session_names(app_db: sqlite3.Connection) -> Dict[str, str]:
+    names: Dict[str, str] = {}
+    try:
+        for cid, session_name in app_db.execute(
+            "SELECT conversation_id, session_name FROM conversation_index "
+            "WHERE conversation_id IS NOT NULL AND conversation_id != '' "
+            "AND session_name IS NOT NULL AND session_name != ''"
+        ).fetchall():
+            cleaned = session_name.strip()
+            if cleaned:
+                names[cid] = cleaned
+    except sqlite3.Error:
+        pass
+    try:
+        for cid, title, tmux_name in app_db.execute(
+            "SELECT sc.conversation_id, s.title, s.tmux_name "
+            "FROM session_conversations sc JOIN sessions s ON s.session_uuid = sc.session_uuid "
+            "WHERE sc.conversation_id IS NOT NULL AND sc.conversation_id != '' ORDER BY sc.id"
+        ).fetchall():
+            name = _name_of(title, tmux_name)
+            if name:
+                names[cid] = name
+    except sqlite3.Error:
+        pass
+    return names
+
+
 def resolve(store: StatsStoreLike, *, peers: bool = True) -> Dict[str, str]:
+    names: Dict[str, str] = {}
+    local_sessions: Dict[str, str] = {}
     try:
         app_db = connect(db_path_for(store.state_dir), create=False)
     except DatastoreUnreadableError as exc:
         logger.warning("stats_agent_names_app_db_unreadable", error=str(exc))
-        return {}
-    names: Dict[str, str] = {}
-    try:
-        if peers:
-            names.update(_peer_names(app_db))
-        rows = app_db.execute(
-            "SELECT claude_session_uuid, title, tmux_name FROM sessions "
-            "WHERE claude_session_uuid IS NOT NULL AND claude_session_uuid != '' ORDER BY id").fetchall()
-    except sqlite3.Error as exc:
-        logger.warning("stats_agent_names_failed", error=str(exc))
-        return {}
-    finally:
-        app_db.close()
-    for uuid, title, tmux_name in rows:
-        name = _name_of(title, tmux_name)
-        if name:
-            names[uuid] = name
+        app_db = None
+    if app_db is not None:
+        try:
+            if peers:
+                names.update(_peer_names(app_db))
+            local_sessions.update(_historical_session_names(app_db))
+            rows = app_db.execute(
+                "SELECT claude_session_uuid, title, tmux_name FROM sessions "
+                "WHERE claude_session_uuid IS NOT NULL AND claude_session_uuid != '' ORDER BY id").fetchall()
+            for uuid, title, tmux_name in rows:
+                name = _name_of(title, tmux_name)
+                if name:
+                    local_sessions[uuid] = name
+        except sqlite3.Error as exc:
+            logger.warning("stats_agent_names_failed", error=str(exc))
+        finally:
+            app_db.close()
+
+    parents = parent_map_for(store)
+    names.update(external_agent_names.resolve_external(store, local_sessions, parents))
+    names.update(local_sessions)
     return names
 
 
@@ -131,3 +169,4 @@ def forget() -> None:
     with _lock:
         _cache.clear()
         _parent_cache.clear()
+    external_agent_names.forget()

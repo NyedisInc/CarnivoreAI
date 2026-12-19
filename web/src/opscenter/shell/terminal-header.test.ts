@@ -14,7 +14,7 @@ test('a terminal publishes one session header in the frame instead of the generi
   expect(header?.textContent).toContain('working');
   expect(header?.querySelectorAll('[data-terminal-header]')).toHaveLength(1);
   expect(target.querySelector('.oc-frame-body [data-terminal-header]')).toBeNull();
-  expect(header?.querySelector('.cell-tools [data-tool="files"], .cell-options [data-tool="files"]')).not.toBeNull();
+  expect(header?.querySelector('.cell-tools [data-tool="search"], .cell-tools [data-tool="overflow"]')).not.toBeNull();
   expect(header?.querySelector('[role="status"]')).not.toBeNull();
   await unmount(app);
   target.remove();

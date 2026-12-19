@@ -78,9 +78,12 @@ class RegistryRecord:
 
     name_since: Optional[datetime] = None
 
+    session_since: Optional[datetime] = None
+
     shape_problems: Tuple[str, ...] = ()
     proc_start: Optional[str] = None
     ambiguous_pane: bool = False
+    bridge_session_id: Optional[str] = None
 
     @property
     def known(self) -> bool:
@@ -229,7 +232,9 @@ def parse_registry_record(raw: Any, *, path_pid: Optional[int]) -> RegistryRecor
         name=_optional_text(raw.get("name")),
         name_source=_optional_text(raw.get("nameSource")),
         name_since=_epoch_millis_to_datetime(raw.get("nameSince")),
+        session_since=_epoch_millis_to_datetime(raw.get("sessionSince")),
         proc_start=_optional_text(raw.get("procStart")),
+        bridge_session_id=_optional_text(raw.get("bridgeSessionId")),
     )
 
 

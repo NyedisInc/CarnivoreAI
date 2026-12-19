@@ -24,7 +24,7 @@ def _on_disk_probe() -> Callable[[str], bool]:
 
     def on_disk(conversation_id: str) -> bool:
         try:
-            return scanner.plan_claude(conversation_id) is not None
+            return scanner.plan_claude(conversation_id) is not None or scanner.plan_agy(conversation_id) is not None
         except (ManifestError, OSError) as exc:
             logger.warning("offload_start_probe_failed", conversation_id=conversation_id, error_type=type(exc).__name__)
             return False
@@ -67,8 +67,8 @@ def settle_on_start() -> None:
     ledger = Ledger(vault.root, Path(tf.state_dir()))
     try:
         ledger.sync_marker(on_disk=_on_disk_probe())
-        roots = RUNTIME.sources().claude_roots
-        if roots:
-            reconcile.reconcile(vault, ledger, claude_homes(roots), _resume_folders(ledger))
+        sources = RUNTIME.sources()
+        if sources.claude_roots:
+            reconcile.reconcile(vault, ledger, claude_homes(sources.claude_roots, sources.agy_home), _resume_folders(ledger))
     except (LedgerUnreadable, OSError) as exc:
         logger.error("offload_start_failed", error_type=type(exc).__name__, error=str(exc)[:300])

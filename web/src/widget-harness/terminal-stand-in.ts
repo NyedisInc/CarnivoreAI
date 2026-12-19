@@ -39,8 +39,8 @@ export function createStandInClient(container: HTMLElement | null): StandInClien
   };
 }
 
-export function installTerminalStandIn(widgetKey: string): void {
-  if (!NEEDS_TERMINAL_CLIENT.has(widgetKey)) return;
+export function installTerminalStandIn(widgetKey: string, tabHost = false): void {
+  if (!tabHost && !NEEDS_TERMINAL_CLIENT.has(widgetKey)) return;
   const globals = globalThis as Record<string, unknown>;
   if (globals['CloudeTerminal']) return;
   globals['CloudeTerminal'] = { createTerminalClient: (container: HTMLElement | null) => createStandInClient(container) };

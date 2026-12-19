@@ -184,3 +184,47 @@ def test_a_gone_pane_finds_its_local_account_home_from_the_record(world, monkeyp
     home = add_local(config, root, "one")
     assert cph._local_account_home("one") == home
     assert cph._local_account_home("missing") is None
+
+
+def test_rollout_home_recovers_managed_codex_account_when_launch_record_lacks_account_id(world, monkeypatch):
+    from src.core.attention import codex_gather, fs_event_index
+
+    root, config = world
+    monkeypatch.setattr(launch_env, "_config_path", lambda: config)
+    monkeypatch.setattr(codex_gather, "DEFAULT_CODEX_HOME", str(root / ".codex"))
+    monkeypatch.setattr(cph, "DEFAULT_CODEX_HOME", str(root / ".codex"))
+    (root / ".codex" / "auth.json").write_text(json.dumps(LOGIN))
+    (root / ".codex" / "sessions").mkdir()
+    one = add_local(config, root, "one")
+    add_local(config, root, "two")
+    tid = "01a26c94-5d77-7c81-93e0-a5e7ee6aa2a1"
+    rollout = Path(one) / "sessions" / "2026" / "12" / "12" / f"rollout-2026-12-12T18-26-32-{tid}.jsonl"
+    rollout.parent.mkdir(parents=True)
+    rollout.write_text("{}\n")
+
+    idx = fs_event_index.FsEventIndex([str(root / ".codex" / "sessions"), str(Path(one) / "sessions")])
+    idx._entries[(fs_event_index.CODEX, tid)] = (str(rollout), 3, 1.0)
+    idx.ready = True
+    monkeypatch.setattr(fs_event_index, "current", lambda: idx)
+    assert codex_gather.rollout_path_in_sessions(str(root / ".codex"), tid) is None
+    assert codex_gather.rollout_path_in_sessions(one, tid) == str(rollout)
+
+    assert codex_follow.rollout_home(config, tid) == codex_follow.KeptHome("one")
+    assert cph.codex_home_for_thread(tid) == one
+
+    assert asyncio.run(launch_env.restart_refusal(
+        "s", "n", config_path=config, family="codex", read_profile=_pane(None), conversation_uuid=tid,
+    )) is None
+    env = asyncio.run(launch_env.respawn_pane_env(
+        {}, family="codex", pane=("s", "n"), read_profile=_pane(None), conversation_uuid=tid,
+    ))
+    assert env["CODEX_HOME"] == one
+
+
+def test_create_seam_records_followed_codex_account_when_active_pointer_is_unset(world, monkeypatch):
+    from src.core.launch_profiles import create_seam
+
+    root, config = world
+    monkeypatch.setattr(launch_env, "_config_path", lambda: config)
+    add_local(config, root, "only-codex")
+    assert create_seam.recorded_account_id("codex", None) == "only-codex"

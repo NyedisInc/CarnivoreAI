@@ -18,15 +18,17 @@ needs_xattr = pytest.mark.skipif(sys.platform != "darwin" or not os.path.exists(
                                  reason="quarantine attributes are a macOS feature")
 
 _ANSWERS = '''
-import json, os, struct, sys
+import os, sys
 open(sys.argv[0] + ".pid", "w").write(str(os.getpid()))
-head = sys.stdin.buffer.read(4)
-size = struct.unpack("<I", head)[0]
-hello = json.loads(sys.stdin.buffer.read(size))
-assert hello["type"] == "connection/hello"
-body = json.dumps({"type": "connection/ready", "version": 1}).encode()
-sys.stdout.buffer.write(struct.pack("<I", len(body)) + body)
-sys.stdout.buffer.flush()
+open(sys.argv[0] + ".argv", "w").write(" ".join(sys.argv[1:]))
+out = sys.stdout.buffer
+out.write(bytes.fromhex("000012040000000000000400100000000500004000000600004000"))
+out.flush()
+preface = b"PRI * HTTP/2.0\\r\\n\\r\\nSM\\r\\n\\r\\n"
+if sys.stdin.buffer.read(len(preface)) != preface:
+    sys.exit(0)
+out.write(bytes.fromhex("00000408000000000000ff0001") + bytes.fromhex("000000040100000000"))
+out.flush()
 sys.stdin.buffer.read()
 '''
 
@@ -37,8 +39,15 @@ time.sleep(600)
 '''
 
 
+def _shebang_python() -> str:
+    for candidate in (sys.executable, os.path.realpath(sys.executable)):
+        if candidate and " " not in candidate:
+            return candidate
+    return "/usr/bin/env python3"
+
+
 def _script(path: Path, body: str) -> Path:
-    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
+    path.write_text(f"#!{_shebang_python()}\n{body}", encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -55,6 +64,10 @@ def make_install(root: Path, host: Optional[str] = "answers") -> Path:
 
 def set_host(codex: Path, behavior: str) -> Path:
     return _script(codex.parent / K.HOST_NAME, _ANSWERS if behavior == "answers" else _HANGS)
+
+
+def host_argv(codex: Path) -> str:
+    return (codex.parent / (K.HOST_NAME + ".argv")).read_text()
 
 
 def quarantine(path: Path, flag: str) -> None:

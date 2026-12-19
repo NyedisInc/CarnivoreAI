@@ -183,11 +183,49 @@ async def session_interrupt(manager: Any, caller: AgentCaller, args: dict) -> di
                                                                              InterruptRequest(confirm=True)))
         return _ok(answer.model_dump())
 
-    return await _gated(manager, caller, info, "session_interrupt", "press Escape once (interrupt the agent)", {}, run)
+    return await _gated(manager, caller, info, "session_interrupt", "press Escape once (interrupt the agent)", {}, run, hold_held_peer=True)
 
 
 WRITE_TOOLS["session_interrupt"] = (
     "Interrupt a live agent session: press Escape once. Aimed at another session, or any session on a paired "
     "computer, it waits for the owner's approval unless Beast Mode is armed.",
     {"target": _TARGET_SCHEMA}, ["target"], session_interrupt,
+)
+
+
+ROTATE_SELF_NOTE = "Rotating your own session returns at once; the rest runs after your turn ends and your new conversation opens with a pointer prompt."
+
+
+async def session_rotate(manager: Any, caller: AgentCaller, args: dict) -> dict:
+    from src.api import session_rotate_routes
+    from src.core.mcp.write_tools import _gated, _via_route
+
+    if set(args) - {"target", "handoff_path"}:
+        raise ToolError("session_rotate takes only target and handoff_path")
+    handoff = args.get("handoff_path")
+    if handoff is not None and not isinstance(handoff, str):
+        raise ToolError("handoff_path must be a string")
+    info = await session_target.live_info(manager, args, "session_rotate")
+    if federated.is_remote(info):
+        raise ToolError("session_rotate is local only: call it on the computer that owns the session")
+    request = ra.route_request(manager)
+    own = info.tmux_session == caller.tmux_name or info.session.id in (caller.session_id, caller.current_session_id)
+
+    async def run(_approved: bool) -> dict:
+        body = session_rotate_routes.RotateBody(handoff_path=handoff, wait=not own)
+        job = await _via_route(session_rotate_routes.start_rotation(request.app.state, info.session.id, body, self_rotation=own))
+        answer = session_rotate_routes.view_of(job).model_dump()
+        return _ok({**answer, "note": ROTATE_SELF_NOTE} if own else answer)
+
+    summary = "rotate this session into a fresh conversation (handoff, /clear, pointer prompt); refused unless it is idle"
+    return await _gated(manager, caller, info, "session_rotate", summary, {"handoff_path": handoff}, run)
+
+
+WRITE_TOOLS["session_rotate"] = (
+    "Rotate an idle Claude session into a fresh conversation: writes (or uses the named) handoff file, clears the session, "
+    "points it at the handoff. Pass handoff_path for your own session. Another session's rotation waits for the owner "
+    "unless Beast Mode is armed.",
+    {"target": _TARGET_SCHEMA, "handoff_path": {"type": "string", "maxLength": 1000,
+                                                "description": "A handoff file inside the session's folder; omit to have the session asked to write one."}},
+    ["target"], session_rotate,
 )

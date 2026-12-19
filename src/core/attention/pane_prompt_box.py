@@ -1,12 +1,15 @@
 
 from __future__ import annotations
 
+import re
 from typing import Optional, Pattern, Sequence
 
+_TITLED_RULE: Pattern[str] = re.compile(r"^\u2500+ \S.* \u2500+$")
 
-def _is_rule_line(line: str) -> bool:
+
+def is_rule_line(line: str) -> bool:
     body = line.strip()
-    return bool(body) and body.count("\u2500") * 2 >= len(body)
+    return bool(body) and (body.count("\u2500") * 2 >= len(body) or _TITLED_RULE.match(body) is not None)
 
 
 def line_above_prompt_box(
@@ -26,7 +29,7 @@ def line_above_prompt_box(
     position = index - 1
     while position >= 0 and not lines[position].strip():
         position -= 1
-    if position < 0 or not _is_rule_line(lines[position]):
+    if position < 0 or not is_rule_line(lines[position]):
         return None
     position -= 1
     while position >= 0 and not lines[position].strip():
@@ -39,8 +42,8 @@ def input_box_drawn(lines: Sequence[str], prompt_marker: Pattern[str]) -> bool:
     for index in range(1, len(rows) - 1):
         if (
             prompt_marker.search(rows[index])
-            and _is_rule_line(rows[index - 1])
-            and _is_rule_line(rows[index + 1])
+            and is_rule_line(rows[index - 1])
+            and is_rule_line(rows[index + 1])
         ):
             return True
     return False

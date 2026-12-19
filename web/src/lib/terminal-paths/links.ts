@@ -1,5 +1,5 @@
 import { openItemMenu } from '../item-menu/open.svelte';
-import { findPathCandidates, type PathCandidate } from './detect';
+import { findPathCandidates, pickNonOverlapping, type PathCandidate } from './detect';
 import { cachedAnswer, resolvePaths, type ResolvedPath } from './api';
 
 interface CellLike { getChars(): string; getWidth(): number }
@@ -59,9 +59,9 @@ export function provideLinks(term: TermLike, sessionId: string, y: number, callb
             });
         },
     });
-    if (touchOnly()) { callback(candidates.map(link)); return; }
+    if (touchOnly()) { callback(pickNonOverlapping(candidates).map(link)); return; }
     resolvePaths(sessionId, candidates.map((c) => c.text)).then((answers) => {
-        const found = candidates.filter((c) => answers.get(c.text)?.path);
+        const found = pickNonOverlapping(candidates.filter((c) => answers.get(c.text)?.path));
         callback(found.length ? found.map(link) : undefined);
     }, (err: unknown) => {
         console.debug('terminal paths: the check failed', err);

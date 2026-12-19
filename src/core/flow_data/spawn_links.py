@@ -40,9 +40,10 @@ def record_spawn(*, child_id: str, child_uuid: Optional[str], parent_id: str, pa
     with closing(main_db.open_main()) as conn, transaction(conn):
         cur = conn.execute(
             "INSERT OR IGNORE INTO agent_spawn_links (child_id, child_uuid, parent_id, parent_uuid, parent_kind, "
-            "task_message_id, peer_install_id, spawned_at) VALUES (?,?,?,?,?,?,?,?)",
+            "task_message_id, peer_install_id, spawned_at, created_title) "
+            "VALUES (?,?,?,?,?,?,?,?, (SELECT title FROM sessions WHERE session_uuid = ?))",
             (child_id, child_uuid, parent_id, parent_uuid, parent_kind, task_message_id, peer_install_id,
-             time.time() if at is None else at))
+             time.time() if at is None else at, child_uuid))
         if parent_row_id is not None and child_row_id is not None:
             _stamp_session_row(conn, parent_row_id, child_row_id, child_uuid)
         return cur.rowcount > 0

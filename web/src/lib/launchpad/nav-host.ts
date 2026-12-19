@@ -28,7 +28,7 @@ export interface NavHost {
     createProject(row: Record<string, unknown>): Promise<unknown>;
     chooseProvider(projectDefault?: string | null, accounts?: boolean, prefill?: LaunchPrefill | null, folder?: string | null, placement?: { workingDir: string } | null): Promise<Record<string, unknown> | null>;
     pinSession?(tmuxName: string): void;
-    terminalDims(): Record<string, unknown>;
+    terminalDims(target?: string | null): Record<string, unknown>;
     reloadProjects(): Promise<unknown>;
     reloadRunningSessions(): Promise<unknown>;
     runningSessions(): RunningSessionRow[];
@@ -37,7 +37,7 @@ export interface NavHost {
     runningListingReason(): string | null;
     announceSessionCreated(detail: Record<string, unknown>): void;
     rejectTarget(name: string): boolean;
-    prepareTerminal(): Promise<{ cols: number; rows: number }>;
+    prepareTerminal(target?: string | null): Promise<{ cols: number; rows: number }>;
     returnToExistingTerminal(session: SessionLike): void;
     wait(ms: number): Promise<void>;
 }
@@ -65,7 +65,13 @@ function twoFrames(): Promise<void> {
     });
 }
 
-async function browserPrepareTerminal(): Promise<{ cols: number; rows: number }> {
+function pageGrid(w: unknown, target?: string | null): Record<string, unknown> {
+    const win = w as { TerminalSizeVote?: { pageGrid?: (target?: string | null) => Record<string, unknown> }; TerminalMetrics?: { currentGrid?: () => Record<string, unknown> } } | undefined;
+    if (typeof win?.TerminalSizeVote?.pageGrid === 'function') return win.TerminalSizeVote.pageGrid(target ?? null);
+    return typeof win?.TerminalMetrics?.currentGrid === 'function' ? win.TerminalMetrics.currentGrid() : {};
+}
+
+async function browserPrepareTerminal(target?: string | null): Promise<{ cols: number; rows: number }> {
     const win = hostWindow() as unknown as Record<string, unknown> | undefined;
     const doc = hostDocument();
     const app = win?.App as { hideAllScreens?: () => void } | undefined;
@@ -87,11 +93,7 @@ async function browserPrepareTerminal(): Promise<{ cols: number; rows: number }>
     }
     await twoFrames();
     try {
-        const metrics = win?.TerminalMetrics as
-            | { currentGrid?: () => { cols?: number; rows?: number } }
-            | undefined;
-        const grid =
-            metrics && typeof metrics.currentGrid === 'function' ? metrics.currentGrid() : {};
+        const grid = pageGrid(win, target) as { cols?: number; rows?: number };
         return { cols: grid.cols || 0, rows: grid.rows || 0 };
     } catch (error) {
         console.warn('CloudeWeb: rejoin pre-fit failed:', error);
@@ -132,12 +134,12 @@ export function browserNavHost(): NavHost {
                 ? lp.showProviderModal({ projectDefault: projectDefault ?? null, accounts: accounts !== false, prefill: prefill ?? null, folder: folder ?? null, placement: placement ?? null })
                 : Promise.resolve<Record<string, unknown> | null>(null);
         },
-        terminalDims: () => {
+        terminalDims: (target) => {
             const metrics = win()?.TerminalMetrics as
                 | { currentGrid?: () => Record<string, unknown> }
                 | undefined;
             if (metrics && typeof metrics.currentGrid === 'function') {
-                return metrics.currentGrid();
+                return pageGrid(win(), target);
             }
             console.warn('CloudeWeb: TerminalMetrics unavailable for dims');
             return {};

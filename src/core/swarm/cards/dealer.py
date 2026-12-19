@@ -10,7 +10,7 @@ import structlog
 
 from src.core import db
 from src.core.swarm import body, store, switch, thread_port
-from src.core.swarm.cards import capacity, deliver, port as card_port
+from src.core.swarm.cards import capacity, deliver, port as card_port, subagents
 from src.plugins.sdk import chat_category
 
 logger = structlog.get_logger()
@@ -19,7 +19,7 @@ DEAL_DEBOUNCE_S = 5.0
 RETRY_S = 900.0
 MAX_ATTEMPTS = 3
 QUEUE_LINES = 8
-PACE_TEXT = {"normal": "normal (one card per free agent)", "asap": "asap (use every free slot, split cards, spawn up to the grant)"}
+PACE_TEXT = {"normal": "normal (one card per free agent, and spawn for the rest up to the slots in one swarm_spawn with spawns)", "asap": "asap (use every free slot, split cards, spawn up to the grant)"}
 FLOOR_TAIL = "deal only to awake agents or hold."
 _ERRORS = (body.BodyError, sqlite3.Error, db.DatastoreUnreadableError, OSError, RuntimeError)
 
@@ -134,7 +134,13 @@ def queued_cards(cards: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:
     from src.core.swarm.cards import notices
 
     return [c for c in cards if c.get("queued") and c["state"] == "open" and not c["paused"] and c["dealt_to"] is None
-            and c.get("archived_at") is None and (c["mark"] or {}).get("name") != "waiting_for_slot" and not notices.pending(c["id"])]
+            and c.get("archived_at") is None and (c["mark"] or {}).get("name") != "waiting_for_slot" and not open_children(c)
+            and not c.get("waits_on") and not notices.pending(c["id"])]
+
+
+def open_children(card: Mapping[str, Any]) -> bool:
+    kids = card.get("children") or {}
+    return int(kids.get("total") or 0) > int(kids.get("done") or 0)
 
 
 def promotable(card: Mapping[str, Any]) -> bool:
@@ -143,7 +149,8 @@ def promotable(card: Mapping[str, Any]) -> bool:
 
 
 def request_text(project: str, reasons: Sequence[str], queue: Sequence[Mapping[str, Any]], free: Sequence[str], *,
-                 slots: Optional[Tuple[int, int]] = None, waiting: int = 0, pace: Optional[str] = None, floor: Optional[str] = None) -> str:
+                 slots: Optional[Tuple[int, int]] = None, waiting: int = 0, pace: Optional[str] = None, floor: Optional[str] = None,
+                 subagents: Sequence[str] = ()) -> str:
     lines = [f"#{c.get('queue_index') or i + 1} card #{c['id']}: {c['title']}"
              + (f" (pinned: agent {c['pin']['agent_id']})" if (c.get("pin") or {}).get("agent_id") is not None else "")
              for i, c in enumerate(queue[:QUEUE_LINES])]
@@ -157,24 +164,27 @@ def request_text(project: str, reasons: Sequence[str], queue: Sequence[Mapping[s
         slot_line = f"Slots: {'0 free' if slots[0] == 0 else 'no fixed limit, a new agent waits only while the computer is pegged'}{queued}. "
     pace_line = f"Pace: {PACE_TEXT.get(pace, pace)}. " if pace else ""
     floor_line = f"Floor: {floor}; {FLOOR_TAIL} " if floor else ""
+    sub_line = f"Subagents running below you: {', '.join(subagents)}. " if subagents else ""
     return (f"Deal request for {project}: {', '.join(r.replace('_', ' ') for r in reasons) or 'the queue changed'}. "
-            f"Queued in progress, top first: {'; '.join(lines)}{more}. Free agents: {', '.join(free) or 'none'}. {slot_line}{pace_line}{floor_line}"
+            f"Queued in progress, top first: {'; '.join(lines)}{more}. Free agents: {', '.join(free) or 'none'}. {sub_line}{slot_line}{pace_line}{floor_line}"
             "Deal only these queued cards, in this order; Todo is the owner's backlog and is never started. "
-            "Deal with swarm_card_deal (agent_id; with no card_id the server deals the top queued card, a lower one needs a reason), spawn with swarm_spawn and card, or answer swarm_card_deal with hold "
-            "when nothing should start. This request stays open until you answer.")
+            "Deal every queued card that can start now: independent cards run in parallel, so deal them together with one swarm_card_deal and deals "
+            "([{card_id, agent_id, reason}]; agent_id alone with no card_id deals the top queued card, a lower one needs a reason), spawn with swarm_spawn and card, "
+            "or answer swarm_card_deal with hold when nothing should start. This request comes back while queued cards are left, until you deal them or hold.")
 
 
 def _facts(conn: sqlite3.Connection, project_id: int, busy: Set[int], grants: Mapping[str, int]) -> Dict[str, Any]:
     agent = store.get_project_agent(conn, project_id)
     row = conn.execute("SELECT display_name FROM projects WHERE id = ?", (project_id,)).fetchone()
     below: Set[int] = {agent["id"]} if agent else set()
-    free = []
+    free, team = [], []
     for a in store.list_agents(conn):
         if a["parent_id"] in below:
             below.add(a["id"])
+            team.append(a)
             if a["id"] not in busy:
                 free.append(f"{a['display_name']} (agent {a['id']})")
-    return {"agent": agent, "project": row["display_name"] if row else f"project {project_id}", "free": free,
+    return {"agent": agent, "project": row["display_name"] if row else f"project {project_id}", "free": free, "team": team,
             "slots": capacity.slots(conn, project_id, grants)}
 
 
@@ -224,7 +234,8 @@ async def fire(app_state: Any, project_key: str) -> str:
         code = await asyncio.to_thread(capacity.floor_refusal)
         floor = await asyncio.to_thread(capacity.refusal_text, code) if code else None
         slots = (0, facts["slots"][1]) if floor else facts["slots"]
-        text = request_text(facts["project"], row["reasons"], todo, facts["free"], slots=slots, waiting=waiting, pace=pace, floor=floor)
+        text = request_text(facts["project"], row["reasons"], todo, facts["free"], slots=slots, waiting=waiting, pace=pace, floor=floor,
+                            subagents=await subagents.running(app_state, facts["team"]))
         outcome = await deliver.tell(app_state, facts["agent"]["id"], text, ref=f"deal:{project_key}")
         if outcome.startswith("refused"):
             return "refused"
@@ -237,7 +248,7 @@ async def fire(app_state: Any, project_key: str) -> str:
         return "idle"
 
 
-async def answered(card: Optional[Mapping[str, Any]], dealer: Optional[Mapping[str, Any]]) -> None:
+async def answered(card: Optional[Mapping[str, Any]], dealer: Optional[Mapping[str, Any]], *, hold: bool = False) -> None:
     if dealer is None:
         return
     key = str(card["list_key"]) if card else (str(dealer["thread_key"]) if dealer.get("rank") == "project" else "")
@@ -245,5 +256,10 @@ async def answered(card: Optional[Mapping[str, Any]], dealer: Optional[Mapping[s
         return
     try:
         await _settle(key, "answered", only_from=("waiting", "delivered"))
+        if hold:
+            return
+        port = card_port.get()
+        if queued_cards(await port.cards(list_keys=[key], columns=["in_progress"])):
+            await port.policy("request_deal", {"project_key": key, "reason": "queue_not_covered"}, "server")
     except (card_port.CardsOff, *_ERRORS, ValueError, KeyError) as exc:
         logger.warning("card_deal_answer_failed", project=key, error_type=type(exc).__name__)

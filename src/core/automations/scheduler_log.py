@@ -17,7 +17,7 @@ logger = structlog.get_logger()
 FILENAME = "automations-scheduler.jsonl"
 CONFIG_KEY = "automations_log"
 EVENTS = ("scheduled", "claimed", "started", "queued", "delivered", "finished", "failed", "retried", "skipped", "catch_up",
-          "created", "edited", "deleted")
+          "waiting", "created", "edited", "deleted")
 DROPPED_FIELDS = frozenset({"text", "argv", "args", "params", "env", "stdout", "stderr", "stdout_tail", "stderr_tail", "prompt",
                             "token", "key", "api_key", "password", "secret", "report"})
 VALUE_MAX = 500

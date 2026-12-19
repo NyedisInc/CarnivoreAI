@@ -12,6 +12,7 @@ export interface AutoSleepState {
   max_idle_minutes: number;
   unread_blocks_sleep: boolean;
   unread_idle_minutes: number;
+  leads_sleep: boolean;
   keep_awake: string[];
   keep_awake_session_uuids: string[];
   mac_awake: boolean;
@@ -33,6 +34,7 @@ function demoState(): AutoSleepState {
     max_idle_minutes: 10080,
     unread_blocks_sleep: false,
     unread_idle_minutes: 60,
+    leads_sleep: false,
     keep_awake: [],
     keep_awake_session_uuids: [],
     mac_awake: false,
@@ -126,6 +128,7 @@ export function announceChanges(): void {
 export interface UnreadPolicy {
   unread_blocks_sleep?: boolean;
   unread_idle_minutes?: number;
+  leads_sleep?: boolean;
 }
 
 export async function saveUnreadPolicy(policy: UnreadPolicy): Promise<boolean> {

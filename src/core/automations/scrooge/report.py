@@ -85,7 +85,7 @@ def build_report(numbers: Dict[str, Any], rules_by_project: Dict[int, Dict[str, 
     totals = numbers["totals"]
     projects = [{"project_id": p["project_id"], "name": p["name"], "folder": p["folder"], "home_folder": p["home_folder"],
                  "est_cost_usd": p["est_cost_usd"], "share_pct": p["share_pct"], "model_mix": p["model_mix"],
-                 "root_folder_only": p["root_folder_only"], "subagent_share_pct": p["subagent_share_pct"],
+                 "subagent_share_pct": p["subagent_share_pct"],
                  "thinking_share_pct": p["thinking_share_pct"], "cache_write_1h_share_pct": p["cache_write_1h_share_pct"],
                  "compactions": p["compactions"], "cache_write_1h": p["cache_write_1h"],
                  **rules_by_project.get(p["project_id"], {"rule_files": [], "overlap": []})} for p in numbers["projects"]]

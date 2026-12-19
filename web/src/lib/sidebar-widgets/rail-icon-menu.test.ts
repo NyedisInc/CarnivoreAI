@@ -18,11 +18,11 @@ beforeEach(async () => {
 
 afterEach(teardownRail);
 
-test('pinned: every menu row is an icon-only key with its name on the cell, agents first, swarm second, settings last; unpinned: a hover brings out the full menu in that order', async () => {
+test('pinned: every menu row is an icon-only key with its name on the cell, agents first, tasks second, settings last; unpinned: a hover brings out the full menu in that order', async () => {
   await railOn();
   const cells = [...rail().querySelectorAll<HTMLElement>('[data-dock-name]')];
   const names = cells.map((c) => c.dataset.dockName);
-  expect(names.slice(0, 2)).toEqual(['agents', 'swarm']);
+  expect(names.slice(0, 2)).toEqual(['agents', 'tasks']);
   expect(names.at(-2), 'settings is the last row, the pin after it').toBe('settings');
   expect(names.at(-1)).toBe('unpin rail');
   for (const key of rail().querySelectorAll<HTMLElement>('[data-rail-key]')) {
@@ -40,7 +40,7 @@ test('pinned: every menu row is an icon-only key with its name on the cell, agen
   expect(activeFlyout()).toBe(MENU_FLYOUT);
   const rows = [...document.querySelectorAll<HTMLElement>('#session-sidebar-flyout [data-rail-item]')];
   const text = (el: HTMLElement): string => el.textContent?.trim().toLowerCase() ?? '';
-  expect(rows.slice(0, 2).map(text).map((s) => s.split(/\s+/)[0])).toEqual(['agents', 'swarm']);
+  expect(rows.slice(0, 2).map(text).map((s) => s.split(/\s+/)[0])).toEqual(['agents', 'tasks']);
   expect(text(rows.at(-1)!), 'settings is the last row').toContain('settings');
   const settingsLi = rows.at(-1)!.closest('li')!;
   const pin = settingsLi.querySelector<HTMLElement>('[data-bar-pin]');

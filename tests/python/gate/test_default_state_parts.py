@@ -50,6 +50,7 @@ def test_opened_needs_new_lines_and_the_hash() -> None:
     assert ds.is_opened({"hash": "#ledger", "text": page}, "#ledger", "home")
     assert ds.is_opened({"hash": "#settings/account/status", "text": page}, "#settings", "home"), "a screen may move to a sub-route"
     assert not ds.is_opened({"hash": "#ledger", "text": "home\nclock 1s"}, "#ledger", "home\nclock 0s"), "only a ticking clock differs: not opened"
+    assert not ds.is_opened({"hash": "#no-such", "text": "home\n23:30:16\n23:30:17\nupdated 0s ago\nupdated 5s ago"}, "#no-such", "home"), "clock and age ticks are ignored"
     assert not ds.is_opened({"hash": "", "text": page}, "#ledger", "home"), "the hash was lost"
 
 

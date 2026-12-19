@@ -190,16 +190,42 @@ def create_project(
     description: Optional[str] = None,
     agent_type: Optional[str] = None,
     now: Optional[str] = None,
+    session_folder: bool = False,
+    creator_project_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     stamp = now or utc_now()
     root = normalize_root(path)
 
+    from src.core.project_lineage.creator_parents import record_creator_parent
+    from src.core.sessions.project_creator import ProjectCreator
+    from src.core.sessions.project_placement import company_and_creator, main_worktree
+
+    repo = main_worktree(root) if session_folder else None
     with transaction(conn):
+        company_id = None
+        parent_uid = None
+        if session_folder:
+            if repo is not None:
+                match = find_root_clash(conn, repo)
+                if match is not None:
+                    parent = conn.execute(
+                        "SELECT company_id FROM projects WHERE id = ? AND archived_at IS NULL", (match[1],),
+                    ).fetchone()
+                    if parent is not None:
+                        company_id = parent[0]
+            if company_id is None:
+                company_id, parent_uid = company_and_creator(conn, root, ProjectCreator(project_id=creator_project_id))
         row, _cleared, adopted = insert_project_row(
             conn, root=root, raw_path=path, name=name, uid=None, source=PROJECT_SOURCE_USER,
             description=description, agent_type=agent_type, now=stamp,
         )
+        if company_id is not None:
+            conn.execute("UPDATE projects SET company_id = ? WHERE id = ?", (company_id, row["id"]))
+        if parent_uid is not None:
+            record_creator_parent(conn, row["id"], parent_uid)
     new_id = row["id"]
+    if session_folder and company_id is None:
+        logger.warning("session_project_minted_without_company", project_id=new_id, root=root)
     logger.info(
         "project_created_in_db",
         project_id=new_id,

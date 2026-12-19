@@ -57,7 +57,7 @@ export interface RowApi {
 export interface RowGlobals {
     SessionSidebar?: RowController;
     NavigationGeneration?: {
-        begin(target: string): NavToken;
+        begin(target: string, options: { gesture: boolean }): NavToken;
         isCurrent(token: NavToken): boolean;
         keep(token: NavToken, what: string): boolean;
     };
@@ -95,7 +95,7 @@ export interface RowGlobals {
         layoutPage?: {
             isActive?(): boolean;
             current?(): { uuid: string } | null;
-            openLayout?(uuid: string, focusSession?: string): unknown;
+            openLayout?(uuid: string, focusSession?: string, keyboard?: boolean): unknown;
             focusMember?(sessionUuid: string, keyboard?: boolean): boolean;
         };
     };

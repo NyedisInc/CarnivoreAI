@@ -27,12 +27,12 @@ async function selectRow(refreshes: Array<Promise<unknown>>, id: string): Promis
 
 export function browserSelectors(): ShowSelectors {
     return {
-        session: (id, tmux) => browserSessionsSearchHost().navigate(id, tmux),
+        session: (id, tmux) => browserSessionsSearchHost().navigate(id, tmux, { gesture: false }),
         file: (id) => selectRow([openFiles.refresh(true)], id),
         browser: (id) => selectRow([browsers.refresh(true), openPages.refresh(true)], id),
         board: (id) => selectRow([openPages.refresh(true)], id),
         layout: async (uuid) => {
-            await openLayout(uuid);
+            await openLayout(uuid, { gesture: false });
             return true;
         },
         taskManager: async () => (await showTaskManager()) !== 'missing',

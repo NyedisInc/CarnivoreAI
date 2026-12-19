@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import type { CellProps } from '../../lib/cell';
-  import { sessions, statusHue, statusLabel, type StatusHue } from '../../api';
+  import { sessions, statusHue, statusLabel, type SessionInfo, type StatusHue } from '../../api';
   import { hostOffline, usageLimitLabel } from '../../../lib/led';
   import { atLeast } from '../../lib/states';
   import { primarySessionId } from '../../api/host';
@@ -30,6 +30,11 @@
   import { t } from '../../../lib/i18n/index.svelte';
   import State from '../../../lib/base/State.svelte';
   import { layoutMode } from '../../layouts/mode.svelte';
+  import { usePaneFaceCover } from '../terminal-live/pane-face-cover.svelte';
+  import { activePaneFace, arriveAtPane, PAGE_ARRIVAL_EVENT } from '../../../lib/session-faces/pane-face.svelte';
+  import { endArrivalHold } from '../../../lib/session-faces/arrival-hold';
+  import { keyboardMayLand, watchOwnerElsewhere } from '../../../lib/session-faces/focus-claim';
+  import PaneFaceLayer from '../terminal-live/PaneFaceLayer.svelte';
 
   import WidgetShell from '../../widgets/shell/WidgetShell.svelte';
   import { useWidget } from '../../widgets/shell/define-widget.svelte';
@@ -105,13 +110,67 @@
   const tabPane = useTabPane();
   const frameHeader = useFrameHeader();
   const groupSlot = $derived(frameHeader?.gridSlot ?? null);
+  const pageClient = (): unknown => (hasPane ? (globalThis as { TerminalController?: unknown }).TerminalController : null);
+  const cover = usePaneFaceCover({
+    row: () => boundRow, sessionId: () => shownSession, slot: () => instance, client: pageClient, body: () => paneHost,
+    drawn: () => hasPane && !strip, tabActive: () => (tabPane ? tabPane.active : true),
+    zoomCovered: () => layoutZoom.isCovered(groupSlot) || layoutMode.holding,
+  });
+  // the new session
+  let arrival = $state<string[] | null>(null);
+  const namedRow = (names: string[]): SessionInfo | null =>
+    sessions.data?.find((row) => names.includes(row.session?.id) || names.includes(row.tmux_session ?? '')) ?? null;
+  const focusPaneTerminal = (): void => paneHost?.querySelector<HTMLElement>('.xterm-helper-textarea')?.focus();
+  const paneHasKeyboard = (): boolean => paneHost?.querySelector('.xterm-helper-textarea') === document.activeElement;
+  const arrivalFace = (): Element => paneHost?.parentElement ?? document.createElement('div');
+  $effect(() => {
+    if (!hasPane) return;
+    let stop: (() => void) | undefined;
+    const forget = (): void => { arrival = null; stop?.(); stop = undefined; };
+    const cancel = (): void => { forget(); endArrivalHold(); };
+    const announced = (event: Event): void => {
+      const detail = (event as CustomEvent<{ names?: unknown[]; answered?: boolean }>).detail ?? {};
+      detail.answered = true;
+      forget();
+      const names = (detail.names ?? []).filter((name): name is string => typeof name === 'string' && name !== '');
+      const row = namedRow(names);
+      if (row !== null && activePaneFace(row) === null && !cover.covers) {
+        if (!keyboardMayLand(arrivalFace())) { endArrivalHold(); return; }
+        focusPaneTerminal();
+        if (paneHasKeyboard()) { endArrivalHold(); return; }
+      }
+      arrival = names;
+      if (paneHost?.parentElement) stop = watchOwnerElsewhere(paneHost.parentElement, cancel, false);
+    };
+    globalThis.addEventListener(PAGE_ARRIVAL_EVENT, announced);
+    return () => {
+      globalThis.removeEventListener(PAGE_ARRIVAL_EVENT, announced);
+      forget();
+    };
+  });
+  $effect(() => {
+    if (arrival === null) return;
+    const names = new Set([boundSession, boundRow?.session.id, boundRow?.tmux_session]);
+    if (arrival.length > 0 && !arrival.some((name) => names.has(name))) return;
+    if (cover.covers) {
+      if (!cover.visible) return;
+      arrival = null;
+      arriveAtPane(boundRow);
+      endArrivalHold();
+    } else {
+      arrival = null;
+      if (!keyboardMayLand(arrivalFace())) { endArrivalHold(); return; }
+      focusPaneTerminal();
+      if (paneHasKeyboard()) endArrivalHold();
+    }
+  });
   $effect(() => {
     if (!hasPane) return;
     followTab(
       (globalThis as { TerminalController?: unknown }).TerminalController,
       instance,
       tabPane,
-      layoutZoom.isCovered(groupSlot) || layoutMode.holding,
+      layoutZoom.isCovered(groupSlot) || layoutMode.holding || cover.covers,
     );
   });
   $effect(() => {
@@ -142,7 +201,19 @@
   function takeFocus(): void {
     if (!hasPane) return;
     inputFocus.claim(instance);
+    const client = (globalThis as { TerminalController?: unknown }).TerminalController;
+    if (client) {
+      (globalThis as { TerminalViewerFocus?: { claim?(c: unknown): void } }).TerminalViewerFocus?.claim?.(client);
+    }
   }
+
+  $effect(() => {
+    if (!primary || !hasPane || inputFocus.owner !== instance) return;
+    const client = (globalThis as { TerminalController?: unknown }).TerminalController;
+    if (client) {
+      (globalThis as { TerminalViewerFocus?: { claim?(c: unknown): void } }).TerminalViewerFocus?.claim?.(client);
+    }
+  });
 
   function dropFocus(event: FocusEvent): void {
     const next = event.relatedTarget;
@@ -167,6 +238,7 @@
       {width}
       measured={boundRow !== null}
       agentFamily={boundRow?.agent_family ?? null}
+      statusSource={boundRow?.status_source ?? null}
     />
     
     
@@ -179,11 +251,13 @@
         data-input-owner={inputFocus.owner === instance ? 'true' : null}
         onfocuscapture={takeFocus}
         onfocusincapture={takeFocus}
+        onpointerdowncapture={takeFocus}
         onfocusoutcapture={dropFocus}
       ></div>
       {#if strip}
         <State inline title={t('opscenter.cell.terminal.too_short')} />
       {/if}
+      {#if !strip}<PaneFaceLayer {cover} sessionId={shownSession} />{/if}
       <SkillsDrawer sessionId={shownSession} slot={instance} {width} />
     </div>
     {#if shownSession}
@@ -208,6 +282,8 @@
     }
 
     .cc-pane {
+      isolation: isolate;
+      position: relative;
       display: flex;
       flex-direction: column;
       flex: 1;

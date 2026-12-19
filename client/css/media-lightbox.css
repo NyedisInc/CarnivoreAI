@@ -66,6 +66,18 @@
         color: var(--oc-orange);
     }
 
+    .sidebar-help__lightbox-detail {
+        flex: 0 0 auto;
+        padding: var(--oc-space-2) var(--oc-space-3);
+        box-shadow: inset 0 1px 0 var(--oc-line-rule);
+        background: var(--oc-ground-titlerow);
+        font-family: var(--oc-font);
+        font-size: var(--oc-fs-status);
+        line-height: var(--oc-lh-body);
+        color: var(--oc-text-bright);
+        overflow-wrap: break-word;
+    }
+
     .sidebar-help__lightbox-grip {
         position: absolute;
         right: 0;

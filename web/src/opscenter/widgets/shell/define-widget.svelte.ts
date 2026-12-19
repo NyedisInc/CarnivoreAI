@@ -106,7 +106,8 @@ export function useWidget<D extends WidgetDefinition>(definition: D, props: () =
     if (!host || !declared.length) return;
     return declareWidgetActions(host, WIDGET_ACTION_SOURCE, declared);
   });
-  const sessionId = $derived(definition.scope === 'session' ? props().scope?.sessionId || activeTerminalSessionId() || '' : '');
+  const handedScope = $derived(props().scope);
+  const sessionId = $derived(definition.scope !== 'session' ? '' : handedScope ? handedScope.sessionId : activeTerminalSessionId() || '');
   let lastWidth = '';
   let lastHeight = '';
   const widthState = $derived.by(() => (lastWidth = pickState(props().meta?.widthStates ?? [], props().width ?? 0, lastWidth)));

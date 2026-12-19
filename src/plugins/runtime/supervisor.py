@@ -282,7 +282,7 @@ class Supervisor:
         proc = self._procs.get(pid)
         if proc is not None and not proc.ended:
             return self._state.get(pid, "running")
-        if spec.subscriptions or spec.timers:
+        if spec.subscriptions or spec.timers or spec.resident:
             return await self._enable_locked(spec)
         refused = await self._judge(spec)
         if refused is None:
@@ -411,7 +411,7 @@ class Supervisor:
             return aborted
         self._state[pid] = "running"
         self.touch(pid)
-        if not spec.subscriptions and not spec.timers and spec.run_mode != "oneshot":
+        if not spec.subscriptions and not spec.timers and not spec.resident and spec.run_mode != "oneshot":
             self._arm_idle(pid, self._idle_seconds)
         if self._children is not None and proc.pid is not None:
             await asyncio.to_thread(self._children.record, pid, proc.pid)

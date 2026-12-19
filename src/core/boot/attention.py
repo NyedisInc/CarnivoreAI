@@ -12,7 +12,10 @@ from src.core.session_ops.sleep import auto_sleep_session
 from src.api.websocket import connection_manager
 from src.config import settings
 from src.core import resource_push
+from src.core.attention import ask_mirror
+from src.core.backup_health import wake_scheduled
 from src.core.attention_wiring import build_attention_watcher
+from src.plugins.sdk import ask_events, ports
 from src.core.auto_sleep.idle_clock import IdleClock
 from src.core.auto_sleep.mac_awake import MacAwakeGuard, reconcile_at_boot as reconcile_mac_awake_at_boot
 from src.core.auto_sleep.sleeper import AutoSleeper
@@ -94,12 +97,15 @@ async def _start_watcher(ctx: "BootContext", held: _Held) -> None:
         idle_clock=ctx.auto_sleep_clock,
     )
     app.state.attention_watcher = attention_watcher
+    wake_scheduled.register(app.state, asyncio.get_running_loop())
+    ports.register(ask_events.ANSWER_PORT, ask_mirror.answerer(app.state))
     held.tasks["attention_watcher"] = asyncio.create_task(attention_watcher.run())
 
 
 async def _stop_watcher(ctx: "BootContext", held: _Held) -> None:
     from src.core.session_token_usage import reader_state
 
+    ports.unregister(ask_events.ANSWER_PORT)
     await ctx.stop_part("attention_watcher_task", lambda: stop_task(held.tasks.get("attention_watcher")))
     await ctx.stop_part("attention_reader_state", lambda: asyncio.to_thread(reader_state.stop))
     logger.info("attention_watcher_stopped")

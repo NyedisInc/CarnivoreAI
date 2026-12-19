@@ -4,15 +4,17 @@
   import { t } from '../i18n/index.svelte';
   import { tickItem } from '../../plugins/taskmanager/task-manager-tick-confirm.svelte';
   import type { HuddleItem } from '../../plugins/taskmanager/huddle-model';
+  import { placeOf } from '../../plugins/taskmanager/tick-place';
 
   let { item }: { item: HuddleItem } = $props();
+  const place = placeOf();
   let busy = $state(false);
 
   async function approve(): Promise<void> {
     if (busy) return;
     busy = true;
     try {
-      await tickItem(item, true);
+      await tickItem(item, true, place);
     } finally {
       busy = false;
     }

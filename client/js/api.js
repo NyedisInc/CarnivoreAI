@@ -179,8 +179,11 @@ class API {
         });
     }
 
-    async getSlashCommands(projectPath = null) {
-        const q = projectPath ? `?project_path=${encodeURIComponent(projectPath)}` : '';
+    async getSlashCommands(projectPath = null, agentType = null) {
+        const parts = [];
+        if (projectPath) parts.push(`project_path=${encodeURIComponent(projectPath)}`);
+        if (agentType) parts.push(`agent_type=${encodeURIComponent(agentType)}`);
+        const q = parts.length ? `?${parts.join('&')}` : '';
         return await this.call(`/config/slash-commands${q}`);
     }
 
@@ -396,6 +399,9 @@ class API {
             if (options.interactive === true) params.push('interactive=1');
         } else if (path === '/ws/terminal' && window.TerminalSizeMaster) {
             params.push(`client_id=${encodeURIComponent(window.TerminalSizeMaster.clientId())}`);
+        }
+        if (path === '/ws/terminal' && window.TerminalSizeMaster && window.TerminalSizeMaster.deviceId) {
+            params.push(`device_id=${encodeURIComponent(window.TerminalSizeMaster.deviceId())}`);
         }
         const q = params.length ? `?${params.join('&')}` : '';
         const url = `${this.wsBaseURL}${path}${q}`;

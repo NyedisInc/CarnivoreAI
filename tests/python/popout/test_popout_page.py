@@ -47,7 +47,7 @@ def test_page_loads_the_shared_scrollbar_skin_after_styles() -> None:
     html = PAGE.read_text(encoding="utf-8")
     links = re.findall(r'<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"', html)
     assert links.count("/static/css/scrollbars.css") == 1, links
-    assert links.index("/static/css/scrollbars.css") > links.index("/static/css/styles.css")
+    assert links.index("/static/css/scrollbars.css") > links.index("/static/css/app-home-mechanics.css")
     skin = (REPO / "client" / "css" / "scrollbars.css").read_text(encoding="utf-8")
     assert "::-webkit-scrollbar" in skin, "the skin file carries no rules"
 

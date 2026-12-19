@@ -7,6 +7,7 @@ from typing import Optional
 from src.core.claude_title_sync import (
     TITLE_APPLIED,
     TITLE_BASELINE_RECORDED,
+    TITLE_BRANCH_KEPT,
     TITLE_NOT_MEASURED,
     TITLE_UNCHANGED,
 )
@@ -99,7 +100,7 @@ def decide_retry(
             ),
         )
 
-    if sync_action in (TITLE_APPLIED, TITLE_BASELINE_RECORDED):
+    if sync_action in (TITLE_APPLIED, TITLE_BASELINE_RECORDED, TITLE_BRANCH_KEPT):
         return RetryDecision(
             RETRY_SUPERSEDED,
             detail=(

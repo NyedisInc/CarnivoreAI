@@ -1,3 +1,4 @@
+/* from the first */
 import { wholeRowCount } from './rank-rows';
 
 export interface WholeItemsParams { enabled?: boolean }

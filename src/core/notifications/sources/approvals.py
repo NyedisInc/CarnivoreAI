@@ -6,6 +6,7 @@ from typing import Any, Callable, List, Optional, Set, Tuple
 
 import structlog
 
+from src.core.approvals import response_questions
 from src.core.approvals.extract import KIND_TRUST
 from src.core.attention.beast_hold import HOLD_SECONDS, beast_handles
 from src.core.notifications import contracts
@@ -16,6 +17,7 @@ logger = structlog.get_logger(__name__)
 
 TYPE_AGENT_ACTION = "approval.agent_action"
 TYPE_FOLDER_TRUST = "approval.folder_trust"
+TYPE_SESSION_QUESTION = "session.question"
 
 
 def is_folder_trust_dialog(dialog: Any) -> bool:
@@ -30,10 +32,12 @@ class ApprovalsSource:
 
     def __init__(self, get_watcher: Callable[[], Any], get_manager: Callable[[], Any],
                  get_pending_store: Callable[[], Any], *, hold_seconds: float = HOLD_SECONDS,
-                 handles: Callable[[str, Any], bool] = beast_handles) -> None:
+                 handles: Callable[[str, Any], bool] = beast_handles,
+                 get_response_questions: Callable[[], Any] = response_questions.get_store) -> None:
         self._watcher = get_watcher
         self._manager = get_manager
         self._store = get_pending_store
+        self._response_questions = get_response_questions
         self._hold_seconds = hold_seconds
         self._handles = handles
         self._held_tasks: Set[asyncio.Task] = set()
@@ -41,13 +45,36 @@ class ApprovalsSource:
     def on_gain(self, gained: List[Tuple[str, str]]) -> None:
         for source, item_id in gained:
             try:
-                event = self._agent_action(item_id) if source == "agent_action" else (
-                    self._folder_trust(item_id) if source == "dialog" else None)
+                if source == "agent_action":
+                    event = self._agent_action(item_id)
+                elif source == "dialog":
+                    event = self._folder_trust(item_id)
+                elif source == response_questions.SOURCE_RESPONSE_QUESTION:
+                    event = self._response_question(item_id)
+                else:
+                    event = None
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 logger.warning("approvals_source_item_failed", source=source, error_type=type(exc).__name__)
                 continue
             if event is not None:
                 contracts.emit(event)
+
+    def _response_question(self, item_id: str) -> Optional[contracts.NotifyEvent]:
+        store = self._response_questions()
+        rq = store.get_by_id(item_id) if store is not None else None
+        if rq is None or str(rq.session_id or "").startswith("remote:"):
+            return None
+        return contracts.NotifyEvent(
+            type_id=TYPE_SESSION_QUESTION,
+            kind="question",
+            title=common.type_title(TYPE_SESSION_QUESTION),
+            details=rq.question,
+            ts=common.now(),
+            severity=contracts.SEVERITY_WARN,
+            instance_key=item_id,
+            card_hint={"ask": rq.question},
+            **common.session_fields(self._manager(), rq.session_id),
+        )
 
     def _agent_action(self, item_id: str) -> Optional[contracts.NotifyEvent]:
         row = next((r for r in self._store().list() if r.get("id") == item_id), None)

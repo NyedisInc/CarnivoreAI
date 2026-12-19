@@ -90,6 +90,8 @@ def publish_attention_status(
     session_id: str,
     *,
     activity_status: Optional[str] = None,
+    light_status: Optional[str] = None,
+    to_listeners: bool = True,
 ) -> int:
     invalidate_all()
     hub = get_hub(app_state)
@@ -134,8 +136,14 @@ def publish_attention_status(
         activity_status=activity_status,
         unread=unread,
     )
-    if _FRAME_LISTENERS:
+    if _FRAME_LISTENERS and to_listeners:
         _notify_listeners(frame)
+    browsers_only = not to_listeners
     if hub is None or hub.client_count == 0:
         return 0
-    return hub.publish(frame)
+    if light_status is not None and light_status != activity_status:
+        from src.core.session_status import derive_read_state
+
+        return hub.publish({**frame, "activity_status": derive_read_state(light_status, unread=bool(unread))}, peer_frame=frame,
+                           browsers_only=browsers_only)
+    return hub.publish(frame, browsers_only=browsers_only)

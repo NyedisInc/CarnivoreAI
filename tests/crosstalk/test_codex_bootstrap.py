@@ -66,3 +66,22 @@ def test_fresh_thread_persists_before_any_turn(tmp_path, monkeypatch):
                     str(work), "user")
         finally:
             _stop(server)
+
+
+def test_request_honors_custom_timeout_and_supervisor_uses_30s(monkeypatch):
+    from src.core.crosstalk import codex_supervisor
+    from src.core.crosstalk.delivery import codex_appserver
+
+    assert codex_supervisor.STARTUP_RPC_TIMEOUT_SECONDS >= 30
+
+    class _SlowWs:
+        async def send(self, _msg):
+            return None
+
+        async def recv(self):
+            await asyncio.sleep(0.2)
+            return json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"ok": True}})
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(codex_appserver._request(_SlowWs(), "thread/start", {}, 1, timeout=0.05))
+    assert asyncio.run(codex_appserver._request(_SlowWs(), "thread/start", {}, 1, timeout=1.0)) == {"ok": True}

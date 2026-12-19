@@ -49,6 +49,13 @@ def test_a_default_slot_is_provisioned_paired(ts) -> None:
     assert (slot.dir / ".totp_paired").exists()
 
 
+def test_slot_child_env_disables_zombie_killer(ts) -> None:
+    slot = _slot(ts)
+    env = ts.child_env(slot)
+    assert env["CARNIVORE_ZOMBIE_KILLER"] == "0"
+    assert env["HOME"] == str(slot.dir / "home")
+
+
 def test_unpaired_marker_stops_the_sentinel_being_written(ts) -> None:
     slot = _slot(ts)
     slot.unpaired_marker.write_text("")
@@ -271,15 +278,23 @@ def test_rotation_refuses_an_env_without_a_totp_line(ts) -> None:
 
 
 def test_the_enrollment_mock_is_a_fixed_demo_answer() -> None:
+    import base64
+
     from src.api.enrollment_routes import _render_qr
     from src.core.owner_identity.otpauth import build_otpauth_uri
+
+    def _norm_svg(data_uri: str) -> str:
+        prefix = "data:image/svg+xml;base64,"
+        assert data_uri.startswith(prefix)
+        svg = base64.b64decode(data_uri[len(prefix):]).decode("utf-8")
+        return svg.replace(' id="qr-path"', "")
 
     spec = json.loads((REPO / "features" / "capture" / "first-run-setup.json").read_text(encoding="utf-8"))
     mock = next(m for m in spec["mocks"] if m["url"].endswith("/api/v1/auth/enrollment"))
     answer = json.loads((REPO / "features" / "capture" / mock["json_file"]).read_text(encoding="utf-8"))
     assert answer["account"] == "demo" and answer["secret"] == "A" * 32
     assert answer["otpauth_uri"] == build_otpauth_uri("A" * 32, "demo")
-    assert answer["qr_image"] == _render_qr(answer["otpauth_uri"])
+    assert _norm_svg(answer["qr_image"]) == _norm_svg(_render_qr(answer["otpauth_uri"]))
 
 
 def test_a_mock_json_file_is_served_to_the_page(tmp_path) -> None:

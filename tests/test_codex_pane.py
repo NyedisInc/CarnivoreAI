@@ -72,3 +72,53 @@ def test_read_screen_with_no_markers_is_measured_false_not_none():
     assert facts.resting_prompt is False
     assert facts.approval_dialog is False
     assert facts.trust_dialog is False
+
+
+_MCP_APPROVAL_SCREEN = """\
+• Calling carnivore.crosstalk_reply({"message_id":"m-1","text":"x"})
+
+  Field 1/1
+  Allow the carnivore MCP server to run tool "crosstalk_reply"?
+
+  message_id: m-1
+  text: x
+
+  › 1. Allow                   Run the tool and continue
+    2. Allow for this session  Run the tool and remember this choice for this session
+    3. Always allow            Run the tool and remember this choice for future tool calls
+    4. Cancel                  Cancel this tool call
+  enter to submit | esc to cancel
+"""
+
+
+def test_mcp_tool_approval_is_an_approval_dialog():
+    facts = classify_codex_pane(_MCP_APPROVAL_SCREEN)
+    assert facts.approval_dialog is True
+    assert facts.resting_prompt is False
+
+
+def test_mcp_tool_approval_is_extracted_for_session_dialog_get():
+    from src.core.approvals.extract import extract_dialog
+
+    dialog = extract_dialog(_MCP_APPROVAL_SCREEN, "codex")
+    assert dialog is not None and dialog.kind == "codex_approval"
+    assert len(dialog.options) == 4
+
+
+def test_a_bare_enter_to_submit_footer_is_not_an_approval():
+    assert classify_codex_pane("some notes\nenter to submit | esc to cancel\n").approval_dialog is False
+
+
+def test_mcp_approval_identity_survives_cursor_move_and_header_annotation():
+    from src.core.approvals.extract import extract_dialog
+
+    moved = (_MCP_APPROVAL_SCREEN.replace("Field 1/1", "Field 1/1 (1 required unanswered)")
+             .replace("› 1.", "  1.").replace("  3. Always", "› 3. Always"))
+    a, b = extract_dialog(_MCP_APPROVAL_SCREEN, "codex"), extract_dialog(moved, "codex")
+    assert a.cursor != b.cursor
+    assert a.fingerprint == b.fingerprint
+    assert "required unanswered" not in b.question and "Field" not in b.question
+    other = extract_dialog(_MCP_APPROVAL_SCREEN.replace("crosstalk_reply\"?", "crosstalk_send\"?"), "codex")
+    assert other.fingerprint != a.fingerprint
+    args = extract_dialog(_MCP_APPROVAL_SCREEN.replace("text: x", "text: y"), "codex")
+    assert args.fingerprint != a.fingerprint

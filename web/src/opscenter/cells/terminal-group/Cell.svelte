@@ -6,12 +6,17 @@
 
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { sessions } from '../../api';
+  import { rowFor } from '../terminal-viewer/meta';
+  import { announceKeyboardRequest, arriveAtPane } from '../../../lib/session-faces/pane-face.svelte';
   import type { CellProps } from '../../lib/cell';
   import TerminalCell from '../terminal/Cell.svelte';
   import PageTabBody from './PageTabBody.svelte';
   import { isPageTab, pageIdOfTab } from '../../engine/page-tabs';
   import { isNonSessionTab, isWidgetTab, widgetIdOfTab, widgetTabId, widgetTargetOfTab } from '../../engine/widget-tabs';
   import WidgetTabBody from './WidgetTabBody.svelte';
+  import { widgetTabScope } from './widget-tab-scope';
+  import { ownTerminalTab } from '../../engine/tab-terminal';
   import { widgetTabBinding, widgetTabBodyKey } from './widget-tab-item';
   import { createWidgetTabSource } from './widget-tab-source.svelte';
   import PlacementMenuHost from '../../../lib/zone-shell/PlacementMenuHost.svelte';
@@ -51,12 +56,19 @@
   });
 
   function focusPane(tab: string): void {
+    announceKeyboardRequest();
+    if (arriveAtPane(rowFor(sessions.data, ctl.sessionOf(tab)))) return;
     const pane = [...(root?.querySelectorAll<HTMLElement>('[data-tab-pane]') ?? [])]
       .find((el) => el.dataset.tabPane === tab);
     pane?.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true });
   }
 
   const ctl = createTabController(() => props.instance, focusPane);
+  let lastTerminal = $state<string | null>(null);
+  const ownTerminal = $derived(ownTerminalTab(ctl.tabs, ctl.active, lastTerminal));
+  $effect(() => {
+    if (ownTerminal !== null && ownTerminal !== untrack(() => lastTerminal)) lastTerminal = ownTerminal;
+  });
 
   const widget = useWidget(TERMINAL_GROUP_WIDGET, () => props);
   const frameHeader = widget.frame;
@@ -139,6 +151,7 @@
       placementKey={open.tab}
       source={widgetSource}
       pickView={(view) => widgetSource.setView(open.tab, view)}
+      scope={widgetTabScope(binding.widget.scope === 'session', ownTerminal)}
       extras={{ tab: { close: () => ctl.close(open.tab) } }}
       anchor={open.point ? menuSpot : open.anchor}
       label={t('opscenter.frame.options', { title: t(binding.widget.titleKey) })}
@@ -189,7 +202,7 @@
       {#if pageId !== null}
         <PageTabBody browserId={pageId} />
       {:else if one.kind === 'widget'}
-        <WidgetTabBody tab={one.key} source={widgetSource} />
+        <WidgetTabBody tab={one.key} source={widgetSource} terminalTab={ownTerminal} />
       {:else}
         <TerminalCell
           width={props.width}

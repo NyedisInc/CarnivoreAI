@@ -36,7 +36,7 @@ def test_every_client_declares_its_limit() -> None:
     assert any(a.startswith("mcp_servers.carnivore.http_headers=") and call_budget.HEADER in a
                and f'"{mcp_launch.CODEX_TOOL_TIMEOUT_SEC}"' in a for a in args)
     assert stdio_bridge.REQUEST_TIMEOUT_S == 900.0
-    up = stdio_bridge.Upstream(SimpleNamespace(token="t", session_ref="", channel=False), None)  # type: ignore[arg-type]
+    up = stdio_bridge.Upstream(SimpleNamespace(token="t", session_ref="", channel=False, mode=""), None)  # type: ignore[arg-type]
     assert up.headers()[call_budget.HEADER] == "900"
 
 

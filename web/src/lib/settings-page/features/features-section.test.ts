@@ -238,13 +238,14 @@ describe('settings > features, the Swarm switch (#2701, Joe (ccsliinc), 2026-10-
         expect(card.getAttribute('aria-checked'), 'the store flip repaints it').toBe('true');
     });
 
-    test('clicking the swarm card opens the task manager pane, where its settings live, while that row exists', async () => {
+    test('clicking the swarm card opens the task manager pane, where its settings live, while that row exists, and the pane keeps its own switch', async () => {
         swarmSwitch.data = { enabled: true };
         listing = [HUDDLE];
         const screen = await openFeatures(await mountPage());
         screen.querySelector<HTMLElement>('[data-item-id="switch:swarm"]')!.click();
         await settle();
-        expect(screen.querySelector('[data-plugin-pane-switch="taskmanager"]')).not.toBeNull();
+        expect(screen.querySelector('[data-plugin-pane="taskmanager"]')).not.toBeNull();
+        expect(screen.querySelector('[data-plugin-pane-switch="taskmanager"]'), 'its own switch: it does not follow the swarm switch (#3472)').not.toBeNull();
     });
 
     test('NEGATIVE: with no task manager row, clicking the swarm card opens nothing', async () => {

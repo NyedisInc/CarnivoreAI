@@ -2,8 +2,12 @@ import { hostWindow } from '../sessions/env';
 
 export type NavToken = unknown;
 
+export interface NavBeginOptions {
+    gesture: boolean;
+}
+
 interface NavigationGenerationApi {
-    begin(target: string): NavToken;
+    begin(target: string, options: NavBeginOptions): NavToken;
     current(): NavToken;
     keep(token: NavToken, what: string): boolean;
 }
@@ -16,8 +20,8 @@ function navigationGeneration(): NavigationGenerationApi | null {
     return api && typeof api.begin === 'function' ? api : null;
 }
 
-export function beginNav(target: string): NavToken {
-    return navigationGeneration()?.begin(target) ?? null;
+export function beginNav(target: string, options: NavBeginOptions): NavToken {
+    return navigationGeneration()?.begin(target, options) ?? null;
 }
 
 export function currentNav(): NavToken {

@@ -1,17 +1,23 @@
 import type { RowMenuCtx } from '../row-context';
+import { conversationSizeLabel } from '../../rotate-offer/size';
 import { RESTING } from '../../activity-status';
 import { worktreeForSession } from '../../worktree-cleanup/api';
 import { downloadableRow, isDownloadingRow } from '../../open-files/download-row.svelte';
+import { chatOfferable } from '../../../opscenter/cells/terminal-group/open-session-chat';
+
+export const PROMOTED_ORDER = 6;
 
 export interface RowItem {
     id: string;
     order: number;
-    tone?: 'update';
+    tone?: 'update' | 'rotate';
     danger?: boolean;
     label(ctx: RowMenuCtx): string;
+    title?(ctx: RowMenuCtx): string;
     available(ctx: RowMenuCtx): boolean;
     enabled(ctx: RowMenuCtx): boolean;
     reason(ctx: RowMenuCtx): string;
+    promoted?(ctx: RowMenuCtx): boolean;
 }
 
 interface ItemGlobals {
@@ -148,6 +154,12 @@ export const ROW_ITEMS: readonly RowItem[] = [
         enabled: always, reason: noReason,
     },
     {
+        id: 'open-chat', order: 115,
+        label: () => tr('session.menu.open_chat'),
+        available: (c) => chatOfferable(c),
+        enabled: always, reason: noReason,
+    },
+    {
         id: 'new-terminal-here', order: 120,
         label: () => 'new terminal here',
         available: (c) => !isSessionless(c),
@@ -190,6 +202,21 @@ export const ROW_ITEMS: readonly RowItem[] = [
         available: (c) => !isSessionless(c) && !isRemote(c) && !c.asleep && c.agentFamily === 'claude' && !!c.mcpDropped,
         enabled: (c) => RESTING.has(c.status),
         reason: () => tr('mcp.reconnect_busy'),
+    },
+    {
+        id: 'rotate', order: 755, tone: 'rotate',
+        label: () => tr('session.menu.rotate'),
+        title: (c) => (c.rotateOfferBytes ? tr('session.menu.rotate.offer', { size: conversationSizeLabel(c.rotateOfferBytes) }) : tr('session.menu.rotate.tooltip')),
+        promoted: (c) => !!c.rotateOfferBytes,
+        available: (c) => !isSessionless(c) && !isRemote(c) && !c.asleep && !c.archived && !c.closed && c.agentFamily === 'claude',
+        enabled: (c) => RESTING.has(c.status),
+        reason: (c) => (c.rotateOfferBytes ? tr('session.menu.rotate.offer_busy', { size: conversationSizeLabel(c.rotateOfferBytes) }) : tr('session.menu.rotate.busy')),
+    },
+    {
+        id: 'stuck', order: 430,
+        label: () => tr('session.menu.stuck'),
+        available: (c) => !isSessionless(c) && !isRemote(c) && !c.asleep && !!c.sessionId && (c.stuckCount ?? 0) > 0,
+        enabled: always, reason: noReason,
     },
     {
         id: 'schedule', order: 510,

@@ -1,0 +1,45 @@
+  «please rebase onto
+  master and run the
+  approvals tests» —
+  not delivered to
+  Claude (1 held). The
+  sending session's
+  permission mode
+  class doesn't match
+  this session's.
+  Review it below, or
+  set "crossSessionInb
+  ound" to "accept".
+
+──────────────────────────────
+ Held message from another
+ session
+
+ Another Claude session sent
+ a message: from
+ uds:/tmp/cc-socks/19475.sock
+ [verified pid 19475] (peer
+ claims name: sender-a)
+
+ The sending session's
+ permission mode class
+ doesn't match this
+ session's, so it wasn't
+ delivered automatically.
+
+ Message body (this is what
+ will be delivered):
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ please rebase onto master
+ and run the approvals tests
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Deliver by default: /config
+ → Messaging → Messages from
+ your other sessions
+ ❯ Deny — drop it and tell
+   the sender it was declined
+   Deliver this message to
+   Claude
+
+ ctrl+x a to always deliver ›
+ · esc to cancel

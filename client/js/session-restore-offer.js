@@ -45,6 +45,11 @@
         return '<button type="button" ' + text + '>' + esc(label) + '</button>';
     }
 
+    function elementHtml(tag, attrs, inner) {
+        var text = Object.keys(attrs).map(function (key) { return key + '="' + esc(attrs[key]) + '"'; }).join(' ');
+        return '<' + tag + ' ' + text + '>' + inner + '</' + tag + '>';
+    }
+
     function plural(n, one, many) {
         return n === 1 ? one : many;
     }
@@ -216,6 +221,11 @@
         });
     }
 
+    function chipShown(item) {
+        var unknown = !item.wrapper_source || item.wrapper_source === 'inferred_default_no_evidence' || item.wrapper_source === 'none';
+        return !!item.selectable || !unknown;
+    }
+
     function rowHtml(item, nowMs, kept) {
         var id = 'restore-offer-' + esc(item.session_uuid);
         var chosen = (item.wrapper_options || []).filter(function (o) { return o.id === item.wrapper_default; })[0];
@@ -236,13 +246,16 @@
             + (blocked ? '<span class="restore-offer__blocked" title="' + esc(item.detail) + '">'
                 + esc(blocked) + '</span>' : '')
             + (trust ? '<span class="restore-offer__trust">' + esc(trust) + '</span>' : '')
+            + (item.was_working === true ? elementHtml('span', {
+                class: ['restore-offer__trust', 'restore-offer__working'].join(' '), title: tr('restore_offer.row.was_working.title'),
+            }, esc(tr('restore_offer.row.was_working'))) : '')
             + '<span class="restore-offer__drops" aria-live="polite"></span>'
             + '<span class="restore-offer__progress" aria-live="polite"></span>'
             + '</label>'
-            + '<button type="button" class="restore-offer__wrapper oc-focus-host" aria-label="start it with"'
-            + ' value="' + esc(item.wrapper_default || '') + '"'
-            + ' data-allowed="' + esc((item.wrapper_options || []).map(function (o) { return o.id; }).join(',')) + '"'
-            + (item.selectable ? '' : ' disabled') + '>' + esc(chosenLabel) + '</button>'
+            + (chipShown(item) ? '<button type="button" class="restore-offer__wrapper oc-focus-host" aria-label="start it with"'
+                + ' value="' + esc(item.wrapper_default || '') + '"'
+                + ' data-allowed="' + esc((item.wrapper_options || []).map(function (o) { return o.id; }).join(',')) + '"'
+                + (item.selectable ? '' : ' disabled') + '>' + esc(chosenLabel) + '</button>' : '')
             + restoreButtonHtml(item)
             + '</li>';
     }
@@ -262,6 +275,7 @@
             + 'conversation resumed. nothing opens until you press reopen.</div>'
             + '<label class="restore-offer__all oc-focus-host"><input type="checkbox" id="restore-offer-all"'
             + (selectable ? '' : ' disabled') + '> select all (' + selectable + ')</label>'
+            + elementHtml('div', { class: 'restore-offer__all', id: 'restore-offer-notify' }, '')
             + '</div>'
             + '<div class="restore-offer__scroll">'
             + '<ul class="restore-offer__rows">'
@@ -278,7 +292,17 @@
 
     var releaseTrap = function () {};
 
+    var notifyTickHandle = null;
+
+    var notifyTickOffer = null;
+
+    function keptNotify(handle, handleOffer, offerId) {
+        return handle && handleOffer === offerId ? !!handle.checked() : true;
+    }
+
     function close() {
+        if (notifyTickHandle) notifyTickHandle.destroy();
+        notifyTickHandle = null;
         if (overlayEl && overlayEl.parentNode) overlayEl.parentNode.removeChild(overlayEl);
         overlayEl = null;
         releaseTrap();
@@ -286,6 +310,7 @@
     }
 
     function render(api, offer, items, kept) {
+        var startNotify = keptNotify(notifyTickHandle, notifyTickOffer, offer.id);
         close();
         shownIds[offer.id] = true;
         var overlay = document.createElement('div');
@@ -293,6 +318,10 @@
         overlay.innerHTML = panelHtml(offer, items, Date.now(), undefined, kept);
         document.body.appendChild(overlay);
         overlayEl = overlay;
+        var web = window.CloudeWeb;
+        var notifyTick = web && typeof web.mountRestoreNotify === 'function' ? web.mountRestoreNotify('restore-offer-notify', startNotify) : null;
+        notifyTickHandle = notifyTick;
+        notifyTickOffer = offer.id;
         var byUuid = {};
         items.forEach(function (it) { byUuid[it.session_uuid] = it; });
         var checks = Array.prototype.slice.call(overlay.querySelectorAll('.restore-offer__check'));
@@ -327,7 +356,8 @@
         function wrapperMap() {
             var map = {};
             overlay.querySelectorAll('.restore-offer__row').forEach(function (row) {
-                map[row.dataset.sessionUuid] = row.querySelector('.restore-offer__wrapper').value;
+                var chip = row.querySelector('.restore-offer__wrapper');
+                if (chip) map[row.dataset.sessionUuid] = chip.value;
             });
             return map;
         }
@@ -349,6 +379,7 @@
         checks.forEach(function (c) { c.addEventListener('change', sync); });
         overlay.querySelectorAll('.restore-offer__row').forEach(function (row) {
             var select = row.querySelector('.restore-offer__wrapper');
+            if (!select) return;
             var note = row.querySelector('.restore-offer__drops');
             var update = function () { note.textContent = dropWords(byUuid[row.dataset.sessionUuid], select.value); };
             select.addEventListener('click', function () {
@@ -389,6 +420,7 @@
         go.addEventListener('click', function () {
             var chosen = selection(items, checkedMap(), wrapperMap());
             if (!chosen.length) return;
+            var notify = notifyTick ? notifyTick.checked() : true;
             go.disabled = true;
             no.disabled = true;
             overlay.querySelectorAll('input, select, button.restore-offer__wrapper, [data-restore-offloaded]').forEach(function (el) { el.disabled = true; });
@@ -409,7 +441,7 @@
                 : function () {};
             paint();
             api.call(ENDPOINT + '/accept', {
-                method: 'POST', body: { offer_id: offer.id, sessions: chosen }, expectedStatuses: [409],
+                method: 'POST', body: { offer_id: offer.id, sessions: chosen, notify_interrupted: notify }, expectedStatuses: [409],
             })
                 .then(function (res) { unsubscribe(); showResults(overlay, (res && res.results) || []); })
                 .catch(function (err) {
@@ -476,7 +508,7 @@
         if (!api || typeof api.call !== 'function') return Promise.resolve(null);
         return api.call(ENDPOINT).then(function (res) {
             var items = (res && res.sessions) || [];
-            if (res && res.offer && items.length && !overlayEl && !shownIds[res.offer.id]) {
+            if (res && res.offer && items.length && res.worth_opening !== false && !overlayEl && !shownIds[res.offer.id]) {
                 render(api, res.offer, items);
             }
             return res;
@@ -517,6 +549,7 @@
         dropWords: dropWords,
         selection: selection,
         panelHtml: panelHtml,
+        keptNotify: keptNotify,
         progressStart: progressStart,
         applyProgress: applyProgress,
         progressHeader: progressHeader,

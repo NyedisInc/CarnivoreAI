@@ -8,7 +8,7 @@ from typing import Any, Callable, Mapping, Tuple
 import structlog
 
 from src.core.app_alerts import service
-from src.core.notifications import contracts, types
+from src.core.notifications import alert_push_path, contracts, types
 from src.core.notifications.sources import common
 
 logger = structlog.get_logger(__name__)
@@ -39,7 +39,7 @@ def event_for(row: Mapping[str, Any]) -> contracts.NotifyEvent:
         type_id=type_id, kind="alert", title=common.type_title(type_id), ts=common.now(),
         severity=_SEVERITY.get(str(row.get("severity")), contracts.SEVERITY_INFO),
         instance_key=f"alert:{row['id']}", details=str(text) if text else None,
-        copy_variant=variant, copy_fields=fields,
+        copy_variant=variant, copy_fields=fields, open_path=alert_push_path.push_path_for(row.get("actions")) or "",
     )
 
 

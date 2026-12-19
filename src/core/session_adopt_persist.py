@@ -17,12 +17,15 @@ from src.core.session_identity import (
     claim_instance,
 )
 from src.core.session_project_binding import (
+    BINDING_MATCHED,
+    BINDING_MATCHED_CANONICAL,
     columns_to_write,
     resolve_project_binding,
 )
 from src.core.session_store import get_instance
 from src.core.sessions.adopt_confirm import NOT_CONFIRMED
 from src.core.sessions.adopt_takeover import take_over_for_adoption
+from src.core.sessions.project_placement import keep_checkout_project
 from src.core.tmux_listing import TmuxListing
 
 if TYPE_CHECKING:
@@ -170,7 +173,12 @@ def persist_adoption(
         allow_create=False,
         now=now,
     )
-    project_id, attribution = columns_to_write(binding, stored_project_id)
+    if binding.rule in (BINDING_MATCHED, BINDING_MATCHED_CANONICAL) and keep_checkout_project(
+        conn, working_dir, stored.get("working_dir"), stored_project_id, binding.project_id,
+    ):
+        project_id, attribution = None, None
+    else:
+        project_id, attribution = columns_to_write(binding, stored_project_id)
 
     sighting = record_instance(
         conn,

@@ -80,6 +80,10 @@
     font-size: 0.85em;
 }
 
+.restore-offer__working {
+    color: var(--oc-green);
+}
+
 .restore-offer__all {
     display: flex;
     align-items: center;
@@ -87,6 +91,10 @@
     margin: 14px 0 10px;
     color: var(--oc-text-muted);
     cursor: pointer;
+}
+
+.restore-offer__all + .restore-offer__all {
+    margin-top: 0;
 }
 
 .restore-offer__all input[type="checkbox"] {

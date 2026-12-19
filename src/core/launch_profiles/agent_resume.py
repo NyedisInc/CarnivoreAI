@@ -6,6 +6,8 @@ import shlex
 from typing import Iterable, Optional
 
 from src.config.launch_profiles import RESUME_ID_PLACEHOLDER, AgentDefinition
+from src.core.agy.identity import is_agy_agent_block
+from src.core.agy.launch import resume_guard
 
 _RESUME_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,127}$")
 
@@ -31,4 +33,7 @@ def resume_command(agent: Optional[AgentDefinition], resume_id: Optional[str],
     words = shlex.split(agent.resume)
     if words[0] not in set(approved):
         raise ResumePrefixNotApproved(words[0])
-    return " ".join(shlex.quote(w.replace(RESUME_ID_PLACEHOLDER, rid)) for w in words)
+    command = " ".join(shlex.quote(w.replace(RESUME_ID_PLACEHOLDER, rid)) for w in words)
+    if is_agy_agent_block(agent):
+        return resume_guard(command) + command
+    return command

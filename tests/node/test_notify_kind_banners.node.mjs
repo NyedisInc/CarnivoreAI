@@ -204,7 +204,7 @@ function fakeWindowClass(log) {
       };
     }
     setAlwaysOnTop(...a) { log.top = a; }
-    setVisibleOnAllWorkspaces() {}
+    setVisibleOnAllWorkspaces(...a) { log.allWorkspaces = a; }
     on() {}
     loadURL(u) { log.urls.push(u); return Promise.resolve(); }
     setBounds(b) { log.bounds = b; }
@@ -236,6 +236,7 @@ test('the corner window is a same-origin, sandboxed, non-activating panel; press
   assert.deepEqual(log.urls, ['http://127.0.0.1:5001/static/notify-corner.html']);
   assert.equal(log.inactive, true);
   assert.equal(log.focusShow, undefined);
+  assert.deepEqual(log.allWorkspaces, [true, { visibleOnFullScreen: true, skipTransformProcessType: true }]);
   assert.deepEqual(log.openHandler(), { action: 'deny' });
   assert.deepEqual(log.bounds, { x: 1440 - 380 - 12, y: 25 + 96, width: 380, height: 125 });
   assert.equal(log.sent[0][0], 'carnivore:corner-card');
@@ -402,5 +403,21 @@ test('a mirrored image banner wears the picture and its corner card gets it as m
   assert.match(shownCorner[0].shown.mediaUrl, /^data:image\/png;base64,/);
   toasts.close('i1');
   assert.equal(fs.existsSync(file), false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a mirrored video banner passes videoUrl to the corner card and forwards media_id on click (#3534)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thumb-vid-'));
+  const { createThumbnails } = require(path.join(banners, 'thumbnail.js'));
+  const thumbs = createThumbnails({ nativeImage: fakeImages, dir });
+  const mediaId = 'ef'.repeat(16);
+  const card = { ...response('video'), media: { id: mediaId, mime: 'video/mp4' } };
+  const { toasts, posted, shownCorner, api } = build(card, { thumbs });
+  Object.assign(api, { baseUrl: 'http://127.0.0.1:5001', ensureToken: async () => ({ token: 'tok' }), forgetToken() {}, fetchImpl: fakeFetch([]) });
+  const opens = [];
+  await toasts.present({ meta: { id: 'v1', session_id: 'ses_1' }, open(extra) { opens.push(extra); } });
+  assert.equal(shownCorner[0].shown.videoUrl, `/api/v1/notifications/media/${mediaId}`);
+  posted[0].handlers.click();
+  assert.deepEqual(opens, [{ media_id: mediaId }]);
   fs.rmSync(dir, { recursive: true, force: true });
 });

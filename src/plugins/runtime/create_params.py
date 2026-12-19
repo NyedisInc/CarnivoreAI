@@ -10,9 +10,13 @@ FAMILIES = frozenset({"claude", "codex"})
 SIDELOAD_TIER = "local"
 
 
-def checked(tier: str, params: Dict[str, Any]) -> Tuple[int, str, Optional[str]]:
+def require_sideload(tier: str) -> None:
     if tier != SIDELOAD_TIER:
         raise guards.Refused("permission_denied", "sideload_only", {"reason": "sideload_only"})
+
+
+def checked(tier: str, params: Dict[str, Any]) -> Tuple[int, str, Optional[str]]:
+    require_sideload(tier)
     extra = sorted(str(k) for k in params if k not in KEYS)
     if extra:
         raise guards.Refused("permission_denied", "option_not_allowed", {"reason": "option_not_allowed", "keys": extra})

@@ -199,6 +199,7 @@ test('a stalled running agent reads "stalled Nm" and nothing else does (issue #2
   const base = { id: 'a1', last_activity_at: null } as SubagentRow;
   const now = Date.parse('2026-11-11T12:00:00Z');
   expect(stalledText({ ...base, status: 'running', stalled_seconds: 360 }, now)).toBe('stalled 6m');
+  // the list was read
   expect(stalledText({ ...base, status: 'running', stalled_seconds: 360, last_activity_at: '2026-11-11T11:50:00Z' }, now)).toBe('stalled 10m');
   expect(stalledText({ ...base, status: 'running', stalled_seconds: null }, now)).toBeNull();
   expect(stalledText({ ...base, status: 'running' }, now)).toBeNull();

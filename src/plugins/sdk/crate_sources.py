@@ -61,7 +61,7 @@ from src.core.inventory.registry_side import EXCLUDED_STORES, SIDE_DBS  # noqa: 
 from src.core.inventory.side_trace import JOURNAL, PREFERENCES  # noqa: F401
 from src.core.inventory.plan_refs import plan_slugs  # noqa: F401
 from src.core.inventory.vault_claims import STORE_VAULT  # noqa: F401
-from src.core.message_model_secrets import ALL_DETECTORS  # noqa: F401
+from src.core.message_model_secrets import ALL_DETECTORS, GATE_DETECTORS  # noqa: F401
 from src.core.project_move.plan import PaneListing  # noqa: F401
 from src.core.work.folders import archive_rel as task_file_archive_rel, files_roots as task_files_roots  # noqa: F401
 from src.plugins.sdk.crate_rows import BATCH_ROWS, RowBatch, RowQuery, preflight, snapshot_rows  # noqa: F401
@@ -214,7 +214,7 @@ def journal_entries(state_dir: Path, session_uuids: Set[str], row_ids: Set[int])
 def scan_counts(text: str) -> Dict[str, int]:
     from src.core.message_model_secrets import scan_text
 
-    return dict(Counter(f.detector for f in scan_text(text, trust_vendor_marker=True)))
+    return dict(Counter(f.detector for f in scan_text(text, GATE_DETECTORS, trust_vendor_marker=True)))
 
 
 def redact(text: str) -> str:
@@ -276,7 +276,7 @@ __all__ = [
     "PINNED_THEMES_FILE", "Locations",
     "KIND_DIR", "KIND_ENTRY", "KIND_FILE", "KIND_LINES", "KIND_ROWS", "MAIN_STORE", "ROLE_KEY", "ROLE_PATH", "ROLE_SECRET",
     "SCOPE_PROJECT", "SCOPE_SESSION", "Artifact", "FieldRef", "Inventory", "ProjectIdentity", "SessionIdentity",
-    "EXCLUDED_STORES", "SIDE_DBS", "JOURNAL", "PREFERENCES", "ALL_DETECTORS", "PaneListing",
+    "EXCLUDED_STORES", "SIDE_DBS", "JOURNAL", "PREFERENCES", "ALL_DETECTORS", "GATE_DETECTORS", "PaneListing",
     "BATCH_ROWS", "RowBatch", "RowQuery", "preflight", "snapshot_rows", "SourceUnavailable", "CrateTargetError",
     "locations", "resolve", "declared_store_rels", "superseded_by_declaration", "live_panes", "live_blocker", "is_local_host", "project_air_gapped", "install_identity",
     "app_version", "load_trust_map", "journal_entries", "scan_counts", "redact", "detectors_digest", "fallback_sources", "backup_provider_id", "backup_families",

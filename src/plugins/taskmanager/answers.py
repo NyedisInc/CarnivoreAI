@@ -14,6 +14,7 @@ from src.plugins.sdk.visible_text import TextRefused
 MAX_NOTE = 500
 MAX_OTHER = 500
 ANSWERS_TO = "answers_to"
+SOURCE = "source"
 EXTRA = "_extra"
 MAX_EXTRA = 4000
 MAX_FILES = 5
@@ -232,8 +233,9 @@ def lines_of(answers: Mapping[str, Mapping[str, Any]]) -> List[str]:
     return lines
 
 
-def dump(question_id: int, answers: Mapping[str, Any]) -> str:
-    return json.dumps({"v": rich_ask.VERSION, ANSWERS_TO: question_id, "answers": answers}, ensure_ascii=False)
+def dump(question_id: int, answers: Mapping[str, Any], source: str = "") -> str:
+    body = {"v": rich_ask.VERSION, ANSWERS_TO: question_id, "answers": answers, **({SOURCE: source} if source else {})}
+    return json.dumps(body, ensure_ascii=False)
 
 
 def wire(raw: str) -> Optional[Dict[str, Any]]:
@@ -243,9 +245,9 @@ def wire(raw: str) -> Optional[Dict[str, Any]]:
         data = json.loads(raw)
         if data.get("freeform"):
             return {ANSWERS_TO: int(data[ANSWERS_TO]), "freeform": True}
-        return {ANSWERS_TO: int(data[ANSWERS_TO]), "answers": dict(data["answers"])}
+        return {ANSWERS_TO: int(data[ANSWERS_TO]), "answers": dict(data["answers"]), **({SOURCE: str(data[SOURCE])} if data.get(SOURCE) else {})}
     except (ValueError, KeyError, TypeError):
         return None
 
 
-__all__ = ["ANSWERS_TO", "EXTRA", "MAX_FILES", "dump", "extra_line", "lines_of", "text_of", "validate", "wire"]
+__all__ = ["ANSWERS_TO", "EXTRA", "MAX_FILES", "SOURCE", "dump", "extra_line", "lines_of", "text_of", "validate", "wire"]

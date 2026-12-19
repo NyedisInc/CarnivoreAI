@@ -31,7 +31,7 @@ def build_payload(event: NotifyEvent) -> dict:
     if event.type_id in _ASK_TYPES and event.session_id:
         payload = {"title": r.title, "body": r.body, "path": f"/?approvals={quote(event.session_id, safe='')}"}
     else:
-        payload = {"title": r.title, "body": r.body, "path": links.session_path(slug) if slug else "/"}
+        payload = {"title": r.title, "body": r.body, "path": event.open_path or (links.session_path(slug) if slug else "/")}
     thread = str(slug or "")[:200]
     payload["tag"] = f"{event.type_id}:{thread}" if thread else event.type_id
     if thread:

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from tests.helpers.app_css import read_app_css
 
-STYLES_CSS = Path(__file__).resolve().parents[1] / "client" / "css" / "styles.css"
 
 _LITERAL_COLOR_RE = re.compile(
     r"(?:color|background)\s*:\s*(#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|"
@@ -20,7 +20,7 @@ def _rule_body(css: str, selector: str) -> str:
 
 
 def test_ownership_stripe_is_gone_entirely():
-    css = STYLES_CSS.read_text(encoding="utf-8")
+    css = read_app_css()
     for selector in (".running-session-row.owned", ".running-session-row.external"):
         for line in css.splitlines():
             stripped = line.strip()
@@ -33,7 +33,7 @@ def test_ownership_stripe_is_gone_entirely():
 
 
 def test_session_row_border_is_one_theme_token_on_all_four_sides():
-    css = STYLES_CSS.read_text(encoding="utf-8")
+    css = read_app_css()
     body = _rule_body(css, ".running-session-row {")
     assert re.search(r"border:\s*1px solid var\(--color-border\)", body), (
         ".running-session-row must declare ONE border, from --color-border, on "
@@ -51,7 +51,7 @@ def test_session_row_border_is_one_theme_token_on_all_four_sides():
 
 
 def test_help_readme_link_is_themed_not_default_blue():
-    css = STYLES_CSS.read_text(encoding="utf-8")
+    css = read_app_css()
     assert ".adopt-disclosure-body a" in css, (
         "no rule targets the README link at all - it will render the browser's "
         "default blue/purple link color in every theme"
@@ -71,7 +71,7 @@ def test_help_readme_link_is_themed_not_default_blue():
 
 
 def test_no_other_hardcoded_link_colors_in_styles_css():
-    css = STYLES_CSS.read_text(encoding="utf-8")
+    css = read_app_css()
     anchor_rule_re = re.compile(r"([.\w#:>\s,-]*\ba(?::hover|:visited|:focus-visible|:focus)?\s*\{[^}]*\})")
     offenders = []
     for m in anchor_rule_re.finditer(css):

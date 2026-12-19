@@ -12,6 +12,7 @@ function isLoginLaunch(argv) {
   return Array.isArray(argv) && argv.length <= MAX_ARGV && argv.some((arg) => arg === LOGIN_LAUNCH_ARG);
 }
 
+/* the first window */
 function handleSecondInstance(argv) {
   const link = findLinkInArgv(argv);
   return {

@@ -34,3 +34,33 @@ test('opens full size from the blob, Esc closes it and focus returns to the thum
   expect(revoke).toHaveBeenCalledWith('blob:full-1');
   expect(document.activeElement).toBe(thumb);
 });
+
+test('streams a video URL directly with poster and falls back to muted play when unmuted autoplay rejects (#3540)', async () => {
+  const create = vi.fn(() => 'blob:unused');
+  const revoke = vi.fn();
+  Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
+
+  let calls = 0;
+  const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+    calls += 1;
+    if (calls === 1) return Promise.reject(new DOMException('NotAllowedError'));
+    return Promise.resolve();
+  });
+
+  const url = '/api/v1/notifications/media/stream/abc';
+  const poster = '/api/v1/notifications/media/stream/poster';
+  expect(openAttachmentLightbox(url, 'VIDEO · Game · nostromo', null, { kind: 'video', poster, detail: 'Build 14 — 0:46' })).toBe(true);
+  flushSync();
+  await Promise.resolve();
+  await Promise.resolve();
+
+  const video = document.querySelector<HTMLVideoElement>(`#${ATTACHMENT_LIGHTBOX_ID} video`);
+  expect(video?.getAttribute('src')).toBe(url);
+  expect(video?.getAttribute('poster')).toBe(poster);
+  expect(video?.muted).toBe(true);
+  expect(playSpy).toHaveBeenCalledTimes(2);
+  expect(create).not.toHaveBeenCalled();
+
+  closeAttachmentLightbox();
+  expect(revoke).not.toHaveBeenCalled();
+});

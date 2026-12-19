@@ -167,3 +167,11 @@ test('a shell and a browser session carry no status light; an agent and an undet
   expect(showsStatusLight('claude')).toBe(true);
   expect(showsStatusLight(null)).toBe(true);
 });
+
+test('an agent whose pane holds only a shell keeps its family and loses only the light: status_source "shell" hides it', async () => {
+  const { showsStatusLight } = await import('./agent-marks');
+  expect(showsStatusLight('claude', 'shell')).toBe(false);
+  expect(showsStatusLight('claude', 'registry')).toBe(true);
+  expect(showsStatusLight('claude', null)).toBe(true);
+  expect(showsStatusLight(null, undefined)).toBe(true);
+});

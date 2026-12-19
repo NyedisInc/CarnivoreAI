@@ -7,7 +7,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Any, Collection, Dict, List, Mapping, Optional, Set, Tuple, Union
+from typing import Any, Callable, Collection, Dict, List, Mapping, Optional, Set, Tuple, Union
 
 from src.core.json_artifact import atomic_write_json
 from src.core.hosts.ddl import LOCAL_HOST_KEY
@@ -285,6 +285,23 @@ def receive(conn: sqlite3.Connection, doc: Any, own_iid: str, current: Optional[
         adopt(conn, ledger, new, own_iid, won, member)
         ledger.save()
     return report, new
+
+
+def arrangement_checkpoint(ledger_path: Path) -> Callable[[], None]:
+    with LOCK:
+        before = {k: list(v) for k, v in Ledger(ledger_path).fields.items() if _is_arrangement_key(k)}
+
+    def restore() -> None:
+        with LOCK:
+            ledger = Ledger(ledger_path)
+            ledger.fields = {**{k: v for k, v in ledger.fields.items() if not _is_arrangement_key(k)}, **before}
+            ledger.save()
+
+    return restore
+
+
+def _is_arrangement_key(key: str) -> bool:
+    return key.startswith("a:") or (key.startswith("g:") and key.endswith(":band"))
 
 
 def doc_for_send(conn: sqlite3.Connection, arrangement: Union[Optional[Mapping[str, Any]], Any], own_iid: str, ledger_path: Path,

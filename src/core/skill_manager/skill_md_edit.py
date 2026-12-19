@@ -39,6 +39,8 @@ def file_sha256(path: str) -> str:
 def target_path(location: Dict[str, Any], root: Dict[str, Any], *, write: bool) -> str:
     if write and (root.get("read_only") or root.get("scope") in (SCOPE_PLUGIN, SCOPE_SYSTEM)):
         raise OverrideError(403, "read_only", "plugin and Codex system skills are read only")
+    if write and root.get("linked_parent"):
+        raise OverrideError(409, "linked_parent", "this folder is reached through a link, so Carnivore does not change it")
     return resolve_skill_md(location, root)[0]
 
 

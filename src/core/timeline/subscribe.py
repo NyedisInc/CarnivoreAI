@@ -65,6 +65,11 @@ def listening() -> bool:
         return bool(_listeners)
 
 
+def wants_events() -> bool:
+    with _listeners_lock:
+        return any(kinds is None or bool(kinds) for kinds, _ in _listeners)
+
+
 def _changed_state(conv: str, fields: Mapping[str, Any]) -> Dict[str, Any]:
     with _states_lock:
         before = _states.pop(conv, {})

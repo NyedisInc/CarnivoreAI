@@ -256,6 +256,12 @@
     color: var(--oc-yellow);
 }
 
+.session-row-menu-trigger--rotate,
+.session-row-menu-trigger--rotate:hover,
+.session-row-menu-trigger--rotate[aria-expanded="true"] {
+    color: var(--oc-coral);
+}
+
 .session-row-menu__item.session-row-menu-panel__item--update {
     color: var(--oc-green);
 }

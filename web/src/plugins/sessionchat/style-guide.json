@@ -1,0 +1,213 @@
+{
+  "files": {
+    "web/src/plugins/sessionchat/AgentLayer.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/ChatScreen.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/Composer.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/Conversation.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/DeliveryActions.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/DeliveryMark.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/DeliveryRow.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/Line.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/Message.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/PanelWaiting.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/StepDetail.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/WaitCard.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/WorkArea.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/WorkStep.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/agent.css": {
+      "section": "chrome",
+      "classes": [
+        "sc-agent",
+        "sc-agent-bar",
+        "sc-agent-ic",
+        "sc-agent-note",
+        "sc-agent-status",
+        "sc-agent-time",
+        "sc-agent-title",
+        "sc-keys",
+        "sc-layer",
+        "sc-layers",
+        "sc-wk-line",
+        "sc-wk-row"
+      ]
+    },
+    "web/src/plugins/sessionchat/ask.css": {
+      "section": "chrome",
+      "classes": [
+        "ak-foot",
+        "ap-foot",
+        "sc-ask",
+        "sc-ask-body",
+        "sc-ask-cap",
+        "sc-ask-head",
+        "sc-ask-time",
+        "sc-review"
+      ]
+    },
+    "web/src/plugins/sessionchat/cell/Cell.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/chat.css": {
+      "section": "chrome",
+      "classes": [
+        "hb",
+        "hb--owner-side",
+        "sc",
+        "sc-acts",
+        "sc-cl",
+        "sc-cmp",
+        "sc-cmp-row",
+        "sc-cut",
+        "sc-dlv",
+        "sc-dlv-row",
+        "sc-dlv-text",
+        "sc-dlv-title",
+        "sc-dv",
+        "sc-flow",
+        "sc-hint",
+        "sc-hint--bad",
+        "sc-keys",
+        "sc-keys--one",
+        "sc-keys-go",
+        "sc-keys-note",
+        "sc-level",
+        "sc-ln",
+        "sc-ln-ic",
+        "sc-ln-text",
+        "sc-log",
+        "sc-mark",
+        "sc-mark-error",
+        "sc-mark-glyph",
+        "sc-me",
+        "sc-meta",
+        "sc-msg",
+        "sc-name",
+        "sc-orig",
+        "sc-phone",
+        "sc-quiet",
+        "sc-text",
+        "sc-ticks",
+        "sc-title",
+        "sc-typ",
+        "sc-wait"
+      ]
+    },
+    "web/src/plugins/sessionchat/delivery-line.css": {
+      "section": "chrome",
+      "classes": [
+        "sc-dlv",
+        "sc-dlv-ic",
+        "sc-dlv-more",
+        "sc-dlv-note",
+        "sc-dlv-row",
+        "sc-dlv-text",
+        "sc-dlv-time",
+        "sc-dlv-title"
+      ]
+    },
+    "web/src/plugins/sessionchat/pane/PaneChatFace.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/pane/pane-face.css": {
+      "section": "chrome",
+      "classes": [
+        "sc-pane",
+        "sc-pane-bar"
+      ]
+    },
+    "web/src/plugins/sessionchat/panel-waiting.css": {
+      "section": "chrome",
+      "classes": [
+        "sc-acts",
+        "sc-pn-dropped",
+        "sc-pn-dropped-keys",
+        "sc-pn-msg",
+        "sc-pn-text",
+        "sc-pn-wait"
+      ]
+    },
+    "web/src/plugins/sessionchat/phone/PhoneChatFace.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/phone/PhoneLevelSwitch.svelte": {
+      "section": "chrome",
+      "classes": []
+    },
+    "web/src/plugins/sessionchat/work.css": {
+      "section": "chrome",
+      "classes": [
+        "sc-wk",
+        "sc-wk-chev",
+        "sc-wk-cnt",
+        "sc-wk-cnts",
+        "sc-wk-cut",
+        "sc-wk-det",
+        "sc-wk-f",
+        "sc-wk-fail",
+        "sc-wk-run",
+        "sc-wk-fill",
+        "sc-wk-fl",
+        "sc-wk-kic",
+        "sc-wk-more",
+        "sc-wk-n",
+        "sc-wk-name",
+        "sc-wk-note",
+        "sc-wk-pre",
+        "sc-wk-quiet",
+        "sc-wk-res",
+        "sc-wk-row",
+        "sc-wk-row--plain",
+        "sc-wk-step",
+        "sc-wk-steps",
+        "sc-wk-sum",
+        "sc-wk-tgt",
+        "sc-wk-time"
+      ]
+    }
+  }
+}

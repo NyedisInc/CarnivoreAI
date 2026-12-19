@@ -178,6 +178,7 @@ extendPrototype(ToastManager, {
       if (detailed || window.ToastNavigate.isAskToast(winner)) this.dismissGroup(key);
     },
 
+    /* the session name */
     clickSession(key) {
       this.dismissGroup(key);
     },

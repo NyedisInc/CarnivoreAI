@@ -13,12 +13,16 @@
     src: string;
     alt: string;
     caption?: string;
+    kind?: 'image' | 'video';
+    poster?: string;
+    detail?: string;
     onClose: () => void;
   }
 
-  const { src, alt, caption, onClose }: Props = $props();
+  const { src, alt, caption, kind = 'image', poster, detail, onClose }: Props = $props();
 
   let closeButton: HTMLElement | null = $state(null);
+  let videoEl: HTMLVideoElement | null = $state(null);
   let returnFocus: Element | null = null;
   let justGestured = false;
 
@@ -34,6 +38,20 @@
     return () => {
       if (returnFocus instanceof HTMLElement) returnFocus.focus();
     };
+  });
+
+  $effect(() => {
+    if (kind !== 'video' || !videoEl || !src) return;
+    const el = videoEl;
+    if (typeof el.play !== 'function') return;
+    const attempt = el.play();
+    if (attempt && typeof attempt.catch === 'function') {
+      void attempt.catch(() => {
+        if (!el.isConnected) return;
+        el.muted = true;
+        void el.play?.()?.catch(() => {});
+      });
+    }
   });
 
   function commit(next: LightboxRect): void {
@@ -115,8 +133,16 @@
       </Button>
     </div>
     <div class="sidebar-help__lightbox-stage">
-      <img src={src} {alt} class="sidebar-help__lightbox-img" draggable="false" />
+      {#if kind === 'video'}
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video bind:this={videoEl} {src} {poster} aria-label={alt} class="sidebar-help__lightbox-img" controls autoplay playsinline preload="auto"></video>
+      {:else}
+        <img src={src} {alt} class="sidebar-help__lightbox-img" draggable="false" />
+      {/if}
     </div>
+    {#if detail}
+      <div class="sidebar-help__lightbox-detail">{detail}</div>
+    {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
       class="sidebar-help__lightbox-grip"

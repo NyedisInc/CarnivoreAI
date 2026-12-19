@@ -5,7 +5,7 @@
   import { isTabSlot } from '../engine/tabs';
   import { tabsFor } from '../engine/tab-groups.svelte';
   import type { CellId, InstanceKind, LayoutPage, SlotId } from '../engine/types';
-  import { isWidgetDisabled } from '../../lib/item-settings/store.svelte';
+  import { isWidgetNotOffered } from '../lib/widget-offer';
   import { addBlocked, refusalLine, sessionInstanceId } from '../engine/components-actions';
   import { registeredInstanceKinds } from '../cells/registry';
   import { sessions } from '../api/sessions.svelte';
@@ -209,7 +209,7 @@
     page,
     onSurface,
     tabs: layoutTabs,
-    disabled: isWidgetDisabled,
+    disabled: isWidgetNotOffered,
     query,
     category: null,
     t: (key: string) => t(key),
@@ -232,7 +232,7 @@
   const listInputs = $derived({
     onSurface,
     tabs: layoutTabs,
-    disabled: isWidgetDisabled,
+    disabled: isWidgetNotOffered,
     query: '',
     kind,
     extraWords: { 'core.analytics': [...analyticsWords, ...chartRows.map((chart) => chart.title)] },
@@ -294,7 +294,7 @@
     const holds = (zone: readonly string[]) => sidebarOffers(row.manifest, row.title, {
       zone,
       glance: drawerZone.glance,
-      disabled: isWidgetDisabled,
+      disabled: isWidgetNotOffered,
       repeatable: repeatableInGlance,
       t: (key, params) => t(key, params),
     });

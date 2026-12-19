@@ -41,6 +41,7 @@ class TurnMachine:
     boundary: Optional[TurnSnap] = None
     before_interrupt: Optional[Tuple[Optional[TurnSnap]]] = None
     unanswered: Set[str] = field(default_factory=set)
+    answered: Set[str] = field(default_factory=set)
     retired_since: bool = False
     outside: bool = False
     notes: List[str] = field(default_factory=list)
@@ -48,13 +49,16 @@ class TurnMachine:
     def turn_end(self, snap: TurnSnap, notes: Sequence[str]) -> None:
         self.boundary, self.before_interrupt = snap, None
         self.unanswered = set()
+        self.answered.clear()
         self.retired_since = self.outside = False
         self.notes = list(notes)
 
     def call(self, call_id: str) -> None:
-        self.unanswered.add(call_id)
+        if call_id not in self.answered:
+            self.unanswered.add(call_id)
 
     def result(self, call_id: str) -> None:
+        self.answered.add(call_id)
         self.unanswered.discard(call_id)
 
     def retire(self) -> None:

@@ -150,7 +150,7 @@
     state={item.pressed ? 'pressed' : null}
     active={item.pressed?.() ?? false}
     tabbable={stop === item.id}
-    attrs={{ 'data-rail-widget': item.widgetId, 'data-rail-attention': item.widgetId === QUESTIONS_FLYOUT ? 'question' : undefined, 'data-rail-key': item.id, 'aria-current': !leadIds.has(item.id) && activeRow === item.id ? 'page' : undefined }}
+    attrs={{ 'data-rail-widget': item.widgetId, 'data-rail-attention': item.widgetId === QUESTIONS_FLYOUT || item.tone?.() === 'question' ? 'question' : undefined, 'data-rail-key': item.id, 'aria-current': !leadIds.has(item.id) && activeRow === item.id ? 'page' : undefined }}
     close={item.close ? { label: t('drawer.tabs.close', { name: t(item.labelKey) }), run: () => item.close?.(), attrs: { 'data-rail-close': item.id } } : undefined}
     onfocus={() => (focused = item.id)}
     onpress={(_id, event) => press(item, event)}

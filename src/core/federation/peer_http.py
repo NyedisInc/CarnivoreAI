@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional, Tuple
 
 MAX_BODY = 64 * 1024
 MAX_LISTING_BODY = 2 * 1024 * 1024
+PEER_KEEP_ALIVE_SECONDS = 65
 
 
 class ReplyTooLarge(Exception):
@@ -23,6 +24,15 @@ class Reply:
 
     def json(self) -> Any:
         return json.loads(self.body)
+
+
+def is_reusable(reply: Reply) -> bool:
+    framed = ("content-length" in reply.headers
+              or reply.headers.get("transfer-encoding", "").lower() == "chunked")
+    if not framed:
+        return False
+    conn_tokens = {tok.strip().lower() for tok in reply.headers.get("connection", "").split(",") if tok.strip()}
+    return "close" not in conn_tokens
 
 
 async def open_connection(kind: str, target: Any) -> Tuple[asyncio.StreamReader, asyncio.StreamWriter]:

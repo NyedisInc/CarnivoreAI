@@ -6,8 +6,8 @@ NORMAL = 4.5
 LARGE = 3.0
 
 PAIRINGS: list[Pairing] = [
-    Pairing("body text", "color-fg", "color-bg", NORMAL, "styles.css:234-243 body{background:--color-bg;color:--color-fg}"),
-    Pairing("header title", "color-fg", "color-bg-page", NORMAL, "styles.css:247-251 .header{background:--color-bg-page}, h1 inherits --color-fg"),
+    Pairing("body text", "color-fg", "color-bg", NORMAL, "app-*.css (was app-*.css):234-243 body{background:--color-bg;color:--color-fg}"),
+    Pairing("header title", "color-fg", "color-bg-page", NORMAL, "app-*.css (was app-*.css):247-251 .header{background:--color-bg-page}, h1 inherits --color-fg"),
 
     Pairing("sidebar toggle icon", "color-fg-muted", "color-bg-elevated", NORMAL, "session-sidebar.css:33,71"),
     Pairing("sidebar pin icon", "color-fg-muted", "color-bg-elevated", NORMAL, "session-sidebar.css:138,71"),
@@ -40,24 +40,24 @@ PAIRINGS: list[Pairing] = [
     Pairing("terminal tools muted icon", "color-fg-muted", "color-bg-elevated", NORMAL, "terminal-tools.css:53,239,329"),
     Pairing("terminal tools body text", "color-fg", "color-bg-elevated", NORMAL, "terminal-tools.css:229,365"),
 
-    Pairing("badge owned", "color-badge-owned-fg", "color-badge-owned-bg", NORMAL, "styles.css:97-98,2341"),
-    Pairing("badge tmux", "color-badge-tmux-fg", "color-badge-tmux-bg", NORMAL, "styles.css:99-100,2341"),
-    Pairing("badge external", "color-badge-external-fg", "color-badge-external-bg", NORMAL, "styles.css:101-102,2342"),
+    Pairing("badge owned", "color-badge-owned-fg", "color-badge-owned-bg", NORMAL, "app-*.css (was app-*.css):97-98,2341"),
+    Pairing("badge tmux", "color-badge-tmux-fg", "color-badge-tmux-bg", NORMAL, "app-*.css (was app-*.css):99-100,2341"),
+    Pairing("badge external", "color-badge-external-fg", "color-badge-external-bg", NORMAL, "app-*.css (was app-*.css):101-102,2342"),
 
-    Pairing("success text", "color-success", "color-bg", NORMAL, "styles.css:71, used as text color e.g. server-status.css"),
-    Pairing("warning text", "color-warning", "color-bg", NORMAL, "styles.css:72, config-editor.css:389, session-sidebar.css:380"),
-    Pairing("danger text", "color-danger", "color-bg", NORMAL, "styles.css:73, config-editor.css:168, session-sidebar.css:409"),
-    Pairing("info text", "color-info", "color-bg", NORMAL, "styles.css:74, styles.css:930"),
+    Pairing("success text", "color-success", "color-bg", NORMAL, "app-*.css (was app-*.css):71, used as text color e.g. server-status.css"),
+    Pairing("warning text", "color-warning", "color-bg", NORMAL, "app-*.css (was app-*.css):72, config-editor.css:389, session-sidebar.css:380"),
+    Pairing("danger text", "color-danger", "color-bg", NORMAL, "app-*.css (was app-*.css):73, config-editor.css:168, session-sidebar.css:409"),
+    Pairing("info text", "color-info", "color-bg", NORMAL, "app-*.css (was app-*.css):74, app-*.css:930"),
 
-    Pairing("accent link on bg", "color-accent", "color-bg", LARGE, "styles.css:53 --color-accent used as link/icon color"),
-    Pairing("accent link on elevated", "color-accent", "color-bg-elevated", LARGE, "styles.css:53, many .row:hover states land on elevated surfaces"),
-    Pairing("on-accent button text", "color-on-accent", "color-accent", NORMAL, "styles.css:65 text painted on a solid accent fill (primary buttons)"),
+    Pairing("accent link on bg", "color-accent", "color-bg", LARGE, "app-*.css (was app-*.css):53 --color-accent used as link/icon color"),
+    Pairing("accent link on elevated", "color-accent", "color-bg-elevated", LARGE, "app-*.css (was app-*.css):53, many .row:hover states land on elevated surfaces"),
+    Pairing("on-accent button text", "color-on-accent", "color-accent", NORMAL, "app-*.css (was app-*.css):65 text painted on a solid accent fill (primary buttons)"),
 
 
     Pairing("help link (visited/hover)", "color-accent-strong", "color-bg-elevated", NORMAL,
-            "styles.css .adopt-disclosure-body a:visited / :hover on --color-bg-elevated"),
+            "app-*.css .adopt-disclosure-body a:visited / :hover on --color-bg-elevated"),
     Pairing("help link focus ring", "color-accent", "color-bg-elevated", LARGE,
-            "styles.css .adopt-disclosure-body a:focus-visible outline on --color-bg-elevated"),
+            "app-*.css .adopt-disclosure-body a:focus-visible outline on --color-bg-elevated"),
 
     Pairing("focus indicator", "color-accent", "color-bg-elevated", LARGE, "session-sidebar.css:373 focus-visible box-shadow accent on row/panel bg"),
     Pairing("input focus border", "color-accent", "color-bg", LARGE, "matrix theme.css:44-49 focus border must read against field bg, generalised fleet-wide"),

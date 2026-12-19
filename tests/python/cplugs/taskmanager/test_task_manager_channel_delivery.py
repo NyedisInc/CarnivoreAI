@@ -99,7 +99,7 @@ def test_a_push_the_registry_declines_after_the_gate_pastes_the_gated_body(clien
 
     async def paste_gated(gated, session_id):
         sent.append((session_id, gated.clean.text))
-        return SimpleNamespace(pasted_bytes=gated.clean.byte_length, submitted=True)
+        return SimpleNamespace(pasted_bytes=gated.clean.byte_length, submitted=True, sent_text=gated.clean.text)
 
     monkeypatch.setattr(guarded_paste, "paste_gated", paste_gated)
     client.post("/api/v1/cplugs/huddle/lists/12/items", json={"text": "declined"})

@@ -105,7 +105,8 @@ def tool_fingerprint(caller: AgentCaller, channel: bool = False) -> str:
         return hashlib.sha256(blob.encode()).hexdigest()[:FINGERPRINT_CHARS]
 
     return fingerprint_memo.remembered(
-        (caller, channel, events_on, agent_tool_switches.current(), agent_tool_switches.config_stamp()), compute)
+        (caller, channel, events_on, agent_tool_switches.current(), agent_tool_switches.config_stamp(),
+         tools.lead_tools.listing_rank(caller)), compute)
 
 
 def session_is_current(session_id: Optional[str], caller: AgentCaller, channel: bool = False) -> bool:

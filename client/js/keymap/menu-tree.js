@@ -6,7 +6,7 @@ export const MENU_GROUPS = Object.freeze([
         id: 'sidebar',
         menus: [
             { id: 'agent-row', files: ['web/src/lib/item-menu/menus/row-items.ts', 'web/src/lib/item-menu/menus/row.ts', 'web/src/plugins/unread/index.ts', 'web/src/plugins/share/index.ts', 'web/src/plugins/taskmanager/session-roles-action.ts'],
-              items: ['new-in-folder', 'new-terminal-here', 'fork', 'rename', 'pin', 'add-to', 'show-path', 'copy-session-id', 'schedule', 'keep-awake', 'mute', 'restart',
+              items: ['new-in-folder', 'new-terminal-here', 'open-chat', 'fork', 'rename', 'pin', 'add-to', 'show-path', 'copy-session-id', 'schedule', 'keep-awake', 'mute', 'restart',
                   'sleep', 'send-to', 'move-to-folder', 'close', 'share-read-only', 'huddle-project-lead', 'mark-read', 'mark-unread', 'wake', 'archive', 'update-restart', 'reconnect-mcp', 'remove-from-group'] },
             { id: 'browser-row', files: ['web/src/lib/item-menu/menus/row.ts', 'web/src/lib/item-menu/menus/row-items.ts'], items: ['popout', 'rename', 'pin', 'move-to-group', 'download', 'close', 'remove-from-group'] },
             { id: 'page-row', files: ['web/src/lib/item-menu/menus/page-actions.ts', 'web/src/lib/item-menu/menus/row-items.ts', 'web/src/lib/item-menu/menus/row.ts', 'web/src/plugins/reviewboard/public/page-row-action.ts'], items: ['popout', 'rename', 'pin', 'move-to-group', 'close', 'share-link'] },
@@ -39,6 +39,7 @@ export const MENU_GROUPS = Object.freeze([
               items: ['show-restores', 'show-restarts', 'show-bookmarks', 'show-compacts', 'show-sleeping', 'open-conversation', 'rewind-here', 'open-copy', 'squeeze-sleeps', 'bookmark'] },
             { id: 'war-room', files: ['web/src/opscenter/cells/warroom/Cell.svelte', 'web/src/opscenter/cells/warroom/state.ts'],
               items: ['show-computers', 'show-browsers', 'show-shells', 'show-sleeping', 'peek:0', 'peek:25', 'peek:50', 'peek:75', 'peek:100'] },
+            { id: 'runs', files: ['web/src/opscenter/cells/runs/Cell.svelte'], items: ['start-run', 'open-runs'] },
             { id: 'crosstalk', files: ['web/src/opscenter/cells/crosstalk/Cell.svelte'], items: ['close-thread', 'scope:all', 'scope:project', 'scope:session', 'mark-all-read'] },
             { id: 'notes', files: ['web/src/opscenter/cells/notes/Cell.svelte'], items: ['mode:edit', 'mode:preview', 'save'] },
             { id: 'task-manager', files: ['web/src/plugins/taskmanager/mk2/mk2-menu.svelte.ts', 'web/src/plugins/taskmanager/mk2/Mk2Discussion.svelte'],

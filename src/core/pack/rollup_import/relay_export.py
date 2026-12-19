@@ -224,6 +224,17 @@ def _own_v2(store: Any, open_app: Callable[[], sqlite3.Connection]) -> Optional[
     return v2_export.build_v2(store, open_app, allow_projects=allow, revoked_projects=revoked)
 
 
+def _placed_by_conversation(store: Any, groups: project_groups.ProjectGroups, keys: List[str]) -> Dict[str, str]:
+    if not keys or not groups.conversations:
+        return {}
+    try:
+        with store.connect(readonly=True) as conn:
+            return project_groups.keys_placed_by_conversation(conn, groups, keys)
+    except sqlite3.Error as exc:
+        logger.info("pack_rollup_names_conversations_unreadable", error_type=type(exc).__name__)
+        return {}
+
+
 def _own_extras(store: Any, open_app: Callable[[], sqlite3.Connection]) -> Dict[str, Any]:
     try:
         allow = rollup.allowed_projects(store)
@@ -236,6 +247,7 @@ def _own_extras(store: Any, open_app: Callable[[], sqlite3.Connection]) -> Dict[
         logger.info("pack_rollup_names_unreadable", error_type=type(exc).__name__)
         return {"project_names": {}, "project_homes": {}}
     groups = project_groups.groups_for(store)
+    placed = _placed_by_conversation(store, groups, [key for key in keys if groups.group_of(key) == project_groups.OTHER_GROUP])
     names: Dict[str, str] = {}
     hints: Dict[str, str] = {}
     for key in sorted(keys):
@@ -244,6 +256,10 @@ def _own_extras(store: Any, open_app: Callable[[], sqlite3.Connection]) -> Dict[
         if (allow is not None and key not in allow) or key in revoked:
             continue
         group = groups.group_of(key)
+        if group == project_groups.OTHER_GROUP:
+            group = placed.get(key, group)
+            if allow is not None and group not in allow:
+                continue
         if group in groups.labels:
             names[key] = groups.labels[group]
             if group in homes:

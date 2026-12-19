@@ -28,7 +28,7 @@ export interface AskQuestionDef {
 
 export interface ApprovalItem {
   id: string;
-  source: 'dialog' | 'agent_action' | 'startup_prompt' | 'waiting';
+  source: 'dialog' | 'agent_action' | 'startup_prompt' | 'waiting' | 'response_question';
   host?: string;
   host_label?: string | null;
   session_id?: string;
@@ -100,13 +100,19 @@ export const APPROVALS_FRAME = 'approvals';
 
 export const STARTUP_PROMPT_SOURCE = 'startup_prompt';
 
+export const RESPONSE_QUESTION_SOURCE = 'response_question';
+
+export function isResponseQuestion(item: ApprovalItem): boolean {
+  return item.source === RESPONSE_QUESTION_SOURCE;
+}
+
 export function isStartupPrompt(item: ApprovalItem): boolean {
   return item.source === STARTUP_PROMPT_SOURCE;
 }
 
 const STARTUP_KINDS: ReadonlySet<string> = new Set([
   'trust', 'oauth_login', 'codex_trust', 'external_imports', 'mcp_server', 'bypass_permissions',
-  'resume_picker', 'onboarding_theme', 'login_method', 'dev_channels', 'chrome_extension', 'effort_nudge', 'codex_update', 'unrecognized',
+  'resume_picker', 'onboarding_theme', 'login_method', 'dev_channels', 'chrome_extension', 'effort_nudge', 'codex_update', 'account_copy', 'unrecognized',
 ]);
 
 export function startupKindKey(kind: string | undefined): string {
@@ -146,6 +152,13 @@ export function canApprove(item: ApprovalItem): boolean {
 
 export function optionRows(item: ApprovalItem): ApprovalRow[] {
   return (item.rows ?? []).filter((row) => row.role === 'option');
+}
+
+/* the same words */
+export function describedAs(label: string, description: string | null | undefined): string {
+  const squash = (text: string): string => text.replace(/\s+/g, ' ').trim().toLowerCase();
+  const said = (description ?? '').trim();
+  return said === '' || squash(said) === squash(label) ? '' : said;
 }
 
 export function isRemote(item: ApprovalItem): boolean {
@@ -294,7 +307,7 @@ export function unansweredCount(questions: AskQuestionDef[], drafts: AskDraft[])
 }
 
 export function isQuestionItem(item: ApprovalItem): boolean {
-  return item.source === 'dialog' && item.kind === 'ask_user_question';
+  return (item.source === 'dialog' && item.kind === 'ask_user_question') || isResponseQuestion(item);
 }
 
 export function isWholeAsk(item: ApprovalItem): boolean {

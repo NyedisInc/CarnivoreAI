@@ -219,7 +219,7 @@ def test_the_watcher_reader_puts_the_trust_screen_on_a_custom_rows_evidence(monk
     monkeypatch.setattr(reader_module, "read_registry_index", lambda: {})
     monkeypatch.setattr(reader_module, "read_instance_row", lambda *a, **k: {})
     monkeypatch.setattr(AttentionEvidenceReader, "_process_parents", lambda *args: {})
-    monkeypatch.setattr(AttentionEvidenceReader, "_process_snapshot", lambda *args: SimpleNamespace(parents={8: 7}, commands={8: "/h/bin/copilot"}))
+    monkeypatch.setattr(AttentionEvidenceReader, "_process_snapshot", lambda *args: SimpleNamespace(parents={8: 7}, commands={8: "/h/bin/copilot"}, ok=True))
     monkeypatch.setattr(AttentionEvidenceReader, "_capture", staticmethod(lambda socket, name, history=0, row=None: screens["text"]))
     reader = AttentionEvidenceReader(manager, lambda sid: ("cloude_a", row["created_at_epoch"]))
     evidence = reader(WatchTarget("s", "cloude_a@1"), datetime.now(timezone.utc))

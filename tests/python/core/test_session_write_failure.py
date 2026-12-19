@@ -30,6 +30,10 @@ def test_manager_write_failure_is_not_a_plain_value_error(method: str, arg: str)
         asyncio.run(getattr(SessionManager, method)(fake, arg))
 
 
+def _tmux_name_for(session_id: str | None) -> str | None:
+    return f"cloude_{session_id}" if session_id else None
+
+
 def test_send_command_route_answers_502_not_404(monkeypatch: pytest.MonkeyPatch) -> None:
     from src.core.sessions.errors import SessionInputFailed
 
@@ -40,7 +44,7 @@ def test_send_command_route_answers_502_not_404(monkeypatch: pytest.MonkeyPatch)
         raise SessionInputFailed("Failed to send command: pane closed")
 
     monkeypatch.setattr(session_input_routes, "_refuse_open_dialog", checked)
-    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(session_manager=SimpleNamespace(send_command=boom))))
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(session_manager=SimpleNamespace(send_command=boom, tmux_name_for=_tmux_name_for))))
     with pytest.raises(HTTPException) as caught:
         asyncio.run(session_input_routes.send_command(request, CommandRequest(command="ls")))
     assert caught.value.status_code == 502
@@ -55,7 +59,7 @@ def _command_through_route(monkeypatch: pytest.MonkeyPatch, error: Exception) ->
         raise error
 
     monkeypatch.setattr(session_input_routes, "_refuse_open_dialog", checked)
-    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(session_manager=SimpleNamespace(send_command=boom))))
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(session_manager=SimpleNamespace(send_command=boom, tmux_name_for=_tmux_name_for))))
     with pytest.raises(HTTPException) as caught:
         asyncio.run(session_input_routes.send_command(request, CommandRequest(command="ls")))
     return caught.value

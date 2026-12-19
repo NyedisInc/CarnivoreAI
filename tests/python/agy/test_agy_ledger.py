@@ -122,7 +122,7 @@ def test_prune_removes_dead_pid_json_and_orphaned_tmp_files(tmp_path):
     removed = agy_state.prune(tmp_path, {100})
     assert removed == 2
     remaining = sorted(p.name for p in folder.iterdir())
-    assert remaining == ["100.json", "100.json.8888.tmp"]
+    assert remaining == ["100.json", "100.json.8888.tmp", "closed"]
 
 
 def test_newest_state_matches_the_account_by_its_email_slug(tmp_path):

@@ -2,7 +2,7 @@
 <script lang="ts">
     import './notify-card.css';
     import { t } from '../i18n/index.svelte';
-    import { API_BASE, authFetchBlob } from '../../opscenter/api/auth.svelte';
+    import { API_BASE, authFetch, authFetchBlob } from '../../opscenter/api/auth.svelte';
     import { Button, Field, IconButton } from '../base';
     import Clip from './Clip.svelte';
     import { ACTIONS, KINDS, type NotifyKind } from './contract.gen';
@@ -17,10 +17,11 @@
         answered?: string;
         typing?: boolean;
         mediaUrl?: string;
+        videoUrl?: string;
         onact?: (id: string, text?: string) => void;
         onclose?: () => void;
     }
-    let { card, kind = 'notice', acts, body = '', answered, typing = true, mediaUrl, onact, onclose }: Props = $props();
+    let { card, kind = 'notice', acts, body = '', answered, typing = true, mediaUrl, videoUrl, onact, onclose }: Props = $props();
 
     const k: NotifyKind = $derived(KINDS.includes(kind) ? kind : 'notice');
     const where = $derived(card ? [card.strip[1], card.strip[2]].filter(Boolean).join(' . ') : t('notify.card.state.no_open'));
@@ -68,6 +69,50 @@
                     if (live) broken = true;
                 },
             );
+        return () => {
+            live = false;
+            if (made) URL.revokeObjectURL(made);
+        };
+    });
+    let videoSrc: string | undefined = $state();
+    let videoBroken = $state(false);
+    const MEDIA_ROUTE_RX = /^\/notifications\/media\/([0-9a-f]{32})$/;
+    $effect(() => {
+        const wanted = videoUrl;
+        let live = true;
+        let made: string | undefined;
+        videoBroken = false;
+        videoSrc = wanted && !wanted.startsWith(API_BASE + '/') ? wanted : undefined;
+        if (wanted?.startsWith(API_BASE + '/')) {
+            const rel = wanted.slice(API_BASE.length);
+            const mediaMatch = MEDIA_ROUTE_RX.exec(rel);
+            const loadBlob = () =>
+                authFetchBlob(rel).then(
+                    (blob) => {
+                        made = URL.createObjectURL(blob);
+                        if (live) videoSrc = made;
+                        else URL.revokeObjectURL(made);
+                    },
+                    () => {
+                        if (live) videoBroken = true;
+                    },
+                );
+            if (mediaMatch) {
+                authFetch<{ url?: string }>(`/notifications/media/${mediaMatch[1]}/ticket`, { method: 'POST' })
+                    .then((ticket) => {
+                        if (live && ticket?.url && ticket.url.startsWith('/')) {
+                            videoSrc = ticket.url;
+                            return;
+                        }
+                        if (live) void loadBlob();
+                    })
+                    .catch(() => {
+                        if (live) void loadBlob();
+                    });
+            } else {
+                void loadBlob();
+            }
+        }
         return () => {
             live = false;
             if (made) URL.revokeObjectURL(made);
@@ -158,10 +203,15 @@
             {@render rows([...(card.title ? ([['page', card.title]] as [string, string][]) : []), ['address', card.url ?? ''], ['opens_in', t('notify.card.value.safari')]])}
         {:else if k === 'image' || k === 'video'}
             <div class="nc-media" style:aspect-ratio={k === 'video' ? '3 / 2' : '4 / 3'}>
-                {#if picture && !broken}<img src={picture} alt={card.caption ?? ''} onerror={() => (broken = true)} />{:else if k === 'image'}<span class="nc-art"><Glyph name="image" /></span>{/if}
-                {#if k === 'video'}
-                    <span class="nc-play"><Glyph name="play" /></span>
-                    <div class="nc-vbar"><span>0:00 / {mmss(card.dur ?? 0)}</span><i></i></div>
+                {#if k === 'video' && videoSrc && !videoBroken}
+                    <!-- svelte-ignore a11y_media_has_caption -->
+                    <video src={videoSrc} poster={picture && !broken ? picture : undefined} class="nc-video" controls autoplay muted playsinline loop onerror={() => (videoBroken = true)}></video>
+                {:else}
+                    {#if picture && !broken}<img src={picture} alt={card.caption ?? ''} onerror={() => (broken = true)} />{:else if k === 'image'}<span class="nc-art"><Glyph name="image" /></span>{/if}
+                    {#if k === 'video'}
+                        <span class="nc-play"><Glyph name="play" /></span>
+                        <div class="nc-vbar"><span>0:00 / {mmss(card.dur ?? 0)}</span><i></i></div>
+                    {/if}
                 {/if}
             </div>
             {#if card.caption}<p class="nc-q">{k === 'image' ? t('notify.card.value.image_size', { name: card.caption, w: String(card.w), h: String(card.h) }) : `${card.caption}, ${mmss(card.dur ?? 0)}`}</p>{/if}

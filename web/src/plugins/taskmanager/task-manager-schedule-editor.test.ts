@@ -61,14 +61,14 @@ async function mountBody(): Promise<HTMLElement> {
 }
 
 async function type(host: HTMLElement, selector: string, value: string, event = 'input'): Promise<void> {
-  const el = host.querySelector<HTMLInputElement>(selector)!;
+  const el = document.querySelector<HTMLInputElement>(selector)!;
   el.value = value;
   el.dispatchEvent(new Event(event, { bubbles: true }));
   await settle();
 }
 
 const click = async (host: HTMLElement, selector: string): Promise<void> => {
-  host.querySelector<HTMLElement>(selector)!.click();
+  document.querySelector<HTMLElement>(selector)!.click();
   await settle();
 };
 
@@ -123,7 +123,7 @@ describe('the editor', () => {
   test('"+ schedule" on the scheduled header adds an item with instructions, a time and a repeat', async () => {
     const host = await mountBody();
     await click(host, '[data-task-manager-schedule-add="12"]');
-    expect(host.querySelector('[data-task-manager-schedule-editor="new"]')).not.toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule-editor="new"]')).not.toBeNull();
     await type(host, '[data-task-manager-schedule-title="new"]', 'nightly check');
     await type(host, '[data-task-manager-schedule-text="new"]', 'run the nightly check and report');
     await type(host, '[data-task-manager-schedule-input="new"]', '2026-12-24T09:15');
@@ -133,7 +133,7 @@ describe('the editor', () => {
     expect(add.path).toBe('/cplugs/huddle/lists/12/items');
     expect(add.body).toMatchObject({ text: 'run the nightly check and report', title: 'nightly check', repeat: { freq: 'daily', time: '09:15' } });
     expect(new Date(String(add.body!.fire_at)).getTime()).toBe(new Date(2026, 11, 24, 9, 15).getTime());
-    expect(host.querySelector('[data-task-manager-schedule-editor]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule-editor]')).toBeNull();
   });
 
   test('a new item with blank instructions writes nothing and stays open', async () => {
@@ -141,16 +141,16 @@ describe('the editor', () => {
     await click(host, '[data-task-manager-schedule-add="12"]');
     await click(host, '[data-task-manager-schedule-save="new"]');
     expect(server.writes).toEqual([]);
-    expect(host.querySelector('[data-task-manager-schedule-editor="new"]')).not.toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule-editor="new"]')).not.toBeNull();
   });
 
   test('the time of a scheduled item opens the editor on it: change the instructions and the time in one PATCH', async () => {
     const host = await mountBody();
     await click(host, '[data-task-manager-toggle="1"]');
     await click(host, '[data-task-manager-schedule-edit="1"]');
-    const text = host.querySelector<HTMLTextAreaElement>('[data-task-manager-schedule-text="1"]')!;
+    const text = document.querySelector<HTMLTextAreaElement>('[data-task-manager-schedule-text="1"]')!;
     expect(text.value).toBe('item 1');
-    expect(host.querySelector<HTMLInputElement>('[data-task-manager-schedule-title="1"]')!.value).toBe('nightly');
+    expect(document.querySelector<HTMLInputElement>('[data-task-manager-schedule-title="1"]')!.value).toBe('nightly');
     await type(host, '[data-task-manager-schedule-text="1"]', 'do it differently');
     await type(host, '[data-task-manager-schedule-input="1"]', '2026-12-24T09:15');
     await click(host, '[data-task-manager-schedule-save="1"]');
@@ -168,7 +168,7 @@ describe('the editor', () => {
     await click(host, '[data-task-manager-schedule-edit="1"]');
     await click(host, '[data-task-manager-schedule-save="1"]');
     expect(server.writes).toEqual([]);
-    expect(host.querySelector('[data-task-manager-schedule-editor]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule-editor]')).toBeNull();
   });
 
   test('run now on a scheduled item saves the edit, then POSTs run-now', async () => {
@@ -179,7 +179,7 @@ describe('the editor', () => {
     await click(host, '[data-task-manager-schedule-run="1"]');
     expect(server.writes.map((w) => `${w.method} ${w.path}`)).toEqual(['PATCH /cplugs/huddle/items/1', 'POST /cplugs/huddle/items/1/run-now']);
     expect(server.writes[0]!.body).toEqual({ text: 'go now with this', expected_revision: 3 });
-    expect(host.querySelector('[data-task-manager-schedule-editor]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule-editor]')).toBeNull();
   });
 
   test('run now on a new one-off item adds it unscheduled, then fires it', async () => {
@@ -197,11 +197,11 @@ describe('the editor', () => {
     openRowMenu(host, 2);
     menuNode('schedule')!.click();
     await tick();
-    const editor = host.querySelector<HTMLElement>('[data-task-manager-schedule-editor="2"]')!;
+    const editor = document.querySelector<HTMLElement>('[data-task-manager-schedule-editor="2"]')!;
     expect(editor).not.toBeNull();
     editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle();
-    expect(host.querySelector('[data-task-manager-schedule-editor]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-schedule-editor]')).toBeNull();
     expect(server.writes).toEqual([]);
   });
 });

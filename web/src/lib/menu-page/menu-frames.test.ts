@@ -24,6 +24,7 @@ const ROOTS: Record<string, string> = {
     automations: 'lib/automations/AutomationsScreen.svelte',
     changelog: 'lib/info-pages/InfoScreen.svelte',
     logs: 'lib/logs-page/LogsScreen.svelte',
+    runs: 'lib/runs/RunsScreen.svelte',
     warroom: 'lib/warroom/WarRoomScreen.svelte',
 };
 

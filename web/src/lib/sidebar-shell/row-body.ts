@@ -6,6 +6,7 @@ import { ledStateFor, type InnerState } from '../led';
 import { normalizeStatus } from '../status-dot';
 import { timerChip } from '../timers/timers';
 import { codexHelpersFlag } from './codex-helpers-flag';
+import { rotateOfferFlag } from './rotate-offer-flag';
 import type { SidebarRow } from './legacy';
 import { modelPlan } from './row-chips';
 import type { Attrs, LedPlan, ModelPlan } from './row-plan';
@@ -14,7 +15,7 @@ import { ageLabel, epochFromIso } from './row-text';
 export type BodyTone = 'ok' | 'warn' | 'info' | 'muted' | 'dim' | 'bad' | 'ctx4' | 'ctx5';
 
 export interface BodyFlag {
-    kind: 'permission' | 'host' | 'codex_helpers' | 'exited' | 'update' | 'context';
+    kind: 'permission' | 'host' | 'codex_helpers' | 'exited' | 'update' | 'context' | 'rotate';
     tone: BodyTone;
     text: string;
 }
@@ -171,6 +172,8 @@ export function rowFlags(r: SidebarRow, led: LedPlan): BodyFlag[] {
     const ctx = context(r);
     const ctxTone = ctx ? contextTone(ctx.scale) : null;
     if (ctx && ctxTone) out.push({ kind: 'context', tone: ctxTone, text: t('sidebar.row.flag.context_full', { percent: contextPercentSpoken(ctx.pct) }) });
+    const rotate = rotateOfferFlag(r);
+    if (rotate) out.push(rotate);
     return out;
 }
 

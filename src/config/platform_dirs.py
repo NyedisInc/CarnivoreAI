@@ -20,6 +20,12 @@ def data_root() -> Path:
     return _xdg("XDG_DATA_HOME", (".local", "share"))
 
 
+def data_root_for_home(home: Path) -> Path:
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support"
+    return home / ".local" / "share"
+
+
 def log_root() -> Path:
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Logs"

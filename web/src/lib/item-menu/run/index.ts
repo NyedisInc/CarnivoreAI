@@ -3,13 +3,15 @@ import { runMenuItem as runBrowserMenuItem } from '../../drawer/browser-rows';
 import type { RowMenuCtx } from '../row-context';
 import { runNewInFolder, runNewTerminalHere, runSchedule, runShowPath, runCopySessionId, runMoveToFolder, runRemoveWorktree } from './folder-actions';
 import { runDownload } from './download-action';
-import { runAddTo, runMoveToGroup, runRestart, runSendTo } from './open-actions';
+import { runAddTo, runMoveToGroup, runOpenChat, runRestart, runSendTo } from './open-actions';
 import { runFork, runRename } from './rename-fork';
 import { runArchive, runKillAsleep, runReopen, runSleep, runWake } from '../../drawer/row-menu-sleep';
 import { navToken, recordFor, rowElementFor, runEnv, say } from './run-env';
 import {
-    repaintSurface, runClose, runMarkRead, runReconnectMcp, runRemoveFromGroup, runToggleKeepAwake, runTogglePin, runToggleMute,
+    repaintSurface, runClose, runMarkRead, runReconnectMcp, runRemoveFromGroup, runToggleKeepAwake, runToggleMute, runTogglePin,
 } from './state-actions';
+import { runRotate } from './rotate-action';
+import { runStuck } from './stuck-action';
 
 export interface RunOptions {
     armedByGesture?: boolean;
@@ -69,12 +71,15 @@ const SIMPLE_ITEMS = new Map<string, (ctx: RowMenuCtx) => unknown>(Object.entrie
     'show-path': runShowPath,
     'download': runDownload,
     'copy-session-id': runCopySessionId,
+    'open-chat': runOpenChat,
     'mute': runToggleMute,
+    'pin': runTogglePin,
     'mark-read': runMarkRead,
     'reconnect-mcp': runReconnectMcp,
+    'rotate': runRotate,
+    'stuck': runStuck,
     'schedule': runSchedule,
     'keep-awake': runToggleKeepAwake,
-    'pin': runTogglePin,
 }));
 
 export async function run(itemId: string, ctx: RowMenuCtx | null | undefined, opts?: RunOptions): Promise<unknown> {

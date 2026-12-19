@@ -10,6 +10,7 @@ from typing import Any, Dict, FrozenSet, Iterable, Iterator, List, Optional, Tup
 
 import structlog
 
+from src.core.attention.turn_counts import STOP_TASK_TYPE_FIELD, stopped_task_id
 from src.core.session_token_usage.cache import HEAD_BYTES, IncrementalCache, stat_signature
 from src.core.subagents.workflow_ends import LAUNCH_MARK, TERMINAL_STATUSES, journal_workflow_ids, launch_pair
 from src.core.transcript_contract.cold_budget import BudgetedHandle, LineSource
@@ -43,6 +44,10 @@ _PARKED_NOTE_RE = re.compile(
 _NOTIFICATION_MARK = b"<task-notification>"
 _RESULT_MARK = b'"tool_result"'
 _AGENT_MARK = b'"agentId"'
+_STOP_MARK = b'"local_agent"'
+
+STOP_SUCCESS_TEXT: str = "Successfully stopped task:"
+STATUS_STOPPED: str = "stopped"
 
 
 @dataclass(frozen=True)
@@ -140,6 +145,15 @@ def parked_agent_ids(index: CompletionIndex, agent_ids: Iterable[str]) -> Frozen
     )
 
 
+def _stopped_agent(record: Dict[str, Any]) -> Optional[str]:
+    task_id = stopped_task_id(record)
+    result = record.get("toolUseResult")
+    if task_id is None or not isinstance(result, dict) or result.get(STOP_TASK_TYPE_FIELD) != "local_agent":
+        return None
+    message = result.get("message")
+    return task_id if isinstance(message, str) and message.startswith(STOP_SUCCESS_TEXT) else None
+
+
 def _sync_results(record: Dict[str, Any]) -> Iterator[Tuple[str, Optional[str], Optional[str]]]:
     if record.get("type") != "user":
         return
@@ -214,7 +228,8 @@ def scan_parent_lines(
         sync = result and _AGENT_MARK in line
         bare = spawner and result
         launch = result and LAUNCH_MARK in line
-        if not (notification or sync or bare or launch):
+        stop = result and _STOP_MARK in line
+        if not (notification or sync or bare or launch or stop):
             continue
         record = decode_object(line)
         if record is None:
@@ -237,6 +252,10 @@ def scan_parent_lines(
                 _keep_newest(index.by_tool_use, tool_use_id, end)
                 if isinstance(agent_id, str) and agent_id:
                     _keep_newest(index.by_agent_id, agent_id, end)
+        if stop:
+            stopped = _stopped_agent(record)
+            if stopped is not None:
+                _keep_newest(index.by_agent_id, stopped, RecordedEnd(at, STATUS_STOPPED))
         if bare:
             for tool_use_id in _bare_results(record):
                 _keep_newest(index.by_tool_use, tool_use_id, RecordedEnd(at, None))
@@ -284,6 +303,7 @@ def decode_index(value: Any) -> CompletionIndex:
 INDEX_SOURCES: Tuple[str, ...] = (
     "src.core.subagents.parent_index",
     "src.core.subagents.workflow_ends",
+    "src.core.attention.turn_counts",
     "src.core.transcript_contract.stream",
     "src.core.transcript_contract.lines",
     "src.core.transcript_contract.parsed",
@@ -300,7 +320,7 @@ INDEX_SOURCES: Tuple[str, ...] = (
 
 
 def index_spec(name: str) -> PersistSpec:
-    return PersistSpec(name=name, manual_version=3, sources=INDEX_SOURCES,
+    return PersistSpec(name=name, manual_version=4, sources=INDEX_SOURCES,
                        encode=encode_index, decode=decode_index)
 
 

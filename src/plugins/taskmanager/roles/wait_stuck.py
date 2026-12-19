@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any, Dict, Mapping, Optional
 
-from src.plugins.taskmanager import actor_log, lineage, rules, triggers, wait_copy, waits
+from src.plugins.taskmanager import actor_log, lineage, rules, triggers, wait_copy, wait_stuck_form, waits
 from src.plugins.taskmanager.cards import flow
 from src.plugins.taskmanager.rules import TaskManagerAnswerInvalid, TaskManagerInvalid
 
@@ -13,8 +13,8 @@ PUSH, LONGER = "push", "wait"
 OPTIONS = (HANDLE, DROP, CHECK, UNTIL)
 LABELS = {HANDLE: "i'll handle it", DROP: "drop it", CHECK: "check it now", UNTIL: "give it until..."}
 TELLS_AGENT = (CHECK, PUSH)
-UNTIL_ID = "q2"
-UNTIL_QUESTION: Dict[str, Any] = {"id": UNTIL_ID, "type": "datetime", "prompt": "until when? (only for give it until)", "required": False}
+UNTIL_ID = wait_stuck_form.TIME_ID
+UNTIL_QUESTION: Dict[str, Any] = {"id": UNTIL_ID, "type": "datetime", "prompt": "until when? (only for give it until)", "required": False, **wait_stuck_form.TIME_RULE}
 
 DETAILS = {HANDLE: "wait_handle", DROP: "wait_drop", CHECK: "wait_push", PUSH: "wait_push", UNTIL: "wait_until"}
 

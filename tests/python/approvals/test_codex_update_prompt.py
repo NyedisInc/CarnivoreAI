@@ -121,3 +121,41 @@ def test_the_answer_lands_on_skip_whichever_row_is_highlighted_and_never_enters_
     assert pane.pressed == 1
     assert pane.keys.count(ENTER) == 1 and pane.keys[-1] == ENTER
     assert pane.cursor == 1
+
+
+def test_attention_reader_extracts_codex_update_dialog_despite_false_pane_flags() -> None:
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    from src.core.attention.codex_reader import CodexEvidence
+    from src.core.attention.evidence import Evidence, EvidenceIdentity, FAMILY_CODEX
+    from src.core.attention.registry_record import REG_ABSENT, _empty_record
+    from src.core.attention.transcript_facts import FACTS_UNREADABLE, TranscriptFacts
+    from src.core.attention.watcher import WatchTarget
+    from src.core.attention_reader import AttentionEvidenceReader
+    from src.core.session_status import LIVENESS_LIVE
+
+    now = datetime.now(timezone.utc)
+    reader = AttentionEvidenceReader(
+        SimpleNamespace(tmux_socket_name=lambda: "cloude"),
+        instance_for=lambda _sid: ("carnivore_sample-proj-21", 1),
+    )
+    reader._screen_text = lambda socket, name, pane_row: SCREEN  # type: ignore[method-assign]
+    reader._capture = lambda socket, name, lines: SCREEN  # type: ignore[method-assign]
+    reader._startup_screen = lambda *args, **kwargs: None  # type: ignore[method-assign]
+    reader._suggestion = lambda *args, **kwargs: None  # type: ignore[method-assign]
+
+    evidence = Evidence(
+        tmux_liveness=LIVENESS_LIVE,
+        agent_family=FAMILY_CODEX,
+        registry=_empty_record(REG_ABSENT, "test"),
+        transcript=TranscriptFacts(verdict=FACTS_UNREADABLE),
+        pane=None,
+        now=now,
+        codex=CodexEvidence(),
+        identity=EvidenceIdentity(socket="cloude", tmux_name="carnivore_sample-proj-21", epoch=1, pane_pid=99, conversation_uuid=None),
+    )
+    target = WatchTarget(key="carnivore_sample-proj-21@1", session_id="ses_codex_upd")
+    out = reader._with_screen(target, evidence, "cloude", "carnivore_sample-proj-21", {"pid": 99}, now, forced=True)
+    assert out.dialog is not None
+    assert out.dialog.startup_kind == "codex_update"
+    assert [r.label for r in out.dialog.rows][1] == "Skip"

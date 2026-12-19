@@ -15,7 +15,7 @@ START_ORDER = [
     "turn_checkpoints", "retention", "mac_awake", "crosstalk_dispatcher", "messaging", "attention_watcher", "notify_sources", "listing_push", "auto_sleep",
     "mcp_bridge_migration", "automations", "work_backfill", "late_watches", "update_checker", "update_checker_route",
     "provider_ledger_poller", "argent_rollout", "db_integrity_scheduler", "db_integrity_scheduler_start", "session_journal",
-    "lineage_live", "stats", "mods_boot", "agy_boot", "federation_discovery", "byoai_features", "federation_link",
+    "lineage_live", "stats", "mods_boot", "agy_boot", "codex_sentence_hooks", "federation_discovery", "byoai_features", "federation_link",
     "plugin_host", "sidecar_runtime", "crosstalk_card_push", "gc_tuning", "request_log_rollup", "ready_announcement", "engine_clients",
 ]
 
@@ -66,6 +66,7 @@ DEGRADED = {
     "db_integrity_scheduler_start": "db_integrity_scheduler_start_failed",
     "session_journal": "session_journal_start_failed",
     "lineage_live": "lineage_live_start_failed",
+    "codex_sentence_hooks": "codex_sentence_hooks_failed",
     "federation_discovery": "federation_discovery_start_failed",
     "federation_link": "federation_link_start_failed",
 }

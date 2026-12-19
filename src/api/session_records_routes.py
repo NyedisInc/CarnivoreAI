@@ -283,6 +283,7 @@ async def set_session_notification_policy(
                 session_uuid,
                 muted=committed["muted"],
                 generation=committed["generation"],
+                agent_managed=committed.get("agent_managed", False),
             )
             store.bind_instance(
                 session_uuid,
@@ -296,6 +297,13 @@ async def set_session_notification_policy(
                 error=str(exc),
             )
 
+    if committed.get("changed"):
+        publisher = getattr(request.app.state, "listing_publisher", None)
+        if publisher is not None:
+            try:
+                publisher.wake()
+            except Exception:
+                pass
     logger.info(
         "session_notification_policy_set",
         session_uuid=session_uuid,

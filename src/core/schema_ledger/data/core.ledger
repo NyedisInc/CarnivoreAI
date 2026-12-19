@@ -115,3 +115,5 @@ C110 175b8779edec3d6fe7f3ebabd7c9f3d1a5a8834499014f4fb2b31a5e4edf8653 joe make-p
 C111 950cda3ef2d6c32e8a7404b1692518960db1c76be2aade7e5f604deb903dacb1 Alex add-session-groups-parent-key-for-nested-groups
 C112 c4cdd190312451b7fc12762e954fca15e145139cd024d10c1c44741e215d1110 Alex add-installed-items-upstream-provenance-columns
 C113 098624005890d1d08069e0d614b063c82c3f29b93a02e188c95dcf85078b0b9d Alex add-pack-parity-p4-rollup-v2-tables-and-columns
+C114 d01d4b7c2b51b4bdd0a3368c9ad600906c3ef4e57ae697adfb3079b2fdeaaac7 Alex add-created-title-to-session-creators-and-agent
+C115 94f90bd45f77c975e75d33dbca7b2f1a0f8b3614f6bb999bbc349e5909e13df8 Alex add-agent-managed-to-sessions-for-ghost-mode-on

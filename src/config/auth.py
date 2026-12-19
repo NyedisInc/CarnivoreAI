@@ -17,6 +17,7 @@ from src.config.providers import ProvidersConfig
 from src.config.rate_limits import AuthRateLimits
 from src.config.session import SessionConfig
 from src.config.swarm_switch import SwarmSwitchConfig
+from src.config.lead_lockdown import LeadLockdownConfig
 from src.config.ui import UIConfig
 from src.config.retention import RetentionConfig
 from src.config.uploads import UploadsConfig
@@ -51,5 +52,6 @@ class AuthConfig(BaseModel):
     browser: BrowserConfig = Field(default_factory=BrowserConfig)
     mcp: McpConfig = Field(default_factory=McpConfig)
     swarm_switch: SwarmSwitchConfig = Field(default_factory=SwarmSwitchConfig)
+    lead_lockdown: LeadLockdownConfig = Field(default_factory=LeadLockdownConfig)
     byoai: ByoaiConfig = Field(default_factory=ByoaiConfig)
     launch_profiles: LaunchProfilesConfig = Field(default_factory=LaunchProfilesConfig)

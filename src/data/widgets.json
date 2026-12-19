@@ -352,6 +352,19 @@
       }
     },
     {
+      "id": "core.sessionchat",
+      "instancing": "singleton",
+      "fits": {
+        "sizes": [
+          "medium",
+          "large",
+          "full"
+        ],
+        "anySize": true,
+        "max_per_surface": 1
+      }
+    },
+    {
       "id": "core.crosstalk",
       "instancing": "singleton",
       "fits": {
@@ -565,6 +578,20 @@
       "instancing": "singleton",
       "fits": {
         "sizes": [
+          "large",
+          "full"
+        ],
+        "anySize": true,
+        "max_per_surface": 1
+      }
+    },
+    {
+      "id": "core.runs",
+      "instancing": "singleton",
+      "fits": {
+        "sizes": [
+          "tall",
+          "medium",
           "large",
           "full"
         ],

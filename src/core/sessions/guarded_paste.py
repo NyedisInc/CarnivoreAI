@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, NamedTuple, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable, Dict, NamedTuple, Optional, Tuple
 
 import structlog
 
 from src.core.account_switch import continue_ready
+from src.core.agent_family_display import resolve_family_for_display
 from src.core.attention.pane_agent_proof import registered_agent_in_foreground
 from src.core.budget_hold.gate import raise_if_held
+from src.core.session_delivery import input_box
+from src.core.session_delivery.box_guard import PasteBoxBusyError, PasteReturnedToBoxError
+from src.core.session_delivery.send_guard import STATE_RETURNED_TO_BOX, PasteStoppedError, read_input_box
 from src.core.session_one_shot_gate import (
     DIALOG_UNREADABLE,
     PANE_DIALOG_OPEN,
@@ -18,6 +22,7 @@ from src.core.session_one_shot_gate import (
     check_can_paste,
     sanitize_body,
 )
+from src.core.sessions import foreground_family, unsent_alert
 from src.core.session_status import KNOWN_SHELL_COMMANDS, STATUS_NOTICE, STATUS_UNKNOWN
 from src.core.sessions.errors import SessionError
 from src.core.tmux_one_shot import PasteNotSettledError, PasteNotSubmittedError
@@ -28,13 +33,21 @@ logger = structlog.get_logger()
 PASTE_UNSUPPORTED: str = "paste_unsupported"
 PASTE_NOT_SETTLED: str = "paste_not_settled"
 PASTE_NOT_SUBMITTED: str = "paste_not_submitted"
+INPUT_BOX_BUSY: str = "input_box_busy"
+INPUT_BOX_UNREAD: str = "input_box_unread"
+RETURNED_TO_BOX: str = "returned_to_box"
+DELIVERY_UNCERTAIN: str = "delivery_uncertain"
 SESSION_NOT_FOUND: str = "session_not_found"
 SESSION_GONE: str = "session_gone"
 RECEIVER_INSTANCE_CHANGED: str = "receiver_instance_changed"
 PASTE_FAILED: str = "session_paste_failed"
+SESSION_ROTATING: str = "session_rotating"
 
 BEFORE_WRITE_CODES = frozenset({SESSION_NOT_FOUND, PANE_DIALOG_OPEN, "pane_not_an_agent", SESSION_GONE,
-                                RECEIVER_INSTANCE_CHANGED, PASTE_UNSUPPORTED})
+                                RECEIVER_INSTANCE_CHANGED, PASTE_UNSUPPORTED, "lead_shell_escape", SESSION_ROTATING,
+                                INPUT_BOX_BUSY, INPUT_BOX_UNREAD})
+NOTHING_PASTED_CODES = BEFORE_WRITE_CODES | frozenset({
+    PASTE_NOT_SETTLED, DIALOG_UNREADABLE, "budget_held", "body_has_escape", "body_empty", "body_too_large", "body_not_utf8"})
 
 
 class PasteRefused(SessionError):
@@ -48,6 +61,10 @@ class PasteRefused(SessionError):
     @property
     def nothing_landed(self) -> bool:
         return self.code in BEFORE_WRITE_CODES
+
+    @property
+    def nothing_pasted(self) -> bool:
+        return self.code in NOTHING_PASTED_CODES
 
 
 class PasteSessionNotFound(PasteRefused):
@@ -64,6 +81,7 @@ class PasteResult:
     pasted_bytes: int
     stripped_count: int
     submitted: bool
+    sent_text: str
 
 
 class GatedBody(NamedTuple):
@@ -75,6 +93,12 @@ class GatedBody(NamedTuple):
     pane_command: Optional[str]
     activity_status: Optional[str]
     startup_gate: Optional[str]
+    require_empty_input: bool = False
+    agent_type: Optional[str] = None
+    agent_family: Optional[str] = None
+    agent_family_source: Optional[str] = None
+    process_family: Optional[str] = None
+    session_label: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -84,8 +108,12 @@ class GateOptions:
     expected_epoch: Optional[int] = None
     expected_uuid: Optional[str] = None
     fresh_dialog_check: bool = False
+    require_empty_input: bool = False
     hold_exempt: bool = False
     rotation_continue: bool = False
+    owner_words: bool = False
+    rotation_job: Optional[str] = None
+    last_check: Optional[Callable[[], Awaitable[None]]] = None
 
 
 def _refuse(code: str, message: str, session_id: str) -> PasteRefused:
@@ -135,6 +163,7 @@ class _GateRequest:
     session: Any
     backend: Any
     options: GateOptions
+    measured: Dict[str, Optional[str]] = field(default_factory=dict)
 
 
 async def _confirm_same_instance(req: _GateRequest, info: Any) -> None:
@@ -170,7 +199,15 @@ async def _ready_prompt_rule(req: _GateRequest, info: Any, status: Optional[str]
     raise OneShotRefused(PANE_DIALOG_OPEN, "crosstalk paste waits for a ready prompt (idle, or finished but unread)")
 
 
-async def _one_gate_pass(req: _GateRequest) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+async def _require_empty_box(backend: Any) -> None:
+    box = await read_input_box(backend)
+    if box is None:
+        raise OneShotRefused(INPUT_BOX_UNREAD, "the pane's input box could not be read")
+    if box:
+        raise OneShotRefused(INPUT_BOX_BUSY, "the input box already holds text")
+
+
+async def _one_gate_pass(req: _GateRequest, *, in_lock: bool = False) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     from src.core.approvals.dialog_gate import is_agent_pane  # noqa: PLC0415
     session = req.session
     pane_row = await read_pane_row(req.backend, session.tmux_session)
@@ -180,6 +217,11 @@ async def _one_gate_pass(req: _GateRequest) -> Tuple[Optional[str], Optional[str
     status = info.activity_status if info is not None else None
     gate_state = info.startup_gate if info is not None else None
     agent_type = info.agent_type if info is not None else session.agent_type
+    req.measured["agent_family"] = info.agent_family if info is not None else None
+    req.measured["agent_family_source"] = info.agent_family_source if info is not None else None
+    req.measured["label"] = info.label if info is not None else None
+    if not in_lock:
+        req.measured["process_family"] = await foreground_family.measure(pane_row)
     proven = await _foreground_agent_proven(pane_row, session.tmux_session,
                                             info.claude_session_uuid if info is not None else None, agent_type)
     verdict: Optional[str] = None
@@ -194,6 +236,9 @@ async def _one_gate_pass(req: _GateRequest) -> Tuple[Optional[str], Optional[str
     if (req.options.fresh_dialog_check or status == STATUS_NOTICE) and verdict is None:
         await _screen_refusal(req)
     raise_if_held(info, exempt=req.options.hold_exempt)
+    if in_lock and req.options.require_empty_input:
+        await _require_empty_box(req.backend)
+    req.measured["agent_type"] = agent_type
     return (pane_command, status, gate_state)
 
 
@@ -209,28 +254,96 @@ async def check_through_gates(app_state: Any, session_id: str, text: str, option
         clean = sanitize_body(text)
     except OneShotRefused as refusal:
         raise _refuse(refusal.code, refusal.message, session_id) from refusal
+    if not options.owner_words:
+        from src.core.swarm import lead_typing  # noqa: PLC0415
+
+        if lead_typing.paste_guarded(clean.text):
+            why = await asyncio.to_thread(lead_typing.paste_refusal, session_id, session.tmux_session, clean.text)
+            if why:
+                raise _refuse(lead_typing.PASTE_CODE, why, session_id)
+    from src.core.swarm import lead_raw_input  # noqa: PLC0415
+
+    lead_raw_input.note_routed(session.tmux_session, clean.text)
+    from src.core.session_rotate import hold as rotation_hold  # noqa: PLC0415
+
+    held_by = rotation_hold.holder(session.tmux_session)
+    if held_by is not None and held_by != options.rotation_job:
+        raise _refuse(SESSION_ROTATING, "the session is being rotated into a fresh conversation; try again when it is done", session_id)
     req = _GateRequest(app_state, session_id, session, backend, options)
 
     async def locked_gate() -> None:
-        await _one_gate_pass(req)
+        await _one_gate_pass(req, in_lock=True)
+        if req.options.last_check is not None:
+            await req.options.last_check()
 
     try:
         pane_command, activity_status, startup_gate = await _one_gate_pass(req)
     except OneShotRefused as refusal:
         raise _refuse(refusal.code, refusal.message, session_id) from refusal
-    return GatedBody(session, backend, clean, locked_gate, pane_command, activity_status, startup_gate)
+    agent_type = req.measured["agent_type"] if "agent_type" in req.measured else session.agent_type
+    return GatedBody(session, backend, clean, locked_gate, pane_command, activity_status, startup_gate,
+                     options.require_empty_input, agent_type or "", req.measured.get("agent_family"),
+                     req.measured.get("agent_family_source"), req.measured.get("process_family"),
+                     req.measured.get("label"))
 
 
-async def paste_gated(gated: GatedBody, session_id: str) -> PasteResult:
+_DEFAULTED_FAMILY_SOURCES = frozenset({"derived_deepest", "unknown", ""})
+
+
+def declared_family(agent_type: str, measured_family: Optional[str] = None, measured_source: Optional[str] = None,
+                    process_family: Optional[str] = None) -> Optional[str]:
+    if process_family:
+        return input_box.family_for(process_family)
+    if not agent_type.strip():
+        return input_box.family_for(agent_type)
+    if measured_family and (measured_source or "") not in _DEFAULTED_FAMILY_SOURCES:
+        return input_box.family_for(measured_family)
+    from src.config import wrapper_reader  # noqa: PLC0415
+
+    family, _source = resolve_family_for_display(agent_type, wrapper_reader.configured_wrappers())
+    if family is not None:
+        return input_box.family_for(family.name)
+    return input_box.family_for(measured_family) if measured_family else None
+
+
+def _box_reader(backend: Any, family: Optional[str]) -> Optional[Callable[[], Awaitable[Optional[str]]]]:
+    if not input_box.guards_box(family):
+        return None
+
+    async def read() -> Optional[str]:
+        return await read_input_box(backend)
+
+    return read
+
+
+async def paste_gated(gated: GatedBody, session_id: str, take_back: Optional[Callable[[], Awaitable[bool]]] = None) -> PasteResult:
     session, backend, clean = gated.session, gated.backend, gated.clean
     logger.info("one_shot_paste_accepted", session_id=session_id, tmux_session=session.tmux_session,
                 pane_current_command=gated.pane_command, agent_type=session.agent_type, activity_status=gated.activity_status,
                 startup_gate=gated.startup_gate, bytes=clean.byte_length, stripped_count=clean.stripped_count)
+    family: Optional[str] = None
     try:
-        await backend.paste_and_submit(clean.text, gate=gated.gate)
+        extra: Dict[str, Any] = {"require_empty_input": True} if gated.require_empty_input else {}
+        if gated.agent_type is not None:
+            family = extra["family"] = declared_family(gated.agent_type, gated.agent_family, gated.agent_family_source, gated.process_family)
+        await backend.paste_and_submit(clean.text, gate=gated.gate, **extra)
+    except PasteStoppedError as exc:
+        returned = exc.state == STATE_RETURNED_TO_BOX
+        if not (returned and take_back is not None and await take_back()):
+            await unsent_alert.raise_unsent(session.tmux_session, gated.session_label, uncertain=not returned, reader=_box_reader(backend, family))
+        raise _refuse(RETURNED_TO_BOX if exc.state == STATE_RETURNED_TO_BOX else DELIVERY_UNCERTAIN, str(exc), session_id) from exc
+    except PasteReturnedToBoxError as exc:
+        if not (take_back is not None and await take_back()):
+            await unsent_alert.raise_unsent(session.tmux_session, gated.session_label, reader=_box_reader(backend, family))
+        raise _refuse(RETURNED_TO_BOX, str(exc), session_id) from exc
+    except PasteBoxBusyError as exc:
+        raise _refuse(INPUT_BOX_BUSY, str(exc), session_id) from exc
     except OneShotRefused as refusal:
         raise _refuse(refusal.code, refusal.message, session_id) from refusal
     except PasteNotSubmittedError as exc:
+        reader = _box_reader(backend, family)
+        if reader is not None and await reader():
+            await unsent_alert.raise_unsent(session.tmux_session, gated.session_label, reader=reader)
         raise _refuse(PASTE_NOT_SUBMITTED, str(exc), session_id) from exc
     except PasteNotSettledError as exc:
         raise _refuse(PASTE_NOT_SETTLED, str(exc), session_id) from exc
@@ -238,7 +351,9 @@ async def paste_gated(gated: GatedBody, session_id: str) -> PasteResult:
         raise _refuse(PASTE_UNSUPPORTED, str(exc), session_id) from exc
     except RuntimeError as exc:
         raise PasteFailed(PASTE_FAILED, str(exc), session_id) from exc
-    return PasteResult(pasted_bytes=clean.byte_length, stripped_count=clean.stripped_count, submitted=True)
+    await unsent_alert.clear(session.tmux_session)
+    return PasteResult(pasted_bytes=clean.byte_length, stripped_count=clean.stripped_count, submitted=True,
+                       sent_text=clean.text)
 
 
 async def paste_through_gates(app_state: Any, session_id: str, text: str, options: GateOptions = GateOptions()) -> PasteResult:

@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import structlog
 from pydantic import ValidationError
 
-from src.config.auto_sleep import AUTO_SLEEP_KEY, AutoSleepConfig
+from src.config.auto_sleep import AUTO_SLEEP_KEY, DEFAULT_LEADS_SLEEP, AutoSleepConfig
 from src.core import config_writer
 
 logger = structlog.get_logger()
@@ -45,6 +45,13 @@ def read(config_path: Path) -> AutoSleepConfig:
     return read_block(data)
 
 
+def _storable(block: AutoSleepConfig) -> Dict[str, Any]:
+    data = block.model_dump()
+    if data.get("leads_sleep") == DEFAULT_LEADS_SLEEP:
+        data.pop("leads_sleep", None)
+    return data
+
+
 def _commit(
     config_path: Path,
     change: Any,
@@ -73,7 +80,7 @@ def _commit(
             ) from exc
         if updated == current and AUTO_SLEEP_KEY in config:
             return None
-        return {**config, AUTO_SLEEP_KEY: updated.model_dump()}
+        return {**config, AUTO_SLEEP_KEY: _storable(updated)}
 
     outcome = config_writer.commit(Path(config_path).expanduser(), mutate)
     now = read_block(outcome.data)
@@ -89,6 +96,7 @@ def set_settings(
     idle_minutes: Optional[int] = None,
     unread_blocks_sleep: Optional[bool] = None,
     unread_idle_minutes: Optional[int] = None,
+    leads_sleep: Optional[bool] = None,
 ) -> Tuple[str, AutoSleepConfig]:
     fields: Dict[str, Any] = {}
     if enabled is not None:
@@ -99,6 +107,8 @@ def set_settings(
         fields["unread_blocks_sleep"] = bool(unread_blocks_sleep)
     if unread_idle_minutes is not None:
         fields["unread_idle_minutes"] = unread_idle_minutes
+    if leads_sleep is not None:
+        fields["leads_sleep"] = bool(leads_sleep)
     return _commit(
         config_path,
         lambda _current: fields,
@@ -107,6 +117,7 @@ def set_settings(
         idle_minutes=idle_minutes,
         unread_blocks_sleep=unread_blocks_sleep,
         unread_idle_minutes=unread_idle_minutes,
+        leads_sleep=leads_sleep,
     )
 
 

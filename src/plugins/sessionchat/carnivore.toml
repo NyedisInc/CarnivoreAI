@@ -8,13 +8,56 @@ description_key = "cplug.sessionchat.description"
 version = "1.0.0"
 kind = "plugin"
 icon = "chat"
-author = "Alex (example-owner)"
+author = "Carnivore"
 license = "MIT"
 min_app_version = "1.16.4"
 tier = "builtin"
 default_enabled = false
+css_prefix = "sc"
 data = []
 
+[ui]
+routes = true
+storage = true
+topics = ["rows"]
+
 [owns]
+routes = [
+  "/sessions/{session}/rows",
+  "/rows/{row}/leave-it",
+  "/rows/{row}/send-it",
+  "/rows/{row}/send-again",
+  "/rows/{row}/drop",
+  "/rows/{row}/send-now",
+  "/sessions/{session}/keys",
+]
 strings = ["cplug.sessionchat."]
-tests = ["tests/python/cplugs/sessionchat/"]
+styles = ["chat.css", "delivery-line.css", "work.css", "agent.css", "ask.css", "pane/pane-face.css", "panel-waiting.css"]
+tests = ["tests/python/cplugs/sessionchat/", "web/src/cplugs/sessionchat/"]
+style_guide = [
+  "web/src/cplugs/sessionchat/ChatScreen.svelte",
+  "web/src/cplugs/sessionchat/Composer.svelte",
+  "web/src/cplugs/sessionchat/Conversation.svelte",
+  "web/src/cplugs/sessionchat/DeliveryActions.svelte",
+  "web/src/cplugs/sessionchat/DeliveryMark.svelte",
+  "web/src/cplugs/sessionchat/DeliveryRow.svelte",
+  "web/src/cplugs/sessionchat/Line.svelte",
+  "web/src/cplugs/sessionchat/Message.svelte",
+  "web/src/cplugs/sessionchat/StepDetail.svelte",
+  "web/src/cplugs/sessionchat/WorkArea.svelte",
+  "web/src/cplugs/sessionchat/WorkStep.svelte",
+  "web/src/cplugs/sessionchat/cell/Cell.svelte",
+  "web/src/cplugs/sessionchat/chat.css",
+  "web/src/cplugs/sessionchat/delivery-line.css",
+  "web/src/cplugs/sessionchat/work.css",
+  "web/src/cplugs/sessionchat/AgentLayer.svelte",
+  "web/src/cplugs/sessionchat/WaitCard.svelte",
+  "web/src/cplugs/sessionchat/agent.css",
+  "web/src/cplugs/sessionchat/ask.css",
+  "web/src/cplugs/sessionchat/pane/PaneChatFace.svelte",
+  "web/src/cplugs/sessionchat/pane/pane-face.css",
+  "web/src/cplugs/sessionchat/phone/PhoneChatFace.svelte",
+  "web/src/cplugs/sessionchat/phone/PhoneLevelSwitch.svelte",
+  "web/src/cplugs/sessionchat/PanelWaiting.svelte",
+  "web/src/cplugs/sessionchat/panel-waiting.css",
+]

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CSS_DIR = path.join(__dirname, '..', 'client', 'css');
 
@@ -93,7 +94,7 @@ test('the header menu cap fits below the header on a 390x844 phone', () => {
 });
 
 test('body keeps a definite height with a dvh fallback pair', () => {
-    const src = fs.readFileSync(path.join(CSS_DIR, 'styles.css'), 'utf8');
+    const src = readAppCss();
     assert.match(src, /height:\s*100vh;\n\s*height:\s*100dvh;/,
         'body must declare height: 100vh then height: 100dvh');
 });

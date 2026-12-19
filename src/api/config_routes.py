@@ -1,9 +1,13 @@
 
+import asyncio
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pathlib import Path
 from src.config import settings
 from src.core import slash_favorites
+from src.core.agy.identity import is_agy_agent_type
+from src.core.agy.slash_commands import build_agy_command_groups
 from src.core.slash_command_discovery import (
     build_command_groups,
     command_groups_to_dict,
@@ -184,7 +188,7 @@ def user_scope_roots(request: Request) -> tuple[Optional[Path], Optional[Path]]:
 
 @router.get("/config/slash-commands", dependencies=[Depends(require_auth)])
 async def get_slash_commands(
-    request: Request, project_path: Optional[str] = None
+    request: Request, project_path: Optional[str] = None, agent_type: Optional[str] = None
 ):
     """
     Get the full slash-command palette: built-in/skill/workflow commands
@@ -205,6 +209,10 @@ async def get_slash_commands(
         project_path: absolute path to the currently active project's
             working directory, used for project-scope discovery. Omit to
             skip project-scope entirely (e.g. before any session is open).
+        agent_type: the session's launch profile id. When that profile
+            launches Antigravity CLI (agy), the palette is agy's own: its
+            built-in commands plus the skills agy loads (issue #3542).
+            Anything else, or omitted, is the unchanged Claude palette.
 
     Returns:
         {"groups": [{"id", "label", "commands": [{"command", "args",
@@ -218,12 +226,15 @@ async def get_slash_commands(
             fewer groups.
     """
     try:
-        claude_home, codex_skills_root = user_scope_roots(request)
-        groups = build_command_groups(
-            project_path=project_path,
-            claude_home=claude_home,
-            codex_skills_root=codex_skills_root,
-        )
+        agy = bool(agent_type) and is_agy_agent_type(agent_type, settings.get_launch_profiles())
+        roots = None if agy else user_scope_roots(request)
+
+        def scan() -> list:
+            if agy:
+                return build_agy_command_groups(project_path, home=Path.home())
+            return build_command_groups(project_path=project_path, claude_home=roots[0], codex_skills_root=roots[1])
+
+        groups = await asyncio.to_thread(scan)
         payload = command_groups_to_dict(groups)
         logger.debug(
             "slash_commands_retrieved",

@@ -83,6 +83,19 @@ async def _token_usage_requests(call: ra.Call) -> Any:
         raise ToolError(str(exc.detail)) from exc
 
 
+def _state_audit(call: ra.Call) -> Any:
+    from src.core.state_audit.store import MAX_DAYS_READ
+
+    days = _limit(call.args, 7, MAX_DAYS_READ)
+    return call.route(call.request, days=days)
+
+
+def _new_screens(call: ra.Call) -> Any:
+    from src.core.screens.store import MAX_ENTRIES
+
+    return call.route(call.request, limit=_limit(call.args, 50, MAX_ENTRIES))
+
+
 def _background_agents(call: ra.Call) -> Any:
     cwd = call.args.get("cwd")
     if cwd is not None and not isinstance(cwd, str):
@@ -112,6 +125,11 @@ SPECS = (
         "session_background_jobs_list", "src.api.session_background_work_routes:get_session_background_work",
         "Tool shells a live Claude agent is running (pid, start, command, which subagent launched it), oldest first. "
         "Codex and plain shells answer not_applicable.",
+    ),
+    _per_session(
+        "session_stuck_list", "src.api.stuck.routes:get_session_stuck",
+        "What looks stuck in a live session: hours-long silent shells, sleep loops, a long-parked agent, a frozen screen, a tool "
+        "call that never returned. Items: kind, since, detail, pids. measured false means nothing could be read. Read only.",
     ),
     _per_session(
         "session_pane_facts_get", "src.api.session_pane_facts_routes:get_session_pane_facts",
@@ -203,9 +221,26 @@ SPECS = (
         invoke=lambda call: call.route(call.request),
     ),
     _read(
+        name="session_state_audit_get", route="src.api.attention_routes:attention_state_audit",
+        description="Why status lights say what they say: per UTC day, how many watcher observations had each state, reason, tier "
+                    "and family (every family), plus the sessions on unknown right now. days: 1 to 30, default 7. Reads memory and "
+                    "one small file; captures no pane.",
+        properties={"days": {"type": "integer", "minimum": 1, "maximum": 30}},
+        invoke=_state_audit, example={"days": 3},
+    ),
+    _read(
+        name="session_new_screens_list", route="src.api.attention_routes:attention_new_screens",
+        description="Screens a status reader looked at and could not name, newest first, each as a skeleton (paths, emails, "
+                    "tokens and numbers replaced; never the screen). trigger says which reader fell through. limit: 1 to 200, "
+                    "default 50. Local only; reads one small file; presses and answers nothing.",
+        properties={"limit": {"type": "integer", "minimum": 1, "maximum": 200}},
+        invoke=_new_screens, example={"limit": 5},
+    ),
+    _read(
         name="session_restore_offer_get", route="src.api.restore_offer_routes:get_restore_offer",
         description="The open reboot restore offer: agents that were running before the machine restarted and are still closed. "
-                    "offer is null when none is open. Accepting stays the owner's click.",
+                    "offer is null when none is open. Each session carries was_working (true mid-work, false idle, null not measured). "
+                    "Accepting stays the owner's click.",
         invoke=lambda call: call.route(),
     ),
 )

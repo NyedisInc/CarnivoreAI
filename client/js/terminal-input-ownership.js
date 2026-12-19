@@ -1,3 +1,4 @@
+/* a session switch */
 
 console.log('[TerminalInputOwnership Module] Loading...');
 

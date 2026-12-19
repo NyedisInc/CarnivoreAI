@@ -31,7 +31,6 @@ const MARKUP_KNOWN: Record<string, string> = {
     'web/src/lib/zone-shell/PlacementMenuHost.svelte': 'a widget host: draws its own CascadeMenu for placement, nodes from widget-nodes.ts',
     'web/src/opscenter/cells/running-sessions/Cell.svelte': SURFACE,
     'web/src/opscenter/cells/terminal-group/Cell.svelte': SURFACE,
-    'web/src/opscenter/cells/terminal-live/TerminalActions.svelte': 'the terminal cell options popover; its "actions" row folds out the session row menu through the model (row-menu.ts)',
     'web/src/opscenter/layout-editor/EmptySpaceMenu.svelte': SURFACE,
     'web/src/opscenter/layouts/LayoutCommandBar.svelte': SURFACE,
     'web/src/opscenter/layouts/LayoutTabs.svelte': SURFACE,

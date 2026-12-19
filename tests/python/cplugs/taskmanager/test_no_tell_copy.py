@@ -10,7 +10,7 @@ GUIDE = ROOT / "src" / "core" / "skills" / "bundled" / "huddle" / "SKILL.md"
 INSTRUCTIONS = ROOT / "src" / "core" / "mcp" / "instructions.py"
 WORD = re.compile(r"\b(tell|tells|told|telling)\b", re.I)
 OTHERS = ("cplug.taskmanager.swarm.", "cplug.taskmanager.chat.")
-ALLOWED = ("tell the Task Manager, not the terminal", "could not tell your project")
+ALLOWED = ("could not tell your project",)
 ENTRY = re.compile(r"^\s*'(cplug\.taskmanager\.[^']+)':\s*(.*?),?\s*$")
 
 

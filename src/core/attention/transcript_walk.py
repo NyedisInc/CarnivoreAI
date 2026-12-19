@@ -4,9 +4,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Set
 
+from src.core.attention.pending_queue import PendingQueue
 from src.core.attention.transcript_records import (
     BOOKKEEPING_RECORD_TYPES,
-    ENQUEUE_OPERATION,
     QUEUED_COMMAND_ATTACHMENT,
     TASK_NOTIFICATION_MARKER,
     TURN_END_DURATION,
@@ -54,6 +54,7 @@ class WindowWalk:
     newest_assistant_at: Optional[datetime] = None
     newest_user_prompt_at: Optional[datetime] = None
     newest_enqueue_at: Optional[datetime] = None
+    queue: PendingQueue = field(default_factory=PendingQueue)
     launches: Dict[str, Launch] = field(default_factory=dict)
     launch_at: Dict[str, Optional[datetime]] = field(default_factory=dict)
     notified: Set[str] = field(default_factory=set)
@@ -122,15 +123,13 @@ class WindowWalk:
                 self.turn_tool_ids.add(block["id"])
 
     def _queue_operation(self, record: Dict[str, Any], at: Optional[datetime]) -> None:
-        if record.get("operation") == ENQUEUE_OPERATION:
-            content = record.get("content")
-            if isinstance(content, str) and content.lstrip().startswith(
-                TASK_NOTIFICATION_MARKER
-            ):
-                self.newest_enqueue_at = _later(self.newest_enqueue_at, at)
-                retired = retired_ids(content)
-                self.notified.update(retired)
-                self.retired_since_turn_end = self.retired_since_turn_end or bool(retired)
+        op, content = record.get("operation"), record.get("content")
+        self.queue.apply(op, content, at)
+        self.newest_enqueue_at = self.queue.newest_notice_stamp()
+        if isinstance(content, str) and content.lstrip().startswith(TASK_NOTIFICATION_MARKER):
+            retired = retired_ids(content)
+            self.notified.update(retired)
+            self.retired_since_turn_end = self.retired_since_turn_end or bool(retired)
 
     def _attachment(self, record: Dict[str, Any]) -> None:
         attachment = record.get("attachment")

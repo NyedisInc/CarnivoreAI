@@ -2,6 +2,7 @@ import type { WidgetManifest } from '../widgets/types';
 import type { CellMeta, PluginKind } from './types';
 
 const KINDS = new Map<PluginKind, CellMeta>();
+const INFO_KEYS = new Map<string, { about: string; data: string }>();
 
 export function registerPluginKind(kind: PluginKind, meta: CellMeta): void {
   KINDS.set(kind, meta);
@@ -9,6 +10,18 @@ export function registerPluginKind(kind: PluginKind, meta: CellMeta): void {
 
 export function unregisterPluginKind(kind: string): boolean {
   return KINDS.delete(kind as PluginKind);
+}
+
+export function registerPluginInfoKeys(kind: string, info: { about: string; data: string }): void {
+  INFO_KEYS.set(kind, info);
+}
+
+export function unregisterPluginInfoKeys(kind: string): boolean {
+  return INFO_KEYS.delete(kind);
+}
+
+export function pluginInfoKeys(kind: string): { about: string; data: string } | undefined {
+  return INFO_KEYS.get(kind);
 }
 
 export function pluginKinds(): PluginKind[] {

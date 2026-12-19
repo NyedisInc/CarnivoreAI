@@ -185,6 +185,13 @@ export function completeHostGlobals(context) {
         };
     }
     if (typeof win.dispatchEvent !== 'function') win.dispatchEvent = () => true;
+    if (win !== context) {
+        for (const name of ['addEventListener', 'removeEventListener', 'dispatchEvent']) {
+            if (typeof context[name] !== 'function' && typeof win[name] === 'function') {
+                context[name] = win[name].bind(win);
+            }
+        }
+    }
     for (const name of ['Element', 'HTMLElement']) {
         if (typeof context[name] !== 'function') context[name] = class {};
         if (win !== context && typeof win[name] !== 'function') win[name] = context[name];

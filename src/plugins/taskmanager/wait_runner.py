@@ -11,7 +11,8 @@ from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional
 import structlog
 from fastapi import HTTPException
 
-from src.plugins.taskmanager import blockers, kinds, lineage, rules, service, wait_checks, wait_copy, waits
+from src.plugins.taskmanager import blockers, kinds, lineage, question_toasts, rules, service, wait_checks, wait_copy, waits
+from src.plugins.taskmanager.answer_writer import AnswerWriter
 from src.plugins.taskmanager.roles import ask, port as roles_port, unstick, wait_stuck
 from src.plugins.taskmanager.rules import TaskManagerError, TaskManagerStale
 from src.plugins.sdk import CplugContext
@@ -81,12 +82,26 @@ async def _hand_back_or_reopen(store: Any, wait: Mapping[str, Any], text: str, d
         raise
 
 
-async def finish(ctx: CplugContext, wait: Mapping[str, Any], status: str, text: str, detail: str) -> Optional[Dict[str, Any]]:
+async def answer_card(ctx: CplugContext, item_id: int, result: str) -> bool:
+    store = service.store(ctx)
+    try:
+        answered = await _run(lambda: AnswerWriter(store).answer_by_callback(item_id, result))
+    except (TaskManagerError, sqlite3.Error) as exc:
+        logger.warning("task_manager_wait_card_answer_failed", item=item_id, result=result, error_type=type(exc).__name__, error=str(exc)[:200])
+        return False
+    if answered is not None:
+        await _run(lambda: question_toasts.dismiss(ctx, item_id))
+    return answered is not None
+
+
+async def finish(ctx: CplugContext, wait: Mapping[str, Any], status: str, text: str, detail: str, answer: Optional[str] = None) -> Optional[Dict[str, Any]]:
     store = service.store(ctx)
     if not await _run(lambda: waits.WaitStore(store).claim_end(wait["id"], status, text)):
         return None
     item = await _hand_back_or_reopen(store, wait, text, detail)
     logger.info("task_manager_wait_ended", item=wait["item_id"], wait=wait["id"], status=status)
+    if answer is not None:
+        await answer_card(ctx, wait["item_id"], answer)
     await send_holder(ctx, wait, item["list"], wait["item_id"])
     return item
 

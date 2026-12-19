@@ -109,6 +109,28 @@ def test_paint_on_attach_uses_pipelined_snapshot_when_available() -> None:
     assert sent_bytes[0].endswith(b"prompt> ")
 
 
+def test_paint_on_attach_forwards_mouse_sgr_in_pane_screen_frame() -> None:
+    sent_text: list[str] = []
+
+    class _WS:
+        async def send_text(self, data: str) -> None:
+            sent_text.append(data)
+
+        async def send_bytes(self, _data: bytes) -> None:
+            pass
+
+    class _MouseBackend:
+        is_remote = False
+        _last_attach_mouse_sgr = True
+
+        def capture_attach_snapshot(self):
+            return True, b"codex> "
+
+    strategy = asyncio.run(ws_startup_paint.paint_on_attach(_WS(), _MouseBackend()))
+    assert strategy == "screen"
+    assert json.loads(sent_text[0]) == {"type": "pane_screen", "alternate": True, "mouse_sgr": True}
+
+
 def test_hydrate_sessions_batches_multiple_ids_via_resolve_session_ref(monkeypatch) -> None:
     refs = {
         "ses_1": {"session_id": "ses_1", "tmux_session": "t1", "working_dir": "/w1", "agent_family": "claude", "session_uuid": "u1", "claude_session_uuid": "c1", "tmux_created_epoch": 100},

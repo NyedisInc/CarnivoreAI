@@ -98,7 +98,7 @@ async def wired(tmp_path: Path, monkeypatch):
         await install.uninstall(handle)
 
 
-async def test_one_real_watcher_stop_gives_exactly_one_delivery(wired: Wired, no_real_pulls) -> None:
+async def test_one_real_watcher_stop_raises_no_turn_finished_notification(wired: Wired, no_real_pulls) -> None:
     manager = EmittingManager({"ses_a": "cloude_a"}, {"cloude_a": done_pair()})
     watcher = build_attention_watcher(manager, tick_seconds=0.0)
     await watcher.tick_once()
@@ -108,19 +108,18 @@ async def test_one_real_watcher_stop_gives_exactly_one_delivery(wired: Wired, no
     for _ in range(3):
         await watcher.tick_once()
     await wired.settle()
-    assert [t.notify_type for t in manager.toasts] == ["session.finished"]
-    assert len(wired.fake.calls) == 1
-    assert wired.fake.calls[0][0].type_id == "session.finished"
+    assert manager.toasts == []
+    assert wired.fake.calls == []
 
 
-async def test_a_needs_you_event_passes_quiet_hours_and_away_while_finished_does_not(wired: Wired) -> None:
+async def test_a_needs_you_event_passes_quiet_hours_and_away_while_non_ask_does_not(wired: Wired) -> None:
     quiet = {"start": "11:00", "end": "13:00"}
     for extra, value in (("quiet", quiet), ("away", True)):
         await asyncio.to_thread(wired.svc.docs.update, lambda d, me, e=extra, v=value: doc_model.set_global(
             d, doc_model.extra_path(wired.dest_id, e), v, me))
     await wired.emit("session.permission", 1)
     assert [c[0].type_id for c in wired.fake.calls] == ["session.permission"]
-    await wired.emit("session.finished", 2)
+    await wired.emit("session.died", 2)
     assert [c[0].type_id for c in wired.fake.calls] == ["session.permission"]
 
 

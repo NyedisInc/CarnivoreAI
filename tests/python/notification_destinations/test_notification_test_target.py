@@ -18,7 +18,7 @@ from src.core.sessions.toast_inbox import ToastInbox  # noqa: E402
 from tests.python.notifications.engine_fakes import FakeView, dest  # noqa: E402
 
 URL = "/api/v1/notifications/test"
-TYPE = "session.finished"
+TYPE = "session.died"
 
 
 class FakeEngine:

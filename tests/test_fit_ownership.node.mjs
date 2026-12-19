@@ -156,11 +156,17 @@ test('the home screen no longer reaches into the terminal controller to fit', ()
         .split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     assert.ok(!/fitAddon/.test(src),
         'nav-host.ts must ask TerminalMetrics for the grid, not fit it itself');
-    assert.ok(src.includes('currentGrid()'),
-        'the rejoin pre-fit must read the grid through the metrics owner');
-    assert.equal((src.match(/currentGrid\(\)/g) || []).length, 2,
+    const seamAt = src.indexOf('function pageGrid(');
+    assert.ok(seamAt >= 0, 'the one seam that every open path reads the grid through must exist');
+    const seam = src.slice(seamAt, src.indexOf('\n}', seamAt));
+    assert.ok(/TerminalMetrics\??\.currentGrid\(\)/.test(seam),
+        'the seam must fall back to TerminalMetrics.currentGrid, the metrics owner');
+    const outside = src.slice(0, seamAt) + src.slice(seamAt + seam.length);
+    assert.ok(!/\.currentGrid\(\)/.test(outside),
+        'no reader may call currentGrid() around the seam');
+    assert.equal((src.match(/\bpageGrid\(win/g) || []).length, 2,
         'both terminalDims() and browserPrepareTerminal() read the grid, and '
-        + 'both must read it the same way');
+        + 'both must read it through the one seam');
 });
 
 test('the rejoin path no longer awaits a bare animation frame', () => {

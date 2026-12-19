@@ -4,13 +4,14 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
 import structlog
 
 from src.core.stat_gate.dir_names import entry_names
+from src.core.subagents.activity_rule import CLOCK_SKEW, SILENT_AFTER, end_covers_activity, is_silent  # noqa: F401
 from src.core.subagents.contract import SHAPE_UNRECOGNIZED, contract_versions
 from src.core.subagents.files import (
     FILE_UNREADABLE,
@@ -35,10 +36,6 @@ from src.core.subagents.workflow_ends import (
 from src.models.subagents import SessionSubagents, SubagentCounts, SubagentInfo
 
 logger = structlog.get_logger(__name__)
-
-CLOCK_SKEW: timedelta = timedelta(seconds=2)
-
-SILENT_AFTER: timedelta = timedelta(minutes=30)
 
 MAX_LISTED: int = 200
 
@@ -133,13 +130,13 @@ def classify(
     if line.state == FILE_UNREADABLE:
         return "unknown", "transcript_unreadable"
     activity = line.last_at or line.mtime
-    if end is not None and (activity is None or end.at >= activity - CLOCK_SKEW):
+    if end is not None and (activity is None or end_covers_activity(end.at, activity)):
         return "done", "end_recorded"
     if activity is None:
         return "unknown", "transcript_unreadable"
     if process_started_at is not None and activity < process_started_at:
         return "unknown", "process_restarted"
-    if now - activity > SILENT_AFTER:
+    if is_silent(activity, now):
         return "unknown", "silent"
     return "running", ("resumed_after_end" if end is not None else "no_end_recorded")
 

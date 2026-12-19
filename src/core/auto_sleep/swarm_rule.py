@@ -11,10 +11,13 @@ import structlog
 
 from src.core.db import connect, table_exists
 from src.core.swarm.leaders import LEADER_RANKS
+from src.core.work.tables import PROJECT_ROLES
 
 logger = structlog.get_logger()
 
 PENDING_STATUSES = ("queued", "held", "delivering")
+
+PROJECT_RANK = "project"
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,7 @@ class Members:
     parents_with_children: Set[int] = field(default_factory=set)
     parents_with_reports: Set[int] = field(default_factory=set)
     askers_routing: Set[int] = field(default_factory=set)
+    lead_uuids: Set[str] = field(default_factory=set)
 
 
 def read_members(db_path: Path) -> Members:
@@ -46,12 +50,16 @@ def read_members(db_path: Path) -> Members:
     if not Path(db_path).exists():
         return members
     with closing(connect(db_path, create=False)) as conn:
+        if table_exists(conn, PROJECT_ROLES):
+            members.lead_uuids = {str(r[0]) for r in conn.execute(f"SELECT lead_key FROM {PROJECT_ROLES} WHERE lead_key != ''")}
         if not table_exists(conn, "swarm_agents"):
             return members
         for r in conn.execute(
                 "SELECT a.id, a.session_row_id, s.session_uuid, s.tmux_name, a.rank FROM swarm_agents a "
                 "JOIN sessions s ON s.id = a.session_row_id WHERE a.torn_down_at IS NULL"):
             members.by_row[int(r[1])] = Member(int(r[0]), int(r[1]), str(r[2]), str(r[3] or ""), str(r[4]))
+            if str(r[4]) == PROJECT_RANK:
+                members.lead_uuids.add(str(r[2]))
         members.parents_with_children = {int(r[0]) for r in conn.execute(
             "SELECT DISTINCT a.parent_id FROM swarm_wakes w JOIN swarm_agents a ON a.id = w.agent_id "
             "WHERE w.ended_at IS NULL AND a.parent_id IS NOT NULL")}
@@ -67,6 +75,10 @@ def read_members(db_path: Path) -> Members:
                                   PENDING_STATUSES):
                 members.busy_keys.update((str(r[0]), str(r[1])))
     return members
+
+
+def is_lead(session_uuid: str, members: Members) -> bool:
+    return session_uuid in members.lead_uuids
 
 
 def pending_reason(member: Member, members: Members) -> Optional[str]:

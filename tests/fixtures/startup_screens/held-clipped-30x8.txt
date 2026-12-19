@@ -1,0 +1,8 @@
+ │ full body will be
+ │ delivered on approve]
+ ↑ 6 more lines ╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ ❯ Deny — drop it and tell
+   the sender it was declined
+ ctrl+x a to always deliver ›
+ · esc to cancel
+

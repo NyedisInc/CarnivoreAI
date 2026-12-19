@@ -19,14 +19,14 @@ HOOK_ATTACHMENT_PREFIX: str = "hook_"
 _K = Kind
 
 MAPPED: Mapping[str, Tuple[Kind, ...]] = {
-    "user||": (_K.PROMPT, _K.COMMAND, _K.TOOL_RESULT, _K.BG_START, _K.TURN_END, _K.COMPACTION, _K.SUBAGENT_END,
-               _K.BG_END, _K.NOTICE, _K.CONVERSATION_SWITCH, _K.UNKNOWN),
+    "user||": (_K.PROMPT, _K.COMMAND, _K.HARNESS_PROMPT, _K.TOOL_RESULT, _K.BG_START, _K.TURN_END, _K.COMPACTION,
+               _K.SUBAGENT_END, _K.BG_END, _K.NOTICE, _K.TODO, _K.CONVERSATION_SWITCH, _K.UNKNOWN),
     "assistant||": (_K.REPLY, _K.THINKING, _K.TOOL_CALL, _K.SUBAGENT_START, _K.TODO, _K.TURN_END, _K.NOTICE,
                     _K.CONVERSATION_SWITCH, _K.UNKNOWN),
-    "queue-operation||": (_K.QUEUE,),
+    "queue-operation||": (_K.QUEUE, _K.SUBAGENT_END, _K.BG_END),
     "continued-in||": (_K.CONVERSATION_SWITCH,),
     "history-suppression||": (_K.SUPPRESSED,),
-    "system|turn_duration|": (_K.TURN_END,),
+    "system|turn_duration|": (_K.TURN_END, _K.SUBAGENT_END),
     "system|stop_hook_summary|": (_K.TURN_END,),
     "system|compact_boundary|": (_K.COMPACTION,),
     "system|microcompact_boundary|": (_K.COMPACTION,),
@@ -66,7 +66,7 @@ IGNORED: Mapping[str, str] = {
     "result||": "sub-agent directory row; the launch and the notice carry the events",
     "launched||": "sub-agent directory row; the launch and the notice carry the events",
     "failed||": "sub-agent directory row; the end comes from the task notice",
-    "fork-context-ref||": "sub-agent head metadata; the thread link is the launch's tool_use_id",
+    "fork-context-ref||": "sub-agent head metadata (it opens a fork agent's copied head, extract_fork); the thread link is the launch's tool_use_id",
     "attachment||session_cron_carry": "state (cron carried across a restart)",
     "attachment||ultra_effort_enter": "state (effort mode)",
     "attachment||ultra_effort_exit": "state (effort mode)",
@@ -81,7 +81,7 @@ IGNORED_PREFIXES: Tuple[str, ...] = ("file-history-", "api-request", "artifact-"
 
 _REMINDER_KINDS: FrozenSet[str] = frozenset({
     "total_tokens_reminder", "task_reminder", "todo_reminder", "silent_turn_reminder", "batching_reminder_sent",
-    "thinking_drop", "thinking_stripped", "read_truncation_notice", "bash_output_audience_note",
+    "thinking_drop", "thinking_stripped", "read_truncation_notice", "bash_output_audience_note", "critical_system_reminder",
 })
 _CONTEXT_KINDS: FrozenSet[str] = frozenset({
     "agent_listing_delta", "deferred_tools_delta", "deferred_tools_record", "skill_listing", "mcp_instructions_delta",

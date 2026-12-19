@@ -1,0 +1,105 @@
+.fab-menu-notice {
+    position: fixed;
+    top: calc(var(--header-h) + 12px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-12px);
+    padding: 8px 14px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--color-bg-elevated);
+    color: var(--color-fg);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-modal);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease, transform 200ms ease;
+    max-width: 80vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fab-menu-notice.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+.fab-menu-notice[data-kind="error"] {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+    border-color: var(--color-danger-border);
+}
+
+.fab-menu-notice[data-kind="success"] {
+    background: var(--color-accent-bg);
+    color: var(--color-accent);
+    border-color: var(--color-accent-border);
+}
+
+
+.cloude-attach-menu {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    padding: 6px;
+    background: var(--color-bg-elevated);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-modal);
+    z-index: calc(var(--oc-z-shell-top) + var(--oc-z-step));
+    animation: fadeIn 0.15s ease;
+}
+
+.cloude-attach-menu__item {
+    display: block;
+    width: 100%;
+    padding: 10px 14px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-lg);
+    color: var(--color-fg);
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cloude-attach-menu__item:hover,
+.cloude-attach-menu__item:focus-visible {
+    background: var(--color-bg-hover);
+    color: var(--color-accent-strong);
+    outline: none;
+}
+
+.cloude-touch-copy {
+    position: fixed;
+    width: auto;
+    height: auto;
+    padding: 10px 18px;
+    background: var(--color-bg-elevated);
+    color: var(--color-fg);
+    border: 1px solid var(--color-accent-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-modal);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    z-index: calc(var(--oc-z-shell-top) + var(--oc-z-step) + var(--oc-z-step));
+    animation: fadeIn 0.15s ease;
+}
+
+.cloude-touch-copy:hover,
+.cloude-touch-copy:focus-visible {
+    background: var(--color-bg-hover);
+    color: var(--color-accent-strong);
+    outline: none;
+}
+
+@media (pointer: coarse) {
+    #terminal .xterm {
+        -webkit-touch-callout: none;
+    }
+}
+

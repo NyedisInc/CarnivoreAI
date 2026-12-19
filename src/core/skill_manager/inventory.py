@@ -8,10 +8,12 @@ import stat
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from src.core.agy import skill_roots as agy_skill_roots
 from src.core.skill_manager import claude_overrides, codex_overrides, skill_extensions
 from src.core.skill_manager.roots import enumerate_roots, git_root, profile_groups
 from src.core.skill_manager.scan import SkippedFolder, ScannedSkill, scan_root
 from src.core.skill_manager.types import (
+    AGY,
     CLAUDE,
     CLAUDE_STATES,
     CODEX,
@@ -20,6 +22,7 @@ from src.core.skill_manager.types import (
     SCOPE_PERSONAL,
     SCOPE_PLUGIN,
     SCOPE_PROJECT,
+    SCOPE_SYSTEM,
     Profile,
     ProfileGroup,
     SkillGroup,
@@ -28,6 +31,8 @@ from src.core.skill_manager.types import (
 )
 from src.core.skills.ledger_types import InstalledItem, InstallTarget
 from src.core.skills.records import read_sidecar
+
+AGY_NO_TOGGLE_REASON = "agy has no per-skill switch"
 
 PROJECT_SETTINGS: Tuple[Tuple[str, str], ...] = (
     ("project", "settings.json"),
@@ -42,6 +47,8 @@ def estimate_tokens(name: str, description: str) -> int:
 def _toggle(root: SkillRoot) -> Dict[str, object]:
     if root.scope == SCOPE_PLUGIN:
         return {"kind": "none", "states": [], "reason": PLUGIN_NO_TOGGLE_REASON}
+    if root.harness == AGY:
+        return {"kind": "none", "states": [], "reason": AGY_NO_TOGGLE_REASON}
     if root.harness == CLAUDE:
         return {"kind": "four_state", "states": list(CLAUDE_STATES), "reason": None}
     return {
@@ -141,6 +148,10 @@ def _location(
         )
         if matched:
             state, source = ("on" if enabled else "off"), "config.toml"
+    agy_status = (
+        agy_skill_roots.builtin_skill_status(root.path, skill.folder)
+        if root.harness == AGY and root.scope == SCOPE_SYSTEM else agy_skill_roots.LOADED
+    )
     return SkillLocation(
         location_id=f"{root.root_key}:{skill.folder}",
         root_key=root.root_key,
@@ -163,6 +174,10 @@ def _location(
         extends=skill.extends,
         guide_rev=skill.guide_rev,
         behind_rules=skill_extensions.behind_rules(skill.extends, skill.guide_rev),
+        shared_with=root.shared_with,
+        linked_parent=root.linked_parent,
+        not_loaded=agy_status != agy_skill_roots.LOADED,
+        not_measured=agy_status == agy_skill_roots.NOT_MEASURED,
     )
 
 
@@ -178,6 +193,24 @@ def apply_shadowing(locations: List[SkillLocation]) -> List[SkillLocation]:
         winner, losers = ranked[0], ranked[1:]
         locations[winner] = dataclasses.replace(
             locations[winner], shadows=tuple(locations[i].location_id for i in losers)
+        )
+        for i in losers:
+            locations[i] = dataclasses.replace(locations[i], shadowed_by=locations[winner].location_id)
+    return locations
+
+
+def apply_agy_shadowing(locations: List[SkillLocation], ranks: Dict[str, int]) -> List[SkillLocation]:
+    by_name: Dict[str, List[int]] = {}
+    for index, loc in enumerate(locations):
+        if loc.root_key in ranks and ranks[loc.root_key] >= 0 and not loc.not_loaded:
+            by_name.setdefault(loc.name, []).append(index)
+    for indexes in by_name.values():
+        ranked = sorted(indexes, key=lambda i: ranks[locations[i].root_key])
+        winner, losers = ranked[0], [i for i in ranked[1:] if locations[i].harness == AGY]
+        if not losers:
+            continue
+        locations[winner] = dataclasses.replace(
+            locations[winner], shadows=tuple(dict.fromkeys(locations[winner].shadows + tuple(locations[i].location_id for i in losers)))
         )
         for i in losers:
             locations[i] = dataclasses.replace(locations[i], shadowed_by=locations[winner].location_id)
@@ -218,7 +251,7 @@ def build_inventory(
         locations.extend(
             _location(root, s, claude_states=states, codex_rules=rules, managed=managed) for s in skills
         )
-    locations = apply_shadowing(locations)
+    locations = apply_agy_shadowing(apply_shadowing(locations), {r.root_key: r.agy_rank for r in roots if r.agy_rank >= 0})
     skill_extensions.refresh(locations, (root.root_key for root in roots))
 
     by_name: Dict[str, List[SkillLocation]] = {}

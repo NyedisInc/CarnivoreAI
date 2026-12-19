@@ -11,6 +11,7 @@ NOT_READ_ONLY: dict[str, str] = {
     "task_manager_tasks_list": "records the read (the item's unread tick) and remembers this pane as the list's latest caller",
     "task_manager_changes": "advances this pane's cursor, records the read and remembers the caller",
     "computers_list": "with detail specs it takes the viewer lease that keeps the Pack's per-agent tick running for two minutes",
+    "attachment_probe": "fetches the caller's file links from the internet and keeps the bytes in the state folder (temporary probe, card 1892)",
     "ai_models_list": "with refresh true it asks the provider and rewrites the model cache",
 }
 

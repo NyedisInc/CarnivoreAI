@@ -14,6 +14,7 @@ export const RAIL_HINT_ROWS: readonly RailHintRow[] = [
     { id: 'warez', labelKey: 'opscenter.nav.warez', keys: 'r' },
     { id: 'blueprints', labelKey: 'blueprint.title', keys: 'b' },
     { id: 'automations', labelKey: 'opscenter.nav.automations', keys: 'u' },
+    { id: 'runs', labelKey: 'opscenter.nav.runs', keys: 'n' },
     { id: 'providers', labelKey: 'opscenter.nav.providers', keys: 'a' },
     { id: 'settings', labelKey: 'opscenter.nav.settings', keys: '`' },
     { id: 'wrappers', labelKey: 'opscenter.nav.wrappers', keys: 'l' },

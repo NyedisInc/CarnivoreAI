@@ -161,6 +161,14 @@ class TaskManagerAnswered(TaskManagerError):
     code = "task_manager_answered"
     status = 409
 
+    def __init__(self, message: str, reason: str = "answered") -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+ANSWER_REASON_ANSWERED = "answered"
+ANSWER_REASON_REPLACED = "replaced"
+
 
 def check_actor(actor: str) -> str:
     if actor not in ACTORS:

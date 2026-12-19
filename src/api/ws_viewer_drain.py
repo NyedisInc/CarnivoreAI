@@ -9,7 +9,7 @@ from fastapi import WebSocket
 from starlette.websockets import WebSocketDisconnect
 from uvicorn.protocols.utils import ClientDisconnected
 
-from src.api.ws_repaint import capture_screen
+from src.api.ws_repaint import capture_screen_with_geometry, paint_size_frame
 from src.api.ws_startup_paint import _CLEAR_AND_HOME
 from src.core import viewer_fanout
 from src.core.bounded_stream import REASON_OVERFLOW
@@ -66,11 +66,14 @@ async def _drain_viewer(
                 continue
 
             if frame.kind == viewer_fanout.FRAME_RESYNC:
-                screen, _why = await capture_screen(websocket, session_id)
+                screen, grid, _why = await capture_screen_with_geometry(websocket, session_id)
                 if screen is None:
                     stream.close(REASON_OVERFLOW)
                     continue
                 await websocket.send_text(frame.payload)
+                size_frame = paint_size_frame(grid)
+                if size_frame is not None:
+                    await websocket.send_text(size_frame)
                 await websocket.send_bytes(_CLEAR_AND_HOME + screen)
                 if PERF.enabled:
                     PERF.record_ws("terminal_out", frame.kind, len(screen), stream.label)

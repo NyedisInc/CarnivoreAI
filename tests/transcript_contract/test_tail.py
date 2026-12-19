@@ -8,7 +8,7 @@ from src.core.attention.transcript_facts import read_transcript_facts
 from src.core.claude_title_sync import read_tail_records
 from src.core.session_status_seed_records import classify_tail_records
 from src.core.transcript_contract import UnknownRecord
-from src.core.transcript_contract.tail import decode_window
+from src.core.transcript_contract.tail import decode_tail_record, decode_window
 
 _TS = "2026-09-30T12:00:00.000Z"
 _KNOWN = [
@@ -45,3 +45,14 @@ def test_decode_window_skips_torn_and_non_object_lines() -> None:
     window = b'{"type":"mode"}\n\xff\xfe\n[1,2]\n\n  {"type":"summary"}  \n{"type":"us'
     assert [o["type"] for o in decode_window(window)] == ["mode", "summary"]
     assert [o["type"] for o in decode_window(window, drop_first_line=True)] == ["summary"]
+
+
+def test_tail_record_requires_one_complete_object_in_both_harnesses() -> None:
+    record = {"type": "event_msg", "payload": {"type": "user_message", "text": "café", "count": 0}}
+    text = json.dumps(record, ensure_ascii=False)
+    for line in (text, text.encode()):
+        assert decode_tail_record(line) == record
+        assert decode_tail_record(line[:-1]) is None
+    for bad in ('{"value":NaN}', '{"n":Infinity}', '{}{}', '[{}]', 'false', b'{"text":"\xff"}'):
+        assert decode_tail_record(bad) is None
+    assert decode_tail_record("{}") == {}

@@ -1,0 +1,42 @@
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Opus 5.5 with medium effort · Claude Ultra
+ ▝▝   ▝▝   ~/Development/Org/Tooling/CloudeCode
+
+▎ Channels (experimental) messages from plugin:carnivore@carnivore inject
+directly in this session · restart without --channels to
+▎ stop
+
+› Message from @Carnivore: crosstalk from @Carnivore (claude / model unknown)
+thread t-pAIUR8mE3xPX4hFR msg m-QAaP-KvZxx67WehU
+  (ctrl+o to expand)
+
+⏺ ready
+
+✻ Cooked for 0s · done 10:50 AM
+
+────────────────────────────────────────────────────────────────────────────────
+  This session belongs to another account
+
+  Started as    another account
+  Logged in as  alice.smith@company.example.com
+
+  ❯ Exit Claude Code
+    Change login
+    Copy to alice.smith@company.example.com and continue
+
+
+  enter to confirm · esc to exit
+─────── NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN ─
+
+
+
+
+
+
+
+
+
+
+
+
+

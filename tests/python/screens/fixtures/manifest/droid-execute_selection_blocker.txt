@@ -1,0 +1,5 @@
+execute this command?
+  > yes, allow
+    no, cancel
+
+  use ↑↓ to navigate  enter to select  esc to cancel

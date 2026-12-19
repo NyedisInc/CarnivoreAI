@@ -12,10 +12,12 @@ from src.config.retention import RetentionConfig
 from src.core.retention import scratch
 from src.core.retention.errors import ProtectedPathError
 from src.core.retention.paths import RetentionPaths
+from src.core.retention.scratch_owner import ConversationBook
 from src.core.retention.service import RetentionService
 from tests.python.retention.conftest import make_file
 
 HOUR = 3600
+KNOWN = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000005', '00000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000007', '00000000-0000-4000-8000-000000000008']
 OLD = 48 * HOUR
 
 
@@ -23,7 +25,8 @@ def _paths(roots: RetentionPaths, tmp_path: Path, live: Optional[Set[str]] = fro
     root = tmp_path / "claude-501"
     root.mkdir(exist_ok=True)
     return RetentionPaths(roots.state_dir, roots.rollback_dir, roots.menubar_log_dir, roots.drive_root,
-                          is_mount=lambda _p: True, scratch_root=root, live_sessions=lambda: live)
+                          is_mount=lambda _p: True, scratch_root=root, live_sessions=lambda: live,
+                          conversation_book=lambda: ConversationBook(known=frozenset(KNOWN)), open_folders=lambda _r: frozenset())
 
 
 def _session(paths: RetentionPaths, uuid: str, age: float = OLD) -> Path:
@@ -40,7 +43,7 @@ def _svc(paths: RetentionPaths) -> RetentionService:
 
 def test_an_idle_finished_session_has_its_scratchpad_contents_cleared_and_tasks_kept(roots, tmp_path) -> None:
     p = _paths(roots, tmp_path)
-    base = _session(p, "u-done")
+    base = _session(p, "00000000-0000-4000-8000-000000000001")
     report = _svc(p).run(dry_run=False)
     assert report.counts() == {"done": 1}
     assert base.is_dir() and (base / "scratchpad").is_dir() and list((base / "scratchpad").iterdir()) == []
@@ -48,30 +51,30 @@ def test_an_idle_finished_session_has_its_scratchpad_contents_cleared_and_tasks_
 
 
 def test_a_running_session_is_kept(roots, tmp_path) -> None:
-    p = _paths(roots, tmp_path, live=frozenset({"u-live"}))
-    base = _session(p, "u-live")
-    assert _svc(p).run(dry_run=False).actions == []
+    p = _paths(roots, tmp_path, live=frozenset({"00000000-0000-4000-8000-000000000002"}))
+    base = _session(p, "00000000-0000-4000-8000-000000000002")
+    assert [a.status for a in _svc(p).run(dry_run=False).actions] == ["skipped"]
     assert (base / "scratchpad" / "a.txt").exists()
 
 
 def test_an_unreadable_registry_clears_nothing(roots, tmp_path) -> None:
     p = _paths(roots, tmp_path, live=None)
-    base = _session(p, "u-x")
-    assert _svc(p).run(dry_run=False).actions == []
+    base = _session(p, "00000000-0000-4000-8000-000000000003")
+    assert [a.status for a in _svc(p).run(dry_run=False).actions] == ["skipped"]
     assert (base / "scratchpad" / "a.txt").exists()
 
 
 def test_a_recent_change_anywhere_in_the_folder_keeps_it(roots, tmp_path) -> None:
     p = _paths(roots, tmp_path)
-    base = _session(p, "u-recent")
+    base = _session(p, "00000000-0000-4000-8000-000000000004")
     make_file(base / "tasks" / "fresh.json", 5, age_seconds=HOUR)
-    assert _svc(p).run(dry_run=False).actions == []
+    assert [a.status for a in _svc(p).run(dry_run=False).actions] == ["skipped"]
     assert (base / "scratchpad" / "a.txt").exists()
 
 
 def test_a_dry_run_lists_and_changes_nothing(roots, tmp_path) -> None:
     p = _paths(roots, tmp_path)
-    base = _session(p, "u-dry")
+    base = _session(p, "00000000-0000-4000-8000-000000000005")
     report = _svc(p).run(dry_run=True)
     assert report.counts() == {"planned": 1} and report.actions[0].bytes == 10
     assert (base / "scratchpad" / "a.txt").exists() and (base / "scratchpad" / "sub" / "b.txt").exists()
@@ -81,7 +84,7 @@ def test_a_scratchpad_symlinked_outside_the_root_is_refused(roots, tmp_path) -> 
     p = _paths(roots, tmp_path)
     outside = tmp_path / "outside"
     keep = make_file(outside / "precious.txt", 5, age_seconds=OLD)
-    base = p.scratch_root / "-proj" / "u-link"
+    base = p.scratch_root / "-proj" / "00000000-0000-4000-8000-000000000006"
     base.mkdir(parents=True)
     (base / "scratchpad").symlink_to(outside)
     report = _svc(p).run(dry_run=False)
@@ -94,7 +97,7 @@ def test_a_scratchpad_symlinked_outside_the_root_is_refused(roots, tmp_path) -> 
 
 def test_a_symlink_inside_the_scratchpad_is_unlinked_not_followed(roots, tmp_path) -> None:
     p = _paths(roots, tmp_path)
-    base = _session(p, "u-inner")
+    base = _session(p, "00000000-0000-4000-8000-000000000007")
     outside = tmp_path / "outside"
     keep = make_file(outside / "precious.txt", 5, age_seconds=OLD)
     link = base / "scratchpad" / "escape"
@@ -110,13 +113,16 @@ def test_a_session_folder_that_is_a_symlink_out_of_the_root_is_refused(roots, tm
     outside = tmp_path / "elsewhere"
     keep = make_file(outside / "scratchpad" / "x", 5, age_seconds=OLD)
     (p.scratch_root / "-proj").mkdir()
-    (p.scratch_root / "-proj" / "u-s").symlink_to(outside)
+    (p.scratch_root / "-proj" / "00000000-0000-4000-8000-000000000008").symlink_to(outside)
     report = _svc(p).run(dry_run=False)
     assert all(a.status != "done" for a in report.actions) and keep.exists()
 
 
 def test_the_default_registry_reader_is_the_existing_one(tmp_path: Path) -> None:
+    from src.config.platform_dirs import data_root_for_home
     from src.core.attention.registry_index import live_session_uuids
     from src.core.retention.paths import default_paths
-    assert default_paths(tmp_path, home=tmp_path).live_sessions is live_session_uuids
+    state = data_root_for_home(tmp_path) / "Carnivore"
+    state.mkdir(parents=True)
+    assert default_paths(state, home=tmp_path).live_sessions is live_session_uuids
     assert live_session_uuids(str(tmp_path / "nope")) == frozenset()

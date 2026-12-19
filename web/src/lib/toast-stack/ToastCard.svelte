@@ -1,9 +1,11 @@
 <!-- the phone collapse toggle -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { authFetchBlob } from '../../opscenter/api/auth.svelte';
   import { t } from '../i18n/index.svelte';
   import { openAttachmentLightbox } from '../attachment-lightbox/open';
   import { attach as attachMute } from '../notifications/mute/mute-control';
+  import { fetchNotifyCard, openNotifyMedia } from '../notifications/notify-media-popup';
   import type { ToastCardView, ToastRecord, ToastStackManager } from './types';
 
   let { card, manager }: { card: ToastCardView; manager: ToastStackManager } = $props();
@@ -26,8 +28,46 @@
     if (el) attachMute(el, muteKey);
   });
 
+  // the session underneath
+  let notifyMedia = $state<{ kind: 'image' | 'video'; mediaId: string; previewUrl?: string; caption?: string } | null>(null);
+  $effect(() => {
+    const typeId = muteType;
+    const toastId = card.id;
+    const isLocal = Boolean(card.winner['local']);
+    let live = true;
+    let objectUrl: string | undefined;
+    notifyMedia = null;
+    if ((typeId === 'agent.message' || typeId === 'agent.review') && toastId && !isLocal) {
+      fetchNotifyCard(toastId).then((data) => {
+        if (!live || !data) return;
+        const kind = data.kind === 'video' ? 'video' : data.kind === 'image' ? 'image' : null;
+        const mediaId = typeof data.media?.id === 'string' && /^[0-9a-f]{32}$/.test(data.media.id) ? data.media.id : '';
+        if (!kind || !mediaId) return;
+        const caption = data.card?.caption || card.body || '';
+        notifyMedia = { kind, mediaId, caption };
+        const route = kind === 'video' ? `/notifications/media/${mediaId}/poster` : `/notifications/media/${mediaId}`;
+        authFetchBlob(route).then(
+          (blob) => {
+            objectUrl = URL.createObjectURL(blob);
+            if (live) notifyMedia = { kind, mediaId, previewUrl: objectUrl, caption };
+            else URL.revokeObjectURL(objectUrl);
+          },
+          () => {
+          },
+        );
+      });
+    }
+    return () => {
+      live = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  });
+
   function open(): void {
+    const media = notifyMedia;
+    const toastId = card.id;
     manager.openGroup(card.key);
+    if (media) void openNotifyMedia({ toastId, mediaId: media.mediaId });
   }
 
   function onKeydown(evt: KeyboardEvent): void {
@@ -117,6 +157,17 @@
   {/if}
 
   {#if card.body}<div class="toast__body">{card.body}</div>{/if}
+
+  {#if notifyMedia}
+    <div class="toast__media" data-media-kind={notifyMedia.kind}>
+      {#if notifyMedia.previewUrl}
+        <img class="toast__media-img" src={notifyMedia.previewUrl} alt={notifyMedia.caption || t('toast.attachment.preview_alt')} />
+      {/if}
+      {#if notifyMedia.kind === 'video'}
+        <span class="toast__media-badge" aria-hidden="true">VIDEO</span>
+      {/if}
+    </div>
+  {/if}
 
   {#if card.actionLabel}
     <button type="button" class="modal-btn modal-btn-secondary toast__action" data-btn="secondary" data-size="sm"

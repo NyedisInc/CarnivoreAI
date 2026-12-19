@@ -3,7 +3,7 @@ import { newClientId } from './client-id';
 import {
   retryAge, WAIT_FOR_TRIGGER, type NewOutboxEntry, type OutboxEntry, type OutboxError, type OutboxResult,
 } from './outbox-model';
-import { findEntry, isStored, listEntries, putEntry, removeEntry, subscribe, watchStorage } from './outbox-store';
+import { findEntry, isStored, listEntries, putEntry, removeEntry, removeWhere, subscribe, watchStorage } from './outbox-store';
 
 export const BACKOFF_MS: readonly number[] = [2000, 5000, 15000, 30000, 60000];
 export const LONG_WAIT_MS = 120000;
@@ -14,6 +14,11 @@ const RETRYABLE_CODES: readonly string[] = ['cplug_disabled'];
 const TAB = newClientId();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let started = false;
+
+function reasonOf(error: unknown): string | null {
+  const found = (error as { payload?: { detail?: { reason?: unknown } } | null } | null)?.payload?.detail?.reason;
+  return typeof found === 'string' ? found : null;
+}
 
 function codeOf(error: unknown): string | null {
   const e = error as { code?: unknown; payload?: { detail?: { code?: unknown }; code?: unknown } | null } | null;
@@ -26,7 +31,7 @@ export function classify(error: unknown, attempts: number): { retry: boolean; wa
   const status = typeof e?.status === 'number' && e.status > 0 ? e.status : null;
   const code = codeOf(error);
   const message = code === ANSWERED_CODE ? ANSWERED_CODE : typeof e?.message === 'string' && e.message ? e.message : 'the server did not answer';
-  const record: OutboxError = { status, code, message };
+  const record: OutboxError = { status, code, message, ...(code === ANSWERED_CODE ? { reason: reasonOf(error) } : {}) };
   const backoff = BACKOFF_MS[attempts - 1] ?? LONG_WAIT_MS;
   if (status === null) return { retry: true, wait: backoff, record };
   if (status === 401) return { retry: true, wait: WAIT_FOR_TRIGGER, record };
@@ -123,6 +128,12 @@ export function retryNow(id: string): Promise<OutboxResult> {
 export function discard(id: string): void {
   removeEntry(id);
   schedule();
+}
+
+export function clearFailed(): number {
+  const dropped = removeWhere((e) => e.state === 'failed');
+  schedule();
+  return dropped;
 }
 
 export function entries(): OutboxEntry[] {

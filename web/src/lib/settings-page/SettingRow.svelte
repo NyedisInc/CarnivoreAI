@@ -24,7 +24,6 @@
     const { def, t, inputId = null, flash = false, solo = false, wide = false, note = null, children }: Props = $props();
 
     const status = $derived(settingsDoc.status[def.id] ?? null);
-    const waiting = $derived(def.id in settingsDoc.drafts && status?.state !== 'saving');
     const locked = $derived(def.feature !== undefined && isLocked(def.feature));
     const invalid = $derived(settingsDoc.invalidIds.includes(def.id));
     const off = $derived(isParentOff(def));
@@ -33,7 +32,6 @@
 <div
     class="sf__row st-row"
     class:st-row--flash={flash}
-    class:st-row--dirty={waiting}
     class:st-row--locked={locked}
     class:oc-wide={wide}
     class:st-row--child={def.parent !== undefined}
@@ -65,8 +63,6 @@
                 <Tag tone="danger">{t('settings.status.error')}</Tag>
             {:else if invalid}
                 <Tag tone="danger">{t('settings.status.invalid')}</Tag>
-            {:else if waiting}
-                <Tag tone="accent">{t('settings.status.unsaved')}</Tag>
             {:else if locked}
                 <Tag tone="warn"><span class="st-mark__lock"><span class="st-mark__star" aria-hidden="true"><Icon name="star" size={12} /></span>{t('account.lock.cta')}</span></Tag>
             {/if}

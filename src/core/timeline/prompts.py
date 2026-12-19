@@ -7,6 +7,9 @@ from typing import Any, List, Mapping, Optional, Tuple
 from src.core.attention.transcript_records import (
     SYSTEM_PROMPT_SOURCE,
     TASK_NOTIFICATION_MARKER,
+    is_interrupt,
+    is_local_command,
+    is_real_user_prompt,
     is_task_notification,
 )
 from src.core.flow_data.collect.transcript import ENVELOPE_RE
@@ -15,6 +18,8 @@ ORIGIN_HUMAN, ORIGIN_QUEUED, ORIGIN_CHANNEL = "human", "queued", "channel"
 ORIGIN_CROSSTALK, ORIGIN_SWARM, ORIGIN_MESSAGING = "crosstalk", "swarm", "messaging"
 ORIGIN_OTHER_TAG = "other_tag"
 ORIGIN_SYSTEM, ORIGIN_OTHER = "system", "other"
+
+SOURCE_HARNESS, SOURCE_TEXT = "harness", "text"
 
 ORIGIN_KIND_CHANNEL: str = "channel"
 ORIGIN_KIND_PEER: str = "peer"
@@ -100,10 +105,7 @@ def is_delivered(record: Mapping[str, Any]) -> bool:
     return is_delivery_kind(origin_kind(record))
 
 
-def prompt_origin(record: Mapping[str, Any], text: str) -> str:
-    recorded = harness_origin(record)
-    if recorded:
-        return recorded
+def marker_origin(text: str) -> Optional[str]:
     head = text.lstrip()
     if head.startswith("<channel"):
         return ORIGIN_CHANNEL
@@ -113,7 +115,48 @@ def prompt_origin(record: Mapping[str, Any], text: str) -> str:
         return ORIGIN_SWARM
     if MESSAGING_HEADER_RE.match(head):
         return ORIGIN_MESSAGING
-    return ORIGIN_OTHER_TAG if head.startswith("<") else ORIGIN_HUMAN
+    return ORIGIN_OTHER_TAG if head.startswith("<") else None
+
+
+SHAPE_SKILL_BODY, SHAPE_CAVEAT, SHAPE_REMINDER, SHAPE_RESUME, SHAPE_OTHER = (
+    "skill_body", "caveat", "reminder", "resume", "other")
+HARNESS_SHAPES = frozenset({SHAPE_SKILL_BODY, SHAPE_CAVEAT, SHAPE_REMINDER, SHAPE_RESUME, SHAPE_OTHER})
+_SHAPE_PREFIXES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    (SHAPE_SKILL_BODY, ("Base directory for this skill",)),
+    (SHAPE_CAVEAT, ("<local-command-caveat>", "Caveat:")),
+    (SHAPE_REMINDER, ("<system-reminder>",)),
+    (SHAPE_RESUME, ("Continue from where you left off", "Output token limit hit. Resume")),
+)
+
+
+def harness_shape(text: str) -> str:
+    head = text.lstrip()
+    for shape, prefixes in _SHAPE_PREFIXES:
+        if head.startswith(prefixes):
+            return shape
+    return SHAPE_OTHER
+
+
+def prompt_origin_source(record: Mapping[str, Any], text: str) -> Tuple[str, str]:
+    recorded = harness_origin(record)
+    if recorded:
+        return recorded, SOURCE_HARNESS
+    marked = marker_origin(text)
+    if marked:
+        return marked, SOURCE_TEXT
+    return ORIGIN_HUMAN, SOURCE_HARNESS if origin_kind(record) == ORIGIN_KIND_HUMAN else SOURCE_TEXT
+
+
+def prompt_origin(record: Mapping[str, Any], text: str) -> str:
+    return prompt_origin_source(record, text)[0]
+
+
+def is_typed(record: Mapping[str, Any]) -> bool:
+    return is_real_user_prompt(dict(record)) and not is_interrupt(dict(record)) and not is_local_command(dict(record))
+
+
+def slash_command_name(text: str) -> Optional[str]:
+    return command_name(text) if text.lstrip().startswith("<command-message>") else None
 
 
 def is_plain(record: Mapping[str, Any], text: str) -> bool:

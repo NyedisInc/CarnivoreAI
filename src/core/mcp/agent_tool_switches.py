@@ -61,8 +61,11 @@ def config_stamp() -> str:
         return ""
 
 
+_SWARM_OWNED = frozenset({"swarm"})
+
+
 def _swarm_switched_off(family: tool_families.Family, state: AgentToolSwitches) -> bool:
-    return family.key == "swarm" and state.swarm_off
+    return family.key in _SWARM_OWNED and state.swarm_off
 
 
 def _refusal(family: tool_families.Family, name: str, state: Optional[AgentToolSwitches] = None) -> str:

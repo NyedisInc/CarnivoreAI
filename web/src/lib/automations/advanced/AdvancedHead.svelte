@@ -4,6 +4,7 @@
   import Switch from '../../base/Switch.svelte';
   import { t } from '../../i18n/index.svelte';
   import CommandsPopover from '../CommandsPopover.svelte';
+  import { openRunsScreen } from '../../runs/screen-host';
   import { data, sentence, setPaused } from '../page-store.svelte';
   import './advanced.css';
 </script>
@@ -15,6 +16,7 @@
     <Button data-automation-log-toggle aria-expanded={data.logOpen} onclick={() => (data.logOpen = !data.logOpen)}>
       {t('automations.log.show')}
     </Button>
+    <Button data-automation-runs onclick={() => openRunsScreen()}>{t('automations.runs_log')}</Button>
     <CommandsPopover />
     <Switch
       label={t('automations.scheduler_paused.switch')}

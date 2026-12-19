@@ -269,6 +269,20 @@ class PendingActions:
         rows = [item for item in self._items.values() if item.status != PENDING]
         return [item.as_dict() for item in sorted(rows, key=lambda item: item.created_at, reverse=True)]
 
+    def owner_denied(self, action: str, args: dict) -> bool:
+        self._sweep()
+        latest = self._latest_decision(action, args)
+        return latest is not None and latest.status == DENIED and not latest.reason
+
+    def _latest_decision(self, action: str, args: dict) -> Optional[PendingAction]:
+        same = [(i.decided_at or i.created_at, at, i) for at, i in enumerate(self._items.values())
+                if i.status != PENDING and i.action == action and i.args == args]
+        return max(same, key=lambda row: row[:2], default=(0, 0, None))[2]
+
+    def find_pending(self, action: str, args: dict) -> Optional[PendingAction]:
+        self._sweep()
+        return next((i for i in self._items.values() if i.status == PENDING and i.action == action and i.args == args), None)
+
     def record_beast(self, *, caller_session_id: str, caller_tmux: str, external_client: str,
                      target_session_id: str, target_tmux: str, action: str, args_summary: str,
                      args: dict, result: dict, approval_source: str = "approved by beast mode") -> None:

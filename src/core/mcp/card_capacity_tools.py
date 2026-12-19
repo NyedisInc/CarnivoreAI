@@ -97,7 +97,7 @@ TOOLS: Dict[str, Any] = {
          "reason": {"type": "string", "minLength": 1, "maxLength": 500}},
         ["scope", "slots", "reason"], swarm_card_grant),
     "swarm_card_pace": (
-        "Set a project's pace from the owner's words: normal (one card per free agent) or asap (use every free slot, split cards, spawn up to the grant).",
+        "Set a project's pace from the owner's words: normal (one card per free agent, spawn for the rest up to the slots in one batch) or asap (use every free slot, split cards, spawn up to the grant).",
         {"project_id": {"type": "integer", "minimum": 1}, "pace": {"type": "string", "enum": ["normal", "asap"]}},
         ["project_id", "pace"], swarm_card_pace),
 }

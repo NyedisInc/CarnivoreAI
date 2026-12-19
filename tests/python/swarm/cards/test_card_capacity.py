@@ -137,6 +137,28 @@ def test_a_slot_that_frees_by_a_body_closing_deals_the_oldest_waiting_card_first
     assert view(w, second)["mark"]["name"] == "waiting_for_slot"
 
 
+def test_one_sweep_pass_starts_every_waiting_card_the_slots_admit(world):
+    w = world
+    live(w, "builder")
+    asleep(w, "fixer"), asleep(w, "kid")
+    grant(w, "project:16", 1)
+    first, second = card(w, "first")["id"], card(w, "second")["id"]
+    call(w, "boss", "swarm_card_deal", card_id=first, agent_id=w.agents["fixer"]["id"])
+    call(w, "boss", "swarm_card_deal", card_id=second, agent_id=w.agents["kid"]["id"], reason="independent work")
+    assert view(w, first)["mark"]["name"] == "waiting_for_slot" and view(w, second)["mark"]["name"] == "waiting_for_slot"
+    grant(w, "project:16", 3)
+    assert sweep_once(w)["slotted"] == 2
+    assert view(w, first)["holder"]["agent_id"] == w.agents["fixer"]["id"] and view(w, second)["holder"]["agent_id"] == w.agents["kid"]["id"]
+
+
+def test_a_parent_with_open_children_is_not_offered_to_the_dealer():
+    base = {"queued": True, "state": "open", "paused": None, "dealt_to": None, "archived_at": None, "mark": None}
+    cards = [dict(base, id=9001, children={"total": 2, "done": 1, "in_review": 1}),
+             dict(base, id=9002, children={"total": 2, "done": 2, "in_review": 0}),
+             dict(base, id=9003, children={"total": 0, "done": 0, "in_review": 0})]
+    assert [c["id"] for c in dealer.queued_cards(cards)] == [9002, 9003]
+
+
 def test_a_cpu_floor_never_holds_back_a_dealt_existing_agent_or_touches_a_held_card_or_a_running_body(world):
     w = world
     dealing_step(w)
@@ -150,7 +172,7 @@ def test_a_cpu_floor_never_holds_back_a_dealt_existing_agent_or_touches_a_held_c
     assert floor and pct == 90.0
     w.woke.clear(), w.keys.clear()
     counts = sweep_once(w)
-    assert counts == {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0}
+    assert counts == {"lapsed": 0, "stalled": 0, "refreshed": 0, "rearmed": 0, "resent": 0, "slotted": 0, "nudged": 0, "unblocked": 0}
     after = view(w, held)["holder"]
     assert after["agent_id"] == base["agent_id"] and after["since"] == base["since"] and not w.woke and not w.keys
     waiting = card(w, "needs a body")["id"]

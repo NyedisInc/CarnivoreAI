@@ -119,7 +119,8 @@ def test_a_user_prompt_that_starts_like_a_task_notice_is_a_prompt(tmp_path: Path
 
 def test_a_thread_status_is_an_enum_and_a_timestamp_must_be_iso() -> None:
     conn = _db()
-    conn.execute("INSERT INTO threads VALUES (1, 1, 'agent', 'a1', 'tA', 5, NULL, 'running')")
+    conn.execute("INSERT INTO threads (conv_id, file_id, thread_kind, task_id, tool_use_id, start_off, end_off, status, agent_id, launch_agent_id) "
+                 "VALUES (1, 1, 'agent', 'a1', 'tA', 5, NULL, 'running', 'a1', 'a1')")
     end = TimelineEvent(pos=Pos(conv="c", file_key="main", offset=9, serial="s"), kind=Kind.SUBAGENT_END,
                         data={"agent_id": "a1", "status": "some words"})
     index.apply_events(conn, 1, 1, [end], 5)
@@ -146,7 +147,7 @@ def test_a_forks_switch_marker_is_stored_though_its_line_is_inherited(tmp_path: 
     conn = _db()
     plugin.TIMELINE.on_events(conn, (event,))
     assert conn.execute("SELECT kind FROM markers").fetchall() == [("switch",)]
-    assert _count(conn, "turns") == 1
+    assert conn.execute("SELECT COUNT(*) FROM turns WHERE inherited = 0").fetchone()[0] == 1
 
 
 def test_a_list_stop_reason_does_not_stall_the_file(tmp_path: Path) -> None:

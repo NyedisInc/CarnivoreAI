@@ -23,7 +23,7 @@ function onAgentOpened(frame: { session_id?: string; name?: string }): void {
         session_name: frame.name || id, session_label: frame.name || id,
         kind: 'AgentOpen',
         title: t('agent.opened.title'), body: t('agent.opened.open'), local: true,
-        on_open: () => openSession(id, null) });
+        on_open: () => openSession(id, null, { gesture: true }) });
 }
 
 subscribe('agent.spawned', onAgentOpened);

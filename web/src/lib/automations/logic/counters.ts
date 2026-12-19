@@ -1,8 +1,9 @@
 import type { CounterId } from './types';
-import { DAY, runTime } from './words';
+import { DAY, isWaitingForPlace, runTime } from './words';
 
 export interface CounterRun {
   status: string;
+  reason: string | null;
   ended_at: number | null;
   started_at: number | null;
   slot_at: number | null;
@@ -55,7 +56,7 @@ export function counts(id: CounterId, run: CounterRun, now: number): boolean {
     case 'produced_nothing_7d':
       return run.status === 'succeeded' && at >= now - 7 * DAY && producedNothing(run);
     case 'running':
-      return run.status === 'running' || run.status === 'claimed';
+      return (run.status === 'running' || run.status === 'claimed') && !isWaitingForPlace(run);
     case 'waiting_on_you':
       return run.status === 'waiting_on_you';
   }

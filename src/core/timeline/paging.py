@@ -37,7 +37,8 @@ def _page(events: List[TimelineEvent], nxt: Optional[cursors.Cursor], end: bool,
 
 def _newest_window(real: str, conv: str, pct: Optional[int], size: int) -> Dict[str, Any]:
     page = reading.read_tail(real, conv, FILE_KEY_MAIN)
-    return _page(page.events, cursor_at(real, conv, FILE_KEY_MAIN, page.end), page.at_end, None, pct, size)
+    return _page(page.events, cursor_at(real, conv, FILE_KEY_MAIN, page.end), page.at_end, None, pct, size,
+                 indexing=page.start > 0 and pct != 100)
 
 
 def _chip(state_dir: Path, conv: str, span: index_read.TurnSpan) -> Dict[str, Any]:
@@ -63,7 +64,7 @@ def backward(state_dir: Path, real: str, conv: str, family: str, before_turn: Op
     pct = index_read.indexed_percent(state_dir, conv, size)
     if not found:
         if before_turn is not None:
-            return _page([], None, False, None, pct, size)
+            return _page([], None, False, None, pct, size, indexing=pct != 100)
         return _newest_window(real, conv, pct, size)
     if before_turn is None and pct != 100 and found[0].end_off < size:
         return _newest_window(real, conv, pct, size)

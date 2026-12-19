@@ -41,10 +41,20 @@ _RESIZE_SLOTS: "weakref.WeakValueDictionary[str, _ResizeSlot]" = weakref.WeakVal
 _IN_FLIGHT_RESIZES: "set[asyncio.Task[Any]]" = set()
 
 
-def _resize_slot(session_id: str) -> _ResizeSlot:
+def _resize_slot(session_id: str, negotiator: Optional[TerminalSizeNegotiator] = None) -> _ResizeSlot:
     slot = _RESIZE_SLOTS.get(session_id)
     if slot is None:
         slot = _RESIZE_SLOTS[session_id] = _ResizeSlot()
+    if negotiator is not None:
+        active = getattr(negotiator, "_active_resize_slots", None)
+        if active is None:
+            active = {}
+            try:
+                negotiator._active_resize_slots = active
+            except (AttributeError, TypeError):
+                active = None
+        if active is not None:
+            active[session_id] = slot
     return slot
 
 
@@ -53,11 +63,13 @@ async def _resize_under_lock(
     session_id: str,
     negotiator: Optional[TerminalSizeNegotiator],
     effective: Tuple[int, int],
+    *,
+    force: bool = False,
 ) -> None:
-    slot = _resize_slot(session_id)
+    slot = _resize_slot(session_id, negotiator)
     async with slot.lock:
         target = (negotiator.effective_size(session_id) if negotiator is not None else None) or effective
-        if target == slot.last_applied:
+        if not force and target == slot.last_applied:
             logger.debug("negotiated_resize_coalesced", session_id=session_id, cols=target[0], rows=target[1])
             return
         await asyncio.to_thread(session_manager.resize_terminal, target[0], target[1], session_id=session_id)
@@ -69,8 +81,12 @@ async def _run_resize_shielded(
     session_id: str,
     negotiator: Optional[TerminalSizeNegotiator],
     effective: Tuple[int, int],
+    *,
+    force: bool = False,
 ) -> None:
-    task = asyncio.ensure_future(_resize_under_lock(session_manager, session_id, negotiator, effective))
+    task = asyncio.ensure_future(
+        _resize_under_lock(session_manager, session_id, negotiator, effective, force=force)
+    )
     _IN_FLIGHT_RESIZES.add(task)
     task.add_done_callback(_IN_FLIGHT_RESIZES.discard)
     await asyncio.shield(task)
@@ -99,8 +115,11 @@ async def apply_effective_size(
         )
     else:
         issued = True
+        force_resize = known_pane_size is not None and tuple(known_pane_size) != (eff_cols, eff_rows)
         try:
-            await _run_resize_shielded(session_manager, session_id, negotiator, (eff_cols, eff_rows))
+            await _run_resize_shielded(
+                session_manager, session_id, negotiator, (eff_cols, eff_rows), force=force_resize
+            )
         except Exception as exc:
             failed = True
             logger.error("negotiated_resize_failed", error=str(exc), error_type=type(exc).__name__, exc_info=True, session_id=session_id)
@@ -205,6 +224,10 @@ async def release_client_resize(
     negotiator = get_negotiator(session_manager)
     viewer_focus.get_tracker(session_manager).forget(session_id, client_key)
     effective = negotiator.remove_client(session_id, client_key)
+    if negotiator.client_count(session_id) == 0:
+        active_slots = getattr(negotiator, "_active_resize_slots", None)
+        if isinstance(active_slots, dict):
+            active_slots.pop(session_id, None)
     if effective is None:
         await broadcast_size(session_id, negotiator, connection_manager, departed=True)
         return

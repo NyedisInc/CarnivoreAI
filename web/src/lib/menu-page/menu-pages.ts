@@ -33,6 +33,7 @@ export const MENU_PAGES: readonly MenuPage[] = [
     { id: 'automations', containerId: 'automations-screen', closer: 'closeAutomationsScreen', railItem: 'automations', hashes: ['#automations'], frame: 'column' },
     { id: 'changelog', containerId: 'changelog-screen', closer: 'closeChangelogScreen', railItem: 'changelog', hashes: ['#changelog'], frame: 'column' },
     { id: 'logs', containerId: 'logs-screen', closer: 'closeLogsScreen', railItem: null, hashes: ['#logs'], frame: 'column' },
+    { id: 'runs', containerId: 'runs-screen', closer: 'closeRunsScreen', railItem: 'runs', hashes: ['#runs'], frame: 'column' },
     { id: 'warroom', containerId: 'warroom-screen', closer: 'closeWarroomScreen', railItem: 'warroom', hashes: ['#warroom'], frame: 'canvas' },
 ];
 

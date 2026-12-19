@@ -35,7 +35,7 @@ class _Vault:
 
 
 @pytest.fixture()
-def world(tmp_path):
+def world(tmp_path, monkeypatch):
     state = tmp_path / "state"
     state.mkdir()
     assert ensure_db_migrated(state).status == "ok"
@@ -44,7 +44,7 @@ def world(tmp_path):
     (corpus / "-new").mkdir()
     (corpus / "-old" / f"{A}.jsonl").write_bytes(_line("a1") + _line("a2"))
     (corpus / "-old" / f"{B}.jsonl").write_bytes(_line("b1"))
-    fb.unregister("t")
+    monkeypatch.setattr(fb, "_sources", {})
     yield type("W", (), {"state": state, "corpus": corpus, "db": db_path_for(state)})()
     fb.unregister("t")
     condition.uninstall()

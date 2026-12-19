@@ -109,6 +109,19 @@
     background: color-mix(in srgb, var(--oc-orange) 40%, var(--oc-ground-raised));
 }
 
+#terminal-key-bar[data-face="chat"] {
+    --key-bar-key-h: 44px;
+    --key-bar-h: calc(var(--key-bar-key-h) + (2 * var(--key-bar-pad)) + 1px);
+}
+
+#terminal-key-bar[data-face="chat"] {
+    transform: translateY(calc(-1 * var(--phone-face-kb, 0px)));
+}
+
+#terminal-key-bar[data-face="chat"][data-keys="off"] {
+    display: none;
+}
+
 @media (min-width: 769px) {
     #terminal-key-bar {
         display: none;

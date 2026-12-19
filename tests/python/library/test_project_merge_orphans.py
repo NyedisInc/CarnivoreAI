@@ -18,6 +18,7 @@ from src.core.library_cleanup import project_dependents as deps
 from src.core.library_cleanup import projects as projects_module
 from src.core.library_cleanup.errors import CleanupNotFound, CleanupRefused
 from src.core.library_cleanup.projects import merge_projects
+from src.core.work.importer import ready as work_ready
 from src.core.work.storage import FOLDER_NAME, PLUGINS_FOLDER, WorkStorage
 
 NOW = "2026-11-11T00:00:00Z"
@@ -28,6 +29,7 @@ SOURCE_UID, TARGET_UID = "uid-source", "uid-target"
 @pytest.fixture()
 def state(tmp_path: Path) -> Path:
     ensure_db_migrated(tmp_path, 4, "test")
+    work_ready.forget(db_path_for(tmp_path))
     WorkStorage(tmp_path / PLUGINS_FOLDER / FOLDER_NAME, tmp_path).ensure_ready()
     return tmp_path
 

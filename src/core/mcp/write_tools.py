@@ -16,7 +16,10 @@ from starlette.datastructures import QueryParams
 
 from src.core.budget_hold.gate import hold_check
 from src.core.db import DatastoreUnreadableError
-from src.core.mcp import beast_mode, federated, in_use as in_use_mod, pending, place_args, restart_account_args, session_creators, session_target
+from src.core.session_delivery import input_lock
+from src.core.launch_profiles import resume_refusal
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
+from src.core.mcp import beast_mode, federated, held_peer_gate, in_use as in_use_mod, pending, place_args, restart_account_args, session_creators, session_target
 from src.core.mcp.approvals import call_context, runtime as approval_runtime, wording
 from src.core.mcp.caller import AgentCaller
 from src.core.swarm import delivery as swarm_delivery
@@ -75,8 +78,14 @@ def _detail(exc: HTTPException, scrub: Optional[Callable[[str], str]] = None) ->
 async def _via_route(call: Awaitable[Any]) -> Any:
     try:
         return await call
+    except resume_refusal.ResumePrefixRefused as exc:
+        raise ToolError(resume_refusal.tool_text(exc)) from exc
     except HTTPException as exc:
         raise ToolError(_detail(exc)) from exc
+    except ResumePrefixNotApproved as exc:
+        from src.api import resume_prefix_card  # noqa: PLC0415
+
+        raise ToolError(await resume_prefix_card.tool_refusal(exc)) from exc
 
 
 def _text_arg(args: dict, key: str, limit: int) -> str:
@@ -184,8 +193,11 @@ async def session_create(manager: Any, caller: AgentCaller, args: dict) -> dict:
         return await _create_placed(manager, caller, request, needs)
 
     async def run(_approved: bool) -> dict:
-        session = await counted_create(manager.live_ids_now, caller, lambda: _via_route(create_session(_request(manager), request)))
+        async with session_creators.project_context(manager, caller):
+            session = await counted_create(manager.live_ids_now, caller, lambda: _via_route(create_session(_request(manager), request)))
         await session_creators.record(manager, session.id, caller)
+        from src.core.sessions import ghost_mode
+        await ghost_mode.mark_ghost(_request(manager).app.state, session_id=session.id)
         logger.info("mcp_session_created", session_id=session.id, creator=caller.tmux_name, launch_profile=picked)
         return _ok({"id": session.id, "working_dir": session.working_dir, "launch": _launch_shown(request.agent_type)})
 
@@ -217,7 +229,8 @@ async def _create_placed(manager: Any, caller: AgentCaller, request: Any, needs:
     rid = uuid.uuid4().hex
 
     async def local(body: Any) -> Any:
-        return await _via_route(create_session(_request(manager), body))
+        async with session_creators.project_context(manager, caller):
+            return await _via_route(create_session(_request(manager), body))
 
     async def run(_approved: bool) -> dict:
         async with _create_lock:
@@ -239,6 +252,9 @@ async def _create_placed(manager: Any, caller: AgentCaller, request: Any, needs:
                     _created[_session_id(placed.session)] = (caller.tmux_name, time.monotonic())
         sid = _session_id(placed.session)
         await session_creators.record(manager, sid, caller)
+        if placed.placement.get("decision") == "here":
+            from src.core.sessions import ghost_mode
+            await ghost_mode.mark_ghost(app.state, session_id=sid)
         logger.info("mcp_session_created", session_id=sid, creator=caller.tmux_name, decision=placed.placement.get("decision"))
         shown_dir = placed.session.get("working_dir") if isinstance(placed.session, dict) else placed.session.working_dir
         result = {"id": sid, "working_dir": shown_dir, "placement": placed.placement}
@@ -305,7 +321,7 @@ async def _create_on_peer(manager: Any, caller: AgentCaller, peer_name: str, wor
             _reserved.append(caller.tmux_name)
         created = None
         try:
-            created = await federated.create(peer, body)
+            created = await federated.create(peer, {**body, "peer_creator_project_uid": await session_creators.peer_creator_uid(manager, caller)})
         finally:
             async with _create_lock:
                 _reserved.remove(caller.tmux_name)
@@ -405,7 +421,13 @@ async def _do_send_keys(app: Any, target_id: str, epoch: Optional[int], data: by
         await asyncio.to_thread(swarm_delivery.record_for_session_row, info.session_row_id, "send_keys", f"send_keys:{target_id}")
     except (DatastoreUnreadableError, sqlite3.Error, OSError):
         raise ToolError("the Swarm could not record who sent this; nothing was done") from None
-    await app.state.session_manager.send_input(data.decode("utf-8"), session_id=target_id)
+    keys = data.decode("utf-8")
+    async def send(held: str) -> object:
+        return await app.state.session_manager.send_input(held, session_id=target_id)
+
+    if input_lock.admit(info.tmux_session, keys, send) is input_lock.Admission.HELD:
+        return _ok({"sent_bytes": len(data), "held_until_send_ends": True})
+    await app.state.session_manager.send_input(keys, session_id=target_id)
     return _ok({"sent_bytes": len(data)})
 
 
@@ -482,7 +504,7 @@ async def _as_result(call: Awaitable[dict]) -> dict:
 
 async def _gated(
     manager: Any, caller: AgentCaller, info: Any, action: str, summary: str, args: dict,
-    run: Callable[[bool], Awaitable[dict]], *, guard_own_dialog: bool = False, dedupe_key: str = "",
+    run: Callable[[bool], Awaitable[dict]], *, guard_own_dialog: bool = False, dedupe_key: str = "", hold_held_peer: bool = False,
 ) -> dict:
     remote = federated.is_remote(info)
     own = not remote and (info.tmux_session == caller.tmux_name or info.session.id in (caller.session_id, caller.current_session_id))
@@ -494,6 +516,9 @@ async def _gated(
         summary = f"YOUR OWN open dialog: {summary}"
         return await park(manager, caller, info.session.id, info.tmux_session or "", action, summary, args, run,
                           dedupe_key, beast_eligible=False)
+    if hold_held_peer and not remote and await held_peer_gate.shows_held_peer_message(_request(manager).app, info):
+        return await park(manager, caller, info.session.id, info.tmux_session or "", action,
+                          f"a held peer message is open: {summary}", args, run, dedupe_key, beast_eligible=False)
     usage = in_use_mod.summarize(info, _request(manager).app.state.services.registry) if action in in_use_mod.IN_USE_ACTIONS else None
     if not remote and not own and await _swarm_agent_skip(manager, caller, action, info.session.id):
         return await beast_mode.run_unprompted(
@@ -598,7 +623,7 @@ async def session_send_keys(manager: Any, caller: AgentCaller, args: dict) -> di
     run = ((lambda approved: _do_send_keys_remote(info.session.id, epoch, data)) if federated.is_remote(info)
            else (lambda approved: _do_send_keys(_request(manager).app, info.session.id, epoch, data)))
     return await _gated(manager, caller, info, "session_send_keys", summary, shown, run,
-                        guard_own_dialog=True, dedupe_key=hashlib.sha256(data).hexdigest())
+                        guard_own_dialog=True, dedupe_key=hashlib.sha256(data).hexdigest(), hold_held_peer=True)
 
 
 async def session_restart(manager: Any, caller: AgentCaller, args: dict) -> dict:
@@ -673,7 +698,7 @@ TOOLS: dict[str, tuple[str, dict, list, Callable[..., Awaitable[dict]]]] = {
         ["target", "text"], session_send_message,
     ),
     "session_send_keys": (
-        "Type text and press named keys in a session. Aimed at another session, or any session on a paired computer, it waits for the owner's approval; a Swarm agent restarting a session of this computer runs at once.",
+        "Type text and press named keys in a session. Aimed at another session, or any session on a paired computer, it waits for the owner's approval; a Swarm agent restarting a session of this computer runs at once. While a message send is between its paste and its Enter the keys are held and delivered right after it (the answer says held_until_send_ends: true); a lone Escape stops that send.",
         {"target": _TARGET_SCHEMA, **_KEYS_SCHEMA}, ["target"], session_send_keys,
     ),
     "session_restart": (

@@ -18,7 +18,7 @@ from tests.python.notifications.test_styles_routes import BASE, client  # noqa: 
 
 def test_session_sounds_lists_every_offered_type_and_refuses_a_bad_name(client) -> None:
     body = client.get(f"{BASE}/session-sounds", params={"name": "cloude_a"}).json()
-    assert set(body["types"]) == {"session.question", "session.permission", "session.plan_approval", "session.finished", "session.died"}
+    assert set(body["types"]) == {"session.question", "session.permission", "session.plan_approval", "session.died"}
     assert body["types"]["session.died"]["override"] is None and body["types"]["session.died"]["global"]
     assert client.get(f"{BASE}/session-sounds", params={"name": "bad name!"}).status_code == 422
 

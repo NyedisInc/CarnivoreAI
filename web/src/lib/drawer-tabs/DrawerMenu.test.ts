@@ -44,6 +44,7 @@ const FORMER_RAIL: Array<[string, string]> = [
   ['sessions', 'projects'],
   ['widgets', 'widgets'],
   ['automations', 'automations'],
+  ['runs', 'runs'],
   ['warez', 'warez'],
   ['blueprints', 'blueprints'],
   ['providers', 'providers'],

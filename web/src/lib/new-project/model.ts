@@ -61,6 +61,7 @@ export function rootPrefix(root: string): string {
     return `…/${last}/`;
 }
 
+/* from the first */
 export function ancestorPaths(path: string, root: string): string[] {
     if (!isInside(path, root) || path === root) return [];
     const parts = relativeTo(path, root).split('/');

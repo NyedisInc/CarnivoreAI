@@ -403,11 +403,11 @@ def test_a_destroyed_bodys_tmux_name_reused_by_a_plain_session_still_pushes(sink
             _registry=SimpleNamespace(sessions={"ses_new": SimpleNamespace(tmux_session="carnivore_Loki")}),
             _identity_for_live_name=lambda name: {"project_name": "api"}, _label_for_tmux_name=lambda name: name,
             _attention_watcher=None)
-        toast_source.emit_event(reused, _toast("ses_new", "session.finished", 1))
-        assert [e.type_id for e in sink] == ["session.finished"]
+        toast_source.emit_event(reused, _toast("ses_new", "session.attention", 1))
+        assert [e.type_id for e in sink] == ["session.attention"]
         assert watch.agent_for_instance("carnivore_Loki", LOKI_EPOCH + 500) is None
         sink.clear()
-        toast_source.emit_event(_manager(), _toast("ses_9", "session.finished", 2))
+        toast_source.emit_event(_manager(), _toast("ses_9", "session.attention", 2))
         assert sink == []
         toast_source.emit_event(reused, _toast("ses_new", "session.permission", 3))
         toast_source.emit_event(_manager(), _toast("ses_9", "session.question", 4))
@@ -416,8 +416,8 @@ def test_a_destroyed_bodys_tmux_name_reused_by_a_plain_session_still_pushes(sink
         watch.forget("carnivore_Loki")
         assert watch.agent_for_instance("carnivore_Loki", LOKI_EPOCH) is None and "carnivore_Loki" not in watch._epochs
         watch.register(None, "carnivore_Loki", 3)
-        toast_source.emit_event(_manager(), _toast("ses_9", "session.finished", 5))
-        assert [e.type_id for e in sink] == ["session.finished"]
+        toast_source.emit_event(_manager(), _toast("ses_9", "session.attention", 5))
+        assert [e.type_id for e in sink] == ["session.attention"]
     finally:
         watch.reset()
 
@@ -428,7 +428,7 @@ def test_a_manager_with_no_epoch_map_still_sends_a_plain_sessions_finished_push(
     try:
         manager = _manager()
         manager._instance_epochs = None
-        toast_source.emit_event(manager, _toast("ses_1", "session.finished", 1))
-        assert [e.type_id for e in sink] == ["session.finished"]
+        toast_source.emit_event(manager, _toast("ses_1", "session.attention", 1))
+        assert [e.type_id for e in sink] == ["session.attention"]
     finally:
         watch.reset()

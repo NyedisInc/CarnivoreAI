@@ -20,6 +20,7 @@
   let query = $state('');
   let foldedProjects = $state<ReadonlySet<string>>(new Set());
   let openedClosed = $state<ReadonlySet<string>>(new Set());
+  /* an older answer */
   let generation = 0;
 
   const groups = $derived(groupBoards(boards.filter((b) => boardMatches(b, query))));

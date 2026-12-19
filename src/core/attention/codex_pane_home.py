@@ -57,14 +57,54 @@ def gone_identity(row: Mapping[str, Any]) -> Optional[Hashable]:
     return (epoch, raw if isinstance(raw, str) else json.dumps(raw, sort_keys=True, default=str))
 
 
+def codex_home_for_thread(thread_uuid: Optional[str]) -> Optional[str]:
+    from pathlib import Path
+
+    from src.core.account_switch import launch_env
+    from src.core.attention import codex_gather
+    from src.core.provider_ledger import codex_homes
+
+    tid = (thread_uuid or "").strip()
+    if not tid:
+        return None
+    candidates = [str(h.path) for h in codex_homes.codex_account_homes(launch_env._config_path())]
+    candidates.append(DEFAULT_CODEX_HOME)
+    seen: set[str] = set()
+    best: Optional[Tuple[Tuple[int, int], str]] = None
+    for home in candidates:
+        expanded = os.path.expanduser(home)
+        real = os.path.realpath(expanded)
+        if real in seen or not Path(expanded).is_dir():
+            continue
+        seen.add(real)
+        found = codex_gather.rollout_path_in_sessions(expanded, tid)
+        if found is None:
+            continue
+        try:
+            st = os.stat(found)
+            rank = (int(st.st_mtime_ns), int(st.st_size))
+        except OSError:
+            rank = (0, 0)
+        if best is None or rank > best[0]:
+            best = (rank, expanded)
+    return best[1] if best is not None else None
+
+
 def codex_home_for_row(
-    family: Optional[str], socket: Optional[str], tmux_name: Optional[str], *, identity: Optional[Hashable] = None
+    family: Optional[str], socket: Optional[str], tmux_name: Optional[str], *,
+    identity: Optional[Hashable] = None, thread_uuid: Optional[str] = None,
 ) -> Optional[str]:
+    from src.core.attention import codex_gather
     from src.core.attention.evidence import FAMILY_CODEX
 
     if family != FAMILY_CODEX:
         return None
-    return pane_codex_home(socket, tmux_name, identity=identity)
+    home = pane_codex_home(socket, tmux_name, identity=identity)
+    if thread_uuid and codex_gather.rollout_path_in_sessions(home, str(thread_uuid)) is None:
+        located = codex_home_for_thread(str(thread_uuid))
+        if located is not None:
+            return located
+    return home
 
 
 def _read_variable(socket: str, args: list) -> Union[Tuple[Optional[str], bool], _Gone, None]:

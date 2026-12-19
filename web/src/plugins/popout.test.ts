@@ -19,7 +19,7 @@ describe('buildPopoutList', () => {
 
 describe('POPOUT_CPLUGS', () => {
   it('finds every shipped plugin that has a pop-out part, in the order it always had', () => {
-    const expected = ['taskmanager', 'flow', 'reviewboard', 'devwidgetlab'].filter((id) => existsSync(new URL(`./${id}`, import.meta.url)));
+    const expected = ['taskmanager', 'flow', 'reviewboard', 'devwidgetlab', 'sessionchat'].filter((id) => existsSync(new URL(`./${id}`, import.meta.url)));
     expect(POPOUT_CPLUGS.map((p) => p.id)).toEqual(expected);
   });
 });

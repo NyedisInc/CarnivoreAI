@@ -76,7 +76,7 @@ def world(tmp_path: Path, monkeypatch):
     async def live_info(app_state, agent):
         return SimpleNamespace(tmux_session=None, session=SimpleNamespace(id="ses_1"), startup_gate=None)
 
-    async def paste(request, session_id, text):
+    async def paste(request, session_id, text, **kw):
         pasted.append(text)
 
     async def parent_agent(view, caller):

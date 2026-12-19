@@ -24,7 +24,7 @@ export type NavTarget =
 async function openSessionTarget(id: string, tmuxName: string): Promise<boolean> {
     const env = clickEnv();
     if (env.SoloWindow && await env.SoloWindow.focusIfOpen(id)) return true;
-    const nav = env.NavigationGeneration ? env.NavigationGeneration.begin('goto:' + id) : null;
+    const nav = env.NavigationGeneration ? env.NavigationGeneration.begin('goto:' + id, { gesture: true }) : null;
     if (env.API && env.App) {
         const info = await env.API.getSession(id, {
             includeScrollback: true, parallelHistory: true, scrollbackLines: env.CloudeTerminal?.SCROLLBACK_ROWS,
@@ -35,7 +35,7 @@ async function openSessionTarget(id: string, tmuxName: string): Promise<boolean>
             return true;
         }
     }
-    return host.openSession(id, tmuxName);
+    return host.openSession(id, tmuxName, { gesture: true });
 }
 
 function openLayoutTarget(uuid: string): boolean {

@@ -13,6 +13,7 @@ interface Harness {
     live: () => number;
     scrollTo: (y: number) => void;
     setBufferType: (type: string) => void;
+    setPaneAlternate: (alt: boolean | null) => void;
     moveMarker: (index: number, line: number) => void;
     setBaseY: (y: number) => void;
 }
@@ -28,6 +29,7 @@ function harness(prompts: ScannedPrompt[]): Harness {
     const markers: MarkerLike[] = [];
     let attached = 0;
     let onScroll: (() => void) | null = null;
+    let paneAlternate: boolean | null = null;
 
     const subscribe = (): DisposableLike => {
         attached += 1;
@@ -76,6 +78,7 @@ function harness(prompts: ScannedPrompt[]): Harness {
         term: () => term,
         promptScan: () => scan,
         isRule: () => undefined,
+        paneAlternate: () => paneAlternate,
     });
 
     return {
@@ -87,6 +90,9 @@ function harness(prompts: ScannedPrompt[]): Harness {
         },
         setBufferType: (type) => {
             buffer.type = type;
+        },
+        setPaneAlternate: (alt) => {
+            paneAlternate = alt;
         },
         moveMarker: (index, line) => {
             const m = markers[index];
@@ -221,6 +227,15 @@ describe('the prompt the header names', () => {
         h.rail.retain();
         h.setBufferType('alternate');
         h.rail.refresh();
+        expect(h.rail.headerPrompt).toBe(null);
+    });
+
+    test('NEGATIVE: server-reported paneAlternate skips scanning even on a resynced normal buffer (#3529)', () => {
+        const h = harness([prompt(1, 10, 'first'), prompt(2, 60, 'second')]);
+        live = h.rail;
+        h.setPaneAlternate(true);
+        h.rail.retain();
+        expect(h.rail.prompts).toEqual([]);
         expect(h.rail.headerPrompt).toBe(null);
     });
 

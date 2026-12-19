@@ -309,6 +309,7 @@ def test_only_the_newest_sends_are_kept_but_every_one_is_counted(env: Env, clien
     assert len(live["sends"]) == 20 and live["sends_total"] == 23 and live["sends"][0]["n"] == 4 and len(told) == 23
 
 
+@pytest.mark.asyncio
 async def test_the_port_tells_a_session_through_the_guarded_delivery_and_reports_a_refusal() -> None:
     from types import SimpleNamespace
 

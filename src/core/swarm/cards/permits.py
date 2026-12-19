@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict, FrozenSet, Mapping, Optional
 
 HOLDER_OPS: FrozenSet[str] = frozenset({"start", "handoff", "finish", "release"})
-DEALER_OPS: FrozenSet[str] = frozenset({"deal", "reorder", "swap", "auto_promote"})
+DEALER_OPS: FrozenSet[str] = frozenset({"deal", "reorder", "swap", "auto_promote", "after"})
 PROJECT_OPS: FrozenSet[str] = frozenset({"queue"})
 CLOSER_OPS: FrozenSet[str] = frozenset({"close"})
 CURATOR_OPS: FrozenSet[str] = frozenset({"agent_archive", "agent_delete"})

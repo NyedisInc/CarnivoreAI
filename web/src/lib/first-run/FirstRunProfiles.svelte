@@ -1,4 +1,4 @@
-
+<!-- from the first -->
 <script lang="ts">
     import { onMount } from 'svelte';
     import { t } from '../i18n/index.svelte';

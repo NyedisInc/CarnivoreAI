@@ -34,6 +34,7 @@
   });
 
   const data = $derived(res?.data ?? null);
+  // an older answer
   const view = $derived<'loading' | 'unknown' | 'clean' | 'list' | 'not_a_repo' | 'remote'>(
     !data ? (res && res.status !== 'loading' ? 'unknown' : 'loading')
       : data.state === 'ok' ? (data.files.length + data.truncated === 0 ? 'clean' : 'list')

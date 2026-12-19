@@ -103,15 +103,15 @@ test('no stylesheet gives body a background - it would occlude the effects canva
 });
 
 test('the root paints the page background, so the page is not left blank', () => {
-    const styles = allCss.find((c) => c.file.endsWith('css/styles.css'));
-    assert.ok(styles, 'client/css/styles.css not found');
+    const styles = allCss.find((c) => c.file.endsWith('css/app-root.css'));
+    assert.ok(styles, 'client/css/app-root.css not found');
     const rootRules = rules(styles.text).filter(
         (r) => r.selector.split(',').some((s) => ['html', ':root'].includes(s.trim())),
     );
     const painting = rootRules.filter((r) => /(^|;)\s*background(-color)?\s*:/.test(r.body));
     assert.ok(
         painting.length > 0,
-        'styles.css must give html/:root a background - it is what the user '
+        'app-*.css must give html/:root a background - it is what the user '
         + 'sees now that body is transparent',
     );
     assert.match(
@@ -126,7 +126,7 @@ test('the root paints the page background, so the page is not left blank', () =>
 test('no stylesheet re-declares a competing root background with --color-bg-page', () => {
     const offenders = [];
     for (const { file, text } of allCss) {
-        if (file.endsWith('css/styles.css')) continue;
+        if (file.endsWith('css/app-root.css')) continue;
         for (const rule of rules(text)) {
             const isRoot = rule.selector.split(',').some(
                 (s) => ['html', ':root'].includes(s.trim()),

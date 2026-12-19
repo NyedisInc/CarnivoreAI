@@ -73,6 +73,7 @@ def parent_project_ids(
     projects: Iterable[Dict[str, Any]],
     folder_parents: Optional[Mapping[str, str]] = None,
     uid_parents: Optional[Mapping[str, str]] = None,
+    creator_parents: Optional[Mapping[str, str]] = None,
 ) -> Dict[int, Optional[int]]:
     rows = [p for p in projects if isinstance(p.get("id"), int) and not isinstance(p.get("id"), bool)]
     holders: Dict[Tuple[str, str, str], int] = {}
@@ -119,10 +120,8 @@ def parent_project_ids(
         raw_parent_uid = p.get("parent_project_uid")
         if not (isinstance(raw_parent_uid, str) and raw_parent_uid):
             uid = p.get("uid")
-            if uid_parents and _is_peer_root(p.get("root")) and isinstance(uid, str) and uid:
-                raw_parent_uid = uid_parents.get(uid)
-            else:
-                raw_parent_uid = None
+            edges = uid_parents if _is_peer_root(p.get("root")) else creator_parents
+            raw_parent_uid = edges.get(uid) if edges and isinstance(uid, str) else None
         if isinstance(raw_parent_uid, str) and raw_parent_uid:
             candidate = live_by_uid.get(raw_parent_uid)
             if candidate is not None and candidate != pid:

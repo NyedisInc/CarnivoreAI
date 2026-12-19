@@ -15,13 +15,17 @@ _PROGRAM = "agy"
 _CACHE: Dict[str, Tuple[Tuple[int, int], Optional[str]]] = {}
 
 
+def is_agy(command: str) -> bool:
+    words = command.split(None, 1)
+    return bool(words) and os.path.basename(words[0]) == _PROGRAM
+
+
 def agy_pid_under(pane_pid: Optional[int], parents: Mapping[int, int], commands: Mapping[int, str]) -> Optional[int]:
     if pane_pid is None:
         return None
     root = int(pane_pid)
     for pid in (root, *descendants(root, parents)):
-        words = (commands.get(pid) or "").split(None, 1)
-        if words and os.path.basename(words[0]) == _PROGRAM:
+        if is_agy(commands.get(pid) or ""):
             return pid
     return None
 
@@ -46,6 +50,20 @@ def conversation_in_log(log_path: str) -> Optional[str]:
         _CACHE.clear()
     _CACHE[log_path] = (key, uuid)
     return uuid
+
+
+def message_sent(pid: int) -> Optional[bool]:
+    log = open_file_path(pid, 1)
+    if not log or os.path.basename(os.path.dirname(log)) != "log":
+        return None
+    try:
+        with open(log, "rb") as handle:
+            body = handle.read(_TAIL_BYTES + 1)
+    except OSError:
+        return None
+    if _SENT.search(body.decode("utf-8", "replace")):
+        return True
+    return None if len(body) > _TAIL_BYTES else False
 
 
 def conversation_for_pane(pane_pid: Optional[int], parents: Mapping[int, int], commands: Mapping[int, str]) -> Optional[str]:

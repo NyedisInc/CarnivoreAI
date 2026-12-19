@@ -7,6 +7,15 @@
     <div class="sg-specimen__label"><span>live</span><code>web/src/opscenter/ui/DataTable.svelte</code><span>focus a row and press enter</span></div>
     <div class="sg-specimen__body"><div id="sg-live-table"></div></div>
 </div>
+<h3 class="sg-h3" id="tables-stacked">the stacked table and band rows</h3>
+<div class="sg-specimen">
+    <div class="sg-specimen__label"><span>live</span><code>web/src/opscenter/ui/DataTable.svelte</code><span>stacked, at the phone's width</span></div>
+    <div class="sg-specimen__body"><div id="sg-live-table-stacked"></div></div>
+</div>
+<p><code>stacked</code> is the phone's CARD form for a table whose every column matters (the Sessions page's data view, nine facts): each row becomes a two-column card, every column present
+with its head word as a small label above the value, the first column across the top as the title, values wrapping so nothing is cut off, the head row and column rules gone.
+<code>band</code> (a predicate) marks group-heading rows: one solid full-width cell on <code>--oc-ground-band</code> with no column rules, on a wide table and a stacked one alike.
+<code>compact</code> stays the two-line record for tables that can drop columns.</p>
 <dl class="sg-facts">
     <dt>use</dt>
     <dd>Any columnar list in a compiled cell or page. Props: <code>columns</code> (<code>ColumnSpec[]</code>: <code>key</code>,
@@ -14,7 +23,7 @@
         <code>tone</code>, <code>insetPx</code>, <code>headInsetPx</code>, <code>line</code>), <code>rows</code>,
         <code>rowKey</code>, a <code>cell</code> snippet that draws one cell, and optionally <code>onActivate</code>,
         <code>canActivate</code>, <code>rowLabel</code>, <code>rowIdAttr</code>, <code>rowHeight</code>,
-        <code>headHeight</code>, <code>showHead</code>, <code>compact</code>.</dd>
+        <code>headHeight</code>, <code>showHead</code>, <code>compact</code>, <code>stacked</code>, <code>band</code>.</dd>
     <dt>layout</dt>
     <dd>Column heads are catalog keys drawn as tracked capitals. Hairlines are one-sided inset shadows, so a row never gains a
         pixel. The table grows with its cell; it never adds a second scrollbar inside the cell's own. <code>compact</code>

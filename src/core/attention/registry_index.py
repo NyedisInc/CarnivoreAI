@@ -82,12 +82,17 @@ def _keepable(record: RegistryRecord) -> bool:
 
 
 def _scan_registry(directory: Optional[str], limit: int) -> List[Tuple[str, RegistryRecord]]:
+    return _scan_registry_checked(directory, limit)[0]
+
+
+def _scan_registry_checked(directory: Optional[str], limit: int) -> Tuple[List[Tuple[str, RegistryRecord]], bool]:
     bases = (
         [directory]
         if directory is not None
         else [str(root) for root in claude_registry_roots()]
     )
     entries: List[Tuple[str, str]] = []
+    complete = True
     for base in bases:
         try:
             entries.extend(
@@ -95,13 +100,20 @@ def _scan_registry(directory: Optional[str], limit: int) -> List[Tuple[str, Regi
                 for name in entry_names(base, files_only=True)
                 if name.endswith(".json")
             )
+        except (FileNotFoundError, NotADirectoryError):
+            if os.path.islink(base) and not os.path.exists(base):
+                complete = False
+            continue
         except OSError:
+            complete = False
             continue
     entries.sort()
+    if len(entries) > limit:
+        complete = False
     _FILES.retain_only(path for _, path in entries[:limit])
     loaded = [(name, _FILES.load(path, name, _load_registry_file, _keepable))
               for name, path in entries[:limit]]
-    return loaded
+    return loaded, complete
 
 
 def read_registry_index(
@@ -118,14 +130,14 @@ def live_session_uuids(
     *,
     limit: int = DEFAULT_SCAN_LIMIT,
 ) -> Optional[frozenset]:
-    loaded = _scan_registry(directory, limit)
-    if any(r.verdict in (REG_UNREADABLE, REG_SHAPE_UNRECOGNIZED) for _, r in loaded):
+    loaded, complete = _scan_registry_checked(directory, limit)
+    if not complete or any(r.verdict in (REG_UNREADABLE, REG_SHAPE_UNRECOGNIZED) for _, r in loaded):
         return None
     probe = _reuse_aware_probe(loaded)
-    return frozenset(
-        r.session_uuid for _, r in loaded
-        if r.verdict == REG_OK and r.session_uuid and probe(r.pid) is not False
-    )
+    live = [r for _, r in loaded if r.verdict == REG_OK and probe(r.pid) is not False]
+    if any(not r.session_uuid for r in live):
+        return None
+    return frozenset(r.session_uuid for r in live)
 
 
 def index_registry_records(

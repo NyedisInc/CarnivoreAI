@@ -33,7 +33,7 @@ class Pane:
         if self.dialog:
             raise HTTPException(status_code=409, detail={"code": "pane_dialog_open", "message": "a dialog is open"})
         self.pasted.append((session_id, text))
-        return SimpleNamespace(pasted_bytes=len(text), submitted=True)
+        return SimpleNamespace(pasted_bytes=len(text), submitted=True, sent_text=text)
 
 
 @pytest.fixture
@@ -148,6 +148,8 @@ def test_the_hold_bound_is_a_plugin_setting_with_a_default():
         "paste_not_settled",
         "agent_waking",
         "restore_offer_open",
+        "session_rotating",
+        "input_box_busy",
     }
     assert service.SEND_FAMILIES
 

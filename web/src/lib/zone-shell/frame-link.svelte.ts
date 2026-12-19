@@ -27,12 +27,15 @@ export function linkZoneToFrame(zone: Zone, frame: FrameHeader | undefined, tool
     if (!head) return;
     const content = head.content;
     const rowless = head.rowless;
+    const status = head.status;
     frame.content = content;
+    frame.status = status;
     frame.rowless = rowless;
     frame.tools = head.tools || head.action || head.groups.length ? toolbar : null;
     return () => {
       if (frame.content === content) frame.content = null;
       if (frame.rowless === rowless) frame.rowless = null;
+      if (frame.status === status) frame.status = null;
       if (frame.tools === toolbar) frame.tools = null;
     };
   });

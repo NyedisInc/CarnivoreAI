@@ -186,7 +186,7 @@ async def put_style(type_id: str, body: StyleBody, request: Request) -> Dict[str
     return styles_body(await asyncio.to_thread(service.docs.snapshot))
 
 
-SESSION_SOUND_TYPES = ("session.question", "session.permission", "session.plan_approval", "session.finished", "session.died")
+SESSION_SOUND_TYPES = ("session.question", "session.permission", "session.plan_approval", "session.died")
 
 
 def session_sounds_body(doc: Dict[str, Any], name: str) -> Dict[str, Any]:

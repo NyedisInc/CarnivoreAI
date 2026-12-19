@@ -54,6 +54,17 @@ def open_launches(state: ConvState, bound: int) -> List[LaunchRec]:
     return [launch for launch in state.launches.values() if launch.offset >= bound and not launch.completed(state.notified, bound)]
 
 
+def open_tool_call(state: ConvState, bound: int) -> Optional[Tuple[str, Optional[datetime]]]:
+    call = state.blocked.within(bound)
+    if call is None:
+        return None
+    answered = isinstance(call.call_id, str) and bool(call.call_id) and state.result_at.get(call.call_id, -1) >= bound
+    name = call.name if isinstance(call.name, str) and call.name else None
+    if not name or answered or name in BLOCKING_TOOL_NAMES:
+        return None
+    return (name, call.at)
+
+
 def blocked_tool(state: ConvState, bound: int, notes: List[str]) -> Optional[str]:
     call = state.blocked.within(bound)
     if call is None:

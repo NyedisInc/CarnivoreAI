@@ -12,6 +12,7 @@ from src.core import db
 from src.core.session_one_shot_gate import PASTE_SAFE_STATUSES
 from src.models.activity_status import RESTING, blocked_on_owner
 from src.core.crosstalk import store
+from src.core.session_delivery.draft_retry import DRAFT_RETRY_DELAYS, DraftRetry  # noqa: F401
 from src.core.session_status import STATUS_IDLE, STATUS_UNKNOWN
 
 logger = structlog.get_logger()
@@ -47,6 +48,7 @@ class Dispatcher:
         self._closed = False
         self._last_status: dict[str, str] = {}
         self._startup_retries: dict[str, list[asyncio.TimerHandle]] = {}
+        self._draft_retry = DraftRetry(lambda key: self.wake(key))
 
     async def start(self) -> None:
         await asyncio.to_thread(store.recover_uncertain)
@@ -71,6 +73,7 @@ class Dispatcher:
             for handle in handles:
                 handle.cancel()
         self._startup_retries.clear()
+        self._draft_retry.close()
         for task in self._tasks.values():
             task.cancel()
 
@@ -92,6 +95,9 @@ class Dispatcher:
             loop.call_later(delay, retry, index == len(delays) - 1)
             for index, delay in enumerate(delays)
         ]
+
+    def _retry_draft_held(self, message: dict) -> None:
+        self._draft_retry.arm(message['id'], message['receiver_key'])
 
     def schedule_expiry(self) -> None:
         self._expiry_generation += 1
@@ -336,11 +342,17 @@ class Dispatcher:
                     GateOptions(idle_only=True, expected_epoch=message['receiver_epoch'], expected_uuid=message['receiver_uuid']))
         except PasteRefused as refusal:
             await _refuse_delivery(row, message, refusal.code, refusal.nothing_landed)
+            if refusal.code == 'input_box_busy':
+                self._retry_native_startup(info, message)
+                self._retry_draft_held(message)
+            else:
+                self._draft_retry.clear(message['id'])
             return
         except (OSError, RuntimeError, ToolError) as exc:
             logger.warning('crosstalk_delivery_failed', message_id=message['id'], error_type=type(exc).__name__)
             await asyncio.to_thread(store.finish, message['id'], 'failed', 'delivery uncertain; manual review required')
             return
+        self._draft_retry.clear(message['id'])
         await asyncio.to_thread(store.finish, message['id'], 'delivered')
 
 
@@ -351,7 +363,7 @@ async def _refuse_delivery(row: Any, message: dict, code: str, nothing_landed: b
         await asyncio.to_thread(store.finish, message['id'], 'failed', 'paste submission uncertain; manual review required')
     elif code == 'receiver_instance_changed':
         await asyncio.to_thread(store.finish, message['id'], 'failed', code)
-    elif code in ('pane_dialog_open', 'pane_not_an_agent', 'session_gone'):
+    elif code in ('pane_dialog_open', 'pane_not_an_agent', 'session_gone', 'session_rotating', 'input_box_busy'):
         await asyncio.to_thread(store.finish, message['id'], 'held', code)
     else:
         await asyncio.to_thread(store.finish, message['id'], 'failed', code)

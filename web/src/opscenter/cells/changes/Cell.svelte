@@ -36,6 +36,7 @@
   });
 
   const data = $derived(res?.data ?? null);
+  // an older answer
   const view = $derived<'none' | 'loading' | 'unknown' | 'clean' | 'list' | 'not_a_repo' | 'remote'>(
     !sessionId ? 'none'
       : !data ? (res && res.status !== 'loading' ? 'unknown' : 'loading')

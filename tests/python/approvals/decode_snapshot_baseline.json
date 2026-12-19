@@ -1,0 +1,276 @@
+{
+"claude_long_question_scrolled.txt": [
+null,
+"ask_user_question",
+"#148 modified files rail: the issue says read git inside the session-listing pass. That pass runs for every client and has a pinned cost test, so one git call per repo per pass slows everyone. Instead: run git only while a screen shows that session's rail or footer chip, skip it when .git/index and HEAD haven't moved, re-read when a turn ends, and push the result. Deviate from the issue?",
+"a2d1b8fecb12d5e0"
+],
+"claude_long_question_viewport.txt": [
+null,
+"ask_user_question",
+"pass. That pass runs for every client and has a pinned cost test, so one git call per repo per pass slows everyone. Instead: run git only while a screen shows that session's rail or footer chip, skip it when .git/index and HEAD haven't moved, re-read when a turn ends, and push the result. Deviate from the issue?",
+"cf734323781299b7"
+],
+"claude_multi.txt": [
+null,
+"ask_user_question",
+"Which toppings?",
+"9372a6cf4ff0d61e"
+],
+"claude_multi_question.txt": [
+null,
+"ask_user_question",
+"Pick a colour?",
+"cf662aa348c10916"
+],
+"claude_multi_question_numbered_desc.txt": [
+null,
+"ask_user_question",
+"Drawer test 1: best hacker movie?",
+"dcf67f54dec5e943"
+],
+"claude_permission.txt": [
+null,
+"permission",
+"Do you want to proceed?",
+"796bcb0cfc1ab0e9"
+],
+"claude_plan_narrow.txt": [
+null,
+"plan_approval",
+"Claude has written up a plan and is ready to execute. Would you like to proceed?",
+"4d12cd7fb38267c7"
+],
+"claude_preview_options.txt": [
+null,
+"ask_user_question",
+"Where does the changes rail live?",
+"6a59bb86771b06a4"
+],
+"claude_single.txt": [
+null,
+"ask_user_question",
+"Pick a colour?",
+"fd09ac37ab958f95"
+],
+"claude_workflow_autoblock_clock.txt": [
+null,
+"permission",
+"Do you want to proceed?",
+"74dd8aa308f484ba"
+],
+"claude_workflow_autodeny_clock.txt": [
+null,
+"permission",
+"Do you want to proceed?",
+"57d39acab751a7e1"
+],
+"codex_command.txt": null,
+"wrap_ask_40.txt": [
+null,
+"ask_user_question",
+"Which deployment environment should the release candidate be promoted to first this week?",
+"072bcf25f8156d0a"
+],
+"wrap_ask_50.txt": [
+null,
+"ask_user_question",
+"Which deployment environment should the release candidate be promoted to first this week?",
+"072bcf25f8156d0a"
+],
+"wrap_ask_60.txt": [
+null,
+"ask_user_question",
+"Which deployment environment should the release candidate be promoted to first this week?",
+"072bcf25f8156d0a"
+],
+"wrap_ask_80.txt": [
+null,
+"ask_user_question",
+"Which deployment environment should the release candidate be promoted to first this week?",
+"072bcf25f8156d0a"
+],
+"wrap_bash_40.txt": [
+null,
+"permission",
+"Do you want to proceed?",
+"6876e2160861e8a9"
+],
+"wrap_bash_50.txt": [
+null,
+"permission",
+"Do you want to proceed?",
+"1f5b87caad65f01a"
+],
+"wrap_bash_60.txt": [
+null,
+"permission",
+"Do you want to proceed?",
+"1f5b87caad65f01a"
+],
+"wrap_bash_80.txt": [
+null,
+"permission",
+"Do you want to proceed?",
+"1f5b87caad65f01a"
+],
+"wrap_codex_40.txt": null,
+"wrap_codex_50.txt": null,
+"wrap_codex_60.txt": null,
+"wrap_codex_80.txt": null,
+"wrap_multi_40.txt": [
+null,
+"ask_user_question",
+"Which toppings do you want on the large pizza tonight for the whole team?",
+"4816815e2dac4453"
+],
+"wrap_multi_50.txt": [
+null,
+"ask_user_question",
+"Which toppings do you want on the large pizza tonight for the whole team?",
+"4816815e2dac4453"
+],
+"wrap_multi_60.txt": [
+null,
+"ask_user_question",
+"Which toppings do you want on the large pizza tonight for the whole team?",
+"4816815e2dac4453"
+],
+"wrap_multi_80.txt": [
+null,
+"ask_user_question",
+"Which toppings do you want on the large pizza tonight for the whole team?",
+"4816815e2dac4453"
+],
+"account_copy_belongs.txt": [
+"account_copy",
+"other",
+"This session belongs to another account",
+"af48addaf3933f40"
+],
+"account_copy_belongs_raw_2_1_341.txt": [
+"account_copy",
+"other",
+"This session belongs to another account",
+"c40fc7ca08acc05c"
+],
+"account_copy_confirm.txt": [
+"account_copy",
+"other",
+"Copy this session to alice.smith@company.example.com?",
+"a4458dbb8d483e3e"
+],
+"account_copy_confirm_raw_2_1_341.txt": [
+"account_copy",
+"other",
+"Copy this session to alice.smith@company.example.com?",
+"186622ba302d55f2"
+],
+"bypass_permissions_warning.txt": [
+"bypass_permissions",
+"other",
+"WARNING: Claude Code running in Bypass Permissions mode",
+"be8f0f07a712e6a9"
+],
+"chrome_extension.txt": [
+"chrome_extension",
+"other",
+"Claude in Chrome extension detected",
+"c429b789e532256a"
+],
+"codex_update_prompt.txt": null,
+"dev_channels.txt": [
+"dev_channels",
+"other",
+"WARNING: Loading development channels",
+"8a2a51ee7019d42d"
+],
+"dev_channels_2_1_341.txt": [
+"dev_channels",
+"other",
+"WARNING: Loading development channels",
+"8a2a51ee7019d42d"
+],
+"dev_channels_80.txt": [
+"dev_channels",
+"other",
+"WARNING: Loading development channels",
+"8a2a51ee7019d42d"
+],
+"dev_channels_foreign.txt": [
+"dev_channels",
+"other",
+"WARNING: Loading development channels",
+"cc21d6eeb64f0c39"
+],
+"dev_channels_noisy.txt": [
+"dev_channels",
+"other",
+"WARNING: Loading development channels",
+"82aced691f9f6d05"
+],
+"effort_nudge.txt": [
+"effort_nudge",
+"other",
+"high is the default effort for Fable 5.1 and is recommended for most coding tasks; xhigh spends more tokens per task. You can",
+"c4de23a372a70b54"
+],
+"external_imports.txt": [
+"external_imports",
+"other",
+"Allow external CLAUDE.md file imports?",
+"c92c4397d5ff9ea9"
+],
+"external_imports_resumed.txt": [
+"external_imports",
+"other",
+"Allow external CLAUDE.md file imports?",
+"af1b5853afab26dc"
+],
+"external_imports_tall.txt": [
+"external_imports",
+"other",
+"Allow external CLAUDE.md file imports?",
+"ecf60384fa478e19"
+],
+"mcp_server_approval.txt": [
+"mcp_server",
+"other",
+"New MCP server found in this project: probe-echo",
+"077dd2b62b729a59"
+],
+"mcp_servers_plural.txt": [
+"mcp_server",
+"other",
+"2 new MCP servers found in this project",
+"e04c1369ce95c323"
+],
+"onboarding_login_method.txt": null,
+"onboarding_theme.txt": null,
+"release_notes_inline_resting.txt": null,
+"resume_picker.txt": null,
+"trust_dialog.txt": [
+"trust",
+"folder_trust",
+"Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this folder first.",
+"5d0289bbe2cf73d0"
+],
+"trust_dialog_home.txt": [
+"trust",
+"folder_trust",
+"Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this folder first.",
+"3e48ed4ad7bd0fca"
+],
+"trust_dialog_permissions.txt": [
+"trust",
+"folder_trust",
+"Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this folder first.",
+"a6b2c2e9861b3f0e"
+],
+"trust_dialog_repository.txt": [
+"trust",
+"folder_trust",
+"Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what's in this folder first.",
+"0fbf24146791e65f"
+]
+}

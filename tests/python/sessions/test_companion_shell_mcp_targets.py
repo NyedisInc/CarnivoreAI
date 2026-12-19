@@ -79,7 +79,7 @@ def test_a_remote_host_session_sharing_a_companion_name_is_not_hidden():
     registry = SessionRegistry(log_cap=lambda: 10)
     index = companion_index.CompanionIndex()
     index.link(agent_row=4, shell_row=9, tmux_name="carnivore_sh-1")
-    registry.hide_when(index.is_hidden_session)
+    registry.hide_kind("companion", index.is_hidden_session)
 
     def make(sid: str):
         return Session(id=sid, status=SessionStatus.RUNNING, working_dir="/w", created_at=datetime.utcnow(),

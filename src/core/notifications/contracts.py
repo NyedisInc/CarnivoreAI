@@ -40,6 +40,7 @@ class NotifyEvent:
     session_uuid: Optional[str] = None
     copy_variant: str = ""
     copy_fields: tuple = ()
+    open_path: str = ""
     card_hint: Optional[Mapping[str, Any]] = field(default=None, compare=False, hash=False)
 
 

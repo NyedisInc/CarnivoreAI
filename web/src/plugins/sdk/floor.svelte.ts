@@ -90,13 +90,13 @@ export function floorSource(): FloorSource {
 }
 
 export async function openFloorSession(session: FloorSession): Promise<boolean> {
-  if (!session.asleep && session.sessionId) return openSession(session.sessionId, session.name);
+  if (!session.asleep && session.sessionId) return openSession(session.sessionId, session.name, { gesture: true });
   const g = hostWindow() as unknown as { SessionSidebarWakeClick?: { onAsleepClick(ctrl: unknown, row: Element, open: unknown): Promise<boolean> } } | undefined;
   const ctl = drawerController();
   const name = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(session.name) : session.name;
   const row = hostDocument()?.querySelector?.(`.session-sidebar-row[data-name="${name}"]`) ?? null;
   if (!row || !ctl) return false;
   if (session.asleep && g?.SessionSidebarWakeClick) await g.SessionSidebarWakeClick.onAsleepClick(ctl, row, activateRow);
-  else await activateRow(ctl, row);
+  else await activateRow(ctl, row, { gesture: true });
   return false;
 }

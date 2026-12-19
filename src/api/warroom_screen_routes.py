@@ -103,18 +103,17 @@ async def post_warroom_screens(request: Request, body: ScreensRequest) -> Screen
 def _group_by_peer(remote_ids: List[str], asked: Dict[str, Optional[str]]) -> List[PeerGroup]:
     groups: Dict[str, PeerGroup] = {}
     try:
-        conn = peer_auth.open_db()
+        with closing(peer_auth.open_db()) as conn:
+            for rid in remote_ids:
+                target = peer_forward.resolve(conn, rid)
+                if target is None:
+                    continue
+                peer_id = peer_listing.owner_session_id(target.peer.key, target.name) or target.name
+                group = groups.setdefault(target.peer.key, PeerGroup(target.peer.peer_install_id, target.peer.key, []))
+                group.asks.append(PeerAsk(rid, peer_id, asked.get(rid)))
     except (DatastoreUnreadableError, sqlite3.Error) as exc:
         logger.warning("warroom_peer_screens_db_unreadable", error=type(exc).__name__)
         return []
-    with closing(conn):
-        for rid in remote_ids:
-            target = peer_forward.resolve(conn, rid)
-            if target is None:
-                continue
-            peer_id = peer_listing.owner_session_id(target.peer.key, target.name) or target.name
-            group = groups.setdefault(target.peer.key, PeerGroup(target.peer.peer_install_id, target.peer.key, []))
-            group.asks.append(PeerAsk(rid, peer_id, asked.get(rid)))
     return list(groups.values())
 
 

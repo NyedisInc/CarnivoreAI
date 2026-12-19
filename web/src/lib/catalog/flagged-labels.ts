@@ -25,7 +25,7 @@ interface KindMeta {
 const KNOWN_KINDS: Readonly<Record<string, KindMeta>> = {
     prompt_injection: { labelKey: SKILL_KEYS.flaggedKindPromptInjection, tone: 'danger' },
     credential_access: { labelKey: SKILL_KEYS.flaggedKindCredentialAccess, tone: 'danger' },
-    settings_write: { labelKey: SKILL_KEYS.flaggedKindSettingsWrite, tone: 'danger' },
+    settings_write: { labelKey: SKILL_KEYS.flaggedKindSettingsWrite, tone: 'warn' },
     opaque_payload: { labelKey: SKILL_KEYS.flaggedKindOpaquePayload, tone: 'warn' },
     obfuscation: { labelKey: SKILL_KEYS.flaggedKindObfuscation, tone: 'warn' },
     contains_scripts: { labelKey: SKILL_KEYS.flaggedKindContainsScripts, tone: 'warn' },

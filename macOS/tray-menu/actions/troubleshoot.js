@@ -32,6 +32,7 @@ async function readDiagnostics(ctx) {
   return new Promise((resolve) => {
     ctx.execFile(python, ['-m', 'src.core.diagnostics'], { cwd: serverDir, env, timeout: 30000, maxBuffer: 8 * 1024 * 1024 },
       (error, stdout) => {
+        // did not finish
         if (error) resolve({ text: null, error: error.code === 'ENOENT' ? 'this install has no diagnostics module yet' : error.message });
         else resolve({ text: String(stdout || ''), error: null });
       });

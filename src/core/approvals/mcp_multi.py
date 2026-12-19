@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Pattern
 
+from src.core.attention.key_hints import hint_regex
 from src.core.approvals.extract import (
     BODY_MAX_BYTES, FAMILY_CLAUDE, KIND_OTHER, ROLE_OPTION, ROLE_SUBMIT, Dialog, Row, fingerprint_for, normalize_body, squash)
 from src.core.session_startup_gate import SCREEN_MCP_SERVER
@@ -13,7 +14,7 @@ SUBMIT_LABEL: str = "Enable selected"
 _TITLE: Pattern[str] = re.compile(r"^\s*(\d+) new MCP servers found in this project\s*$")
 _ROW: Pattern[str] = re.compile(r"^\s*(?:([❯›>])\s*)?\[(✔|✓| )\]\s+(\S+)\s*$")
 _BUTTON: Pattern[str] = re.compile(r"^\s*(?:([❯›>])\s*)?" + re.escape(SUBMIT_LABEL) + r"\s*$")
-_HINT: Pattern[str] = re.compile(r"^\s*Space to select\b.*Esc to reject all\s*$")
+_HINT: Pattern[str] = hint_regex(r"^\s*Space to select\b.*Esc to reject all\s*$")
 
 
 def decode(lines: List[str]) -> Optional[Dialog]:

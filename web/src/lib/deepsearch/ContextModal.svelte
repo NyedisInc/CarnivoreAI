@@ -150,7 +150,7 @@
     note = '';
     try {
       const made = await branchBookmark(bookmark.id);
-      if (made.sessionId) await openSession(made.sessionId, made.tmuxName);
+      if (made.sessionId) await openSession(made.sessionId, made.tmuxName, { gesture: true });
       close(null);
     } catch (err) {
       note = t('deepsearch.context.restore_failed', { error: err instanceof Error ? err.message : '' });

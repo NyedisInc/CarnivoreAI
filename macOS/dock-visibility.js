@@ -2,7 +2,7 @@
 
 const { dockVisibilityDecision } = require('./app-lifecycle-policy');
 
-function createDockVisibility({ app, BrowserWindow, platform = process.platform, log = () => {} }) {
+function createDockVisibility({ app, BrowserWindow, platform = process.platform, log = () => {}, onShown = () => {} }) {
   let shown = null;
 
   function presentWindows() {
@@ -15,8 +15,11 @@ function createDockVisibility({ app, BrowserWindow, platform = process.platform,
     if (want === shown) return;
     shown = want;
     try {
-      if (want) void app.dock.show();
-      else app.dock.hide();
+      if (want) {
+        Promise.resolve(app.dock.show())
+          .then(onShown)
+          .catch((err) => log(`[dock-visibility] after showing the Dock icon: ${err.message}`));
+      } else if (platform === 'darwin') app.dock.hide();
     } catch (err) {
       log(`[dock-visibility] could not ${want ? 'show' : 'hide'} the Dock icon: ${err.message}`);
     }

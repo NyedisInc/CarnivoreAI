@@ -133,7 +133,7 @@ def pasted(monkeypatch):
 
     async def paste(request, session_id, text):
         sent.append((session_id, text))
-        return SimpleNamespace(pasted_bytes=len(text), submitted=True)
+        return SimpleNamespace(pasted_bytes=len(text), submitted=True, sent_text=text)
 
     async def core_paste(app_state, session_id, text, options=None):
         return await paste(app_state, session_id, text)
@@ -198,11 +198,11 @@ def test_tell_from_all_projects_names_the_lists_that_changed_and_their_own_list_
     store = TaskManagerStore(runtime.host_for(app).storage("taskmanager"), notify=lambda key: None)
     client.post("/api/v1/cplugs/huddle/lists/12/items", json={"text": "in the project list"})
     first = client.post("/api/v1/cplugs/huddle/lists/all/send", json={"target": "ses_old"}).json()["text"]
-    assert "the swarm list for carnivore changed" in first and "(list 12, since 0)" in first and "list all" not in first
+    assert "the Task Manager list for carnivore changed" in first and "(list 12, since 0)" in first and "list all" not in first
     store.note_read("ses_old", "12", store.list_heads()["12"])
     client.post("/api/v1/cplugs/huddle/lists/all/items", json={"text": "a shared item"})
     second = client.post("/api/v1/cplugs/huddle/lists/all/send", json={"target": "ses_old"}).json()["text"]
-    assert "the shared swarm list changed" in second and "(list all, since 0)" in second and "list 12" not in second
+    assert "the shared Task Manager list changed" in second and "(list all, since 0)" in second and "list 12" not in second
     for key, head in store.list_heads().items():
         store.note_read("ses_old", key, head)
     third = client.post("/api/v1/cplugs/huddle/lists/all/send", json={"target": "ses_old"}).json()["text"]

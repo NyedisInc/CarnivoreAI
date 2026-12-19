@@ -10,6 +10,7 @@
     import { keepFocusOut } from './focus-return';
     import { clipPath, createTerminalWatch, enabledRects, type Rect } from './hit-regions';
     import HostFrame from './HostFrame.svelte';
+    import ViewRunBlock from './ViewRunBlock.svelte';
     import { frameTopics, type FrameTopicHandle } from './frame-topics';
     import { shareRelay } from './share-relay';
     import { scrollBody } from './wheel-forward';
@@ -153,6 +154,7 @@
             ...(installed && frameTopics().live() ? ['topic'] : []),
             ...(installed && panel && onActions ? ['actions'] : []),
             ...(installed && panel && onMenu ? ['menu'] : []),
+            ...(installed && panel ? ['run'] : []),
             ...(barOffered ? ['bar'] : []),
         ];
     }
@@ -336,6 +338,9 @@
 {#if surface === 'panel'}
     <HostFrame name={plugin.name} unverified={plugin.unverified} note={failed ? t('cplug_ui.could_not_draw') : null} {bar} {fill} {nameInHost} own={viewBar} onToggle={sendBarToggle} {t}>
         {@render frame()}
+        {#snippet after()}
+            {#if plugin.installKey}<ViewRunBlock cplugId={plugin.cplugId} {view} onRun={(facts) => bridge.send('run', { ...facts })} {t} />{/if}
+        {/snippet}
     </HostFrame>
 {:else if !failed}
     {@render frame()}

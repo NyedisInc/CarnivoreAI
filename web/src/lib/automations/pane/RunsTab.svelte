@@ -13,7 +13,7 @@
   import { lookup } from '../feed-store.svelte';
   import { lateBy } from '../logic/feed';
   import { foldRuns } from '../logic/runs-fold';
-  import { bytesWords, reasonWords, secsWords, skipSentence, statusWord, tookWords } from '../logic/words';
+  import { bytesWords, markStatus, reasonWords, secsWords, skipSentence, statusWord, tookWords } from '../logic/words';
   import { data, pageClock } from '../page-store.svelte';
   import { loadOlderRuns, pane, type PaneRun } from './pane-data.svelte';
 
@@ -59,7 +59,7 @@
   <ListRow wrap data-rr={r.run_id} data-member={member ? '' : undefined} data-folded={count > 1 ? '' : undefined} selected={current === r.run_id}>
     <Button variant="row" data-open-run={r.run_id} aria-label={t('automations.page.pane.runs.open_aria', { n: r.number, words: words(r) })} onclick={() => onOpen(r.run_id)}>
       <span class="ap-rr-b">
-        <span class="ap-rr-mk"><Mark status={r.status} size={10} /></span>
+        <span class="ap-rr-mk"><Mark status={markStatus(r)} size={10} /></span>
         <span class="ap-rr-n ap-num">#{r.number}</span>
         <span class="ap-rr-st ap-num">{clock.when(r.ended_at ?? r.started_at ?? r.slot_at)}{#if lt}<span class="ap-pn-dim"> {lt}</span>{/if}</span>
         <span class="ap-rr-rs" data-run-line>{words(r)}</span>

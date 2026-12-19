@@ -38,6 +38,22 @@ console.log('[TerminalSizeMaster Module] Loading...');
         return memo;
     }
 
+    var DEVICE_KEY = 'carnivore.device_id';
+
+    var deviceMemo = null;
+
+    function deviceId() {
+        if (deviceMemo) return deviceMemo;
+        var store = null;
+        try { store = global.localStorage || null; } catch (err) { store = null; }
+        var stored = null;
+        try { stored = store ? store.getItem(DEVICE_KEY) : null; } catch (err) { stored = null; }
+        deviceMemo = (stored && ID_PATTERN.test(stored)) ? stored : mint();
+        try { if (store && stored !== deviceMemo) store.setItem(DEVICE_KEY, deviceMemo); } catch (err) {
+        }
+        return deviceMemo;
+    }
+
     function isFollower(ctl) {
         var master = ctl && ctl._sizeMaster;
         return !!master && master !== clientId();
@@ -122,6 +138,7 @@ console.log('[TerminalSizeMaster Module] Loading...');
     global.TerminalSizeMaster = {
         EVENT: EVENT,
         clientId: clientId,
+        deviceId: deviceId,
         isFollower: isFollower,
         note: note,
         scaleFor: scaleFor,

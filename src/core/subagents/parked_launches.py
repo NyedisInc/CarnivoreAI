@@ -367,6 +367,10 @@ def _owner_identity(directory: Path, agent_id: str) -> Tuple[Optional[str], Opti
     )
 
 
+def agent_label(parent_path: Path, agent_id: str) -> Optional[str]:
+    return _owner_identity(subagents_dir_for(parent_path), agent_id)[1]
+
+
 def find_open_launches(
     parent_path: Path,
     *,

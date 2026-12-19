@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import sqlite3
+from contextlib import closing
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from src.plugins.taskmanager import lane, rules
@@ -36,6 +37,14 @@ def closure_of(conn: sqlite3.Connection, item_id: int) -> Optional[Dict[str, Any
     newest = conn.execute("SELECT MAX(id) FROM work_card_events WHERE item_id = ? AND kind = ?", (item_id, state_log.KIND)).fetchone()[0]
     return {"id": found["id"], "closed_at": found["at"], "closed_by": found["by"], "outcome": outcome_of(found["detail"]), "from_state": found["from_col"],
             "latest": found["id"] == newest, "known": True}
+
+
+def item_with_closure(store: Any, item_id: int) -> Dict[str, Any]:
+    item = store.item(item_id)
+    with closing(store._read_connection()) as conn:
+        found = closure_of(conn, item_id)
+    item["closure"] = None if found is None else {**found, "can_undo": bool(found["known"] and found["latest"])}
+    return item
 
 
 def encode_cursor(closed_at: Optional[float], item_id: int) -> str:

@@ -52,68 +52,74 @@ describe('restoreLastView', () => {
     it('does nothing off Home', () => {
         rememberLastView({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
         const d = deps({ screen: () => 'terminal' });
-        expect(restoreLastView(d)).toBe(false);
+        expect(restoreLastView({ gesture: true }, d)).toBe(false);
         expect(d.openSession).not.toHaveBeenCalled();
     });
     it('does nothing with nothing remembered', () => {
         const d = deps();
-        expect(restoreLastView(d)).toBe(false);
+        expect(restoreLastView({ gesture: true }, d)).toBe(false);
         expect(d.openSession).not.toHaveBeenCalled();
     });
     it('opens a live session by id', () => {
         rememberLastView({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
         const d = deps();
-        expect(restoreLastView(d)).toBe(true);
-        expect(d.openSession).toHaveBeenCalledWith('ses_a', 'carnivore_a');
+        expect(restoreLastView({ gesture: true }, d)).toBe(true);
+        expect(d.openSession).toHaveBeenCalledWith('ses_a', 'carnivore_a', { gesture: true });
+    });
+    it('the boot restore opens it as automatic, the owner\'s Escape as a gesture (#3515)', () => {
+        rememberLastView({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
+        const d = deps();
+        restoreLastView({ gesture: false }, d);
+        expect(d.openSession).toHaveBeenCalledWith('ses_a', 'carnivore_a', { gesture: false });
     });
     it('forgets a session with no awake row and opens nothing', () => {
         rememberLastView({ kind: 'session', sessionId: 'ses_gone', tmuxName: 'carnivore_gone' });
         const d = deps();
-        expect(restoreLastView(d)).toBe(false);
+        expect(restoreLastView({ gesture: true }, d)).toBe(false);
         expect(d.openSession).not.toHaveBeenCalled();
         expect(readLastView()).toBeNull();
         rememberLastView({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
-        expect(restoreLastView(deps({ rows: () => [{ name: 'carnivore_a', session_id: 'ses_a', asleep: true }] }))).toBe(false);
+        expect(restoreLastView({ gesture: true }, deps({ rows: () => [{ name: 'carnivore_a', session_id: 'ses_a', asleep: true }] }))).toBe(false);
     });
     it('opens a held Layout, forgets a missing one, and tries an unloaded list', () => {
         rememberLastView({ kind: 'layout', uuid: 'u1' });
         const d = deps();
-        expect(restoreLastView(d)).toBe(true);
-        expect(d.openLayout).toHaveBeenCalledWith('u1');
+        expect(restoreLastView({ gesture: true }, d)).toBe(true);
+        expect(d.openLayout).toHaveBeenCalledWith('u1', { gesture: true });
         const gone = deps({ hasLayout: () => false });
-        expect(restoreLastView(gone)).toBe(false);
+        expect(restoreLastView({ gesture: true }, gone)).toBe(false);
         expect(gone.openLayout).not.toHaveBeenCalled();
         expect(readLastView()).toBeNull();
         rememberLastView({ kind: 'layout', uuid: 'u1' });
         const unloaded = deps({ hasLayout: () => null });
-        expect(restoreLastView(unloaded)).toBe(true);
+        expect(restoreLastView({ gesture: true }, unloaded)).toBe(true);
     });
     it('layout: an unloaded list keeps the record and defers to openLayout, loaded-and-missing forgets, present restores', () => {
         rememberLastView({ kind: 'layout', uuid: 'u1' });
         const unloaded = deps({ hasLayout: () => null });
-        expect(restoreLastView(unloaded)).toBe(true);
-        expect(unloaded.openLayout).toHaveBeenCalledWith('u1');
+        expect(restoreLastView({ gesture: true }, unloaded)).toBe(true);
+        expect(unloaded.openLayout).toHaveBeenCalledWith('u1', { gesture: true });
         expect(readLastView()).toEqual({ kind: 'layout', uuid: 'u1' });
         const missing = deps({ hasLayout: () => false });
-        expect(restoreLastView(missing)).toBe(false);
+        expect(restoreLastView({ gesture: true }, missing)).toBe(false);
         expect(missing.openLayout).not.toHaveBeenCalled();
         expect(readLastView()).toBeNull();
         rememberLastView({ kind: 'layout', uuid: 'u1' });
         const present = deps({ hasLayout: (u) => u === 'u1' });
-        expect(restoreLastView(present)).toBe(true);
-        expect(present.openLayout).toHaveBeenCalledWith('u1');
+        expect(restoreLastView({ gesture: true }, present)).toBe(true);
+        expect(present.openLayout).toHaveBeenCalledWith('u1', { gesture: true });
     });
     it('keeps the record and opens nothing while the row list is not loaded', () => {
         rememberLastView({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
         const d = deps({ rows: () => [] });
-        expect(restoreLastView(d)).toBe(false);
+        expect(restoreLastView({ gesture: true }, d)).toBe(false);
         expect(d.openSession).not.toHaveBeenCalled();
         expect(readLastView()).toEqual({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
     });
     it('treats a dead-pane husk as gone: forgets and stays Home', () => {
         rememberLastView({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
         const d = deps({ rows: () => [{ name: 'carnivore_a', session_id: 'ses_a', status: 'dead' }] });
-        expect(restoreLastView(d)).toBe(false);
+        expect(restoreLastView({ gesture: true }, d)).toBe(false);
         expect(d.openSession).not.toHaveBeenCalled();
         expect(readLastView()).toBeNull();
     });

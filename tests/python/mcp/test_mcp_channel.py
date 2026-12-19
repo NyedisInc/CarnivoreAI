@@ -132,8 +132,8 @@ def test_a_channel_get_streams_under_the_tokens_tmux_name_and_unregisters_when_i
     seen = []
     real_open = registry.open
 
-    def open_and_push(tmux_name, session_id):
-        stream = real_open(tmux_name, session_id)
+    def open_and_push(tmux_name, session_id, *rest):
+        stream = real_open(tmux_name, session_id, *rest)
         seen.append(tmux_name)
         assert registry.push(tmux_name, "the huddle changed", {"source_kind": "huddle", "bad-key": "x"})
         return stream

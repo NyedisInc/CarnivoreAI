@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -59,7 +60,7 @@ function decl(body, prop) {
     return m ? m[1].trim() : null;
 }
 
-const stylesCss = clientFile('css', 'styles.css');
+const stylesCss = readAppCss();
 const toastCss = clientFile('css', 'toast.css');
 const sidebarCss = clientFile('css', 'session-sidebar.css');
 const indexHtml = clientFile('index.html');
@@ -73,7 +74,7 @@ const sidebarRules = rules(sidebarCss);
 
 test('no bare `button` element rule exists any more', () => {
     const bare = bySelector(styleRules, 'button');
-    assert.deepEqual(bare, [], 'expected zero bare `button` element rules in styles.css');
+    assert.deepEqual(bare, [], 'expected zero bare `button` element rules in app-*.css');
 });
 
 test('.btn-icon pins the round header icon controls to a control-size square', () => {
@@ -102,7 +103,7 @@ test('.btn-icon is applied to exactly the four static buttons that need it', () 
 
 test('box-sizing is border-box, which is why the reset eats padding', () => {
     const star = bySelector(styleRules, '*');
-    assert.ok(star.length > 0, 'expected the `*` base rule in styles.css');
+    assert.ok(star.length > 0, 'expected the `*` base rule in app-*.css');
     assert.ok(star.some((r) => decl(r.body, 'box-sizing') === 'border-box'),
         'without border-box the reset would not absorb a class\'s own padding');
 });
@@ -111,8 +112,8 @@ test('box-sizing is border-box, which is why the reset eats padding', () => {
 // ---------------------------------------------------------------------
 
 const OPT_OUTS = [
-    ['styles.css', styleRules, '.cloude-touch-copy', ['width', 'height']],
-    ['styles.css', styleRules, '.auth-container .auth-button', ['height']],
+    ['app-*.css', styleRules, '.cloude-touch-copy', ['width', 'height']],
+    ['app-*.css', styleRules, '.auth-container .auth-button', ['height']],
     ['toast.css', toastRules, '.toast__dismiss', ['width', 'height']],
 ];
 

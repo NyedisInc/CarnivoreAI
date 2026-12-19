@@ -36,10 +36,12 @@ FENCED: tuple[tuple[str, str], ...] = (
     ("/api/v1/catalog/account/delete", "deleting the carnivore account"),
     ("/api/v1/pack/interim/confirm", "the owner's interim main confirm"),
     ("/api/v1/cplugs/save/mass-gone/clear", "lifting the backup vault's mass-gone freeze"),
+    ("/api/v1/stuck/allow", "the stuck monitor's allow list"),
 )
 
 FENCED_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^/api/v1/sessions/[^/]+/spectator-links(?:/|$)"), "session spectator links"),
+    (re.compile(r"^/api/v1/sessions/[^/]+/stuck/expected(?:/|$)"), "marking a stuck item expected (and undoing it)"),
 )
 
 

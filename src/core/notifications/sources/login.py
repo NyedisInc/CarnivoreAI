@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List
+from typing import Dict, Iterable, List, Optional
 
 import structlog
 
@@ -27,11 +27,11 @@ def reason_key(row: object) -> str:
     return "notify.card.reason.refused"
 
 
-def state_word(row: object) -> str:
+def state_word(row: object, now: Optional[datetime] = None) -> str:
     if row.provider != "claude":
         return row.credential_state
     deadline = getattr(row, "login_expires_at", None)
-    login_over = isinstance(deadline, datetime) and deadline <= datetime.now(timezone.utc)
+    login_over = isinstance(deadline, datetime) and deadline <= (now or datetime.now(timezone.utc))
     if row.credential_state in _LOGIN_STATES or login_over or getattr(getattr(row, "poke", None), "state", None) == NEEDS_LOGIN:
         return NEEDS_LOGIN
     return row.credential_state

@@ -184,8 +184,16 @@ export const LONG_PRESS_MS = 500;
 
   $effect(() => {
     void items.length;
-    if (scroller && buttons[active]) revealTabHorizontally(scroller, buttons[active]);
-    measureFade();
+    const strip = scroller;
+    if (!strip) return;
+    const selected = buttons[active];
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || !strip.isConnected) return;
+      if (selected && strip.contains(selected)) revealTabHorizontally(strip, selected);
+      measureFade();
+    });
+    return () => { cancelled = true; };
   });
 
   function safeBar(bar: string | null | undefined): string | null {

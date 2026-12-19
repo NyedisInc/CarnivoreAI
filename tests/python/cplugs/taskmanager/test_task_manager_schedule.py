@@ -42,7 +42,7 @@ class Env:
 
         async def paste(request, session_id, text):
             self.pasted.append((session_id, text))
-            return SimpleNamespace(pasted_bytes=len(text), submitted=True)
+            return SimpleNamespace(pasted_bytes=len(text), submitted=True, sent_text=text)
 
         patch_paste(monkeypatch, paste)
         monkeypatch.setattr(session_bring_up, "READY_STEP_S", 0.02)
@@ -117,14 +117,20 @@ def test_an_overdue_trigger_fires_once_after_a_restart(client, env):
     assert arm(client, item["id"]).status_code == 200
     env.overdue(item["id"])
 
-    async def boot():
+    async def boot(wait_for_fire: bool) -> None:
         task = asyncio.create_task(schedule.Scheduler(env.ctx).run())
-        await asyncio.sleep(0.3)
+        if wait_for_fire:
+            for _ in range(40):
+                if env.pasted:
+                    break
+                await asyncio.sleep(0.05)
+        else:
+            await asyncio.sleep(0.3)
         task.cancel()
 
-    asyncio.run(boot())
+    asyncio.run(boot(True))
     assert len(env.pasted) == 1
-    asyncio.run(boot())
+    asyncio.run(boot(False))
     assert len(env.pasted) == 1
     assert asyncio.run(schedule.Scheduler(env.ctx).fire_due()) == 0
 
@@ -294,7 +300,7 @@ def test_a_busy_session_holds_the_scheduled_tell_with_its_words(client, env, mon
         calls.append(text)
         if len(calls) == 1:
             raise HTTPException(status_code=409, detail={"code": "pane_dialog_open", "message": "a dialog is open"})
-        return SimpleNamespace(pasted_bytes=len(text), submitted=True)
+        return SimpleNamespace(pasted_bytes=len(text), submitted=True, sent_text=text)
 
     patch_paste(monkeypatch, paste)
 

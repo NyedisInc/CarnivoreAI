@@ -105,7 +105,6 @@ class MeshLinks:
         self._tasks: Set["asyncio.Task[None]"] = set()
         self._lock = asyncio.Lock()
         self._reg_locks: Dict[str, asyncio.Lock] = {}
-        self._changing = False
         self._tick_task: Optional["asyncio.Task[None]"] = None
         self._stopped = False
         self._excl = mesh_choice.Exclusions()
@@ -340,7 +339,7 @@ class MeshLinks:
                 self._again.discard(peer)
                 self._schedule_fetch(peer)
 
-    async def _snapshot(self) -> None:
+    async def _read_snapshot(self) -> Tuple[Any, Optional[RosterV2], Optional[str], Optional[Summary], Optional[bytes]]:
         try:
             custody = self._custody()
             held, wire, master = await asyncio.to_thread(lambda: (custody.held_lists(), custody.roster_v2_wire(), custody.settings().master_install_id))
@@ -349,13 +348,11 @@ class MeshLinks:
             held, wire, master = None, None, None
         lst = held[0] if held is not None else None
         parsed = roster_v2.from_wire_v2(wire) if wire is not None else None
-        self._stored_v2 = parsed[0] if parsed is not None and parsed[1] is not None else None
-        self._master = master
+        stored_v2 = parsed[0] if parsed is not None and parsed[1] is not None else None
         signed = wire if parsed is not None and isinstance(lst, RosterV2) and parsed[0] == lst else None
-        self._lst = lst
-        self._summary_d = summary_of(lst, signed)
-        self._blob = roster_v2.blob(signed) if signed is not None and self._summary_d is not None else None
-        self._snapped = True
+        summary_d = summary_of(lst, signed)
+        blob = roster_v2.blob(signed) if signed is not None and summary_d is not None else None
+        return lst, stored_v2, master, summary_d, blob
 
     def _release_pending(self, lst: Any, s: MeshSession) -> bool:
         entry = lst.entry(s.peer) if isinstance(lst, RosterV2) else None
@@ -388,7 +385,7 @@ class MeshLinks:
 
     def trusted_pin(self, peer: str) -> Optional[Tuple[RosterV2, str]]:
         s, lst = self._sessions.get(peer), self._lst
-        if self._stopped or self._changing or not isinstance(lst, RosterV2) or self._grace_until is not None or s is None or s.mux.closed.is_set():
+        if self._stopped or not isinstance(lst, RosterV2) or self._grace_until is not None or s is None or s.mux.closed.is_set():
             return None
         return (lst, s.cert_sha) if self._pinned(s) and not self._release_pending(lst, s) else None
 
@@ -424,13 +421,13 @@ class MeshLinks:
     async def _list_changed(self) -> None:
         if self._stopped:
             return
-        self._changing = True
-        try:
-            await self._snapshot()
-            self._certs = await asyncio.to_thread(peer_certs, self._lst, self._iid, self._fid)
-            self._allowed = {c.cert_sha256: iid for iid, certs in self._certs.items() for c in certs}
-        finally:
-            self._changing = False
+        lst, stored_v2, master, summary_d, blob = await self._read_snapshot()
+        certs = await asyncio.to_thread(peer_certs, lst, self._iid, self._fid)
+        allowed = {c.cert_sha256: iid for iid, cert_list in certs.items() for c in cert_list}
+        if self._stopped:
+            return
+        self._lst, self._stored_v2, self._master, self._summary_d, self._blob = lst, stored_v2, master, summary_d, blob
+        self._certs, self._allowed, self._snapped = certs, allowed, True
         self._update_grace(self._lst)
         for gone in [p for p in self._on_demand if p not in self._certs]:
             del self._on_demand[gone]

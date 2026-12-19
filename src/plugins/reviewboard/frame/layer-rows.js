@@ -1,3 +1,4 @@
+/* the other kinds */
 (function () {
   'use strict';
   var F = RbLayerFields;

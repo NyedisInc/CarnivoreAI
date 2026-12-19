@@ -124,20 +124,18 @@ def collect_numbers(store, conn, *, now: Optional[datetime] = None, active_days:
     for row in projects:
         key = row["_key"]
         values: Dict[str, Optional[float]] = {}
-        fallback = False
         for metric, field, extra in METRICS:
             by_key, truncated = ranked[field]
             if key in by_key:
                 values[field] = by_key[key]
             elif truncated:
                 values[field] = _one(store, metric, field, {**extra, "project": key}, start, now, deadline)
-                fallback = True
             else:
                 values[field] = None
         mix = mixes[key]
         out.append({"project_id": row["id"], "name": row["display_name"], "folder": row["root"],
                     "project_key": key, "home_folder": Path(row["root"]).resolve() == home_real, **values,
-                    "model_mix": mix, "root_folder_only": bool(mix) or fallback})
+                    "model_mix": mix})
     cost_total = totals["est_cost_usd"]
     for item in out:
         cost = item["est_cost_usd"]

@@ -8,6 +8,7 @@ import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.core.automations.recipes import RecipeFailed, RecipeSkipped
+from src.core.launch_profiles import resume_refusal
 from src.core.session_status import STATUS_DEAD
 
 logger = structlog.get_logger()
@@ -53,6 +54,9 @@ async def restart_session(ctx: Any, params: RestartParams) -> Tuple[Dict[str, An
         raise RecipeSkipped(R_SESSION_LIVE)
     try:
         answer = await restart_ops.restart_stopped_session(ctx.app_state, params.session_uuid)
+    except resume_refusal.ResumePrefixRefused as exc:
+        logger.info("automation_restart_refused", error_type=type(exc).__name__)
+        raise RecipeFailed(R_RESTART_REFUSED, resume_refusal.plain(exc)) from exc
     except restart_ops.RESTART_ERRORS as exc:
         logger.info("automation_restart_refused", error_type=type(exc).__name__)
         raise RecipeFailed(R_RESTART_REFUSED) from exc

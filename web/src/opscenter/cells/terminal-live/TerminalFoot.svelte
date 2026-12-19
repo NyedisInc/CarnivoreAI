@@ -16,6 +16,7 @@
   import ShellFoot from './ShellFoot.svelte';
   import { delegatedSegment } from '../../../lib/terminal-foot-bar/delegated-segment';
   import FootWork from '../../../lib/background-work/FootWork.svelte';
+  import FootRuns from '../../../lib/runs/FootRuns.svelte';
   import FootGrown from './FootGrown.svelte';
   import FootProgress from './FootProgress.svelte';
   import FootHold from './FootHold.svelte';
@@ -162,7 +163,8 @@
   const hostName = $derived(hostKey && hostKey !== 'local' ? ((footRow?.host_label as string | undefined) || hostKey) : '');
   const hostDim = $derived(((footRow?.host_state as string | undefined) || 'up') !== 'up');
   let accountW = $state(0);
-  const planWidth = $derived(Math.max(1, width - (account || hostName ? accountW : 0)));
+  let runsW = $state(0);
+  const planWidth = $derived(Math.max(1, width - (account || hostName ? accountW : 0) - runsW));
   const plan = $derived(planFoot(planWidth, measured));
   let labelsShortEl = $state<HTMLElement | null>(null);
   let labelsFullEl = $state<HTMLElement | null>(null);
@@ -297,6 +299,7 @@
     hideAgents={!footBarItems.agents} hideShells={!footBarItems.shells} hideTimers={!footBarItems.timers}
     shellsInline={footBarItems.shells} onshells={(n) => { inlineShells = n; }}
     onwidths={(w) => { workWidths = w; }} onopen={openSection} />
+  <FootRuns bind:width={runsW} />
   {#if delegated}<span class="oc-tf-acct" style:color={delegated.live ? 'var(--oc-green)' : null} data-foot-delegated role="img" aria-label={delegated.text} title={delegated.title}><Icon name="wolf" size={12} /></span>{/if}
   {#if account || hostName}
   <span class="oc-tf-edge" bind:offsetWidth={accountW}>

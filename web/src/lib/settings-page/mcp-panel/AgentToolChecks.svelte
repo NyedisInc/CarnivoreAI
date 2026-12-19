@@ -43,7 +43,7 @@
 <div class="tm__field" data-mcp="agent-tools">
     {#if held}
         <Checkbox label={t('settings.mcp.agent_task_manager')} hint={t('settings.mcp.agent_task_manager_hint')}
-            bind:checked={() => held?.huddle ?? false, (next) => void flip({ huddle: next })} disabled={busy} data-mcp="agent-task-manager" />
+            bind:checked={() => held?.task_manager ?? false, (next) => void flip({ task_manager: next })} disabled={busy} data-mcp="agent-task-manager" />
         <Checkbox label={t('settings.mcp.agent_swarm')} hint={t('settings.mcp.agent_swarm_hint')}
             bind:checked={() => held?.swarm ?? false, (next) => void flip({ swarm: next })} disabled={busy} data-mcp="agent-swarm" />
         <Checkbox label={t('settings.mcp.agent_app_settings')} hint={t('settings.mcp.agent_app_settings_hint')}

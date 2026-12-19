@@ -28,6 +28,8 @@ import { fakeActive } from '../../../lib/session-rail/test-support.svelte';
 import { panelPins } from '../../../lib/widget-bars/panel-pins.svelte';
 import { installPopoverPolyfill } from '../../../lib/popover-jsdom-polyfill';
 import { setLocale } from '../../../lib/i18n/index.svelte';
+import { rowMenuBridge } from '../../../lib/item-menu/row-bridge';
+import { closeItemMenu } from '../../../lib/item-menu/open.svelte';
 
 setLocale('en');
 installPopoverPolyfill();
@@ -62,8 +64,10 @@ beforeEach(() => {
   flushSync();
 });
 afterEach(() => {
+  closeItemMenu();
   railSlideout.close();
   unmountRails();
+  vi.unstubAllGlobals();
 });
 
 describe('the terminal header beside the standard header', () => {
@@ -73,10 +77,14 @@ describe('the terminal header beside the standard header', () => {
     expect(controlsOf('core.terminal')).toEqual(['icon-menu', 'title', 'kebab', 'divider', 'close']);
   });
 
-  test('the kebab opens the terminal menu, ending in the session actions fold-out', () => {
+  test('the kebab opens the unified session row menu directly with the terminal icon row across the top', () => {
+    vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
     const kebab = document.querySelector<HTMLButtonElement>('[data-widget-head] [data-tool="overflow"]');
     expect(kebab?.getAttribute('aria-haspopup')).toBe('menu');
     expect(document.querySelectorAll('[data-rail-body="core.terminal"]')).toHaveLength(1);
-    expect(document.querySelector('.cell-options [data-tool="actions"]')).not.toBeNull();
+    kebab?.click();
+    flushSync();
+    expect(document.querySelector('.acm-menu [data-menu-icon-row]')).not.toBeNull();
+    expect(document.querySelectorAll('.acm-menu [role="menuitem"]').length).toBeGreaterThan(0);
   });
 });

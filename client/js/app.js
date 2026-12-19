@@ -302,7 +302,7 @@ class AppController {
     showAuth() {
         console.log('App: Showing auth screen');
         if (this.currentScreen && window.NavigationGeneration) {
-            window.NavigationGeneration.begin('auth');
+            window.NavigationGeneration.begin('auth', { gesture: false });
         }
         this.hideAllScreens();
         document.getElementById('auth-screen').classList.add('active');
@@ -324,7 +324,7 @@ class AppController {
         var navGenBeforeEntry = window.NavigationGeneration
             ? window.NavigationGeneration.current() : null;
         if (this.currentScreen && window.NavigationGeneration) {
-            window.NavigationGeneration.begin('launchpad');
+            window.NavigationGeneration.begin('launchpad', { gesture: false });
         }
         if (window.Router && typeof window.Router.clearError === 'function') {
             window.Router.clearError(navGenBeforeEntry);
@@ -372,8 +372,13 @@ class AppController {
             });
     }
 
-    focusTerminal() {
+    focusTerminal(names) {
         setTimeout(() => {
+            if (window.TerminalSizeVote && window.TerminalSizeVote.faceCovered()) return;
+            // the new session
+            const arrival = { names: names || [], answered: false };
+            window.dispatchEvent(new CustomEvent('carnivore:page-terminal-arrival', { detail: arrival }));
+            if (arrival.answered) return;
             const input = document.querySelector('.xterm-helper-textarea');
             if (input) input.focus();
         }, 100);
@@ -392,7 +397,7 @@ class AppController {
         document.querySelectorAll('.screen').forEach(screen => {
             screen.classList.remove('active');
         });
-        ['closeCatalogScreen', 'closeLedgerScreen', 'closeBrowserScreen', 'closeThemesScreen', 'closeWarezScreen', 'closeEliteScreen', 'closePluginsScreen', 'closeSkillsManagerScreen', 'closeWidgetsScreen', 'closeWrappersScreen', 'closeHostsScreen', 'closeBlueprintsScreen', 'closeSettingsScreen', 'closeAccountScreen', 'closeSessionsScreen', 'closeDocsScreen', 'closeChangelogScreen', 'closeLogsScreen', 'closeWarroomScreen', 'closeTaskManagerSettingsScreen', 'closeHuddleAgentScreen', 'closeDashboardsScreen', 'closeAutomationsScreen', 'closeModsScreen', 'closeTerminalEmpty'].forEach(name => {
+        ['closeCatalogScreen', 'closeLedgerScreen', 'closeBrowserScreen', 'closeThemesScreen', 'closeWarezScreen', 'closeEliteScreen', 'closePluginsScreen', 'closeSkillsManagerScreen', 'closeWidgetsScreen', 'closeWrappersScreen', 'closeHostsScreen', 'closeBlueprintsScreen', 'closeSettingsScreen', 'closeAccountScreen', 'closeSessionsScreen', 'closeDocsScreen', 'closeChangelogScreen', 'closeLogsScreen', 'closeRunsScreen', 'closeWarroomScreen', 'closeTaskManagerSettingsScreen', 'closeHuddleAgentScreen', 'closeDashboardsScreen', 'closeAutomationsScreen', 'closeModsScreen', 'closeTerminalEmpty'].forEach(name => {
             if (window.CloudeWeb && typeof window.CloudeWeb[name] === 'function') {
                 window.CloudeWeb[name]();
             }

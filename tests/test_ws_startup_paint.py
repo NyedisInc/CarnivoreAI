@@ -304,3 +304,34 @@ async def test_local_backend_probes_run_off_the_event_loop():
     assert await paint_on_attach(FakeWS(), ThreadBackend()) == "stalled"
     assert set(seen) == {"alt", "capture", "age"}
     assert all(ident != loop_thread for ident in seen.values()), seen
+
+
+@pytest.mark.asyncio
+async def test_startup_paint_sends_measured_paint_size_before_screen():
+    import json
+
+    class TextAndBytesWS(FakeWS):
+        def __init__(self) -> None:
+            super().__init__()
+            self.events: list[tuple[str, object]] = []
+
+        async def send_text(self, text: str) -> None:
+            self.events.append(("text", json.loads(text)))
+
+        async def send_bytes(self, data: bytes) -> None:
+            await super().send_bytes(data)
+            self.events.append(("bytes", data))
+
+    class GeomBackend(FakeBackend):
+        def capture_attach_snapshot(self):
+            self._last_attach_mouse_sgr = False
+            self._last_attach_geometry = (135, 36)
+            return False, b"captured-frame"
+
+    ws = TextAndBytesWS()
+    assert await paint_on_attach(ws, GeomBackend()) == "screen"
+    assert ws.events[-2] == (
+        "text",
+        {"type": "terminal_size", "cols": 135, "rows": 36, "measured": True, "paint_follows": True},
+    )
+    assert ws.events[-1] == ("bytes", b"\x1b[H\x1b[2Jcaptured-frame")

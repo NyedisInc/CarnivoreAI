@@ -38,7 +38,10 @@ ENTRY_FUNCTION = "reconcile_from_listing"
 
 
 @pytest.fixture()
-def conn(tmp_path):
+def conn(tmp_path, monkeypatch):
+    from src.core.mass_death import detector as mass_death
+
+    monkeypatch.setattr(mass_death, "DETECTOR", mass_death.MassDeathDetector())
     ensure_db_migrated(tmp_path, 4, "0.8.2")
     with closing(connect(db_path_for(tmp_path))) as connection:
         yield connection

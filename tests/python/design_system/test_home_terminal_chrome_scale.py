@@ -39,7 +39,7 @@ LEGACY_OVERRIDES: dict[str, dict[str, tuple[str, ...]]] = {
         ".bt-row :global([data-btn])": ("flex", "min-height", "padding", "font-size"),
     },
 }
-LITERAL_BASELINE = 106
+LITERAL_BASELINE = 103
 PLUGIN_CELL_LITERAL_BASELINE = 2
 _ANY_PX = ANY_PX
 _COLOUR = COLOUR

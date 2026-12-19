@@ -65,7 +65,7 @@ OS_ENV = {"darwin": {"sys_platform": "darwin", "platform_system": "Darwin"}, "li
 
 def marker_applies(marker: str, machine: str | None = None, os_name: str | None = "darwin") -> bool:
     if " or " in marker:
-        return True
+        return any(marker_applies(part, machine, os_name) for part in marker.split(" or "))
     env = dict(PAYLOAD_ENV, **OS_ENV.get(os_name or "", {}), **({"platform_machine": machine} if machine else {}))
     for clause in marker.split(" and "):
         m = re.fullmatch(r"\s*(\w+)\s*(==|!=|<=|>=|<|>)\s*'([^']*)'\s*", clause)

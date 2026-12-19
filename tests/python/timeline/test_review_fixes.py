@@ -128,3 +128,8 @@ def test_the_model_refuses_a_bad_thread_family_and_nested_value() -> None:
     with pytest.raises(ValidationError):
         TimelineEvent(pos=pos, kind=Kind.PROMPT, data={"attachments": [["x"]]})
     assert TimelineEvent(pos=pos, kind=Kind.PROMPT, thread="wf:abc", data={"attachments": ["image"]}).thread == "wf:abc"
+
+
+def test_critical_system_reminder_is_an_ignored_harness_reminder() -> None:
+    assert "critical_system_reminder" in ATTACHMENT_KINDS
+    assert mapping.classify("attachment||critical_system_reminder") == mapping.IGNORED_CLASS

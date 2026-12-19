@@ -1,7 +1,8 @@
 {
   "api_routes": [
     "src/api/provider_ledger_routes.py",
-    "src/api/provider_account_removal_routes.py"
+    "src/api/provider_account_removal_routes.py",
+    "src/api/provider_setup/routes.py"
   ],
   "area": "providers",
   "docs": [
@@ -13,19 +14,22 @@
     "On a phone the page is one bar: the back arrow at the left, the title over the search in one frame, the filters that fit and one grid/list flip at the right."
   ],
   "how_to": [
-    "Add each claude or codex account you use on the ledger screen.",
+    "Press add account and pick claude, codex or antigravity. The panel installs the tool if it is missing, opens the sign-in and adds the account by itself.",
     "Read each account's five hour and weekly usage and when they reset; the pick badge marks the account to use next.",
     "The drawer panel's chevron cycles compact, expanded and hidden.",
     "Edit an account to change its name, its short name (shown where the full name will not fit) and its colour; the colour picker shows 249 distinct swatches from the 256 xterm indexes, plus a hex field.",
     "The colour picker stays above surrounding panels while you choose a swatch, and Escape closes it.",
     "Press the (i) at the top of the providers screen to read how account keep-alive works and what to do when an account shows login revoked.",
-    "On the Providers screen the strip on top ranks every account by its tightest window (read-only; the cards below never re-order). Each card shows its status in the title strip, usage as big percents with a meter, and plan, managed or built-in, fetched time and the switch control in the footer."
+    "On the Providers screen the strip on top ranks every account by its tightest window (read-only; the cards below never re-order). Each card shows its status in the title strip, usage as big percents with a meter, and plan, managed or built-in, fetched time and the switch control in the footer.",
+    "A claude login that is about to expire shows an alert in the alert center: a warning three days before and an error one day before, with a sign in button that opens the account on this screen. It clears itself after you sign in."
   ],
   "id": "provider-ledger",
   "issues": [
     128,
     1126,
-    1316
+    1316,
+    3508,
+    3555
   ],
   "keywords": [
     "ledger",
@@ -40,10 +44,22 @@
       "kind": "screenshot"
     },
     {
-      "alt": "The chevron is clicked three times: the panel expands with details, collapses to its heading, then returns",
-      "caption": "The PROVIDERS panel cycling compact, expanded and hidden",
+      "alt": "The chevron is clicked three times: the panel expands with details, shrinks to one small card per account, then folds to its heading",
+      "caption": "The PROVIDERS panel cycling compact, expanded, small cards and hidden",
       "file": "fold.gif",
       "kind": "gif"
+    },
+    {
+      "alt": "The add account panel with claude chosen as the provider: installing is already done, and the sign in step asks for an account name above a sign in button",
+      "caption": "Add account: choose the tool, and the panel shows which steps are left",
+      "file": "add-account.png",
+      "kind": "screenshot"
+    },
+    {
+      "alt": "The add account panel with antigravity chosen: the first step says it is not on this computer yet, shows the install command and offers an install button",
+      "caption": "A tool that is missing: the panel offers to install it first",
+      "file": "add-account-install.png",
+      "kind": "screenshot"
     }
   ],
   "name": "Provider ledger",
@@ -51,10 +67,11 @@
   "status": "stable",
   "summary": "track usage and spend across every AI provider account you've connected, in one place.",
   "surfaces": [
+    "web/src/lib/ledger/guide/GuidedAdd.svelte",
     "web/src/lib/ledger/ledger-host.ts",
     "web/src/lib/ledger-drawer/DrawerLedger.svelte"
   ],
-  "updated": "2026-10-04",
+  "updated": "2026-12-16",
   "where": [
     "The PROVIDERS panel at the foot of the agents drawer.",
     "The PROVIDER LEDGER card on the home screen, and View all for the full screen."

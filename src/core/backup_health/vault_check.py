@@ -15,7 +15,7 @@ def check_vault(state_dir: Path, now: Optional[float] = None) -> List[Verdict]:
     record = vault_record.read(state_dir)
     facts = vault_record.evaluate(record, now=now if now is not None else time.time())
     keys = (K.KEY_VAULT_UNAVAILABLE, K.KEY_VAULT_STALE, K.KEY_VAULT_UNCOVERED, K.KEY_VAULT_OVER_CAP, K.KEY_VAULT_DAMAGED,
-            K.KEY_VAULT_MASS_GONE, K.KEY_VAULT_FROZEN, K.KEY_VAULT_PURGE_UNVERIFIED, K.KEY_VAULT_SCRUB_DAMAGED, K.KEY_VAULT_RESTORE_FAILED, K.KEY_VAULT_LEDGER_UNREADABLE)
+            K.KEY_VAULT_MASS_GONE, K.KEY_VAULT_FROZEN, K.KEY_VAULT_PURGE_UNVERIFIED, K.KEY_VAULT_SCRUB_DAMAGED, K.KEY_VAULT_RESTORE_FAILED, K.KEY_VAULT_LEDGER_UNREADABLE, K.KEY_VAULT_HELD_NEWER)
     if not record or not facts["active"]:
         return [Verdict(key, OK) for key in keys]
     down = facts["unavailable"]
@@ -62,6 +62,7 @@ def _offload_verdicts(alerts: dict) -> List[Verdict]:
         ("scrub", K.KEY_VAULT_SCRUB_DAMAGED, K.TITLE_VAULT_SCRUB_DAMAGED, K.DETAIL_VAULT_SCRUB_DAMAGED, "blobs"),
         ("restore", K.KEY_VAULT_RESTORE_FAILED, K.TITLE_VAULT_RESTORE_FAILED, K.DETAIL_VAULT_RESTORE_FAILED, "conversations"),
         ("ledger", K.KEY_VAULT_LEDGER_UNREADABLE, K.TITLE_VAULT_LEDGER_UNREADABLE, K.DETAIL_VAULT_LEDGER_UNREADABLE, "conversations"),
+        ("held_newer", K.KEY_VAULT_HELD_NEWER, K.TITLE_VAULT_HELD_NEWER, K.DETAIL_VAULT_HELD_NEWER, "conversations"),
     ):
         part = alerts.get(name) if isinstance(alerts.get(name), dict) else {}
         blobs = [str(b) for b in part.get("blobs") or []]

@@ -59,7 +59,7 @@ function createAppWindow({ getUrl, windowState, shouldMirror, toastBanner, guard
     if (quiet) { opts.silent = true; delete opts.sound; }
     if (toastBanner && opts.id) {
       try {
-        const open = () => (askSessionId ? openApproval(askSessionId) : openTarget(meta));
+        const open = (extra) => (askSessionId ? openApproval(askSessionId) : openTarget({ ...(meta && typeof meta === 'object' ? meta : {}), ...(extra && typeof extra === 'object' ? extra : {}) }));
         if (await toastBanner.present({ title: opts.title, body: opts.body, askSessionId, meta: { id: opts.id, session_id: idOf(meta, 'session_id'), tmux_name: idOf(meta, 'tmux_name') }, silent: quiet, open })) return;
       } catch (error) {
         console.warn('[app-window] the per-kind banner failed, posting the plain one:', error && error.message);
@@ -103,9 +103,21 @@ function createAppWindow({ getUrl, windowState, shouldMirror, toastBanner, guard
     const m = meta && typeof meta === 'object' ? meta : {};
     const id = typeof m.session_id === 'string' && ASK_ID_PATTERN.test(m.session_id) ? m.session_id : '';
     const tmux = typeof m.tmux_name === 'string' && ASK_ID_PATTERN.test(m.tmux_name) ? m.tmux_name : '';
+    const toastId = typeof m.id === 'string' && ASK_ID_PATTERN.test(m.id) ? m.id : '';
+    const mediaId = typeof m.media_id === 'string' && /^[0-9a-f]{32}$/.test(m.media_id) ? m.media_id : '';
     const before = mainOnPublishedOrigin();
-    if (!open()) return false;
-    if ((id || tmux) && before && host.mainWindow() === before) before.webContents.send('carnivore:notify-click', { session_id: id, tmux_name: tmux });
+    let coldQuery;
+    if (!before && (toastId || mediaId)) {
+      const qs = new URLSearchParams();
+      if (toastId) qs.set('notify_toast', toastId);
+      if (mediaId) qs.set('notify_media', mediaId);
+      if (id) qs.set('notify_session', id);
+      coldQuery = `?${qs.toString()}`;
+    }
+    if (!open(coldQuery)) return false;
+    if ((id || tmux || toastId || mediaId) && before && host.mainWindow() === before) {
+      before.webContents.send('carnivore:notify-click', { session_id: id, tmux_name: tmux, toast_id: toastId, media_id: mediaId });
+    }
     return true;
   }
 

@@ -26,6 +26,7 @@ PUBLIC_SURFACE = frozenset({
     "MODEL_ID_PATTERN", "MkdirRequest", "MuteNotificationsRequest",
     "NotificationPolicyResponse", "ProjectResponse",
     "McpDropInfo", "McpHealthInfo", "ProjectMoveRequest", "ProjectMoveResponse",
+    "RunInfo", "RunList", "StartRunRequest",
     "ProviderModelsResponse", "RecentSessionsResponse", "RenameSessionRequest",
     "RespawnSessionRequest", "RespawnSessionResponse",
     "RestartAccountOption", "RestartAccountsResponse",

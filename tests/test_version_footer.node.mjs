@@ -5,6 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { readAppCss } from './helpers/app-css.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -281,9 +282,9 @@ test('THE VERSION LINE IS A PLAIN ANCHOR - no role, no tabindex, no click wiring
 });
 
 test('the muted colour comes from a CSS custom property, never a hard-coded value', () => {
-    const styles = repoFile('client', 'css', 'styles.css');
+    const styles = readAppCss();
     const versionRule = styles.match(/^\.version \{[^}]*\}/m);
-    assert.ok(versionRule, 'expected a .version rule in styles.css');
+    assert.ok(versionRule, 'expected a .version rule in app-*.css');
     assert.ok(/color:\s*var\(--color-fg-faint\)/.test(versionRule[0]), versionRule[0]);
     const footerCss = repoFile('client', 'css', 'version-footer.css');
     assert.ok(!/color:\s*#[0-9a-f]{3,8}/i.test(footerCss), 'no hard-coded colour in version-footer.css');

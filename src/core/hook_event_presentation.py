@@ -12,6 +12,9 @@ def question_toast_title(hint: Optional[str]) -> str:
     return "question waiting"
 
 
+QUESTION_TOAST_BODY = "Claude is asking you a question."
+
+
 def hook_event_presentation(kind: str, payload: dict) -> tuple[str, Optional[str]]:
     body: Optional[str] = None
 

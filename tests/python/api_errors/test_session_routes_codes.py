@@ -16,6 +16,9 @@ class _Boom:
     async def create_session(self, **_kwargs):
         raise self.exc
 
+    def tmux_name_for(self, _session_id):
+        return None
+
     async def send_command(self, *_args, **_kwargs):
         raise self.exc
 

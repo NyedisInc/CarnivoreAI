@@ -173,8 +173,15 @@ pass <code>transform</code> through, so ONE outline draws the Pack everywhere). 
     <dd>The argent mark in the top bar (<code>argent</code> in <code>icons.ts</code>: a plain capital A of two strokes and a bar, 24 box, 1.5 stroke), left of the account door, drawn only while logged in to argent, normal while tethering is on and in <code>--oc-text-dim</code> while it is off; a press opens the feature's settings pane.</dd>
     <dt>swarm</dt>
     <dd>The Swarm's tab in the drawer strip (<code>swarm</code> in <code>icons.ts</code>: one node with two dot eyes over two smaller nodes, 24 box, 1.5
-        stroke, drawn at 14px like the agents robot; also the Swarm row of the menu tab). Dim like every other tab until selected; the Swarm tab carries no
+        stroke, drawn at 14px like the agents robot). Dim like every other tab until selected; the Swarm tab carries no
         count and no question tone.</dd>
+    <dt>kanban</dt>
+    <dd>The Swarm board launcher in the left menu bar (<code>kanban</code> in <code>icons.ts</code>: a board frame with three staggered vertical columns,
+        24 box, 1.5 stroke; 2026-12-16). Drawn on both the pinned left icon rail and the slide-out menu row for <code>core.swarm</code>,
+        which opens the standalone Swarm board slide-out while leaving the Agents drawer open.</dd>
+    <dt>ghost</dt>
+    <dd>The Ghost Agents subfolder toggle under each project (<code>ghost</code> in <code>icons.ts</code>: an outline ghost with two eyes and a scalloped hem,
+        24 box, 1.5 stroke; #3578). Drawn at 12px inside <code>GhostFoldRow.svelte</code> for muted, agent-spawned sessions tucked away until the owner takes over.</dd>
     <dt>direction marks</dt>
     <dd><code>arrow-in</code> (an arrow down to the bottom right: sent FROM the agent whose square follows) and <code>arrow-out</code>
         (an arrow up to the top right: sent TO that agent), 24 box, 1.5 stroke, drawn at 12px before the square of a Swarm chat
@@ -264,6 +271,13 @@ pass <code>transform</code> through, so ONE outline draws the Pack everywhere). 
         Alex (example-owner), 2026-10-08). It reads the RANK, never the name string, so a promotion to a feature agent drops it with
         no rename; any other rank draws nothing. On the Swarm floor pass <code>markRankOf(item)</code>
         (<code>node-look.ts</code>), which gives an ordinary session's task-shaped stand-in no mark.</dd>
+    <dt>chat (the terminal | chat switch)</dt>
+    <dd>The terminal's other face (Joe (ccsliinc), 2026-12-11: "make the chat view open within the div the tmux pane uses ... another toggle on top bar where the master and other things are"):
+        the <code>chat</code> glyph (<code>icons.ts</code>) as an ordinary strip control, <code>data-tool="face"</code>, drawn by <code>TerminalActions.svelte</code> from the
+        <code>face</code> row of <code>toolbar.ts</code> just before the size crown. It is the base toolbar button (26px, the neighbours' look), <code>aria-pressed</code> while the chat shows
+        (pressed is the same accent border the search and notes toggles wear), labelled "chat" from the catalog (<code>terminal.strip.face_chat</code>). One click each way. It is offered only for a session the chat can read
+        (a live local Claude session, the session chat feature on) and joins the strip first and leaves it last, folding into the kebab as a menu item and into the widget menu as a tick. The phone has
+        its own switch row and never draws this one. While the chat shows, the size crown on that pane is the base disabled button (dimmed, its title says the chat covers the terminal), and the search control first returns the pane to the terminal.</dd>
     <dt>crown</dt>
     <dd>The size master toggle (issue #998, Alex (example-owner), 2026-09-27: "a gold crown icon. lit for master"):
         <code>SizeMasterCrown.svelte</code>, the <code>.size-crown</code> button in a terminal's toolbar, just left of

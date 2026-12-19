@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import posixpath
 import re
+import stat
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -60,11 +61,15 @@ class _BundleEntry:
 _BUNDLES: Dict[Tuple[str, str], _BundleEntry] = {}
 
 
-def _stat_members(members: Sequence[Tuple[str, Path]]) -> Optional[Tuple[Tuple[int, int], ...]]:
+def _stat_members(
+    members: Sequence[Tuple[str, Path]], stat_file: static_asset_keys.StatFile,
+) -> Optional[Tuple[Tuple[int, int], ...]]:
     stamps: List[Tuple[int, int]] = []
     for _, path in members:
         try:
-            st = path.stat()
+            st = stat_file(path)
+            if not stat.S_ISREG(st.st_mode):
+                return None
         except OSError:
             return None
         stamps.append((st.st_size, st.st_mtime_ns))
@@ -164,8 +169,9 @@ def _get_or_build(
     name: str,
     kind: str,
     members: Tuple[Tuple[str, Path], ...],
+    stat_file: static_asset_keys.StatFile = Path.stat,
 ) -> Optional[_BundleEntry]:
-    stat_stamp = _stat_members(members)
+    stat_stamp = _stat_members(members, stat_file)
     if stat_stamp is None:
         return None
     cache_key = (str(client_dir.resolve()), name)
@@ -181,7 +187,9 @@ def _get_or_build(
     return built
 
 
-def _bundle_runs(html: str, client_dir: Path, pattern: re.Pattern[str], kind: str) -> str:
+def _bundle_runs(
+    html: str, client_dir: Path, pattern: re.Pattern[str], kind: str, stat_file: static_asset_keys.StatFile,
+) -> str:
     matches = list(pattern.finditer(html))
     if len(matches) < 2:
         return html
@@ -207,7 +215,7 @@ def _bundle_runs(html: str, client_dir: Path, pattern: re.Pattern[str], kind: st
         for m in run:
             url = m.group(1)
             resolved = static_asset_keys.url_to_path(url, client_dir)
-            if resolved is None or not resolved.is_file():
+            if resolved is None:
                 valid = False
                 break
             members.append((url, resolved))
@@ -215,7 +223,7 @@ def _bundle_runs(html: str, client_dir: Path, pattern: re.Pattern[str], kind: st
             continue
         ext = "css" if kind == "css" else "js"
         name = f"{kind}-{bundle_idx}.{ext}"
-        entry = _get_or_build(client_dir, name, kind, tuple(members))
+        entry = _get_or_build(client_dir, name, kind, tuple(members), stat_file)
         if entry is None:
             continue
         bundle_idx += 1
@@ -232,9 +240,11 @@ def _bundle_runs(html: str, client_dir: Path, pattern: re.Pattern[str], kind: st
     return "".join(out)
 
 
-def render_bundled_shell(html: str, client_dir: Path) -> str:
-    html = _bundle_runs(html, client_dir, _CSS_TAG_RE, "css")
-    html = _bundle_runs(html, client_dir, _JS_TAG_RE, "js")
+def render_bundled_shell(
+    html: str, client_dir: Path, *, stat_file: static_asset_keys.StatFile = Path.stat,
+) -> str:
+    html = _bundle_runs(html, client_dir, _CSS_TAG_RE, "css", stat_file)
+    html = _bundle_runs(html, client_dir, _JS_TAG_RE, "js", stat_file)
     return html
 
 

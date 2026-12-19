@@ -41,7 +41,7 @@ import { sessions } from '../api';
 import { sessionForSlot } from './slot-identity';
 import type { CellId, CellMeta, InstanceKind, Layout, LayoutPage, RowId, SlotId } from './types';
 import { coreWidgetId } from '../widgets/core-manifests';
-import { isWidgetDisabled } from '../../lib/item-settings/store.svelte';
+import { isWidgetOffered } from '../lib/widget-offer';
 
 export interface LayoutState {
   layout: Layout;
@@ -282,7 +282,7 @@ export function createLayoutStore(page: LayoutPage): LayoutStore {
 
     hiddenCells(): CellMeta[] {
       return offSurfaceIds(state.layout)
-        .filter((id) => !isWidgetDisabled(coreWidgetId(id as CellId)))
+        .filter((id) => isWidgetOffered(coreWidgetId(id as CellId)))
         .map((id) => metaFor(id, META));
     },
 

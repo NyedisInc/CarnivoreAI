@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Mapping, Optional, Tuple
 
 from src.plugins.host.preview_check import PreviewError, read_icon, read_preview, read_screenshot
 from src.plugins.host.sidecar_page import parse_page
+from src.plugins.host.sidecar_task_manager_decl import TaskManagerDecl, TaskManagerDeclError, parse_task_manager, with_guide_text
 from src.plugins.runtime.integrity import IntegrityError, tree_digest
 from src.plugins.sdk.manifest import Ownership, Surfaces
 from src.plugins.sdk.manifest_v2 import (
@@ -83,6 +84,7 @@ class SidecarManifest:
     ui_contribute: Mapping[str, Any] = field(default_factory=dict)
     ui_meta: Mapping[str, Any] = field(default_factory=dict)
     ui_slots: Tuple[str, ...] = ()
+    task_manager: Optional[TaskManagerDecl] = None
 
 
 def from_manifest_v2(v2: ManifestV2, code_digest: str, *, allow_local: bool = False) -> SidecarManifest:
@@ -92,6 +94,10 @@ def from_manifest_v2(v2: ManifestV2, code_digest: str, *, allow_local: bool = Fa
     if v2.tier == TIER_CATALOG and v2.default_enabled is True:
         raise SidecarManifestError(f"cplug {v2.id}: catalog plugin cannot set default_enabled = true")
     page, page_problem = parse_page(v2.page, v2.views)
+    try:
+        task_manager = parse_task_manager(v2.ui_contribute, v2.services_provides, v2.permissions, f"cplug {v2.id}")
+    except TaskManagerDeclError as exc:
+        raise SidecarManifestError(str(exc)) from exc
     subscriptions = tuple(dict.fromkeys([*v2.events_on, *(f"webhook.{h}" for h in v2.webhooks)]))
     return SidecarManifest(
         id=v2.id,
@@ -142,6 +148,7 @@ def from_manifest_v2(v2: ManifestV2, code_digest: str, *, allow_local: bool = Fa
         ui_contribute=v2.ui_contribute,
         ui_meta=v2.ui_meta,
         ui_slots=v2.ui_slots,
+        task_manager=task_manager,
     )
 
 
@@ -214,6 +221,10 @@ def load_sidecar_manifest(code_root: Path, item_name: str, *, allow_local: bool 
         raise SidecarManifestError(f"cplug {item_name}: {exc}") from exc
     manifest = from_manifest_v2(v2, digest, allow_local=allow_local)
     validate_v2_files(code_root, v2, item_name)
+    try:
+        manifest = replace(manifest, task_manager=with_guide_text(manifest.task_manager, code_root, f"cplug {item_name}"))
+    except TaskManagerDeclError as exc:
+        raise SidecarManifestError(str(exc)) from exc
     if manifest.preview:
         try:
             read_preview(code_root, manifest.preview)

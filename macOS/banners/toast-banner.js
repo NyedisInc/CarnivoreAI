@@ -135,10 +135,14 @@ function createToastBanner(deps) {
     const thumb = ['image', 'video', 'file'].includes(plan.kind) ? await thumbs.get(api, id, plan.kind, fetched.response) : null;
     if (thumb) plan.shown.mediaUrl = thumb.dataUrl;
     if (thumb) plan.icon = thumb.file;
+    const rawMediaId = fetched.response && fetched.response.media && typeof fetched.response.media.id === 'string' ? fetched.response.media.id : '';
+    const mediaId = /^[0-9a-f]{32}$/.test(rawMediaId) ? rawMediaId : '';
+    if (plan.kind === 'video' && mediaId) plan.shown.videoUrl = `/api/v1/notifications/media/${mediaId}`;
+    const open = mediaId ? () => input.open({ media_id: mediaId }) : input.open;
     const options = kind.bannerOptions(plan, { id, groupId: input.meta.session_id || input.meta.tmux_name || undefined,
       image: (file) => (thumb && file === thumb.file ? deps.nativeImage.createFromPath(thumb.file) : image(file)) });
     const notification = new deps.Notification(options);
-    const entry = { notification, plan, meta: input.meta, open: input.open };
+    const entry = { notification, plan, meta: input.meta, open };
     notification.on('action', (...args) => {
       const details = args[0];
       const index = details && Number.isInteger(details.actionIndex) ? details.actionIndex : args[1];

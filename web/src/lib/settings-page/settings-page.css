@@ -228,25 +228,6 @@
     pointer-events: none;
 }
 
-.settings-page .st-footer {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--st-space-2);
-}
-
-.settings-page .st-footer__text {
-    margin-right: auto;
-    font-size: var(--oc-fs-hint, 11px);
-    color: var(--oc-text-muted);
-    overflow-wrap: anywhere;
-}
-
-.settings-page .st-footer__error {
-    color: var(--oc-coral);
-}
-
 .settings-page .st-row--lifecycle .st-row__control {
     justify-content: flex-end;
 }
@@ -261,23 +242,6 @@
 
 .mgr.settings-page .mgr-mark {
     border-radius: var(--oc-radius-control);
-}
-
-.settings-page .st-copy {
-    display: flex;
-    align-items: center;
-    gap: var(--st-space-2);
-    min-width: 0;
-}
-
-.settings-page .st-copy__value {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-family: var(--oc-font);
-    font-size: var(--oc-fs-body, 12px);
-    color: var(--oc-text-primary);
-    overflow-wrap: anywhere;
-    user-select: all;
 }
 
 @media (max-width: 767px) {

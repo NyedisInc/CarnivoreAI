@@ -14,6 +14,10 @@ class ProtectedPathError(RetentionError):
     pass
 
 
+class PartialClearError(RetentionError):
+    pass
+
+
 class CopyVerifyError(RetentionError):
     pass
 

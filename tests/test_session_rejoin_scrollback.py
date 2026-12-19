@@ -235,7 +235,7 @@ def _build_app_recording_threads(capture_return: bytes = b"history"):
     return app, sm, seen
 
 
-def test_resize_and_capture_run_off_the_event_loop():
+def test_capture_runs_off_the_event_loop():
     app, _sm, seen = _build_app_recording_threads()
     client = TestClient(app)
 
@@ -246,20 +246,14 @@ def test_resize_and_capture_run_off_the_event_loop():
 
     by_name = dict(seen)
     assert "loop" in by_name, "the async handler never ran"
-    assert "resize" in by_name and "capture" in by_name, (
-        f"a tmux call never happened: {seen!r}"
-    )
-    assert by_name["resize"] != by_name["loop"], (
-        "resize_terminal ran on the event loop thread; a 20-150 ms tmux "
-        "call there stalls every live terminal in the process"
-    )
+    assert "capture" in by_name, f"capture never happened: {seen!r}"
     assert by_name["capture"] != by_name["loop"], (
         "capture_scrollback ran on the event loop thread"
     )
 
 
-def test_resize_happens_before_the_capture():
-    app, _sm, seen = _build_app_recording_threads()
+def test_history_fetch_never_resizes_out_of_band():
+    app, sm, seen = _build_app_recording_threads()
     client = TestClient(app)
 
     resp = client.get(
@@ -267,19 +261,8 @@ def test_resize_happens_before_the_capture():
     )
     assert resp.status_code == 200, resp.text
 
-    order = [name for name, _ident in seen if name != "loop"]
-    assert order == ["resize", "capture"], (
-        f"expected the resize to land before the capture, got {order!r}"
-    )
-
-
-def test_both_tmux_calls_share_one_thread():
-    app, _sm, seen = _build_app_recording_threads()
-    client = TestClient(app)
-    client.get("/api/v1/sessions?include_scrollback=1&cols=100&rows=40")
-
-    idents = {ident for name, ident in seen if name != "loop"}
-    assert len(idents) == 1, f"the two tmux calls ran on {len(idents)} threads"
+    sm.resize_terminal.assert_not_called()
+    assert [name for name, _ident in seen if name != "loop"] == ["capture"]
 
 
 def test_no_cols_and_rows_skips_the_resize_but_still_captures():
@@ -305,6 +288,18 @@ def test_capture_carries_the_panes_own_cursor():
 
     raw = base64.b64decode(resp.json()["initial_scrollback_b64"])
     assert raw == b"body\x1b[3;6H", raw
+
+
+def test_capture_strips_trailing_newline_before_cursor_restore():
+    app, sm, _seen = _build_app_recording_threads(capture_return=b"row0\r\nrow1\r\n")
+    backend = sm._registry.get_backend.return_value
+    backend.pane_cursor_position.return_value = (2, 1)
+
+    resp = TestClient(app).get("/api/v1/sessions?include_scrollback=1")
+    assert resp.status_code == 200, resp.text
+
+    raw = base64.b64decode(resp.json()["initial_scrollback_b64"])
+    assert raw == b"row0\r\nrow1\x1b[2;3H", raw
 
 
 def test_an_unreadable_cursor_appends_nothing():

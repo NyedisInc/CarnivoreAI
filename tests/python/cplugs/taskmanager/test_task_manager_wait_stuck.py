@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -175,3 +176,52 @@ def test_owner_time_labels_only_a_past_time_as_past(text, rule):
     with pytest.raises(TaskManagerAnswerInvalid) as refused:
         wait_stuck.owner_time(text, time.time())
     assert refused.value.question == {"id": "q2", "rule": rule}
+
+
+
+RULE = {"question": "q1", "choice": "until"}
+
+
+def strip_time_rule(env, item: int) -> int:
+    message = question_of(env.store.item(item))["id"]
+    with env.store._immediate() as conn:
+        parts = json.loads(conn.execute("SELECT parts FROM work_messages WHERE id = ?", (message,)).fetchone()[0])
+        for question in parts["questions"]:
+            question.pop("required_when", None)
+            question.pop("future", None)
+        conn.execute("UPDATE work_messages SET parts = ? WHERE id = ?", (json.dumps(parts), message))
+    return message
+
+
+def stored_parts(env, message: int) -> str:
+    with env.store._immediate() as conn:
+        return conn.execute("SELECT parts FROM work_messages WHERE id = ?", (message,)).fetchone()[0]
+
+
+def test_a_new_wait_question_says_its_time_is_needed_for_until_and_must_be_future(client, env, told):  # noqa: F811
+    item = stuck(env, client)
+    form = AnswerWriter(env.store).read(question_of(env.store.item(item))["id"])["ask"]["questions"]
+    assert form[1]["required_when"] == RULE and form[1]["future"] is True and form[1]["required"] is False
+    assert "required_when" not in form[0] and "future" not in form[0]
+
+
+def test_an_open_question_stored_without_the_rule_reads_with_it_and_its_row_is_not_rewritten(client, env, told):  # noqa: F811
+    item = stuck(env, client)
+    message = strip_time_rule(env, item)
+    before = stored_parts(env, message)
+    assert "required_when" not in before
+    read = client.get(f"/api/v1/cplugs/huddle/questions/{message}").json()["ask"]["questions"]
+    assert read[1]["required_when"] == RULE and read[1]["future"] is True
+    thread_form = [m for m in env.store.item(item)["thread"] if m["id"] == message][0]["form"]
+    assert thread_form[1]["required_when"] == RULE and thread_form[1]["future"] is True
+    assert stored_parts(env, message) == before
+
+
+def test_the_upgrade_touches_only_the_wait_question_and_never_a_plain_one(client, env, told):  # noqa: F811
+    from src.plugins.taskmanager import wait_stuck_form
+
+    form = [{"id": "q1", "type": "single", "prompt": "a", "required": True, "options": [{"id": "until", "label": "u"}, {"id": "x", "label": "x"}]},
+            {"id": "q2", "type": "datetime", "prompt": "when", "required": False}]
+    assert wait_stuck_form.upgrade(form, "other") == form
+    assert wait_stuck_form.upgrade(form, "wait_stuck")[1]["required_when"] == RULE
+    assert "required_when" not in form[1]

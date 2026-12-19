@@ -1,6 +1,7 @@
 <script lang="ts">
   /* the home screen */
   import Icon from '../../opscenter/ui/Icon.svelte';
+  import { badgeLabel } from './badge-label';
   import IconButton from '../base/IconButton.svelte';
   import ComponentsPopover from '../../opscenter/engine/ComponentsPopover.svelte';
   import { navAnchors } from '../../opscenter/engine/navAnchors.svelte';
@@ -92,7 +93,7 @@
                 data-rail-item={item.id} onclick={() => item.run?.()}>
           <span class="oc-nav-icon"><Icon name={item.icon} size={17} /></span>
           <span class="oc-nav-label">{t(item.labelKey)}</span>
-          {#if count}<span class="oc-nav-badge">{count}</span>{/if}
+          {#if count}<span class="oc-nav-badge">{badgeLabel(count)}</span>{/if}
         </button>
       </li>
     {:else if item.id === WARROOM_ROW.id}

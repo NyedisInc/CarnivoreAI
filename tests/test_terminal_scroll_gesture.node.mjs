@@ -5,11 +5,11 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { readAppCss } from './helpers/app-css.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const cssPath = path.join(__dirname, '..', 'client', 'css', 'styles.css');
 const jsPath = path.join(__dirname, '..', 'client', 'js', 'terminal-scroll.js');
-const css = fs.readFileSync(cssPath, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readAppCss().replace(/\/\*[\s\S]*?\*\//g, '');
 const src = fs.readFileSync(jsPath, 'utf8');
 const stepSrc = fs.readFileSync(
     path.join(__dirname, '..', 'client', 'js', 'terminal-scroll-step.js'), 'utf8'

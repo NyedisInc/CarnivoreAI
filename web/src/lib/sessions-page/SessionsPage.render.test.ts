@@ -76,7 +76,7 @@ describe('SessionsPage shell', () => {
         };
         const title = q('.oc-titlebar__title');
         const views = [...document.querySelectorAll('[data-view-switch] [data-view]')];
-        expect(views.map((b) => b.getAttribute('data-view'))).toEqual(['list', 'pivot', 'timeline']);
+        expect(views.map((b) => b.getAttribute('data-view'))).toEqual(['list', 'pivot', 'timeline', 'data']);
         const find = q('.oc-titlebar__find input[type="search"]');
         const sum = q('.sp-sum');
         expect(title.textContent).toBe('projects');
@@ -99,6 +99,7 @@ describe('SessionsPage shell', () => {
             ['list', false],
             ['pivot', true],
             ['timeline', true],
+            ['data', true],
         ]);
     });
 

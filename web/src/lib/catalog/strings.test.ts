@@ -148,11 +148,10 @@ describe('every refusal code has a sentence of its own', () => {
         expect(stray).toEqual([]);
     });
 
-    test('the three blocking kinds and the nine advisory ones, named', () => {
+    test('the two blocking kinds and the ten advisory ones, named', () => {
         for (const kind of [
             'prompt_injection',
             'credential_access',
-            'settings_write',
         ]) {
             expect(REVIEW_BLOCKING_KINDS.has(kind), kind).toBe(true);
         }
@@ -166,6 +165,7 @@ describe('every refusal code has a sentence of its own', () => {
             'instructions_write',
             'obfuscation',
             'opaque_payload',
+            'settings_write',
         ]) {
             expect(REVIEW_BLOCKING_KINDS.has(kind), kind).toBe(false);
         }

@@ -46,6 +46,10 @@ DETECTOR_GITLAB_TOKEN: str = "gitlab_token"
 DETECTOR_SENDGRID_KEY: str = "sendgrid_key"
 DETECTOR_SLACK_APP_TOKEN: str = "slack_app_token"
 DETECTOR_CATALOG_BOT_TOKEN: str = "catalog_bot_token"
+DETECTOR_CMCP_TOKEN: str = "cmcp_token"
+DETECTOR_URL_USERINFO: str = "url_userinfo_password"
+DETECTOR_ASSIGNED_CREDENTIAL: str = "assigned_credential"
+DETECTOR_WEBHOOK_URL: str = "webhook_url"
 
 VENDOR_DETECTORS: Tuple[str, ...] = (
     DETECTOR_OP_SERVICE_ACCOUNT,
@@ -70,14 +74,23 @@ EXTRA_VENDOR_DETECTORS: Tuple[str, ...] = (
     DETECTOR_SENDGRID_KEY,
     DETECTOR_SLACK_APP_TOKEN,
     DETECTOR_CATALOG_BOT_TOKEN,
+    DETECTOR_CMCP_TOKEN,
 )
 
-ALL_DETECTORS: Tuple[str, ...] = VENDOR_DETECTORS + EXTRA_VENDOR_DETECTORS + (
+REDACTION_ONLY_DETECTORS: Tuple[str, ...] = (
+    DETECTOR_URL_USERINFO,
+    DETECTOR_ASSIGNED_CREDENTIAL,
+    DETECTOR_WEBHOOK_URL,
+)
+
+ALL_DETECTORS: Tuple[str, ...] = VENDOR_DETECTORS + EXTRA_VENDOR_DETECTORS + REDACTION_ONLY_DETECTORS + (
     DETECTOR_HIGH_ENTROPY_ASSIGNMENT,
     DETECTOR_BEARER_TOKEN,
     DETECTOR_API_KEY_HEADER,
     DETECTOR_JWT,
 )
+
+GATE_DETECTORS: Tuple[str, ...] = tuple(d for d in ALL_DETECTORS if d not in REDACTION_ONLY_DETECTORS)
 
 MIN_VENDOR_ENTROPY_BITS_PER_CHAR: float = 3.0
 
@@ -110,6 +123,8 @@ class _VendorPattern:
     redact_regex: Pattern[str]
     check_payload: bool = True
     require_mixed_alphabet: bool = False
+    redaction_only: bool = False
+    guard_placeholders: bool = False
     placeholder_check: Callable[[str], bool] = is_placeholder
     accept: Optional[Callable[[Match[str]], bool]] = None
     redact_accept: Optional[Callable[[Match[str]], bool]] = None
@@ -185,6 +200,24 @@ _API_KEY_HEADER_RE = re.compile(
 
 JWT_RE = re.compile(_redact.JWT_SOURCE)
 
+_CMCP_RE = re.compile(_WORD_START + r"cmcp_[A-Za-z0-9_\-]{43}(?![A-Za-z0-9_\-])")
+_CMCP_REDACT_RE = re.compile(r"cmcp_[A-Za-z0-9_\-]{43,%d}" % (43 + _redact.BODY_MARGIN))
+
+_URL_USERINFO_RE = re.compile(r"(?<=://)[^\s/:@?#\"'<>]*:(?!\*+@)(?P<value>[^\s/:@?#\"'<>]+)@")
+
+_ASSIGNED_CREDENTIAL_RE = re.compile(
+    r"""(?ix)
+    (?:secret|token|password|passwd|api[_-]?key|apikey|private[_-]?key|access[_-]?key|credentials?)
+    =["']?
+    (?P<value>(?![$<{*]|op://)[^\s"'`&;,<>{}()\\]{6,})
+    """
+)
+
+_WEBHOOK_URL_RE = re.compile(
+    r"(?:hooks\.slack\.com/(?:services|workflows|triggers)|discord(?:app)?\.com/api(?:/v\d+)?/webhooks)"
+    r"/(?P<value>[A-Za-z0-9/_\-]{16,})"
+)
+
 _VENDOR_PATTERNS: Tuple[_VendorPattern, ...] = (
     _VendorPattern(
         DETECTOR_OP_SERVICE_ACCOUNT, _OP_TOKEN_RE, _redact.OP_SERVICE_ACCOUNT,
@@ -258,6 +291,21 @@ _VENDOR_PATTERNS: Tuple[_VendorPattern, ...] = (
         DETECTOR_SLACK_APP_TOKEN, _SLACK_APP_RE, _redact.SLACK_APP_TOKEN,
     ),
     _VendorPattern(DETECTOR_BEARER_TOKEN, _BEARER_RE, _redact.BEARER_TOKEN),
+    _VendorPattern(
+        DETECTOR_CMCP_TOKEN, _CMCP_RE, _CMCP_REDACT_RE, require_mixed_alphabet=True,
+    ),
+    _VendorPattern(
+        DETECTOR_URL_USERINFO, _URL_USERINFO_RE, _URL_USERINFO_RE,
+        check_payload=False, redaction_only=True,
+    ),
+    _VendorPattern(
+        DETECTOR_ASSIGNED_CREDENTIAL, _ASSIGNED_CREDENTIAL_RE, _ASSIGNED_CREDENTIAL_RE,
+        check_payload=False, redaction_only=True, guard_placeholders=True,
+    ),
+    _VendorPattern(
+        DETECTOR_WEBHOOK_URL, _WEBHOOK_URL_RE, _WEBHOOK_URL_RE,
+        check_payload=False, redaction_only=True,
+    ),
     _VendorPattern(DETECTOR_API_KEY_HEADER, _API_KEY_HEADER_RE, _redact.API_KEY_HEADER),
     _VendorPattern(DETECTOR_JWT, JWT_RE, _redact.JWT, placeholder_check=is_placeholder_jwt),
 )
@@ -318,6 +366,8 @@ def _scan_vendor_pattern(
         start, end = match.span(group)
         if claimed.overlaps(start, end):
             continue
+        if pattern.guard_placeholders and is_placeholder(value):
+            continue
         findings.append(_finding(pattern.detector, value, start))
         claims.append((start, end))
     if claims:
@@ -360,6 +410,8 @@ def scan_text(
 
     for pattern in _VENDOR_PATTERNS:
         if pattern.detector not in wanted:
+            continue
+        if pattern.redaction_only and not trust_vendor_marker:
             continue
         if deadline is not None:
             deadline.check()

@@ -36,6 +36,7 @@ def ts_interface_fields(source: str, name: str) -> set[str]:
 def missing_fields(model: type, ts_name: str) -> list[str]:
     declared = ts_interface_fields(TYPES_TS.read_text(encoding="utf-8"), ts_name)
     skip = set(NOT_ON_THE_WIRE.get(model.__name__, {}))
+    skip |= {name for name, field in model.model_fields.items() if field.exclude}
     return sorted(set(model.model_fields) - declared - skip)
 
 

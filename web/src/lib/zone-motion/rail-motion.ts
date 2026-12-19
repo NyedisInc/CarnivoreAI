@@ -11,7 +11,16 @@ export interface RailMotionDeps extends Pick<RailConfig, 'cuts' | 'canSplit' | '
   leave(key: string, to: RailAcross | null): void;
 }
 
-const spotters = new Map<string, (client: Point, key: string) => { spot: RailSpot; offer: number | null } | null>();
+const spotters = new Map<string, (client: Point, key: string | null, doc?: Document) => { spot: RailSpot; offer: number | null } | null>();
+
+export function spotAtRail(
+  edge: string,
+  client: Point,
+  key: string | null,
+  doc?: Document,
+): { spot: RailSpot; offer: number | null } | null {
+  return spotters.get(edge)?.(client, key, doc) ?? null;
+}
 
 export interface RailMotion {
   cell(node: HTMLElement, key: string): { update(key: string): void; destroy(): void };
@@ -53,9 +62,10 @@ export function createRailMotion(deps: RailMotionDeps): RailMotion {
     return { x: (r?.left ?? 0) - (box?.scrollLeft ?? 0), y: (r?.top ?? 0) - (box?.scrollTop ?? 0) };
   };
 
-  const spotAt = (client: Point, key: string): { spot: RailSpot; offer: number | null } | null => {
-    if (!box) return null;
+  const spotAt = (client: Point, key: string | null, doc?: Document): { spot: RailSpot; offer: number | null } | null => {
+    if (!box || !box.isConnected || (doc && box.ownerDocument !== doc)) return null;
     const r = box.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return null;
     if (client.x < r.left || client.x > r.right || client.y < r.top || client.y > r.bottom) return null;
     const geo = geometryOf(box, deps.axis);
     const list = sections();

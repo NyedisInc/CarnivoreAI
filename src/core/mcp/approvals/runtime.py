@@ -43,6 +43,12 @@ async def pin(manager: Any, target_id: str) -> Tuple[Optional[int], str]:
 
 
 async def recheck(app: Any, item: pending.PendingAction) -> str:
+    if item.tool and item.execute is not None and not item.external_client:
+        from src.core.swarm import lead_tools  # noqa: PLC0415
+
+        refused = await lead_tools.refusal(_view(app), item.caller(), aliases.canonical(item.tool), dict(item.tool_args), called=item.tool)
+        if refused:
+            return refused
     if item.target_epoch is None:
         return ""
     name = item.target_name or item.target_tmux or item.target_session_id

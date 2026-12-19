@@ -91,7 +91,7 @@ describe('the request body', () => {
 
 describe('the dialog', () => {
   async function openDialog(host: HTMLElement): Promise<void> {
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="1"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="1"]')!.click();
     await settle();
     openRowMenu(host, 1);
     await settle();
@@ -104,7 +104,7 @@ describe('the dialog', () => {
   test('the item menu opens it, and fork posts one request with the picked states, then closes', async () => {
     const host = await mountBody();
     await openDialog(host);
-    const dialog = host.querySelector<HTMLElement>('[data-task-manager-fork-dialog="1"]');
+    const dialog = document.querySelector<HTMLElement>('[data-task-manager-fork-dialog="1"]');
     expect(dialog, 'the dialog opens').not.toBeNull();
     const title = dialog!.querySelector<HTMLInputElement>('[data-task-manager-fork-title]')!;
     expect(title.value).toBe('Parent one');
@@ -120,20 +120,20 @@ describe('the dialog', () => {
     dialog!.querySelector<HTMLElement>('[data-task-manager-fork-save]')!.click();
     await settle();
     expect(server.posts).toEqual([{ path: '/cplugs/huddle/items/1/fork', body: { fork_state: 'done', parent_state: 'todo' } }]);
-    expect(host.querySelector('[data-task-manager-fork-dialog]'), 'it closes once the server took it').toBeNull();
+    expect(document.querySelector('[data-task-manager-fork-dialog]'), 'it closes once the server took it').toBeNull();
   });
 
   test('a refusal leaves the dialog open and cancel closes it without a request', async () => {
     const host = await mountBody();
     await openDialog(host);
     server.refuse = true;
-    host.querySelector<HTMLElement>('[data-task-manager-fork-save]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-fork-save]')!.click();
     await settle();
     expect(server.posts).toHaveLength(1);
-    expect(host.querySelector('[data-task-manager-fork-dialog]')).not.toBeNull();
-    host.querySelector<HTMLElement>('[data-task-manager-fork-close]')!.click();
+    expect(document.querySelector('[data-task-manager-fork-dialog]')).not.toBeNull();
+    document.querySelector<HTMLElement>('[data-task-manager-fork-close]')!.click();
     await settle();
-    expect(host.querySelector('[data-task-manager-fork-dialog]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-fork-dialog]')).toBeNull();
     expect(server.posts).toHaveLength(1);
   });
 });
@@ -141,8 +141,8 @@ describe('the dialog', () => {
 describe('the from link', () => {
   test('a fork shows "from <parent title>" that opens the parent; a plain item shows none', async () => {
     const host = await mountBody();
-    expect(host.querySelector('[data-task-manager-forked="1"]')).toBeNull();
-    const link = host.querySelector<HTMLElement>('[data-task-manager-forked-open="2"]')!;
+    expect(document.querySelector('[data-task-manager-forked="1"]')).toBeNull();
+    const link = document.querySelector<HTMLElement>('[data-task-manager-forked-open="2"]')!;
     expect(link.textContent).toBe('from Parent one');
     expect(huddle.openId).toBeNull();
     link.click();
@@ -152,14 +152,14 @@ describe('the from link', () => {
 
   test('a parent that is not on screen reads as plain text, not a link', async () => {
     const host = await mountBody();
-    expect(host.querySelector('[data-task-manager-forked-open="3"]')).toBeNull();
-    expect(host.querySelector('[data-task-manager-forked="3"]')!.textContent).toContain('from Gone parent');
+    expect(document.querySelector('[data-task-manager-forked-open="3"]')).toBeNull();
+    expect(document.querySelector('[data-task-manager-forked="3"]')!.textContent).toContain('from Gone parent');
   });
 
   test('the open fork keeps the line at the top of its detail', async () => {
     const host = await mountBody();
-    host.querySelector<HTMLElement>('[data-task-manager-toggle="2"]')!.click();
+    document.querySelector<HTMLElement>('[data-task-manager-toggle="2"]')!.click();
     await settle();
-    expect(host.querySelector('[data-task-manager-detail="2"] [data-task-manager-forked="2"]')).not.toBeNull();
+    expect(document.querySelector('[data-task-manager-detail="2"] [data-task-manager-forked="2"]')).not.toBeNull();
   });
 });

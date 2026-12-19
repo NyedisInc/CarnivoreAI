@@ -13,6 +13,7 @@ from src.core.approvals.answer import AnswerRefused
 from src.core.approvals.answer_all import QuestionAnswer, answer_all
 from src.core.approvals.ask_questions import AskQuestions, parse_questions_input, questions_in_lines, serve_fields
 from src.core.approvals.extract import extract_dialog
+from src.core.approvals.review_compare import review_matches
 from tests.python.approvals.ask_pane_sim import DOWN, ENTER, ESC, LEFT, UP, AskPane
 
 FIX = Path(__file__).resolve().parents[2] / "fixtures" / "approvals" / "multiq"
@@ -615,6 +616,6 @@ def test_a_review_that_lists_one_more_answer_than_was_filled_is_refused_before_t
 def test_a_review_that_quotes_and_escapes_typed_text_still_matches_the_answer():
     typed = 'a  b \U0001f525 "q" \\ end'
     shown = 'Cheese, "a  b \U0001f525 \\"q\\" \\\\ end"'
-    assert driver._review_matches(shown, f"Cheese, {typed}", True)
-    assert driver._review_matches(json.dumps(typed, ensure_ascii=False), typed, False)
-    assert not driver._review_matches('Cheese, "other"', f"Cheese, {typed}", True)
+    assert review_matches(shown, f"Cheese, {typed}", True)
+    assert review_matches(json.dumps(typed, ensure_ascii=False), typed, False)
+    assert not review_matches('Cheese, "other"', f"Cheese, {typed}", True)

@@ -1,0 +1,306 @@
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    background: var(--oc-backdrop);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: var(--oc-z-dialog);
+    animation: backdropIn 0.2s ease;
+}
+
+@keyframes backdropIn {
+    from { background-color: transparent; }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.modal-content {
+    background: var(--oc-ground-raised);
+    border: var(--oc-border) solid var(--oc-line-panel);
+    border-radius: var(--oc-radius-sm);
+    padding: 31px;
+    max-width: 500px;
+    width: 90%;
+    margin: auto;
+    animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateY(-50px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.modal-header {
+    color: var(--oc-text-primary);
+    font-size: 1.3rem;
+    margin-bottom: 20px;
+    font-weight: bold;
+}
+
+.modal-body {
+    margin-bottom: 25px;
+}
+
+.modal-input-group {
+    margin-bottom: 20px;
+}
+
+.modal-label {
+    color: var(--oc-text-secondary);
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+    display: block;
+}
+
+.modal-input {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--oc-ground-field);
+    border: var(--oc-border) solid var(--oc-line-faint);
+    color: var(--oc-text-primary);
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    border-radius: var(--oc-radius-sm);
+    transition: border-color var(--oc-motion) ease, box-shadow var(--oc-motion) ease, background-color var(--oc-motion) ease;
+}
+
+.modal-input:focus {
+    outline: none;
+    border-color: var(--oc-orange);
+    box-shadow: 0 0 0 1px var(--oc-orange);
+}
+
+.modal-input::placeholder {
+    color: var(--oc-text-dim);
+}
+
+.modal-description {
+    color: var(--oc-text-muted);
+    font-size: 0.85rem;
+    margin-top: 6px;
+}
+
+.modal-message {
+    color: var(--oc-text-primary);
+    font-size: 1rem;
+    line-height: 1.5;
+    margin-bottom: 10px;
+}
+
+.modal-footer {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+/* Slash Commands Modal */
+.modal {
+    display: none !important;
+}
+
+.modal.active {
+    display: flex !important;
+}
+
+.modal .modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--oc-backdrop);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: var(--oc-z-over-dialog);
+    animation: backdropIn 0.2s ease;
+}
+
+.slash-commands-modal-content {
+    border-radius: var(--oc-radius-sm);
+    width: 90%;
+    max-width: 700px;
+    max-height: 85vh;
+    max-height: 85dvh;
+    display: flex;
+    flex-direction: column;
+    animation: slideUp 0.3s ease;
+    position: relative;
+}
+
+.slash-commands-modal-content .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    border-bottom: var(--oc-border) solid var(--oc-line-rule);
+}
+
+.slash-commands-modal-content .modal-header h2 {
+    color: var(--oc-text-primary);
+    font-size: 1.3rem;
+    margin: 0;
+    font-weight: bold;
+}
+
+.modal-close {
+    background: transparent;
+    border: none;
+    color: var(--color-accent);
+    font-size: 2rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+
+.modal-close:hover {
+    transform: scale(1.1);
+    color: var(--color-accent-strong);
+}
+
+.slash-commands-modal-content .modal-close { color: var(--oc-text-secondary); }
+.slash-commands-modal-content .modal-close:hover { transform: none; color: var(--oc-orange); }
+
+.slash-commands-modal-content .modal-body {
+    padding: 24px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.common-commands-section {
+    margin-bottom: 30px;
+}
+
+.all-commands-section {
+    border-top: var(--oc-border) solid var(--oc-line-rule);
+    padding-top: 20px;
+}
+
+.all-commands-section h3,
+.command-category h4 {
+    color: var(--oc-text-muted);
+    font-size: var(--oc-fs-label);
+    letter-spacing: var(--oc-tracking-label);
+    text-transform: uppercase;
+    margin: 0 0 12px 0;
+    font-weight: normal;
+}
+
+.all-commands-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.command-item {
+    background: var(--oc-ground-card);
+    border: var(--oc-border) solid var(--oc-line-faint);
+    padding: 12px 16px;
+    border-radius: var(--oc-radius-sm);
+    cursor: pointer;
+    transition: background var(--oc-motion) ease, border-color var(--oc-motion) ease;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.command-item:hover {
+    background: var(--oc-ground-hover);
+    border-color: var(--oc-orange);
+}
+
+.command-name,
+.command-description {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.command-name {
+    color: var(--oc-text-bright);
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    font-weight: bold;
+}
+
+.command-description {
+    color: var(--oc-text-muted);
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.all-commands-list,
+.command-category,
+.command-item {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.command-more {
+    width: auto;
+    height: auto;
+    align-self: flex-start;
+    margin-top: 2px;
+    padding: 2px 8px;
+    background: transparent;
+    border: var(--oc-border) solid var(--oc-line-panel);
+    border-radius: 0;
+    color: var(--oc-text-dim);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    cursor: pointer;
+}
+
+.command-more:hover,
+.command-more:focus-visible {
+    color: var(--oc-orange);
+    border-color: var(--oc-orange);
+    outline: none;
+}
+
+.command-filter-input {
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--oc-ground-field);
+    border: var(--oc-border) solid var(--oc-line-panel);
+    color: var(--oc-text-primary);
+    padding: 10px 14px;
+    border-radius: var(--oc-radius-sm);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    margin-bottom: 16px;
+}
+
+.command-filter-input:focus {
+    outline: none;
+    border-color: var(--oc-orange);
+    box-shadow: 0 0 0 1px var(--oc-orange);
+}
+
+.command-item.keyboard-active {
+    background: var(--oc-ground-hover);
+    border-color: var(--oc-orange);
+}
+
+.command-category.filter-hidden,
+.command-item.filter-hidden {
+    display: none;
+}
+

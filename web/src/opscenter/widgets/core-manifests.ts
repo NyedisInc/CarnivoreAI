@@ -7,6 +7,7 @@ import type { CellId, CellMeta, InstanceKind, PluginKind, SlotId } from '../engi
 import { PLUGIN_VIEW_ID } from '../cells/plugin-view/constants';
 import { PLUGIN_VIEW_EXTRAS, PLUGIN_VIEW_TEMPLATE_META } from '../cells/plugin-view/definition';
 import { fitsFor } from './fits';
+import { bumpPluginManifestVersion, readPluginManifestVersion } from './plugin-manifests-signal.svelte';
 import { validateManifest } from './validate';
 import {
   WIDGET_CANVASES,
@@ -124,6 +125,7 @@ const EXTRAS: Readonly<Record<CellId | CoreKind, CoreExtras>> = {
   changes: { category: 'tools', type: 'list', capabilities: [], scope: 'session' },
   'task-manager-mk2': { category: 'tools', type: 'feed', capabilities: ['server-write'], scope: 'session', views: viewsFor('task-manager-mk2'), remembers: TASK_MANAGER_REMEMBERS },
   'task-manager-mk2-all': { category: 'tools', type: 'feed', capabilities: ['server-write'], viewOf: 'core.task-manager-mk2', remembers: TASK_MANAGER_REMEMBERS },
+  sessionchat: { category: 'tools', type: 'feed', capabilities: ['server-write'], scope: 'session', remembers: ['level'] },
   crosstalk: { category: 'tools', type: 'feed', capabilities: [], scope: 'session' },
   tasks: { category: 'tools', type: 'list', capabilities: [], scope: 'session', views: viewsFor('tasks') },
   'tasks-all': { category: 'tools', type: 'list', capabilities: [], viewOf: 'core.tasks' },
@@ -137,6 +139,7 @@ const EXTRAS: Readonly<Record<CellId | CoreKind, CoreExtras>> = {
   'scheduled-tasks': { category: 'monitoring', type: 'monitor', capabilities: [] },
   'machine-stats': { category: 'monitoring', type: 'monitor', capabilities: [] },
   'keep-awake': { category: 'monitoring', type: 'monitor', capabilities: ['server-write'] },
+  runs: { category: 'tools', type: 'list', capabilities: ['server-write', 'navigate'] },
   'session-contents': { category: 'tools', type: 'list', capabilities: [], scope: 'session' },
   warroom: { category: 'monitoring', type: 'monitor', capabilities: [] },
   // waiting on you
@@ -222,17 +225,27 @@ export const CORE_MANIFESTS: Readonly<Record<string, WidgetManifest>> = Object.f
 
 const PLUGIN_MANIFESTS = new Map<string, WidgetManifest>();
 
-export function registerPluginManifest(kind: InstanceKind, meta: CellMeta, extras: CoreExtras, version: string): WidgetManifest {
-  const manifest = checked(manifestFromMeta(kind, meta, WIDGET_CANVASES, 'per-target', extras, { id: kind, version: semverOf(version) }));
+export function registerPluginManifest(
+  kind: InstanceKind,
+  meta: CellMeta,
+  extras: CoreExtras,
+  version: string,
+  instancing: WidgetManifest['instancing'] = 'per-target',
+): WidgetManifest {
+  const manifest = checked(manifestFromMeta(kind, meta, WIDGET_CANVASES, instancing, extras, { id: kind, version: semverOf(version) }));
   PLUGIN_MANIFESTS.set(kind, manifest);
+  bumpPluginManifestVersion();
   return manifest;
 }
 
 export function unregisterPluginManifest(kind: string): boolean {
-  return PLUGIN_MANIFESTS.delete(kind);
+  const removed = PLUGIN_MANIFESTS.delete(kind);
+  if (removed) bumpPluginManifestVersion();
+  return removed;
 }
 
 export function allPluginManifests(): Readonly<Record<string, WidgetManifest>> {
+  readPluginManifestVersion();
   return Object.fromEntries(PLUGIN_MANIFESTS);
 }
 
@@ -266,11 +279,17 @@ export function allManifests(): Readonly<Record<string, WidgetManifest>> {
 }
 
 export function manifestById(id: string): WidgetManifest | undefined {
-  return CORE_MANIFESTS[id] ?? DRAFT_MANIFESTS.get(id) ?? PLUGIN_MANIFESTS.get(id);
+  const builtin = CORE_MANIFESTS[id] ?? DRAFT_MANIFESTS.get(id);
+  if (builtin) return builtin;
+  readPluginManifestVersion();
+  return PLUGIN_MANIFESTS.get(id);
 }
 
 export function manifestForSlot(slotId: SlotId): WidgetManifest | undefined {
   const key = kindOf(slotId) ?? slotId;
-  if (isPluginSlot(key)) return PLUGIN_MANIFESTS.get(key);
+  if (isPluginSlot(key)) {
+    readPluginManifestVersion();
+    return PLUGIN_MANIFESTS.get(key);
+  }
   return manifestById(coreWidgetId(key as CellId | InstanceKind));
 }

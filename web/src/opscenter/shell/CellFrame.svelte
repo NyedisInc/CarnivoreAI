@@ -291,7 +291,7 @@
       min-width: 0;
       min-height: 0;
       border-radius: var(--oc-radius-frame);
-      overflow: hidden;
+      overflow: clip;
       container: oc-cell oc-head / inline-size;
     }
 

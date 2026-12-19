@@ -1,6 +1,7 @@
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
+from src.core.attention import light_paint
 from src.api.peer_auth import require_peer_sessions
 from src.api.remote_route_guard import routed_remote
 from src.core.agent_family_display import resolve_family_for_display
@@ -147,7 +148,7 @@ async def set_session_theme(
     carries the new value.
     """
     session_manager = request.app.state.session_manager
-    return await _apply_session_theme(
+    return light_paint.for_browser([await _apply_session_theme(
         session_manager,
         request.app.state.services.themes,
         request.app.state.services.owned_tmux,
@@ -155,7 +156,7 @@ async def set_session_theme(
         session_name,
         body.theme_id,
         getattr(request.app.state, "listing_publisher", None),
-    )
+    )], is_peer=getattr(request.state, "peer_grant", None) is not None)[0]
 
 
 @router.patch(
@@ -186,6 +187,28 @@ async def set_session_unread(
     if body.unread and session_name not in await known_tmux_names_async(session_manager, owned_tmux):
         raise HTTPException(status_code=404, detail=f"Unknown session {session_name!r}")
     session_manager.set_manual_unread(session_name, body.unread)
+    from src.core import session_change_notice, session_view_clears
+    from src.core.approvals import response_questions
+    from src.core.attention.display import to_display
+    from src.core.session_status import STATUS_FINISHED_UNREAD, STATUS_IDLE, STATUS_QUESTION, STATUS_UNKNOWN
+
+    watcher = getattr(session_manager, "_attention_watcher", None)
+    rq_store = response_questions.get_store()
+    for sid in session_view_clears.session_ids_for_tmux_name(session_manager, session_name):
+        obs = watcher.observation_for(sid) if watcher is not None else None
+        status = None
+        if obs is not None:
+            display = to_display(obs.verdict, unread=body.unread, tmux_status=STATUS_UNKNOWN)
+            if display in (STATUS_IDLE, STATUS_FINISHED_UNREAD) and rq_store.is_waiting(sid):
+                display = STATUS_QUESTION
+            status = display
+        session_change_notice.publish_attention_status(
+            request.app.state, session_manager, sid,
+            activity_status=status, light_status=status, to_listeners=True,
+        )
+    publisher = getattr(request.app.state, "listing_publisher", None)
+    if publisher is not None:
+        publisher.wake()
     return SuccessResponse(
         success=True,
         message=f"Session {'marked' if body.unread else 'cleared'} unread",
@@ -221,7 +244,7 @@ async def set_pinned_theme(
             removal_version="v0.8.x",
         )
     session_manager = request.app.state.session_manager
-    return await _apply_session_theme(
+    return light_paint.for_browser([await _apply_session_theme(
         session_manager,
         request.app.state.services.themes,
         request.app.state.services.owned_tmux,
@@ -229,4 +252,4 @@ async def set_pinned_theme(
         session_name,
         body.pinned_theme,
         getattr(request.app.state, "listing_publisher", None),
-    )
+    )], is_peer=getattr(request.state, "peer_grant", None) is not None)[0]

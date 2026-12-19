@@ -105,7 +105,7 @@ KIND_STYLE: Dict[str, Tuple[str, str]] = {
 TYPE_KIND: Dict[str, str] = {
     "session.question": "yesno", "approval.folder_trust": "yesno", "session.plan_approval": "choice",
     "session.permission": "permission", "approval.agent_action": "permission",
-    "agent.message": "crosstalk", "session.finished": "finished", "session.died": "died",
+    "agent.message": "crosstalk", "session.died": "died",
     "agent.update_ready": "update", "app.update_available": "appupdate", "swarm.question_climbed": "swarm",
     "provider.needs_login": "signin",
 }

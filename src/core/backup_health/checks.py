@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import structlog
 
@@ -57,6 +57,21 @@ def backup_volume() -> Optional[Path]:
     return None if not raw or raw.lower() == K.BACKUP_VOLUME_OFF else Path(raw)
 
 
+def _slot_stamp(info: Path) -> Optional[float]:
+    try:
+        if not info.read_text(encoding="utf-8", errors="replace").startswith(K.BACKUP_SLOT_COMPLETE_PREFIX):
+            return None
+        return info.stat().st_mtime
+    except FileNotFoundError:
+        return None
+
+
+def _backup_stamps(root: Path) -> List[float]:
+    folders = [p.stat().st_mtime for p in root.glob(K.BACKUP_DIR_GLOB) if p.is_dir()]
+    slots = [_slot_stamp(info) for info in root.glob(K.BACKUP_SLOT_INFO_GLOB)]
+    return folders + [stamp for stamp in slots if stamp is not None]
+
+
 def check_usb_backup(now: float, volume: Optional[Path] = None, max_age_days: float = K.BACKUP_MAX_AGE_DAYS) -> Optional[Verdict]:
     root = volume if volume is not None else backup_volume()
     if root is None:
@@ -65,13 +80,14 @@ def check_usb_backup(now: float, volume: Optional[Path] = None, max_age_days: fl
     if not root.is_dir() or not os.path.ismount(root):
         return Verdict(key, FIRING, "warn", K.TITLE_USB_MISSING, K.DETAIL_USB_MISSING, {"path": str(root)})
     try:
-        stamps = [p.stat().st_mtime for p in root.glob(K.BACKUP_DIR_GLOB) if p.is_dir()]
+        stamps = _backup_stamps(root)
     except OSError as exc:
         logger.warning("backup_health_usb_unreadable", error_type=type(exc).__name__)
         return Verdict(key, UNKNOWN)
-    age = (now - max(stamps)) if stamps else None
-    if age is None or age > max_age_days * _DAY:
-        days = None if age is None else int(age // _DAY)
+    if not stamps:
+        return Verdict(key, FIRING, "warn", K.TITLE_USB_STALE, K.DETAIL_USB_NONE, {"path": str(root)})
+    age = now - max(stamps)
+    if age > max_age_days * _DAY:
         return Verdict(key, FIRING, "warn", K.TITLE_USB_STALE, K.DETAIL_USB_STALE,
-                       {"days": days if days is not None else "no", "max_days": int(max_age_days), "path": str(root)})
+                       {"days": int(age // _DAY), "max_days": int(max_age_days), "path": str(root)})
     return Verdict(key, OK)

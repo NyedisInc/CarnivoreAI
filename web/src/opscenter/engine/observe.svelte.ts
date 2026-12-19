@@ -46,7 +46,6 @@ export function observeCell(key: CellId | string) {
       if (current && current.width === rect.width && current.height === rect.height) return;
       sizes[key] = { width: rect.width, height: rect.height };
     };
-    measure();
     queueMicrotask(measure);
     return () => {
       shared.unobserve(node);

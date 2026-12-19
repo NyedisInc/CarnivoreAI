@@ -8,6 +8,7 @@ import pytest
 
 from src.core.mcp.session_delete_tools import CREATOR_REASON
 from src.core.mcp import pending, session_creators, write_tools
+from src.core.mcp.session_creators_ddl import apply_v114
 from tests.python.mcp.test_mcp_session_delete import ASLEEP_UUID, PANE, _call, world  # noqa: F401
 
 OTHER = PANE.__class__("ses_c", "cloude_c", "ses_c")
@@ -17,7 +18,9 @@ OTHER = PANE.__class__("ses_c", "cloude_c", "ses_c")
 def creators(world, monkeypatch, tmp_path):  # noqa: F811
     path = tmp_path / "c.db"
     with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE sessions (session_uuid TEXT, title TEXT)")
         session_creators.apply_v106(conn)
+        apply_v114(conn)
     monkeypatch.setattr(session_creators, "_connect", lambda: sqlite3.connect(path))
     view, calls = world
     view.infos.append(_clone(view.infos[0], "cloude_c"))

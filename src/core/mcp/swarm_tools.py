@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
-from typing import Any, get_args
+from typing import Any, Dict, List, get_args
 
 import structlog
 
@@ -118,6 +118,8 @@ async def swarm_rewind(manager: Any, caller: AgentCaller, args: dict) -> dict:
 async def swarm_spawn(manager: Any, caller: AgentCaller, args: dict) -> dict:
     from src.core.mcp import beast_mode, write_tools
 
+    if args.get("spawns") is not None:
+        return await _spawn_batch(manager, caller, args["spawns"])
     try:
         plan = await spawn.prepare(manager, caller, args)
     except spawn.SpawnRedirect as exc:
@@ -137,6 +139,42 @@ async def swarm_spawn(manager: Any, caller: AgentCaller, args: dict) -> dict:
                                                target_tmux=caller.tmux_name, summary=summary, args=shown)
     return await write_tools.park(manager, caller, caller.current_session_id, caller.tmux_name, "swarm_spawn", summary,
                                   shown, go)
+
+
+MAX_SPAWNS = 8
+
+
+async def _spawn_batch(manager: Any, caller: AgentCaller, items: Any) -> dict:
+    from src.core.mcp import beast_mode, write_tools
+
+    if not isinstance(items, list) or not 1 <= len(items) <= MAX_SPAWNS or not all(isinstance(i, dict) for i in items):
+        raise ToolError(f"spawns must be a list of 1 to {MAX_SPAWNS} spawn objects (job, goal, task_type, rank, ...)")
+    answers: Dict[int, dict] = {}
+    plans: List[Any] = []
+    for index, item in enumerate(items):
+        try:
+            plans.append((index, await spawn.prepare(manager, caller, item)))
+        except spawn.SpawnRedirect as exc:
+            answers[index] = {"index": index, **exc.answer()}
+        except spawn.SpawnRefused as exc:
+            answers[index] = {"index": index, "refused": str(exc)}
+    if not plans:
+        return _ok({"spawns": [answers[i] for i in sorted(answers)]})
+
+    async def go(_approved: bool) -> dict:
+        for index, plan in plans:
+            try:
+                answers[index] = {"index": index, **(await spawn.run(manager.fresh(), caller, plan))}
+            except spawn.SpawnRefused as exc:
+                answers[index] = {"index": index, "refused": str(exc)}
+        return _ok({"spawns": [answers[i] for i in sorted(answers)]})
+
+    summary = f"swarm_spawn batch of {len(plans)}: " + "; ".join(spawn.owner_summary(p) for _, p in plans)
+    shown = {"spawns": [items[i] for i, _ in plans]}
+    if beast_mode.approval_skip("swarm_spawn"):
+        return await beast_mode.run_unprompted(caller, "swarm_spawn", lambda: go(True), target_id=caller.current_session_id,
+                                               target_tmux=caller.tmux_name, summary=summary, args=shown)
+    return await write_tools.park(manager, caller, caller.current_session_id, caller.tmux_name, "swarm_spawn", summary, shown, go)
 
 
 async def _held_cards(manager: Any, caller: AgentCaller) -> list:
@@ -383,7 +421,8 @@ TOOLS: dict = {
     "swarm_spawn": (
         "Start a feature or task agent under you (project agents only). Names: at most 25 characters, no feat/fix/tweak first "
         "word; a feature agent needs its specialty, and a live feature agent holding it gets the work instead (suggested_agent). "
-        "The owner approves each spawn unless beast mode is armed. A busy computer refuses with \"system is pegged, try later\".",
+        "The owner approves each call unless beast mode is armed; spawns:[...] = several agents, ONE approval. "
+        "A busy computer refuses with \"system is pegged, try later\".",
         {"job": {"type": "string", "maxLength": spawn.MAX_JOB_CHARS, "description": "one plain line: the work"},
          "goal": {"type": "string", "maxLength": brief.MAX_GOAL_CHARS},
          "task_type": {"type": "string", "description": "a slug naming the kind of task"},
@@ -403,8 +442,10 @@ TOOLS: dict = {
          "launch_profile": {"type": "string", "description": "a launch profile id from launch_profiles_list"},
          "harness": {"type": "string", "enum": list(spawn.HARNESSES)},
          "machine": {"type": "string", "description": "run it on this paired computer (label from pack_machines); default: placed by the Pack"},
-         "card": {"type": "integer", "minimum": 1, "description": "a waiting card to deal to the new agent; without it a card is made from the goal"}},
-        ["job", "goal", "task_type", "rank"], swarm_spawn),    "swarm_report": (
+         "card": {"type": "integer", "minimum": 1, "description": "a waiting card to deal to the new agent; without it a card is made from the goal"},
+         "spawns": {"type": "array", "minItems": 1, "maxItems": MAX_SPAWNS, "items": {"type": "object"},
+                    "description": "several spawns, each with the single-spawn arguments (job, goal, task_type, rank, card, ...), behind one owner approval"}},
+        [], swarm_spawn),    "swarm_report": (
         "Report your work done to your parent agent: a done card in your thread and a line in its thread. Your parent "
         "then accepts it (a task agent is torn down) or sends it back with a note. One report waits at a time.",
         {"summary": {"type": "string", "maxLength": reports.MAX_REPORT_CHARS, "description": "what was done, in plain words"},

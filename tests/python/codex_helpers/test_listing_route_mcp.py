@@ -20,7 +20,7 @@ from src.core.codex_helpers.quarantine import HelperFlag  # noqa: E402
 from src.core.mcp import tools  # noqa: E402
 from src.models import AgentUpdateInfo, Session, SessionInfo  # noqa: E402
 
-BLOCKED_TEXT = "macos blocked codex 0.170 helpers: approve them in system settings > privacy & security"
+BLOCKED_TEXT = "macos is asking to open codex 0.170 programs: press open on the mac's own screen, once for each"
 
 
 def _blocked(identity=("/x/codex/0.170.0/bin/codex", 1, 1), version="0.170.0") -> HelperCheck:

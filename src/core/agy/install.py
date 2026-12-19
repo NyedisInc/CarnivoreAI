@@ -27,7 +27,14 @@ def default_agy_home() -> Path:
     return Path(override) if override else AGY_HOME
 PLUGIN_NAME = "carnivore-agy"
 PLUGIN_SOURCE = Path(__file__).with_name("plugin")
-PLUGIN_FILES = ("plugin.json", "hooks.json", "carnivore_launch_line_hook.py", "carnivore_precheck_hook.py", "rules/carnivore.md")
+PLUGIN_FILES = (
+    "plugin.json",
+    "hooks.json",
+    "carnivore_launch_line_hook.py",
+    "carnivore_precheck_hook.py",
+    "carnivore_sentence_hook.py",
+    "rules/carnivore.md",
+)
 DEFAULT_VERBOSITY = "medium"
 
 
@@ -134,3 +141,55 @@ def install(state_dir: Path, agy_home: Optional[Path] = None, config_dir: Option
     logger.info("agy_statusline_installed")
     install_plugin(config_dir or target_home.parent / "config")
     return outcome if outcome != "unchanged" else "installed"
+
+
+def _read_settings(home: Path) -> Optional[Dict[str, Any]]:
+    try:
+        current = json.loads((home / "settings.json").read_text(encoding="utf-8") or "{}")
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    return current if isinstance(current, dict) else None
+
+
+def owner_statusline(agy_home: Optional[Path] = None) -> bool:
+    current = _read_settings(agy_home if agy_home is not None else default_agy_home())
+    existing = (current or {}).get("statusLine")
+    return isinstance(existing, dict) and bool(existing.get("command")) and SCRIPT_NAME not in str(existing["command"])
+
+
+def _plugin_needed(config_dir: Path) -> bool:
+    dest = config_dir / "plugins" / PLUGIN_NAME
+    if not config_dir.is_dir() or dest.is_symlink():
+        return False
+    if not dest.exists():
+        return True
+    try:
+        if json.loads((dest / "plugin.json").read_text(encoding="utf-8")).get("name") != PLUGIN_NAME:
+            return False
+    except (OSError, ValueError, AttributeError):
+        return False
+    return any(not (dest / name).is_file() for name in PLUGIN_FILES)
+
+
+def needs_install(state_dir: Path, agy_home: Optional[Path] = None, config_dir: Optional[Path] = None) -> bool:
+    home = agy_home if agy_home is not None else default_agy_home()
+    if not home.is_dir():
+        return False
+    try:
+        script = Path(state_dir) / "bin" / SCRIPT_NAME
+        if not script.is_file() or script.read_bytes() != Path(__file__).with_name("statusline_bridge.py").read_bytes():
+            return True
+    except OSError:
+        return True
+    current = _read_settings(home)
+    if current is not None and merged_settings(current, statusline_command(state_dir)) is not None:
+        return True
+    return _plugin_needed(config_dir or home.parent / "config")
+
+
+def ensure_installed(state_dir: Path, agy_home: Optional[Path] = None, config_dir: Optional[Path] = None) -> str:
+    if not needs_install(state_dir, agy_home, config_dir):
+        return "current"
+    return install(state_dir, agy_home, config_dir)

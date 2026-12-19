@@ -43,6 +43,10 @@ console.log('[TerminalLayout Module] Loading...');
         /** @type {number} Consecutive guard refusals since the last good fit. */
         let retries = 0;
 
+        const FLAP_WINDOW_MS = 2000;
+        const FLAP_SETTLE_MS = 1500;
+        let lastShippedAt = 0;
+
         const transitionWaiters = new WeakMap();
 
         function flush(reason) {
@@ -98,7 +102,8 @@ console.log('[TerminalLayout Module] Loading...');
                 return;
             }
 
-            controller.sendResize(reason);
+            const shipped = controller.sendResize(reason);
+            if (shipped && shipped.delivered) lastShippedAt = Date.now();
         }
 
         function scheduleRetry(reason) {
@@ -120,9 +125,13 @@ console.log('[TerminalLayout Module] Loading...');
             }
             if (timer) clearTimeout(timer);
             const settle = window.TerminalResizeSettle;
-            const waitMs = settle
+            let waitMs = settle
                 ? settle.settleMsFor(reason, DEBOUNCE_MS)
                 : DEBOUNCE_MS;
+            const announced = !!(settle && typeof settle.isAnnounced === 'function' && settle.isAnnounced(reason));
+            if (!announced && lastShippedAt > 0 && (Date.now() - lastShippedAt) < FLAP_WINDOW_MS) {
+                waitMs = Math.max(waitMs, FLAP_SETTLE_MS);
+            }
             const arm = (ms) => {
                 timer = setTimeout(() => {
                     if (document.body.classList.contains('grid-dragging')) { arm(DEBOUNCE_MS); return; }
@@ -199,6 +208,7 @@ console.log('[TerminalLayout Module] Loading...');
         function uninstall() {
             if (timer != null) { clearTimeout(timer); timer = null; }
             pendingReasons = [];
+            lastShippedAt = 0;
             controller = null;
             if (observer) {
                 try { observer.disconnect(); } catch (err) {

@@ -1,7 +1,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, Mapping, Optional
+import json
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from src.plugins.taskmanager import rules
 from src.plugins.taskmanager.cards.columns import CHAT_KINDS
@@ -40,7 +41,23 @@ def queued(row: Mapping[str, Any]) -> bool:
 
 def dealable(row: Mapping[str, Any]) -> bool:
     return (queued(row) and row["state"] == rules.OPEN and row["card_paused_mode"] == "" and row["card_archived_at"] is None
-            and row["card_dealt_to"] is None and row["card_mark"] != "waiting_for_slot")
+            and row["card_dealt_to"] is None and row["card_mark"] != "waiting_for_slot" and not waits_on(row))
+
+
+def _json_ids(row: Mapping[str, Any], key: str) -> List[int]:
+    try:
+        raw = row[key]
+    except (KeyError, IndexError):
+        return []
+    return [int(i) for i in json.loads(raw or "[]")]
+
+
+def after(row: Mapping[str, Any]) -> List[int]:
+    return _json_ids(row, "card_after")
+
+
+def waits_on(row: Mapping[str, Any]) -> List[int]:
+    return _json_ids(row, "card_waits_on")
 
 
 def waiting_lane(row: Mapping[str, Any]) -> Optional[str]:
@@ -71,4 +88,11 @@ COLUMN_SQL = (
     f"CASE WHEN card_parent IS NOT NULL AND card_accepted_at IS NOT NULL THEN '{DONE}' ELSE '{REVIEW}' END "
     f"WHEN state = '{rules.OPEN}' AND (card_holder IS NOT NULL OR COALESCE(claude_working, 0) != 0 OR card_queued != 0) THEN '{IN_PROGRESS}' "
     f"ELSE '{TODO}' END"
+)
+
+
+WAITS_ON_COL = (
+    "CASE WHEN work_items.card_after = '[]' THEN '[]' ELSE (SELECT json_group_array(b.id) FROM work_items b "
+    "WHERE b.id IN (SELECT value FROM json_each(work_items.card_after)) AND b.deleted = 0 "
+    f"AND ({COLUMN_SQL}) != '{DONE}') END AS card_waits_on"
 )

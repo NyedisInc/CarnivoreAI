@@ -1,0 +1,5 @@
+  >_ OpenAI Codex (v0.159.2)
+
+› Ask Codex to do anything
+
+  ? for shortcuts

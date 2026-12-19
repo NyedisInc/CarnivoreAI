@@ -27,6 +27,7 @@ export function projectScrollTop(naturalTop: number, index: number, headHeight: 
   return Math.max(0, naturalTop - index * headHeight);
 }
 
+/* from the first */
 export function scrollProjectToTop(head: HTMLElement, reducedMotion: boolean): void {
   const scroller = head.closest<HTMLElement>('[data-task-manager-scroll]');
   if (!scroller) return;

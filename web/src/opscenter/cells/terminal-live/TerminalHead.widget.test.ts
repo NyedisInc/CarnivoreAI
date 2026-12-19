@@ -26,6 +26,8 @@ import { follow, keyIn, mountRails, unmountRails } from '../../../lib/session-ra
 import { installPopoverPolyfill } from '../../../lib/popover-jsdom-polyfill';
 import { setLocale } from '../../../lib/i18n/index.svelte';
 import { TOOLBAR_ITEMS } from './toolbar';
+import { rowMenuBridge } from '../../../lib/item-menu/row-bridge';
+import { closeItemMenu } from '../../../lib/item-menu/open.svelte';
 
 setLocale('en');
 installPopoverPolyfill();
@@ -45,11 +47,22 @@ function controlRows(root: HTMLElement): Element[] {
 }
 
 function kebabTools(): Set<string> {
-  return new Set([...document.querySelectorAll<HTMLElement>('.cell-options [data-tool]')].map((item) => item.dataset.tool!));
+  vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
+  const kebab = section().querySelector<HTMLButtonElement>('[data-widget-head] [data-tool="overflow"]');
+  closeItemMenu();
+  kebab?.click();
+  flushSync();
+  const tools = new Set([...document.querySelectorAll<HTMLElement>('[data-menu-icon-row] [data-tool]')].map((item) => item.dataset.tool!));
+  closeItemMenu();
+  return tools;
 }
 
 beforeEach(() => mountRails());
-afterEach(() => unmountRails());
+afterEach(() => {
+  closeItemMenu();
+  unmountRails();
+  vi.unstubAllGlobals();
+});
 
 describe('the terminal widget in a bar', () => {
   test('header on: exactly one header row, the tools and the kebab are in it', () => {
@@ -63,16 +76,12 @@ describe('the terminal widget in a bar', () => {
     expect(head.querySelector('.cell-tools [data-tool="overflow"]'), 'the terminal kebab ends the title strip').not.toBeNull();
   });
 
-  test('header on: every control is in the title strip or the kebab, never both and never neither', () => {
+  test('header on: every applicable terminal control is always present in the kebab top icon row', () => {
     follow(RAIL_FIELD, one({ widget: 'core.notes', options: { show_header: true } }));
     open();
-    const head = section().querySelector('[data-widget-head]')!;
-    const inHead = new Set([...head.querySelectorAll<HTMLElement>('.cell-tools [data-tool]')].map((el) => el.dataset.tool!));
     const inKebab = kebabTools();
-    for (const item of TOOLBAR_ITEMS.filter((one) => one.label || one.id === 'background')) {
-      const there = inHead.has(item.id);
-      const listed = inKebab.has(item.id);
-      expect(there !== listed, `${item.id}: strip ${there}, kebab ${listed}`).toBe(true);
+    for (const item of TOOLBAR_ITEMS.filter((one) => (one.label || one.id === 'background') && one.id !== 'face')) {
+      expect(inKebab.has(item.id), `${item.id} in kebab`).toBe(true);
     }
   });
 

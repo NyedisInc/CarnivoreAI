@@ -13,7 +13,7 @@
     import LedgerTotal from './LedgerTotal.svelte';
     import AutoSwitchPanel from '../account-switch/AutoSwitchPanel.svelte';
     import { accountSwitch } from '../account-switch/switch-store.svelte';
-    import LedgerAccountsEditor from './LedgerAccountsEditor.svelte';
+    import GuidedAdd from './guide/GuidedAdd.svelte';
     import LedgerNotices from './LedgerNotices.svelte';
     import LedgerPeers from './LedgerPeers.svelte';
     import LedgerSessions from './LedgerSessions.svelte';
@@ -55,7 +55,7 @@
         sessionRows = () => sessions.data ?? [],
         openRow = (row) => {
             close();
-            openSession(row.session.id, row.tmux_session);
+            openSession(row.session.id, row.tmux_session, { gesture: true });
         },
     }: Props = $props();
 
@@ -189,7 +189,7 @@
         adding = !adding;
         if (!adding) return;
         await tick();
-        const field = root?.querySelector<HTMLElement>('#ledger-account-name');
+        const field = root?.querySelector<HTMLElement>('#ledger-account-provider');
         field?.scrollIntoView?.({ block: 'nearest' });
         field?.focus({ preventScroll: true });
     }
@@ -238,13 +238,14 @@
         <LedgerNotices {loop} {failure} {loading} {isEmpty} {t} {now} />
 
         
-        <LedgerAccountsEditor
+        <GuidedAdd
             {host}
             {t}
             {taken}
             startOpen={isEmpty}
             bind:open={adding}
             onChanged={() => read()}
+            onCloseScreen={close}
         />
 
         {#if rows.length}

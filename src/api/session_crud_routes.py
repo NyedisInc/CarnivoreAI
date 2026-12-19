@@ -6,10 +6,11 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from src.api import session_rejoin_capture
 from src.api import (
-    agent_update_listing, asleep_brief, codex_helpers_listing, automation_listing, automation_timers_listing, description_listing, mcp_health_listing, swarm_member_listing, messaging_listing, parked_work_listing, session_account_listing, session_roles_listing, skill_fire_listing, spectator_listing,
+    agent_update_listing, asleep_brief, codex_helpers_listing, automation_listing, automation_timers_listing, description_listing, mcp_health_listing, swarm_member_listing, messaging_listing, parked_work_listing, rotate_offer_listing, session_account_listing, session_roles_listing, skill_fire_listing, spectator_listing,
     sleep_hold_listing, subagent_listing, timer_listing, pr_listing,
 )
 from src.api.auth import require_auth
+from src.core.attention import light_paint
 from src.api import peer_auth
 from src.api.peer_auth import require_peer_sessions
 from src.core.federation import peer_listing
@@ -20,7 +21,9 @@ from src.core.session_ops import close_record
 from src.core.read_caches.ttl_flight import TtlFlight
 from src.core.pack.relay import runtime as relay_runtime
 from src.core.account_switch import create_account
+from src.core.launch_profiles import resume_refusal
 from src.core.launch_profiles import create_seam
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.launch_profiles.launch_failure import classify_launch_failure
 from src.core.sessions import disposable as disposable_sessions
 from src.core.sessions.errors import SessionCreateFailed, TmuxError
@@ -93,11 +96,33 @@ def _resolve_failure_harness(agent_type: Optional[str]) -> Optional[str]:
 
 
 @router.post("/sessions", response_model=Session, status_code=201, dependencies=[Depends(require_peer_sessions)])
-async def create_session(request: Request, body: CreateSessionRequest):
-    """Public create route; no caller-supplied CLI arguments are accepted."""
-    return await create_session_with_extra(request, body)
+async def create_session(request: Request, body: CreateSessionRequest) -> Session:
+    """Create a session with optional creator context from an authenticated paired launch.
+
+    Inputs: request (Request) - the HTTP request, with a verified peer grant when the caller is paired;
+      body (CreateSessionRequest) - launch options and, for a paired agent, its creator project UID.
+    Output: Session - the newly created session.
+    Raises: HTTPException when an unpaired request supplies a creator UID or the launch is refused.
+    """
+    from src.core.sessions.project_creator import ProjectCreator, project_creator
+
+    if body.peer_creator_project_uid is None:
+        return await create_session_with_extra(request, body)
+    if getattr(getattr(request, "state", None), "peer_grant", None) is None:
+        raise HTTPException(status_code=400, detail="creator project identity requires a paired launch")
+    token = project_creator.set(ProjectCreator(peer_project_uid=body.peer_creator_project_uid))
+    try:
+        session = await create_session_with_extra(request, body)
+    finally:
+        project_creator.reset(token)
+    app = getattr(request, "app", None)
+    if app is not None:
+        from src.core.sessions import ghost_mode
+        await ghost_mode.mark_ghost(app.state, session_id=session.id)
+    return session
 
 
+@resume_refusal.as_http
 async def create_session_with_extra(request: Request, body: CreateSessionRequest, *,
                                     agent_extra_args: Optional[List[str]] = None,
                                     claude_account: Optional[str] = None,
@@ -253,6 +278,8 @@ async def create_session_with_extra(request: Request, body: CreateSessionRequest
 
         return session
 
+    except ResumePrefixNotApproved:
+        raise
     except HTTPException:
         raise
     except HostUnavailable as e:
@@ -311,18 +338,11 @@ async def get_session(
     xterm before the WS opens, mirroring the adopt path. Off by default
     so existing callers see no change.
 
-    ``cols`` / ``rows`` (query, optional) - when ``include_scrollback`` is
-    True AND both are positive ints, the pane is pre-resized to the
-    client's xterm geometry BEFORE the capture call. ``tmux capture-pane``
-    snapshots at the pane's CURRENT width, which is whatever the most-
-    recent attached client set it to. Without this pre-resize, a mobile
-    client (~80 cols) rejoining a session whose pane was last sized by a
-    desktop client (~144 cols) gets desktop-width scrollback bytes that
-    xterm paints at mobile width - the upper/older history reflows into
-    garbled rows. Forcing tmux to re-render at the client's true width
-    eliminates that mismatch. The subsequent WS-handshake resize becomes
-    a no-op (same dims) on this client; other attached clients see a
-    window-event and negotiate to their own width on their own handshake.
+    ``cols`` / ``rows`` (query, optional) - accepted for backwards
+    compatibility; intentionally does NOT resize the pane out of band
+    (#3589). Pane geometry is owned exclusively by WebSocket
+    ``resize_negotiation`` so history fetches never bypass size voting
+    or fire spurious ``SIGWINCH``es.
 
     ``scrollback_lines`` (query, optional, 1 to 50000) - with
     ``include_scrollback``, the capture depth in tmux lines instead of the
@@ -356,7 +376,7 @@ async def get_session(
         if raw:
             session_info.initial_scrollback_b64 = base64.b64encode(raw).decode("ascii")
 
-    return session_info
+    return light_paint.for_browser([session_info], is_peer=getattr(request.state, "peer_grant", None) is not None)[0]
 
 
 @router.get(
@@ -384,7 +404,7 @@ async def list_sessions(
     infos = await build_owner_listing(request.app.state)
     grant = getattr(request.state, "peer_grant", None)
     caller_iid = getattr(grant, "peer_install_id", None)
-    return await peer_listing.for_caller(
+    rows = await peer_listing.for_caller(
         infos,
         is_peer=grant is not None,
         open_db=peer_auth.open_db,
@@ -392,6 +412,7 @@ async def list_sessions(
         include_relayed=include_relayed,
         caller_install_id=caller_iid,
     )
+    return light_paint.for_browser(rows, is_peer=grant is not None)
 
 
 OWNER_LISTING_CACHE: TtlFlight = TtlFlight("owner_listing", 1.0)
@@ -424,6 +445,7 @@ async def _assemble_owner_listing(app_state: Any) -> List[SessionInfo]:
     parked_work_listing.mark_parked_work(session_manager, infos)
     agent_update_listing.mark_agent_update(session_manager, infos)
     codex_helpers_listing.mark_codex_helpers(infos)
+    rotate_offer_listing.mark_rotate_offer(session_manager, infos)
     pr_listing.mark_pr(infos)
     mcp_health_listing.mark_mcp_health(app_state, infos)
     session_account_listing.mark_session_account(app_state, infos)

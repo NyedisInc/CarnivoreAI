@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { getContext } from 'svelte';
+  /* the Task Manager */
+  import { getContext, tick, untrack } from 'svelte';
   import { t } from '../sdk';
   import { BODY_OPTIONS, DEFAULT_BODY_OPTIONS, type BodyOptions } from './task-manager-body-options';
   import { markRead, reply } from './huddle.svelte';
@@ -13,8 +14,13 @@
   import { createAttachments } from './task-manager-attachments.svelte';
   import { dragOverFiles, dropFiles, pasteFiles } from './task-manager-file-transfer';
   import { uploadFile } from './task-manager-files-api';
+  import { replacePeekNotice } from './peek/peek-notices.svelte';
+  import { readDraft, refusedWords, restoreDraft, saveDraft, watchDraft } from './peek/reply-drafts';
+  import { noticeLine, setNotice } from './ask/ask-notice.svelte';
+  import { PEEK_CONTEXT, type PeekContext } from './peek/peek-context';
+  import { focusStillHere } from './focus-scope';
 
-  let { item, onRow = false, agentName = '', noSend = false, iconSend = false }: { item: HuddleItem; onRow?: boolean; agentName?: string; noSend?: boolean; iconSend?: boolean } = $props();
+  let { item, onRow = false, agentName = '', noSend = false, iconSend = false, keepDraft = false }: { item: HuddleItem; onRow?: boolean; agentName?: string; noSend?: boolean; iconSend?: boolean; keepDraft?: boolean } = $props();
 
   const options: Readonly<BodyOptions> = getContext<BodyOptions | undefined>(BODY_OPTIONS) ?? DEFAULT_BODY_OPTIONS;
 
@@ -28,7 +34,11 @@
     { value: 'comment', label: t('cplug.taskmanager.thread.comment') },
   ]);
 
-  let draft = $state('');
+  let draft = $state(untrack(() => (keepDraft ? readDraft(item.id) : '')));
+  $effect(() => { if (keepDraft) saveDraft(untrack(() => item.id), draft); });
+  $effect(() => (keepDraft ? watchDraft(untrack(() => item.id), (text) => { if (!draft.startsWith(text)) draft = draft ? `${text}\n${draft}` : text; }) : undefined));
+  const peek = getContext<PeekContext | undefined>(PEEK_CONTEXT);
+  let form = $state<HTMLFormElement | undefined>();
   let box = $state<HTMLTextAreaElement | undefined>();
   $effect(() => { void draft; if (box) fitHeight(box); });
   $effect(() => (box ? autogrow(box) : undefined));
@@ -47,15 +57,26 @@
     if ((!text && ids.length === 0) || sending || attached.busy) return;
     sending = true;
     mode = 'reply';
+    const hadFocus = !!form?.contains(document.activeElement);
+    const refocus = async (): Promise<void> => { await tick(); if (hadFocus && box && !box.disabled && focusStillHere(document.activeElement, form)) box.focus(); };
     const save = async (): Promise<boolean | 'kept'> => {
-      if (ids.length === 0) { draft = ''; sent.flash(); }
-      const ok = await reply(item, text, ids, !noSend, quiet);
+      if (ids.length === 0) { draft = ''; sent.flash(); void refocus(); }
+      const ok = await reply(item, text, ids, !noSend, quiet, keepDraft ? (answer) => peek?.landed(answer) : undefined);
       if (ok && ids.length > 0) { draft = ''; attached.clear(); sent.flash(); }
-      if (!ok && ids.length === 0 && !draft) draft = text;
+      if (!ok && ids.length === 0) {
+        draft = draft ? `${text}\n${draft}` : text;
+        const back = keepDraft ? restoreDraft(item.id, text) : 'none';
+        if (back !== 'none') {
+          const line = `${noticeLine()} ${t('cplug.taskmanager.peek.draft_back', { words: refusedWords(text) })}`.trim();
+          setNotice(line, item.id);
+          replacePeekNotice(item.id, line);
+        }
+      }
       return ok;
     };
     await (noSend || quiet ? save() : submitNow(item.list, save));
     sending = false;
+    await refocus();
   }
 
   const comment = (): Promise<void> => send(true);
@@ -85,7 +106,7 @@
 <div class="hdt-reply" data-task-manager-reply-wrap={item.id}>
   {#if attached.chips.length}<TaskManagerChips chips={attached.chips} onRemove={attached.remove} />{/if}
   
-  <form class="oc-inline-field oc-focus-host" class:hdt-actions--row={onRow} class:hdt-actions--drop={dropping} data-task-manager-actions={item.id}
+  <form class="oc-inline-field oc-focus-host" bind:this={form} class:hdt-actions--row={onRow} class:hdt-actions--drop={dropping} data-task-manager-actions={item.id}
         ondragover={onDragOver} ondragleave={() => (dropping = false)} ondrop={onDrop} data-task-manager-reply-on-row={onRow ? item.id : undefined} onsubmit={(event) => { event.preventDefault(); void sendPicked(); }}>
     <textarea class="oc-inline-field__input" data-field rows="1" bind:value={draft} bind:this={box} onkeydown={onKeydown} onpaste={onPaste}
               {placeholder} title={t('cplug.taskmanager.thread.keys_title')} aria-label={placeholder}
@@ -106,7 +127,7 @@
 {:else}
 <div class="hdt-reply hdt-reply--indent" class:hdt-reply--row={onRow} data-task-manager-reply-wrap={item.id}>
   {#if attached.chips.length}<TaskManagerChips chips={attached.chips} onRemove={attached.remove} />{/if}
-<form class="hdt-actions oc-focus-host" class:hdt-actions--row={onRow} class:hdt-actions--drop={dropping} data-task-manager-actions={item.id}
+<form class="hdt-actions oc-focus-host" bind:this={form} class:hdt-actions--row={onRow} class:hdt-actions--drop={dropping} data-task-manager-actions={item.id}
       ondragover={onDragOver} ondragleave={() => (dropping = false)} ondrop={onDrop} data-task-manager-reply-on-row={onRow ? item.id : undefined} onsubmit={(event) => { event.preventDefault(); void sendPicked(); }}>
   <textarea class="hdt-input" class:hdt-input--rows3={split} data-field={base ? '' : undefined} rows="1" bind:value={draft} bind:this={box} onkeydown={onKeydown} onpaste={onPaste}
             {placeholder} title={t('cplug.taskmanager.thread.keys_title')} aria-label={placeholder}

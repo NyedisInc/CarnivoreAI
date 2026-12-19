@@ -21,8 +21,8 @@ from src.core.work.work_ladder import VERSION as WORK_VERSION, VERSION_KEY  # no
 from src.plugins.sdk.storage import CplugSchemaError, migrate  # noqa: E402
 
 WORK = "work"
-EXPORTABLE_THROUGH = 4
-DROPPED_COLUMNS = {tables.ITEMS: frozenset({"review_checks", "card_level"})}
+EXPORTABLE_THROUGH = 5
+DROPPED_COLUMNS = {tables.ITEMS: frozenset({"review_checks", "card_level", "card_after"})}
 META_ONLY_WHERE = f"k != '{VERSION_KEY}'"
 _SIDE_SUFFIXES = ("", "-wal", "-shm", "-journal")
 

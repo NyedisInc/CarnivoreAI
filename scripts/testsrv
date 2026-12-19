@@ -260,6 +260,7 @@ def child_env(slot: Slot) -> dict:
     home = str(slot.dir / "home")
     env.update(HOME=home, ZDOTDIR=home, CARNIVORE_SETTINGS_ENV_FILE=str(slot.env_file),
                CARNIVORE_LEDGER_KEEPALIVE="0",
+               CARNIVORE_ZOMBIE_KILLER="0",
                CARNIVORE_TESTSRV_LEASE_DIR=str(slot.lease))
     if slot.bonjour_marker.exists():
         env["CARNIVORE_TESTSRV_BONJOUR"] = f"testslot_{slot.n}"

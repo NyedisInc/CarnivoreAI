@@ -364,6 +364,9 @@ async def finish_start(app_state: Any, agent: Dict[str, Any], wake_id: int, iden
     push.notify_agent(agent["id"])
     if agent.get("host_key", "local") == "local":
         watch.register(app_state, ident.tmux_name, agent["id"], ident.tmux_epoch)
+        from src.core.swarm import lead_launch  # noqa: PLC0415
+
+        lead_launch.schedule_argv_check(app_state, agent, ident.tmux_name)
 
 
 async def sleep(app_state: Any, agent_id: int, end_reason: str = "sleep") -> SleepResult:

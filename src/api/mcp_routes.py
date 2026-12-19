@@ -15,7 +15,9 @@ from src.api.auth import limiter
 from src.api.request_log import LOG_EXTRA_KEY
 from src.config import settings
 from src.core.mcp import channel as channel_events
+from src.core.mcp import channel_launch_probe as launch_probe
 from src.core.mcp import call_budget, protocol, token_store
+from src.core.mcp.attachment_probe import store as probe_store
 from src.core.mcp.caller import AgentCaller
 
 logger = structlog.get_logger()
@@ -81,7 +83,9 @@ async def mcp_post(
     if not protocol.body_allowed(raw, caller):
         return too_large
     request.scope[LOG_EXTRA_KEY] = {"rpc": protocol.rpc_methods(raw)}
-    with call_budget.using(call_budget.from_header(request.headers.get(call_budget.HEADER))):
+    proto = "https" if request.headers.get("x-forwarded-proto") == "https" else request.url.scheme
+    with call_budget.using(call_budget.from_header(request.headers.get(call_budget.HEADER))), \
+            probe_store.using_origin(request.headers.get("host", ""), proto):
         status, payload, headers = await protocol.handle_body(
             raw, request.app.state.session_manager, caller, request.app, channel=_channel_caller(request, caller),
             session_id=request.headers.get(protocol.SESSION_ID_HEADER),
@@ -112,7 +116,11 @@ async def mcp_stream(request: Request) -> Response:
     if caller.external:
         return Response(status_code=405, headers={"Allow": "POST"})
     body = channel_events.stream_events(caller.tmux_name, caller.current_session_id,
-                                        fingerprint=lambda: protocol.tool_fingerprint(caller, True))
+                                        fingerprint=lambda: protocol.tool_fingerprint(caller, True),
+                                        plugin=channel_events.plugin_requested(request.headers),
+                                        launch=channel_events.launch_declared(request.headers),
+                                        resolve=lambda: launch_probe.launch_from_pane(
+                                            caller.tmux_name, request.app.state.session_manager.tmux_socket_name()))
     return StreamingResponse(body, media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache"})
 

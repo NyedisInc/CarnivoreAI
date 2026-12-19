@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Optional
 
 from src.core.attention.evidence import (
@@ -127,13 +127,14 @@ def rest_refused(evidence: Evidence, reading: RestReading) -> AttentionVerdict:
             "start one%s" % (REGISTRY_STALE_AFTER_SECONDS, shell_note),
             evidence=evidence,
         )
-    return _verdict(
+    unrecognized = facts.verdict == FACTS_SHAPE_UNRECOGNIZED
+    verdict = _verdict(
         STATE_UNKNOWN,
-        REASON_SHAPE_UNRECOGNIZED
-        if facts.verdict == FACTS_SHAPE_UNRECOGNIZED else REASON_NO_EVIDENCE,
+        REASON_SHAPE_UNRECOGNIZED if unrecognized else REASON_NO_EVIDENCE,
         TIER_REGISTRY,
         "claude reports idle and the transcript does not confirm the "
         "turn ended with no agents pending: %s%s"
         % (facts.detail, shell_note),
         evidence=evidence,
     )
+    return verdict if unrecognized else replace(verdict, rest_unconfirmed=True)

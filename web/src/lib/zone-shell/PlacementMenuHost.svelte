@@ -19,6 +19,7 @@
   import { bodyDrawn, mountsUnseen, openingActions } from '../widget-menu/closed-key.svelte';
   import type { OptionNodesInput } from '../widget-menu/option-nodes';
   import { activeScopeFor } from '../../opscenter/widgets/active-scope';
+  import type { SessionScope } from '../../opscenter/widgets/session-scope';
   import { pinnedScopeFor } from '../widget-bars/pinned-scope';
   import PlacementBody from './PlacementBody.svelte';
   import { popOutFor } from './pop-out';
@@ -48,6 +49,7 @@
     openHost = undefined,
     pinRowId = null,
     edge = 'side',
+    scope: hostScope = undefined,
     anchor,
     label,
     onClose,
@@ -71,6 +73,7 @@
     openHost?: () => void;
     pinRowId?: number | null;
     edge?: RailEdge;
+    scope?: SessionScope | null;
     anchor: HTMLElement | null;
     label: string;
     onClose: () => void;
@@ -124,7 +127,7 @@
   });
 
   const heading = $derived(copyHeading ?? (declaredOptions?.menuHeadingKey ? t(declaredOptions.menuHeadingKey) : undefined));
-  const scope = $derived(pinRowId != null ? pinnedScopeFor(cell, pinRowId) : activeScopeFor(cell));
+  const scope = $derived(pinRowId != null ? pinnedScopeFor(cell, pinRowId) : hostScope !== undefined ? hostScope : activeScopeFor(cell));
   const popOut = $derived('popOut' in extras ? extras.popOut : popOutFor(manifest, cell, view, scope, options, pinRowId != null, target));
 
   const root = $derived(placementMenu({ host, editing, onClose, options: optionInput, declared, copyHeading: heading, lead, copyTail, ...extras, popOut }));

@@ -178,6 +178,7 @@
         });
     }
 
+    /* from the first */
     function trapTab(e) {
         var focusables = focusableElements();
         if (focusables.length === 0) return;

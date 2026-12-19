@@ -2,11 +2,14 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import { installPopoverPolyfill } from '../../../lib/popover-jsdom-polyfill';
+import { rowMenuBridge } from '../../../lib/item-menu/row-bridge';
+import { closeItemMenu } from '../../../lib/item-menu/open.svelte';
 import TerminalUtilities from './TerminalUtilities.svelte';
 
 installPopoverPolyfill();
 const mounted: ReturnType<typeof mount>[] = [];
 afterEach(async () => {
+  closeItemMenu();
   for (const component of mounted.splice(0)) await unmount(component);
   document.body.replaceChildren();
   vi.unstubAllGlobals();
@@ -42,9 +45,12 @@ test.each([1200, 200])('background changes stay bound to their cell when input f
     DEFAULT_DIM: 0.8, minimumDim, getActiveSession: () => 'other',
     ACTIVE_SESSION_EVENT: 'background-focus', getOverrides: () => ({}), setOverride,
   });
+  vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
   vi.stubGlobal('Themes', { listAll: () => [{ id: 'picture', background: { image: 'image.png' } }], getActiveTerminalManifest: () => null });
   const target = setup({ _currentTmuxName: () => 'cloude_second', term: { options: { theme: palette } } }, 'second', width);
-  (target.querySelector('[data-tool="background"] .tbg-open') as HTMLButtonElement).click();
+  (target.querySelector('[data-tool="overflow"]') as HTMLButtonElement).click();
+  flushSync();
+  (document.querySelector('[data-menu-icon-row] [data-tool="background"]') as HTMLButtonElement).click();
   flushSync();
   window.dispatchEvent(new CustomEvent('background-focus', { detail: { session: 'cloude_primary' } }));
   flushSync();
@@ -56,12 +62,17 @@ test.each([1200, 200])('background changes stay bound to their cell when input f
   expect(minimumDim).toHaveBeenCalledWith(palette);
 });
 
-test('the background picture is a labelled kebab row at every width, never a strip icon', () => {
+test('the background picture lives in the kebab top icon row at every width, never on the strip', () => {
+  vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
   for (const width of [undefined, 200]) {
     const target = setup({ _currentTmuxName: () => 'cloude_second' }, 'second', width);
     expect(target.querySelector('.cell-tools [data-tool="background"]')).toBeNull();
-    const button = target.querySelector('.cell-options [data-tool="background"] .tbg-open') as HTMLButtonElement;
-    expect(button.getAttribute('role')).toBe('menuitem');
-    expect(button.textContent?.trim().length).toBeGreaterThan(0);
+    closeItemMenu();
+    (target.querySelector('[data-tool="overflow"]') as HTMLButtonElement).click();
+    flushSync();
+    const button = document.querySelector('[data-menu-icon-row] [data-tool="background"]') as HTMLButtonElement;
+    expect(button).not.toBeNull();
+    expect(button.getAttribute('aria-label')).toBe('background');
+    closeItemMenu();
   }
 });

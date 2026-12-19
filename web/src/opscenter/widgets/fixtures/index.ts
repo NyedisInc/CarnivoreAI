@@ -20,10 +20,12 @@ import { taskManagerFixtures } from './core.task-manager-mk2';
 import { questionsFixtures } from './core.questions';
 import { taskManagerListFixtures } from './core.task-manager-mk2-all';
 import { sessionContentsFixtures } from './core.session-contents';
+import { runsFixtures } from './core.runs';
 import { terminalFixtures } from './core.terminal';
 import { browserFixtures } from './core.browser';
 import { statTileFixtures } from './core.stat-tiles';
 import { timelineWidgetFixtures } from './core.timeline';
+import { sessionChatFixtures } from './core.sessionchat';
 import { tasksFixtures } from './core.tasks';
 import { bookmarksFixtures } from './core.bookmarks';
 import { automationsFixtures } from './core.automations';
@@ -53,8 +55,10 @@ const TABLES: Readonly<Record<string, WidgetFixtures>> = {
   'core.task-manager-mk2': taskManagerFixtures,
   'core.questions': questionsFixtures,
   'core.session-contents': sessionContentsFixtures,
+  'core.runs': runsFixtures,
   'core.terminal': terminalFixtures,
   'core.timeline': timelineWidgetFixtures,
+  'core.sessionchat': sessionChatFixtures,
   'core.browser': browserFixtures,
   'core.tasks': tasksFixtures,
   'core.tasks-all': tasksFixtures,

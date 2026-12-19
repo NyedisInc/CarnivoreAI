@@ -31,6 +31,9 @@ COUNTER_IDS = tuple(_COUNTERS)
 def counter_clause(counter_id: str, now: float) -> Tuple[str, List[Any]]:
     statuses, days, nothing = _COUNTERS[counter_id]
     sql, args = f"r.status IN ({','.join('?' * len(statuses))})", list(statuses)
+    if counter_id == "running":
+        sql += " AND COALESCE(r.reason, '') != ?"
+        args.append(m.R_TWO_RUNNING)
     if days is not None:
         sql += f" AND {RUN_TIME} >= ?"
         args.append(now - days * DAY)

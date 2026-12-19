@@ -6,6 +6,7 @@
     import { BookmarkWidgetActions } from '../../opscenter/cells/bookmarks/widget-actions.svelte';
     import { ageFormatter } from '../projects-shared/format';
     import { isKeptAwake } from '../auto-sleep/auto-sleep-store.svelte';
+    import { sessionPanelSections } from '../session-panel-sections/registry.svelte';
     import { togglePinRow } from '../sidebar-shell/row-reorder';
     import type { Translate } from '../sessions/types';
     import type { PageRow } from './filters';
@@ -111,6 +112,11 @@
             {#key row.s.session_uuid}
                 <div class="sp-pn-body">
                     <PanelHead {row} {live} asleepUnread={data.asleepUnread(row.s.session_uuid)} {pinned} {keptAwake} {t} {onAct} onPin={pin} busy={busyIds.has(row.s.session_uuid)} />
+                    {#if !remote}
+                        {#each sessionPanelSections() as section (section.id)}
+                            <section.component sessionUuid={row.s.session_uuid} />
+                        {/each}
+                    {/if}
                     <PanelBelongs sessionUuid={row.s.session_uuid} {t} tick={groupTick} />
                     <PanelNow {row} {live} listingDown={data.listingDown} {t} now={now()} />
                     {#if !remote}

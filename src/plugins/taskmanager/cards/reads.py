@@ -89,6 +89,7 @@ def view(row: sqlite3.Row, *, queue: Optional[int], children: Mapping[str, int],
         "summary": row["card_summary"], "queued": projection.queued(row), "archived_at": row["card_archived_at"],
         "auto_promote": bool(row["card_auto_promote"]), "owner_note": row["card_owner_note"],
         "level": columns.level(row["card_level"], row["card_parent"]),
+        "after": projection.after(row), "waits_on": projection.waits_on(row),
         "stranded": stranded(row, children, owner_seen),
         "created_at": row["created_at"], "updated_at": row["updated_at"],
     }
@@ -171,6 +172,9 @@ def policy_read(conn: sqlite3.Connection, op: str, args: Mapping[str, Any]) -> D
         return {"events": events(conn, int(args["card_id"]))}
     if op == "events_window":
         return events_window(conn, args["list_keys"], float(args["since"]), float(args["until"]), int(args["limit"]), args.get("item_ids"))
+    if op == "unblocked":
+        return {"unblocked": [{"id": r["id"], "list_key": r["list_key"]} for r in conn.execute(
+            f"SELECT {ITEM_COLS} FROM work_items WHERE {CARD_WHERE} AND card_after != '[]'") if projection.dealable(r)]}
     if op == "waiting":
         return {"waiting": [{"id": r["id"], "list_key": r["list_key"], "dealt_to": r["card_dealt_to"], "at": r["card_mark_at"]} for r in conn.execute(
             f"SELECT id, list_key, card_dealt_to, card_mark_at FROM work_items WHERE {CARD_WHERE} AND card_mark = 'waiting_for_slot' "

@@ -18,7 +18,9 @@ import type { Layout, SlotId } from '../types';
 import { applyDivider, dividerSpecs, type DividerSpec } from './dividers';
 import { buildSnapshot, sameRects, toDropTarget } from './drop-aim';
 import { contentExtent, dropLeavesNothingWorse, layoutGeometry, rectsAreSound, type SurfaceGeometry } from './layout-rects';
+import { clearRailDrops, liftRails, railDrags } from '../../../lib/session-rail/rail-store.svelte';
 import type { Pending } from './pending';
+import { aimExternalRail, commitExternalRail, externalRailWidget, type RailDropWidget } from './rail-passthrough';
 
 const NOGRAB = 'button, a, input, select, textarea, [contenteditable], [role="menu"], [data-motion-nograb]';
 
@@ -104,6 +106,8 @@ export function createRowsAdapter(deps: RowsAdapterDeps): RowsAdapter {
     armed: boolean;
     compassKey: string;
     torn: boolean;
+    rail: RailDropWidget | null;
+    railDropped: boolean;
     up: ((ev: PointerEvent) => void) | null;
   } | null = null;
 
@@ -125,6 +129,7 @@ export function createRowsAdapter(deps: RowsAdapterDeps): RowsAdapter {
 
   const finish = (): void => {
     if (run?.up) window.removeEventListener('pointerup', run.up, true);
+    if (run?.rail) clearRailDrops();
     pending = null;
     tabDrag.tab = null;
     tabDrag.target = null;
@@ -221,6 +226,19 @@ export function createRowsAdapter(deps: RowsAdapterDeps): RowsAdapter {
 
   const aim = (r: NonNullable<typeof run>, g: GestureState): string => {
     if (!r.zones) return 'none';
+    if (r.rail) {
+      if (!railDrags.side.state.carrying || !railDrags.bottom.state.carrying) liftRails(r.rail.skip);
+      const root = deps.container();
+      const rect = root?.getBoundingClientRect();
+      const clientX = g.pointer.x + (rect?.left ?? r.origin.left) - (root?.scrollLeft ?? 0);
+      const clientY = g.pointer.y + (rect?.top ?? r.origin.top) - (root?.scrollTop ?? 0);
+      if (aimExternalRail(r.rail, clientX, clientY, root?.ownerDocument ?? document)) {
+        r.held = null;
+        r.armed = false;
+        showCompass(r, { ...g, outside: true });
+        return 'out';
+      }
+    }
     if (g.outside) {
       r.held = null;
       r.armed = false;
@@ -304,6 +322,7 @@ export function createRowsAdapter(deps: RowsAdapterDeps): RowsAdapter {
       const aims = via !== 'keyboard' && source.kind !== 'divider';
       const origin = { left: rect?.left ?? 0, top: rect?.top ?? 0 };
       const zones = aims ? buildZones(buildSnapshot(startGeo, box, gutter, root ? measureStrips(root) : [], origin, canMerge)) : null;
+      const rail = external && !tab && store.page === 'terminal' ? externalRailWidget(active) : null;
       run = {
         from,
         base,
@@ -325,13 +344,27 @@ export function createRowsAdapter(deps: RowsAdapterDeps): RowsAdapter {
         armed: false,
         compassKey: '',
         torn: false,
+        rail,
+        railDropped: false,
         up: null,
       };
       if (tab) tabDrag.tab = tab;
-      if ((via === 'pointer' && source.kind === 'move') || tab) {
+      if (rail) {
+        const heldRail = rail;
+        queueMicrotask(() => {
+          if (run?.rail === heldRail) liftRails(heldRail.skip);
+        });
+      }
+      if ((via === 'pointer' && source.kind === 'move') || tab || rail) {
         const held = run;
+        const canTear = (via === 'pointer' && source.kind === 'move') || tab !== null;
         run.up = (ev: PointerEvent) => {
-          held.torn = tab ? tearOffTab(tab, ev) : tearOffCell(source.id, ev);
+          if (held.rail) {
+            const doc = deps.container()?.ownerDocument ?? document;
+            held.railDropped = commitExternalRail(store, held.rail, ev.clientX, ev.clientY, doc);
+            if (held.railDropped) return;
+          }
+          if (canTear) held.torn = tab ? tearOffTab(tab, ev) : tearOffCell(source.id, ev);
         };
         window.addEventListener('pointerup', run.up, true);
       }
@@ -376,7 +409,7 @@ export function createRowsAdapter(deps: RowsAdapterDeps): RowsAdapter {
     commit(target, g) {
       const held = run;
       const payload = target.payload as Partial<Payload & TabPayload & MergePayload> | undefined;
-      if (held?.torn) {
+      if (held?.torn || held?.railDropped) {
         finish();
         return;
       }

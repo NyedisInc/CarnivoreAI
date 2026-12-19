@@ -28,7 +28,7 @@ describe('the overlays share one top edge', () => {
     });
 
     test('the token is the shared header height off the home screen', () => {
-        expect(ruleBody(uncommented('client/css/styles.css'), ':root')).toMatch(
+        expect(ruleBody(uncommented('client/css/app-root.css'), ':root')).toMatch(
             /--overlay-top:\s*var\(--header-h\);/,
         );
     });

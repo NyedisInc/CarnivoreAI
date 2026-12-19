@@ -1,0 +1,135 @@
+/* Folder picker modal */
+.folder-picker-modal {
+    max-width: 640px;
+}
+
+.folder-picker-path {
+    width: 100%;
+    background: var(--oc-ground-field);
+    border: var(--oc-border) solid var(--oc-line-faint);
+    border-radius: var(--oc-radius-sm);
+    color: var(--oc-text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    cursor: text;
+    overflow-wrap: break-word;
+    word-break: break-all;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.folder-picker-status {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    margin-bottom: 10px;
+    word-break: break-all;
+    color: var(--oc-text-secondary);
+}
+
+.folder-picker-status:empty {
+    display: none;
+}
+
+.folder-picker-status--success {
+    color: var(--color-success);
+}
+
+.folder-picker-status--error {
+    color: var(--color-danger);
+}
+
+.folder-picker-toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.folder-picker-list {
+    background: var(--oc-ground-field);
+    border: var(--oc-border) solid var(--oc-line-faint);
+    border-radius: var(--oc-radius-sm);
+    max-height: 320px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+}
+
+.folder-picker-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    color: var(--oc-text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    cursor: pointer;
+    border-bottom: var(--oc-border) solid var(--oc-line-faint);
+    transition: background 0.15s ease;
+}
+
+.folder-picker-item:last-child {
+    border-bottom: none;
+}
+
+.folder-picker-item:hover {
+    background: var(--oc-ground-hover);
+    color: var(--oc-orange);
+}
+
+.folder-picker-item-active {
+    background: var(--oc-orange-tint);
+    color: var(--oc-orange);
+    box-shadow: inset 3px 0 0 var(--oc-orange);
+}
+
+.folder-picker-icon {
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.folder-picker-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.folder-picker-empty {
+    padding: 24px;
+    text-align: center;
+    color: var(--oc-text-secondary);
+    font-size: 0.9rem;
+    font-style: italic;
+}
+
+.provider-item-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Mobile adjustments */
+@media (max-width: 768px) {
+    .slash-commands-modal-content {
+        width: 95%;
+        max-height: 90vh;
+        max-height: 90dvh;
+    }
+
+    .slash-commands-modal-content .modal-body {
+        padding: 16px;
+    }
+
+    .all-commands-section {
+        padding-top: 16px;
+    }
+
+    .command-item {
+        padding: 10px 12px;
+    }
+
+    .folder-picker-list {
+        max-height: 240px;
+    }
+}
+

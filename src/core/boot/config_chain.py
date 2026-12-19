@@ -57,6 +57,9 @@ def _migrate_config(_ctx: "BootContext") -> None:
 
     _row_looks.configure(settings.get_state_dir())
     settings.ensure_wrapper_defaults()
+    from src.core.launch_profiles.codex_setup import ensure_codex_profiles_best_effort
+
+    ensure_codex_profiles_best_effort(config_path)
 
 
 def _migrate_datastore(ctx: "BootContext") -> None:

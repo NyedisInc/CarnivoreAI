@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
-from contextlib import closing
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from typing import Any, Optional, Tuple
 
@@ -12,6 +13,7 @@ import structlog
 from src.core.db import DatastoreUnreadableError
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError
+from src.core.sessions.project_creator import ProjectCreator, caller_project, project_creator
 
 logger = structlog.get_logger()
 
@@ -40,8 +42,9 @@ def _connect() -> sqlite3.Connection:
 
 def _store(session_uuid: str, creator_uuid: str) -> None:
     with closing(_connect()) as conn, conn:
-        conn.execute(f"INSERT OR REPLACE INTO {TABLE} (session_uuid, creator_uuid, created_at) VALUES (?, ?, ?)",
-                     (session_uuid, creator_uuid, datetime.now(timezone.utc).isoformat()))
+        conn.execute(f"INSERT OR REPLACE INTO {TABLE} (session_uuid, creator_uuid, created_at, created_title) "
+                     "VALUES (?, ?, ?, (SELECT title FROM sessions WHERE session_uuid = ?))",
+                     (session_uuid, creator_uuid, datetime.now(timezone.utc).isoformat(), session_uuid))
 
 
 def _read(session_uuid: str) -> Optional[str]:
@@ -51,7 +54,10 @@ def _read(session_uuid: str) -> Optional[str]:
 
 
 async def _local_infos(manager: Any) -> list:
-    return list(await manager.app.state.session_manager.list_session_infos())
+    app = getattr(manager, "app", None)
+    target = getattr(getattr(app, "state", None), "session_manager", None) if app is not None else manager
+    lister = getattr(target, "list_session_infos", None)
+    return list(await lister()) if lister is not None else []
 
 
 async def caller_uuid(manager: Any, caller: AgentCaller) -> Optional[str]:
@@ -84,3 +90,32 @@ async def created_by_caller(manager: Any, caller: AgentCaller, session_uuid: Opt
     except (sqlite3.Error, OSError, DatastoreUnreadableError, ToolError, RuntimeError) as exc:
         logger.warning("mcp_session_creator_unreadable", error_type=type(exc).__name__)
         return False
+
+
+@asynccontextmanager
+async def project_context(manager: Any, caller: AgentCaller) -> AsyncIterator[None]:
+    try:
+        creator = await caller_uuid(manager, caller)
+    except (sqlite3.Error, OSError, DatastoreUnreadableError, ToolError, RuntimeError) as exc:
+        logger.warning("mcp_session_creator_unresolved", error_type=type(exc).__name__)
+        creator = None
+    token = project_creator.set(ProjectCreator(session_uuid=creator))
+    try:
+        yield
+    finally:
+        project_creator.reset(token)
+
+
+def _caller_project_uid(session_uuid: str) -> str:
+    with closing(_connect()) as conn:
+        parent = caller_project(conn, ProjectCreator(session_uuid=session_uuid))
+        return parent[2] if parent else ""
+
+
+async def peer_creator_uid(manager: Any, caller: AgentCaller) -> str:
+    try:
+        creator = await caller_uuid(manager, caller)
+        return await asyncio.to_thread(_caller_project_uid, creator) if creator else ""
+    except (sqlite3.Error, OSError, DatastoreUnreadableError, ToolError, RuntimeError) as exc:
+        logger.warning("mcp_peer_creator_unresolved", error_type=type(exc).__name__)
+        return ""

@@ -17,6 +17,7 @@
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
+    padding-left: calc(var(--_inset) - var(--oc-border));
   }
 
   .oc-ptabs__trailing {

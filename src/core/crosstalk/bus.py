@@ -8,6 +8,7 @@ from typing import Any
 
 import structlog
 
+from src.core.launch_profiles import resume_refusal
 from src.core.crosstalk import directory, gone, store
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError
@@ -80,6 +81,8 @@ async def _wake_asleep_session(view: Any, uuid: str) -> None:
             result = await wake_by_uuid(app.state, uuid)
     except TimeoutError:
         raise ToolError('agent is waking; your message was not sent') from None
+    except resume_refusal.ResumePrefixRefused as exc:
+        raise ToolError(f'could not wake the agent ({resume_refusal.plain(exc)}); your message was not sent') from None
     except HTTPException as exc:
         raise ToolError(f'could not wake the agent ({exc.detail}); your message was not sent') from None
     if result.status != 'started':

@@ -5,7 +5,7 @@ import sqlite3
 from typing import Optional
 
 from src.plugins.taskmanager import groups, rules
-from src.plugins.taskmanager.cards import flow, policy, projection
+from src.plugins.taskmanager.cards import flow, policy, projection, reads
 from src.plugins.taskmanager.wire import ITEM_COLS
 from src.plugins.sdk.cards import CardRefused
 
@@ -50,9 +50,14 @@ def queue(conn: sqlite3.Connection, card_id: int, *, by: str, reason: str, now: 
 
 def top_queued(conn: sqlite3.Connection, list_key: str) -> Optional[int]:
     for row in conn.execute(f"SELECT {ITEM_COLS} FROM work_items WHERE list_key = ? AND deleted = 0 {groups.ITEM_ORDER}", (list_key,)):
-        if projection.card_shaped(row) and projection.dealable(row):
+        if projection.card_shaped(row) and projection.dealable(row) and not _open_children(conn, row["id"]):
             return row["id"]
     return None
+
+
+def _open_children(conn: sqlite3.Connection, card_id: int) -> bool:
+    kids = reads.children_counts(conn, [card_id])[card_id]
+    return kids["total"] > kids["done"]
 
 
 def deal(conn: sqlite3.Connection, card_id: int, *, agent_id: int, by: str, slot_ok: bool, now: float, commit: bool,
@@ -60,6 +65,9 @@ def deal(conn: sqlite3.Connection, card_id: int, *, agent_id: int, by: str, slot
     if len(reason) > MAX_REASON_CHARS:
         raise CardRefused("bad_card", f"the reason is at most {MAX_REASON_CHARS} characters")
     row = flow._row(conn, card_id)
+    blockers = projection.waits_on(row)
+    if blockers:
+        raise CardRefused("waits_on", "this card waits on " + ", ".join(f"#{b}" for b in blockers) + "; it is dealt once they are done")
     top = top_queued(conn, row["list_key"]) if by.startswith("agent:") and not commit and row["card_pin_agent"] is None else None
     out_of_order = top is not None and top != card_id
     if out_of_order and not reason:

@@ -12,11 +12,12 @@ import structlog
 
 from src.plugins.save.vault import constants as K
 from src.plugins.save.vault.stamp_memo import StampMemo
-from src.plugins.save.vault.manifest import HOME_CLAUDE, HOME_CODEX, ManifestError, check_unit, memory_unit_id
+from src.plugins.save.vault.manifest import HOME_AGY, HOME_CLAUDE, HOME_CODEX, ManifestError, check_unit, memory_unit_id
+from src.plugins.sdk import vault_agy
 
 logger = structlog.get_logger()
 
-FAMILY_CLAUDE, FAMILY_CODEX = "claude", "codex"
+FAMILY_CLAUDE, FAMILY_CODEX, FAMILY_AGY = "claude", "codex", vault_agy.FAMILY
 KIND_CONVERSATION, KIND_MEMORY, KIND_SIDE_DBS = "conversation", "memory", "side_databases"
 _CODEX_ID_CHARS = 36
 _CWD_RE = re.compile(rb'"cwd"\s*:\s*("(?:[^"\\]|\\.)*")')
@@ -42,6 +43,7 @@ class Sources:
     codex_home: Path
     state_dir: Path
     extra_codex_homes: Tuple[CodexHome, ...] = ()
+    agy_home: Optional[Path] = None
 
 
 @dataclass(frozen=True)
@@ -179,6 +181,7 @@ class Scanner:
         self._encs: Dict[Path, List[Tuple[str, Path]]] = {}
         self._index: Optional[Dict[str, List[Tuple[Path, str, Path]]]] = None
         self._codex: Optional[Dict[str, UnitPlan]] = None
+        self._agy: Optional[Dict[str, UnitPlan]] = None
 
     def listing(self, path: Path) -> Tuple[_Entry, ...]:
         if path not in self._listings:
@@ -267,6 +270,23 @@ class Scanner:
             self._codex = plans
         return self._codex
 
+    def agy(self) -> Dict[str, UnitPlan]:
+        if self._agy is None:
+            home = self.sources.agy_home
+            found = ((conv, self.plan_agy(conv)) for conv in (vault_agy.conversation_ids(home) if home is not None else ()))
+            self._agy = {conv: plan for conv, plan in found if plan is not None}
+        return self._agy
+
+    def plan_agy(self, conv: str) -> Optional[UnitPlan]:
+        home = self.sources.agy_home
+        if home is None or not vault_agy.valid_id(conv):
+            return None
+        plan, main = UnitPlan(check_unit(conv), KIND_CONVERSATION, FAMILY_AGY, conv), f"brain/{conv}/.system_generated/logs/transcript.jsonl"
+        for f in vault_agy.conversation_files(conv, home):
+            role = K.ROLE_TRANSCRIPT if f["rel"] == main else K.ROLE_AGY_DB if f["rel"] == f"conversations/{conv}.db" else K.ROLE_CONVERSATION_OTHER
+            plan.files.append(PlannedFile(Path(f["path"]), role, HOME_AGY, f["rel"]))
+        return plan if plan.files else None
+
     def _history_files(self, root: Path, conv: str) -> List[PlannedFile]:
         base = root.parent / "file-history" / conv
         if not base.is_dir():
@@ -322,7 +342,7 @@ def scan_memory(sources: Sources, scanner: Optional[Scanner] = None) -> Dict[str
 
 def scan_all(sources: Sources, scanner: Optional[Scanner] = None, skipped: Optional[List[str]] = None) -> Dict[str, UnitPlan]:
     scan = scanner or Scanner(sources)
-    return {**scan.scan_claude(skipped), **scan.codex(), **scan.scan_memory()}
+    return {**scan.scan_claude(skipped), **scan.codex(), **scan.agy(), **scan.scan_memory()}
 
 
 def plan_for(sources: Sources, unit: str, family: Optional[str] = None, scanner: Optional[Scanner] = None) -> Optional[UnitPlan]:
@@ -331,6 +351,8 @@ def plan_for(sources: Sources, unit: str, family: Optional[str] = None, scanner:
         return scan.scan_memory().get(unit)
     if family == FAMILY_CODEX:
         return scan.codex().get(unit)
+    if family == FAMILY_AGY:
+        return scan.plan_agy(unit)
     return scan.plan_claude(unit)
 
 

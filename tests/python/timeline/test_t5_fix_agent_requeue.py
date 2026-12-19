@@ -84,6 +84,7 @@ def test_a_page_that_made_no_progress_is_done_so_an_unfinished_long_line_does_no
         return real_read(*args, **kwargs)
 
     monkeypatch.setattr(subscribe, "listening", lambda: True)
+    monkeypatch.setattr(subscribe, "wants_events", lambda: True)
     monkeypatch.setattr(agent_tail.reading, "read_from", counted)
     _events, done = agent_tail.AgentTails._advance(pos, CONV, "a1", str(agent), "claude", os.stat(agent))
     assert done is True and pos.end == len(first), "a read that moved nothing must count as done"

@@ -75,15 +75,15 @@ def step(path: Path) -> None:
 
 
 def build_index(state: Path, main: Path, upto: int | None = None) -> None:
+    from tests.python.timeline.head_support import appended
+
     data = main.read_bytes()[:upto]
     path = plugin_db.db_path(state, plugin.TIMELINE)
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path, isolation_level=None)) as conn:
         plugin.TIMELINE.migrate(conn, 0)
-        rng = parse_range(data, 0, "claude")
-        plugin.TIMELINE.on_events(conn, (C.Appended(
-            conversation_id=CONV, family="claude", path=str(main.resolve()), file_kind="conversation", start=0, end=rng.complete_end,
-            lines=rng.lines, inherited_start=0, inherited_end=0, lineage=None, trigger="test"),))
+        event, _ = appended(main.resolve(), data, (C.INHERIT_HEAD, 0, 0), 0, None, CONV)
+        plugin.TIMELINE.on_events(conn, (event,))
 
 
 @dataclass

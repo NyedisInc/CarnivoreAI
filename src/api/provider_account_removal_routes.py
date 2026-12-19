@@ -68,6 +68,7 @@ async def delete_provider_account(account_id: str, request: Request) -> dict:
         HTTPException(409): a login pane for this account is measurably
             alive. Deleting a directory out from under a sign in that is
             in flight is how a half-written credential store happens.
+            Also when the keychain kept an antigravity account's copy.
         HTTPException(500): config.json is missing or is not readable
             JSON.
     """
@@ -78,11 +79,16 @@ async def delete_provider_account(account_id: str, request: Request) -> dict:
     logout = profile_logout.LOGOUT_SKIPPED
     directory = managed_profiles.DIRECTORY_KEPT
     if account.provider == "antigravity":
-        await _clear_pointer(account)
         try:
             await asyncio.to_thread(agy_accounts.forget, account_id)
         except agy_accounts.AgyAccountError as exc:
             logger.warning("agy_account_copy_not_removed", account_id=account_id, code=exc.code)
+            raise HTTPException(status_code=409, detail={
+                "code": "agy_copy_not_removed",
+                "detail": f"the keychain did not let carnivore remove the saved login of {account.name}, so the account stays on the list. "
+                          "unlock it, or allow the request if your computer shows one, then try again",
+            }) from exc
+        await _clear_pointer(account)
     elif account.managed:
         existing = live_login_session(request.app.state.session_manager, account_id)
         if existing is not None:

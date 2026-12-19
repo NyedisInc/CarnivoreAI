@@ -13,7 +13,7 @@ END = "<!-- generated: end -->"
 
 
 MIRROR_TESTED = frozenset({
-    "session.finished", "agent.message", "plugin.notice", "session.terminal_notice", "alert.self_check", "session.auto_slept",
+    "agent.message", "plugin.notice", "session.terminal_notice", "alert.self_check", "session.auto_slept",
 })
 
 

@@ -16,6 +16,8 @@
     import { historyApi, type HistoryApi } from '../projects-shared/history-api';
     import type { Translate } from '../sessions/types';
     import FilterBar from './FilterBar.svelte';
+    import DataSummary from './DataSummary.svelte';
+    import DataView from './DataView.svelte';
     import FleetSummary from './FleetSummary.svelte';
     import LensRail from './LensRail.svelte';
     import ListView from './ListView.svelte';
@@ -29,6 +31,8 @@
     import MigrateWizard from '../pack-migrate/MigrateWizard.svelte';
     import ProjectToolWindow from './ProjectToolWindow.svelte';
     import { toolOf, type ProjectTool } from './project-tools';
+    import { NO_DATA_FILTERS, type DataFilters } from './data-model';
+    import { DataMonitor } from './sessions-data-monitor.svelte';
     import { NO_FILTERS, distinct, fleetCounts, matchesFind, passes, type Filters, type PageRow } from './filters';
     import type { LensGroup } from './lenses';
     import type { PanelAction } from './row-action';
@@ -57,6 +61,7 @@
     let route = $state<SessionsRoute>(SESSIONS_TOP);
     let pendingProject = $state<string | null>(null);
     let filters = $state<Filters>({ ...NO_FILTERS });
+    let dataFilters = $state<DataFilters>({ ...NO_DATA_FILTERS });
     let selected = $state<string | null>(null);
     let list = $state<ReturnType<typeof ListView> | undefined>();
     let rail = $state<RailState | undefined>();
@@ -72,6 +77,7 @@
     data.showHidden = showHidden;
 
     // svelte-ignore state_referenced_locally
+    const monitor = new DataMonitor();
     const projectCtl = new ProjectsController({ api, t, embedded: true, close: () => close(), onChanged: () => void data.refresh() });
     function projectAction(id: string, group: LensGroup): void {
         if (!group.project) return;
@@ -98,7 +104,7 @@
     const historyFailed = $derived(data.status === 'error');
     const panelRow = $derived(route.session ? (rows.find((r) => r.s.session_uuid === route.session) ?? data.closedRows.find((r) => r.s.session_uuid === route.session) ?? null) : null);
     const narrow = $derived(viewport.narrow && !embedded);
-    const summaryInBar = $derived(!viewport.wide);
+    const summaryInBar = $derived(!viewport.wide || view === 'data');
 
     const folds = $derived(view === 'list' ? list : view === 'timeline' ? timeline : undefined);
 
@@ -207,6 +213,12 @@
         };
     });
 
+    $effect(() => {
+        if (!open || view !== 'data') return;
+        monitor.start();
+        return () => monitor.stop();
+    });
+
     // list, so the
     $effect(() => {
         const id = route.session;
@@ -234,7 +246,11 @@
 {/snippet}
 
 {#snippet pageSub()}
-    <FleetSummary {counts} listingDown={data.listingDown} {historyFailed} {t} />
+    {#if view === 'data' && monitor.answer}
+        <DataSummary summary={monitor.answer.summary} saveAvailable={monitor.answer.save_available} {t} />
+    {:else}
+        <FleetSummary {counts} listingDown={data.listingDown} {historyFailed} {t} />
+    {/if}
 {/snippet}
 
 {#snippet pageActions()}
@@ -292,7 +308,7 @@
         <div class="sp-body">
             <MigrateWizard />
             {#if projectTool}<ProjectToolWindow tool={projectTool.tool} project={projectTool.project} {t} onClose={() => (projectTool = null)} />{/if}
-            {#if view !== 'list'}
+            {#if view !== 'list' && view !== 'data'}
                 <Toolbar band class="sp-bar sp-bar--solo" label={t('sessions.page.view.label')}>
                     {#snippet end()}
                         <ViewSwitch {view} onView={setView} {t} />
@@ -321,6 +337,11 @@
                         <TimelineView bind:this={timeline} rows={timelineRows} {data} {t} {now} selected={route.session} onPreview={(id) => preview(id)} />
                     {:else if view === 'timeline' && data.status === 'loading'}<State class="sp-empty" kind="loading" title={t('sessions.page.loading')} />
                     {:else if view === 'timeline' && data.status === 'ready'}<State class="sp-empty" title={t('sessions.page.empty')} />
+                    {/if}
+                </div>
+                <div class="sp-host" data-host="data" role="region" aria-label={t('sessions.page.host.data')} hidden={view !== 'data'}>
+                    {#if view === 'data'}
+                        <DataView answer={monitor.answer} status={monitor.status} failed={monitor.failed} bind:filters={dataFilters} find={filters.q} {view} onView={setView} {t} />
                     {/if}
                 </div>
             </div>

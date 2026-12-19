@@ -14,17 +14,17 @@ import structlog
 from src.core.attention.evidence import TIER_TRANSCRIPT, AttentionVerdict, Evidence
 from src.core.attention.registry_index import registry_for_session
 from src.core.attention.transcript_facts import TranscriptFacts
-from src.core.timeline import hot
+from src.core.timeline import fold_source, hot
 from src.core.timeline.facts_adapter import TURN_END_FIELDS
 from src.core.timeline.pairs import PairBook
-from src.core.timeline.parity_days import REAL, WEEK_DAYS, DayStore, DayTally, default_store_path
-from src.models.activity_status import ACTIVITY_STATUSES
+from src.core.timeline.parity_days import REAL, WEEK_DAYS, WEEK_REQUIRED_STATES, DayStore, DayTally, default_store_path
 
 logger = structlog.get_logger(__name__)
 
 CLASS_AGREE, CLASS_TURN_END, CLASS_REAL = "agree", "expected_turn_end", "real"
 CF_AGREE, CF_DIFFER, CF_UNDECIDED = "agree", "differ", "undecided"
-MIN_COMPARISONS: int = 5000
+LIGHT_ONLY_FIELD = "light_only"
+MIN_COMPARISONS: int = 100
 KEPT_DAYS_FLOOR: int = 14
 MAX_DAYS: int = max(KEPT_DAYS_FLOOR, WEEK_DAYS)
 MAX_SAMPLES: int = 50
@@ -43,6 +43,8 @@ class Comparison(NamedTuple):
     counterfactual: str
     cf_tier: str
     klass: str
+    legacy_light: Tuple[str, ...] = ()
+    fold_light: Tuple[str, ...] = ()
 
 
 def _resolve(evidence: Evidence) -> AttentionVerdict:
@@ -80,7 +82,8 @@ def compare(evidence: Evidence, legacy: TranscriptFacts, fold: TranscriptFacts) 
     decided_now = _resolve(dataclasses.replace(evidence, transcript=fold))
     decided_differs = _light(decided_was) != _light(decided_now)
     counterfactual, cf_tier = _counterfactual(evidence, legacy, fold)
-    return Comparison(fields, decided_differs, counterfactual, cf_tier, classify(fields, decided_differs, counterfactual))
+    return Comparison(fields, decided_differs, counterfactual, cf_tier, classify(fields, decided_differs, counterfactual),
+                      _light(decided_was), _light(decided_now))
 
 
 def canary_copy(fold: TranscriptFacts) -> TranscriptFacts:
@@ -95,7 +98,7 @@ def light_canary_copies(fold: TranscriptFacts) -> Tuple[TranscriptFacts, ...]:
 class Parity:
 
     def __init__(self, *, clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
-                 min_comparisons: int = MIN_COMPARISONS, required_states: FrozenSet[str] = ACTIVITY_STATUSES,
+                 min_comparisons: int = MIN_COMPARISONS, required_states: FrozenSet[str] = WEEK_REQUIRED_STATES,
                  enabled: Callable[[], bool] = hot.shadow_enabled, pairs: Optional[PairBook] = None,
                  store_path: Callable[[], Optional[Path]] = default_store_path,
                  monotonic: Callable[[], float] = time.monotonic) -> None:
@@ -148,30 +151,31 @@ class Parity:
 
     def _observe(self, session_id: str, evidence: Evidence, display: str) -> None:
         tally = self._today()
-        pair = self._pairs.find(evidence.transcript)
+        tally.fold_fallbacks.update(fold_source.FALLBACKS.drain())
+        pair = self._pairs.find_twin(evidence.transcript)
         if pair is None or pair.raced:
             if pair is None:
                 tally.unpaired += 1
             else:
                 tally.raced += 1
             return
-        fold = pair.fold
+        legacy, fold = pair.legacy, pair.fold
         if not tally.canary["injected"]:
             tally.canary["injected"] += 1
-            tally.canary[compare(evidence, evidence.transcript, canary_copy(fold)).klass] += 1
-        self._light_canary(tally, evidence, fold)
-        result = compare(evidence, evidence.transcript, fold)
+            tally.canary[compare(evidence, legacy, canary_copy(fold)).klass] += 1
+        self._light_canary(tally, evidence, legacy, fold)
+        result = compare(evidence, legacy, fold)
         floor = pair.floor_day != tally.day and result.counterfactual != CF_UNDECIDED
         if floor:
             pair.floor_day = tally.day
         self._count(tally, session_id, result, display, pair.size, floor)
         self._persist()
 
-    def _light_canary(self, tally: DayTally, evidence: Evidence, fold: TranscriptFacts) -> None:
+    def _light_canary(self, tally: DayTally, evidence: Evidence, legacy: TranscriptFacts, fold: TranscriptFacts) -> None:
         if tally.canary_light[REAL] or tally.canary_light["injected"] >= MAX_LIGHT_CANARY_TRIES:
             return
         tally.canary_light["injected"] += 1
-        moved = any(compare(evidence, evidence.transcript, copy).counterfactual == CF_DIFFER
+        moved = any(compare(evidence, legacy, copy).counterfactual == CF_DIFFER
                     for copy in light_canary_copies(fold))
         tally.canary_light[REAL if moved else "unmoved"] += 1
 
@@ -186,7 +190,8 @@ class Parity:
             if floor and result.cf_tier == TIER_TRANSCRIPT:
                 tally.transcript_decided += 1
         if result.klass == CLASS_REAL:
-            tally.real_fields.update(name for name in result.fields if name not in TURN_END_FIELDS)
+            named = [name for name in result.fields if name not in TURN_END_FIELDS]
+            tally.real_fields.update(named or [LIGHT_ONLY_FIELD])
         if result.klass == CLASS_AGREE:
             self._last_real.pop(session_id, None)
             return
@@ -196,9 +201,9 @@ class Parity:
             "size": size,
         })
         if result.klass == CLASS_REAL:
-            self._log_real(session_id, result, size)
+            self._log_real(session_id, result, size, display)
 
-    def _log_real(self, session_id: str, result: Comparison, size: int) -> None:
+    def _log_real(self, session_id: str, result: Comparison, size: int, display: str) -> None:
         signature = (result.fields, result.decided_differs, result.counterfactual)
         if self._last_real.get(session_id) == signature:
             self._last_real.move_to_end(session_id)
@@ -207,8 +212,11 @@ class Parity:
         self._last_real.move_to_end(session_id)
         while len(self._last_real) > MAX_LOGGED_SESSIONS:
             self._last_real.popitem(last=False)
-        logger.info("timeline_parity_real", session_id=session_id, fields=list(result.fields),
-                    decided_differs=result.decided_differs, counterfactual=result.counterfactual, size=size)
+        emit = logger.warning if hot.status_source() == hot.SOURCE_FOLD else logger.info
+        emit("timeline_parity_real", session_id=session_id, fields=list(result.fields),
+             decided_differs=result.decided_differs, counterfactual=result.counterfactual, size=size,
+             legacy_light=list(result.legacy_light), fold_light=list(result.fold_light), shown=display,
+             status_source=hot.status_source())
 
     def _persist(self) -> None:
         now = self._monotonic()

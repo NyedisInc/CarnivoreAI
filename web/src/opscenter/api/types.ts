@@ -30,6 +30,20 @@ export interface SessionStats {
   local_servers: number;
 }
 
+export interface StuckItem {
+  id?: string;
+  kind: string;
+  since: string | null;
+  detail: string;
+  pids: number[];
+}
+
+export interface SessionStuck {
+  measured: boolean;
+  items: StuckItem[];
+  expected: StuckItem[];
+}
+
 export interface LoginExpired {
   message: string;
   since: string | null;
@@ -89,6 +103,8 @@ export interface SessionInfo {
   workflow_active?: boolean | null;
   usage_limit?: UsageLimit | null;
   login_expired?: LoginExpired | null;
+  stuck?: StuckItem[] | null;
+  stuck_expected?: number | null;
   project_id?: number | null;
   project_name?: string | null;
   session_row_id?: number | null;
@@ -123,6 +139,7 @@ export interface SessionInfo {
   claude_title?: string | null;
   agent_wrapper_icon?: string | null;
   prompt_suggestion?: string | null;
+  /* not a Swarm agent */
   swarm_agent_id?: number | null;
   swarm_rank?: string | null;
   swarm_character_seed?: number | null;
@@ -143,6 +160,8 @@ export interface SessionInfo {
   background_processes?: BackgroundProcessesInfo | null;
   mcp_health?: McpHealthInfo | null;
   codex_helpers?: CodexHelpersInfo | null;
+  conversation_bytes?: number | null;
+  rotate_offer?: boolean;
   launched_with?: Record<string, unknown> | null;
   do_not_disturb?: boolean | null;
   task_lead?: boolean | null;
@@ -150,6 +169,7 @@ export interface SessionInfo {
   parked_summary?: string | null;
   spectator_expires_at?: string | null;
   notifications_muted?: boolean;
+  agent_managed?: boolean;
   created_by_us?: boolean;
   created_by_cloude?: boolean;
   initial_scrollback_b64?: string | null;

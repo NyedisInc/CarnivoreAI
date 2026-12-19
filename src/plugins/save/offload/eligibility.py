@@ -4,15 +4,19 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
+from typing import Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
 
 import structlog
 
+from src.plugins.save.offload import agy_live
 from src.plugins.save.offload import constants as C
+from src.plugins.save.vault import agy_ingest
+from src.plugins.save.vault import constants as K
 from src.plugins.save.offload.chain import ChainMap, build
+from src.plugins.save.offload.retired import LIFECYCLE_STOPPED, LiveRule, judged_here
 from src.plugins.save.vault.manifest import FileEntry, Manifest, ManifestError
 from src.plugins.save.vault.store import Vault
-from src.plugins.save.vault.units import Scanner, UnitPlan
+from src.plugins.save.vault.units import FAMILY_AGY, Scanner, UnitPlan
 from src.plugins.sdk.session_chains import ChainSnapshot, RunningScan, SessionFacts
 from src.plugins.sdk.transcript_files import dataless
 
@@ -43,6 +47,7 @@ class ConversationVerdict:
     point_id: Optional[str]
     owners: Tuple[str, ...]
     newest_mtime: Optional[float]
+    family: str = "claude"
 
 
 @dataclass(frozen=True)
@@ -56,6 +61,11 @@ class SessionVerdict:
     conversations: Tuple[ConversationVerdict, ...]
     bytes: int
     idle_epoch: Optional[float]
+    keeps: Tuple[str, ...] = ()
+
+    @property
+    def moving(self) -> Tuple[ConversationVerdict, ...]:
+        return tuple(c for c in self.conversations if c.on_disk and c.conversation_id not in self.keeps)
 
     @property
     def shared(self) -> bool:
@@ -74,7 +84,7 @@ def disk_facts(plan: UnitPlan) -> DiskFacts:
             logger.warning("offload_file_unreadable", path=str(planned.path), error=str(exc)[:200])
             unreadable += 1
             continue
-        sizes[(planned.home, planned.rel)] = info.st_size
+        sizes[(planned.home, planned.rel)] = agy_ingest.live_signature(planned.path)[0] if planned.role == K.ROLE_AGY_DB else info.st_size
         newest = info.st_mtime if newest is None else max(newest, info.st_mtime)
         placeholder = placeholder or dataless.is_dataless_stat(info)
     return DiskFacts(sizes, sum(sizes.values()), newest, placeholder, unreadable)
@@ -86,17 +96,26 @@ def _captured_size(entry: FileEntry) -> int:
 
 def point_covers(manifest: Manifest, sizes: Dict[FileKey, int]) -> bool:
     held = {(e.home, e.rel): _captured_size(e) for e in manifest.files}
-    return held == sizes
+    return all(key in held and held[key] == size for key, size in sizes.items())
 
 
-def session_reasons(facts: SessionFacts) -> List[str]:
+def asleep_blocks(facts: SessionFacts, idle_epoch: Optional[float], now: float, bar_days: float = C.ASLEEP_IDLE_DAYS) -> bool:
+    if not facts.asleep:
+        return False
+    return idle_epoch is None or (now - idle_epoch) < bar_days * C.SECONDS_PER_DAY
+
+
+def session_reasons(facts: SessionFacts, idle_epoch: Optional[float] = None, now: float = 0.0, wakes: Optional[FrozenSet[str]] = frozenset(),
+                    bar_days: float = C.ASLEEP_IDLE_DAYS) -> List[str]:
     out: List[str] = []
     if facts.lifecycle == "running":
         out.append(C.REASON_LIVE)
     elif facts.lifecycle != "stopped":
         out.append(C.REASON_UNKNOWN_STATE)
-    if facts.asleep:
+    if asleep_blocks(facts, idle_epoch, now, bar_days):
         out.append(C.REASON_ASLEEP)
+    elif facts.asleep and (wakes is None or facts.session_uuid in wakes):
+        out.append(C.REASON_WAKE_SCHEDULED)
     if facts.host_key != "local":
         out.append(C.REASON_REMOTE)
     return out
@@ -109,14 +128,18 @@ def _ordered(reasons: Set[str]) -> Tuple[str, ...]:
 class Evaluator:
 
     def __init__(self, snapshot: ChainSnapshot, running: RunningScan, scanner: Scanner, vault: Vault, now: float,
-                 quiet_seconds: float = C.QUIET_SECONDS, blockers: Sequence[str] = ()) -> None:
+                 quiet_seconds: float = C.QUIET_SECONDS, blockers: Sequence[str] = (), wakes: Optional[FrozenSet[str]] = frozenset(),
+                 asleep_bars: Optional[Mapping[str, float]] = None) -> None:
         self.chains: ChainMap = build(snapshot)
+        self._live = LiveRule(snapshot.sessions, running)
         self._running: FrozenSet[str] = running.conversations
         self._scanner = scanner
         self._vault = vault
         self._now = now
         self._quiet = quiet_seconds
         self._blockers = tuple(blockers)
+        self._wakes = wakes
+        self._bars: Mapping[str, float] = asleep_bars or {}
         self._verdicts: Dict[str, ConversationVerdict] = {}
 
     def _newest_point(self, conversation_id: str) -> Optional[Manifest]:
@@ -128,7 +151,7 @@ class Evaluator:
 
     def _plan(self, conversation_id: str) -> Optional[UnitPlan]:
         try:
-            return self._scanner.plan_claude(conversation_id)
+            return self._scanner.plan_claude(conversation_id) or self._scanner.plan_agy(conversation_id)
         except ManifestError as exc:
             logger.warning("offload_unsafe_conversation_id", conversation_id=conversation_id, error=str(exc)[:200])
             return None
@@ -149,7 +172,12 @@ class Evaluator:
         disk = disk_facts(plan)
         reasons: Set[str] = set()
         for owner in owners:
-            reasons.update(session_reasons(self.chains.sessions[owner]))
+            holder = self.chains.sessions[owner]
+            if judged_here(holder):
+                reasons.update(self._live.reasons(conversation_id, holder))
+                continue
+            holder_idle = max((t for t in (holder.last_active_epoch, disk.newest_mtime) if t is not None), default=None)
+            reasons.update(session_reasons(holder, holder_idle, self._now, self._wakes, self._bars.get(owner, C.ASLEEP_IDLE_DAYS)))
         if conversation_id in self._running:
             reasons.add(C.REASON_IN_USE)
         if disk.newest_mtime is not None and self._now - disk.newest_mtime < self._quiet:
@@ -160,13 +188,16 @@ class Evaluator:
             reasons.add(C.REASON_UNREADABLE_FILE)
         if self._blockers:
             reasons.add(C.REASON_NOT_READY)
+        if plan.family == FAMILY_AGY:
+            sources = self._scanner.sources
+            reasons.update(agy_live.reasons(conversation_id, sources.agy_home, sources.state_dir) if sources.agy_home is not None else (C.REASON_AGY_UNCHECKED,))
         point = self._newest_point(conversation_id)
         if point is None:
             reasons.add(C.REASON_NO_VAULT_POINT)
         elif not point_covers(point, disk.sizes):
             reasons.add(C.REASON_VAULT_BEHIND)
         return ConversationVerdict(conversation_id, True, not reasons, _ordered(reasons), disk.total, len(disk.sizes),
-                                   point.point_id if point is not None else None, owners, disk.newest_mtime)
+                                   point.point_id if point is not None else None, owners, disk.newest_mtime, plan.family)
 
     def session(self, session_uuid: str) -> Optional[SessionVerdict]:
         facts = self.chains.sessions.get(session_uuid)
@@ -174,13 +205,25 @@ class Evaluator:
             return None
         verdicts = tuple(self.conversation(c) for c in self.chains.chains[session_uuid])
         present = [v for v in verdicts if v.on_disk]
-        reasons = {r for v in present for r in v.reasons}
-        if not present:
-            reasons.add(C.REASON_NOTHING_ON_DISK)
-        newest = max((v.newest_mtime for v in present if v.newest_mtime is not None), default=None)
-        activity = [t for t in (facts.last_active_epoch, newest) if t is not None]
-        return SessionVerdict(session_uuid, facts.title, facts.project_id, bool(present) and not self._blockers and all(v.eligible for v in present), _ordered(reasons),
-                              verdicts, sum(v.bytes for v in present), max(activity) if activity else None)
+        current = self._live.current_of(session_uuid)
+        moving = [v for v in present if v.conversation_id != current]
+        judged = moving or present
+        reasons = {r for v in judged for r in v.reasons} if judged else {C.REASON_NOTHING_ON_DISK}
+        newest = max((v.newest_mtime for v in moving if v.newest_mtime is not None), default=None)
+        activity = [t for t in (None if current else facts.last_active_epoch, newest) if t is not None]
+        return SessionVerdict(session_uuid, facts.title, facts.project_id, bool(moving) and not self._blockers and all(v.eligible for v in moving), _ordered(reasons),
+                              verdicts, sum(v.bytes for v in moving), max(activity) if activity else None,
+                              tuple(v.conversation_id for v in present if v.conversation_id == current))
+
+    def live_holders(self, verdict: SessionVerdict) -> Tuple[str, ...]:
+        holders = {verdict.session_uuid}
+        for conv in verdict.moving:
+            holders.update(conv.owners)
+        return tuple(h for h in sorted(holders) if h not in self.chains.sessions or self.chains.sessions[h].lifecycle != LIFECYCLE_STOPPED)
+
+    @property
+    def lowered(self) -> FrozenSet[str]:
+        return frozenset(self._bars)
 
     def idle_days(self, idle_epoch: Optional[float]) -> Optional[float]:
         return None if idle_epoch is None else max(0.0, (self._now - idle_epoch) / C.SECONDS_PER_DAY)

@@ -11,6 +11,7 @@ from src.api.auth import require_auth
 from src.api.error_response import api_error
 from src.core.bookmarks import actions, preview, service, store
 from src.core.bookmarks.errors import BookmarkError
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.models.bookmarks import (AddBookmarkRequest, AllBookmarks, Bookmark, BookmarkList, BookmarkPreview, BranchResponse,
                                   CompactionPreview, ConfirmRequest, PointRequest, RewindPointRequest, RewindResponse, TurnPage)
 
@@ -128,7 +129,7 @@ async def branch_point(request: Request, session_uuid: str, body: PointRequest) 
                                     entry_uuid=body.entry_uuid, conversation=body.conversation, preflight=_preflight)
     except BookmarkError as exc:
         raise _http(exc)
-    except HTTPException:
+    except (HTTPException, ResumePrefixNotApproved):
         raise
     except Exception as exc:  # noqa: BLE001
         raise api_error(500, "session_fork_failed", exc, session_uuid=session_uuid, step="bookmark_branch") from exc

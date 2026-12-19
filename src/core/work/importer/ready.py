@@ -202,6 +202,13 @@ def _prepare(db_path: Path, folder: Path, state_dir: Optional[Path]) -> None:
             logger.warning("work_import_marker_failed", error=str(exc))
 
 
+def is_ready(db_path: Path) -> bool:
+    key = Path(db_path)
+    with _lock:
+        identity = _identity(key)
+        return identity is not None and _ready.get(key) == identity
+
+
 def ensure(db_path: Path, folder: Path, state_dir: Optional[Path]) -> None:
     key = Path(db_path)
     with _lock:

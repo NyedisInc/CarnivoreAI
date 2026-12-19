@@ -141,6 +141,10 @@ def test_the_save_freeze_clear_route_is_the_owners_alone(client, owner_jwt, key_
         ("GET", "/api/v1/sessions/ses_1/spectator-links", None),
         ("POST", "/api/v1/sessions/ses_1/spectator-links", {"ttl_seconds": 3600}),
         ("DELETE", "/api/v1/sessions/ses_1/spectator-links/lnk_1", None),
+        ("POST", "/api/v1/sessions/ses_1/stuck/expected", {"item_id": "abc"}),
+        ("DELETE", "/api/v1/sessions/ses_1/stuck/expected/abc", None),
+        ("PUT", "/api/v1/stuck/allow", {"patterns": ["*"]}),
+        ("GET", "/api/v1/stuck/allow", None),
     ],
 )
 def test_h1_m1_sensitive_routes_refuse_api_key(client, key_store, live_key, method, path, body):

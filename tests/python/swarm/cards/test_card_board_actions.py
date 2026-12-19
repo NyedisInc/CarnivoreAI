@@ -147,3 +147,17 @@ def test_a_todo_card_is_never_dealt_and_only_a_flagged_one_is_promoted_when_noth
     assert board_now[flagged]["column"] == "in_progress" and board_now[flagged]["queued"] and f"card #{flagged}:" in text
     assert board_now[plain]["column"] == "todo" and f"card #{plain}:" not in text
     assert sql_rows(w, "SELECT kind FROM work_card_events WHERE item_id = ? AND kind = 'promoted'", flagged)
+
+
+def test_the_deal_request_names_the_agents_below_the_lead_that_run_subagents(world):
+    w = world
+    dealing_step(w)
+    queued = make(w, "queued work")
+    asyncio.run(ops.set_column(w.state, queued, {"column": "in_progress"}, by="owner"))
+    infos = asyncio.run(w.state.session_manager.list_session_infos())
+    for info in infos:
+        info.subagents_running = {w.rows["builder"]: 3, w.rows["kid"]: 0}.get(info.session_row_id)
+    w.told.clear()
+    assert asyncio.run(dealer.fire(w.state, "16")) == "delivered"
+    text = next(t["text"] for t in w.told if t["text"].startswith("Deal request"))
+    assert f"Subagents running below you: Builder (agent {w.agents['builder']['id']}): 3." in text and "Kid (agent" not in text.split("Subagents")[1]

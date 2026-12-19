@@ -21,8 +21,8 @@ export interface RestoreDeps {
     screen: () => string | undefined;
     rows: () => readonly RowLike[];
     hasLayout: (uuid: string) => boolean | null;
-    openSession: (sessionId: string, tmuxName: string) => boolean;
-    openLayout: (uuid: string) => unknown;
+    openSession: (sessionId: string, tmuxName: string, options: { gesture: boolean }) => boolean;
+    openLayout: (uuid: string, options: { gesture: boolean }) => unknown;
 }
 
 export function rememberLastView(view: LastView): void {
@@ -77,12 +77,12 @@ const liveDeps: RestoreDeps = {
         return held === null ? null : held.some((l) => l.layout_uuid === uuid);
     },
     openSession,
-    openLayout: (uuid) =>
-        (pageWindow() as { CloudeWeb?: { layoutPage?: { openLayout?: (u: string) => unknown } } })
-            .CloudeWeb?.layoutPage?.openLayout?.(uuid),
+    openLayout: (uuid, options) =>
+        (pageWindow() as { CloudeWeb?: { layoutPage?: { openLayout?: (u: string, focus: string, keyboard: boolean, gesture: boolean) => unknown } } })
+            .CloudeWeb?.layoutPage?.openLayout?.(uuid, '', false, options.gesture),
 };
 
-export function restoreLastView(deps: RestoreDeps = liveDeps): boolean {
+export function restoreLastView(options: { gesture: boolean }, deps: RestoreDeps = liveDeps): boolean {
     if (deps.screen() !== 'launchpad') return false;
     const view = readLastView();
     if (!view) return false;
@@ -91,7 +91,7 @@ export function restoreLastView(deps: RestoreDeps = liveDeps): boolean {
             forgetLastView();
             return false;
         }
-        void deps.openLayout(view.uuid);
+        void deps.openLayout(view.uuid, options);
         return true;
     }
     const rows = deps.rows();
@@ -101,5 +101,5 @@ export function restoreLastView(deps: RestoreDeps = liveDeps): boolean {
         forgetLastView();
         return false;
     }
-    return deps.openSession(row.session_id ?? view.sessionId, row.name ?? view.tmuxName);
+    return deps.openSession(row.session_id ?? view.sessionId, row.name ?? view.tmuxName, options);
 }

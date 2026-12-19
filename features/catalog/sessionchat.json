@@ -4,16 +4,36 @@
   "area": "sessions",
   "status": "beta",
   "since": "2026-11-12",
-  "updated": "2026-11-12",
-  "summary": "an optional feature, off until you switch it on in Settings > features, that keeps a small local index of every Claude session transcript (positions, counts and threads, never the text) so a session can be read as a chat.",
-  "description": "Session chat ships off for everyone. While it is off nothing indexes and no timeline.db file exists. Switching it on starts the timeline index: the pipeline reads every Claude transcript once from the start (about 30 MB per second, and the index is about 0.2 percent of the transcript size) and then follows each session as it grows. The index holds only byte positions, ids, counts, kinds and timestamps; a turn's text is read from the transcript when it is shown, and search stays in the deep search index. Switching it off stops indexing at the next batch and keeps the file, so switching it on again resumes where it stopped.",
+  "updated": "2026-12-12",
+  "summary": "an optional feature, off until you switch it on in Settings > features: it indexes every Claude session transcript and draws the selected session as a chat, in a widget and as a tab beside the terminal, with a box to talk to it and a delivery mark on every message you send.",
+  "description": "Session chat ships off for everyone. While it is off nothing indexes, no timeline.db file exists, and the session chat widget is not offered. Switching it on starts the timeline index: the pipeline reads every Claude transcript once from the start (about 30 MB per second, and the index is about 0.2 percent of the transcript size) and then follows each session as it grows. The index holds only byte positions, ids, counts, kinds and timestamps; a turn's text is read from the transcript when it is shown, and search stays in the deep search index. The session chat widget (shown as session chat) follows the selected session, on a dashboard or as a tab of a terminal component. It reads the newest turns first and older ones as you scroll up without the view jumping, and follows the session live from the pushed timeline frames with no timer while the push is up and no reads while the widget is hidden. Your messages sit on the right and Claude's on the left; at the work level (the default) each run of tool calls is one folded line with counts, sub-agents and background jobs have a line, and compaction, clear, continued and rewind are dividers; at the talk level only the conversation shows. The level switch is in the widget header and in the widget menu. The box at the bottom sends through the session chat route: a line starting with / ! or # is refused (use the terminal for commands), a refused send keeps your text and says why, and a draft is kept per session. Every message you send shows its delivery: a clock while it waits (with why: a dialog is open, text is in your terminal input, the session is waking), one tick when submitted or queued in claude, two ticks when delivered, read and answered, and coral when it may not have been sent or failed, with leave it, send it and send again where the server allows them. A sent message and the prompt it became in the transcript are one bubble. Plain sentences cover loading, an empty conversation, older history still being read, a failed read with try again, a session that is asleep (a send wakes it), the feature off, a codex session (read only) and a session on another computer. A session waiting on a dialog says it is waiting on you in the terminal. On a phone (below 1024px) the chat is a face of the tab strip, chosen with a terminal | chat switch and remembered per device; while it shows, the terminal gives up its size vote and the size crown so the session is never resized to a phone.",
   "surfaces": [
-    "src/plugins/sessionchat/__init__.py",
+    "session chat widget",
     "src/core/pipeline/switch.py",
     "src/core/timeline/plugin.py",
-    "web/src/plugins/sessionchat/index.ts"
+    "src/plugins/sessionchat/__init__.py",
+    "terminal tab",
+    "web/src/lib/session-faces/pane-face.svelte.ts",
+    "web/src/opscenter/cells/terminal-live/TerminalActions.svelte",
+    "web/src/opscenter/phone/PhoneFaceBar.svelte",
+    "web/src/plugins/sessionchat/ChatScreen.svelte",
+    "web/src/plugins/sessionchat/WaitCard.svelte",
+    "web/src/plugins/sessionchat/cell/Cell.svelte",
+    "web/src/plugins/sessionchat/index.ts",
+    "web/src/plugins/sessionchat/pane/PaneChatFace.svelte",
+    "web/src/plugins/sessionchat/phone/PhoneChatFace.svelte"
   ],
   "api_routes": [
+    "GET /api/v1/cplugs/sessionchat/sessions/{session}/rows",
+    "GET /api/v1/sessions/{session}/timeline/events",
+    "GET /api/v1/sessions/{session}/timeline/events/{id}",
+    "GET /api/v1/sessions/{session}/timeline/state",
+    "POST /api/v1/cplugs/sessionchat/rows/{row}/drop",
+    "POST /api/v1/cplugs/sessionchat/rows/{row}/leave-it",
+    "POST /api/v1/cplugs/sessionchat/rows/{row}/send-again",
+    "POST /api/v1/cplugs/sessionchat/rows/{row}/send-it",
+    "POST /api/v1/cplugs/sessionchat/rows/{row}/send-now",
+    "POST /api/v1/cplugs/sessionchat/sessions/{session}/rows",
     "PUT /api/v1/cplugs/sessionchat"
   ],
   "docs": [
@@ -22,23 +42,39 @@
   ],
   "issues": [],
   "keywords": [
-    "session chat",
-    "timeline",
+    "chat",
+    "composer",
+    "delivery",
+    "feature",
     "index",
-    "transcript",
     "off by default",
-    "feature"
+    "receipts",
+    "session chat",
+    "terminal tab",
+    "timeline",
+    "transcript",
+    "widget"
   ],
   "where": [
-    "Settings > features: the session chat switch."
+    "Settings > features: the session chat switch.",
+    "Once on: the widget list (widgets, tools) and the + menu of a terminal component, as session chat.",
+    "A terminal's top bar, next to the size crown: the terminal | chat switch (the chat icon), for a session the chat can read."
   ],
   "how_to": [
     "Open Settings > features and switch on session chat; the index builds in the background over the next minutes, with no restart.",
-    "Switch it off to stop indexing; the index file is kept and resumes if you switch it on again."
+    "Add the session chat widget to a dashboard, or press + in a terminal component and pick session chat; it follows the selected terminal.",
+    "Switch the level between talk and work in the widget header (or the widget menu, keys 1 and 2).",
+    "Type in the box and press Enter to send; Shift+Enter is a new line. Scroll up to read older messages.",
+    "Switch it off to stop indexing; the index file is kept and resumes if you switch it on again.",
+    "On a phone, pick chat in the terminal | chat switch under the tab strip (the terminal stays the default; the choice is kept per device). The terminal's keys stay under the box, and turn into a one line note with a button to the terminal while a question may be open.",
+    "While claude waits on you (a question, a plan, a permission prompt, a startup screen) the chat ends with a yellow card holding the question and its options: click one to answer. Nothing is chosen for you; a message typed meanwhile waits until the question is answered. The terminal key in the card's head opens the terminal.",
+    "Press the chat icon in a terminal's top bar (next to the size crown) to see the chat in the space the terminal uses; press it again for the live terminal. The choice is remembered for that pane on this computer; a new session starts on the terminal."
   ],
   "examples": [
-    "A fresh install has no timeline.db and does no timeline work.",
-    "After switching it on, the first pass reads the whole transcript folder once, then each session is followed as it grows."
+    "A fresh install has no timeline.db, does no timeline work and offers no session chat widget.",
+    "Open the chat beside the terminal, send a follow up, and watch the clock turn into two ticks when claude has taken it.",
+    "Press send again on a message the app could not confirm, and it becomes a new message.",
+    "Flip a pane to its chat, answer a waiting question or send a follow up, and flip back to find the terminal exactly as it was; typing goes only to the face you see, and the keyboard moves only when you press the switch."
   ],
-  "media_exempt": "no screen of its own: a switch drawn by Settings > features over a background index, so there is nothing new to capture"
+  "media_exempt": "the screenshots are captured at the next version bump from the widget harness fixtures (core.sessionchat); no capture config yet"
 }

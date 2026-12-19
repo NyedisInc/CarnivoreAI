@@ -213,13 +213,13 @@
   }
 
   function act(): void {
-    openSession(sessionId, row?.tmux_session ?? null);
+    openSession(sessionId, row?.tmux_session ?? null, { gesture: true });
   }
 </script>
 
 {#snippet viewerHead()}
   <div class="oc-tv-head" class:oc-tv-head--up={headUp}>
-    {#if showsStatusLight(row?.agent_family)}
+    {#if showsStatusLight(row?.agent_family, row?.status_source)}
     <span class="oc-tv-dot" class:oc-tv-dot-hollow={hue === 'grey' && !row} style={`--oc-dot-color:${
       hue === 'green'
         ? 'var(--oc-green-bright)'
@@ -233,7 +233,7 @@
     }`}></span>
     {/if}
     <span class="oc-tv-name">{name}</span>
-    {#if showsStatusWord && statusWord && showsStatusLight(row?.agent_family)}
+    {#if showsStatusWord && statusWord && showsStatusLight(row?.agent_family, row?.status_source)}
       <span class="oc-tv-status">{statusWord}</span>
     {:else if statusWord}
       <span class="oc-visually-hidden">{statusWord}</span>

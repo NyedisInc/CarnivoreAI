@@ -121,3 +121,17 @@ export async function decideAgentAction(item: ApprovalItem, approve: boolean, ty
   if (decided.ok && approve) runAfterApprove(item, decided.value ?? {});
   return decided.ok;
 }
+
+export function replyResponseQuestion(item: ApprovalItem, text: string): Promise<boolean> {
+  const id = encodeURIComponent(item.session_id ?? '');
+  return decide(item, () => authFetch(`/sessions/${id}/response-question/reply`, {
+    method: 'POST', body: JSON.stringify({ fingerprint: item.fingerprint ?? '', text }),
+  }));
+}
+
+export function dismissResponseQuestion(item: ApprovalItem): Promise<boolean> {
+  const id = encodeURIComponent(item.session_id ?? '');
+  return decide(item, () => authFetch(`/sessions/${id}/response-question/dismiss`, {
+    method: 'POST', body: JSON.stringify({ fingerprint: item.fingerprint ?? '' }),
+  }));
+}

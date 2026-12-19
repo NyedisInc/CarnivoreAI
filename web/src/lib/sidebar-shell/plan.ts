@@ -94,6 +94,7 @@ export interface SectionPlan {
     heading: HeadingPlan;
     rows: RowPlan[];
     sleepingRows?: RowPlan[];
+    ghostRows?: RowPlan[];
     allAsleep?: boolean;
     sleepFoldManaged?: boolean;
     spawned: SpawnedPlan | null;
@@ -259,6 +260,8 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
     const kids = o.isProject && ctx.leaders.spawned ? visible.filter((r) => ctx.leaders.spawned!(r)) : [];
     const direct = kids.length ? visible.filter((r) => !ctx.leaders.spawned!(r)) : visible;
     const isAsleep = (r: SidebarRow): boolean => Boolean(r.asleep || r.status === 'asleep');
+    const isGhost = (r: SidebarRow): boolean => r.agent_managed === true;
+    const nonGhostRows = rows.filter((r) => !isGhost(r));
     const allAsleep = Boolean(o.isProject && visible.length > 0 && visible.every(isAsleep));
     const sleepFoldManaged = allAsleep && !o.hasSubtree && sleepingFolded() && !ctx.query && !activeCountFilter();
     const collapsed = sleepFoldManaged ? !isSleepFoldOpen(key) : ctx.isFolded(key);
@@ -285,7 +288,7 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
         title,
         label,
         iconHtml: PH.iconHtml(iconName),
-        ledHtml: PH.ledHtml(rows, collapsed, showLight),
+        ledHtml: PH.ledHtml(nonGhostRows, collapsed, showLight),
         pickedIconHtml,
         rollupHtml: o.isProject ? '' : rollupHtml(rows),
         ...(menu ? { menu } : {}),
@@ -305,12 +308,15 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
     }
     const ordered = archivedLast(orderBand(key, direct));
     const drawn = o.isProject ? projectLeaderFirst(ordered, ctx.leaders) : ordered;
+    const canFoldGhost = !collapsed && !ctx.query && !activeCountFilter()
+        && key !== BAND_TERMINALS && key !== BAND_BROWSERS && key !== BAND_FILES && key !== LAYOUTS_KEY;
     const hasAwake = drawn.some((r) => !isAsleep(r));
     const canFoldSleep = !collapsed && sleepingFolded() && !ctx.query && !activeCountFilter()
         && (!o.isProject || hasAwake)
         && key !== BAND_TERMINALS && key !== BAND_BROWSERS && key !== BAND_FILES && key !== LAYOUTS_KEY;
-    const liveDrawn = canFoldSleep ? drawn.filter((r) => !isAsleep(r)) : drawn;
+    const ghostDrawn = canFoldGhost ? drawn.filter((r) => !isAsleep(r) && isGhost(r)) : [];
     const sleepDrawn = canFoldSleep ? drawn.filter((r) => isAsleep(r)) : [];
+    const liveDrawn = drawn.filter((r) => !(canFoldSleep && isAsleep(r)) && !(canFoldGhost && !isAsleep(r) && isGhost(r)));
     const toPlan = (r: SidebarRow) => rowPlan(ctx, r, key, o.subtitleFor ? o.subtitleFor(r) : undefined);
     return {
         type: 'section',
@@ -324,6 +330,7 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
         bodyId,
         heading,
         rows: collapsed ? [] : uniqueKeys(liveDrawn.map(toPlan)),
+        ...(ghostDrawn.length ? { ghostRows: uniqueKeys(ghostDrawn.map(toPlan)) } : {}),
         ...(sleepDrawn.length ? { sleepingRows: uniqueKeys(sleepDrawn.map(toPlan)) } : {}),
         spawned: kids.length && !collapsed ? spawnedPlan(ctx, key, kids) : null,
     };

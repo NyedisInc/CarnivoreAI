@@ -106,17 +106,16 @@
         press or Shift+F10 on the row (<code>sidebar-shell/row-menu-gestures.ts</code>). <code>placeMenu</code> puts its
         top-left at the kebab's bottom-left and flips and clamps it; a right-click hangs it at the pointer. An inert item shows
         its reason inline; "update and restart" and the Shift-held "restart now" wear the green update tone
-        (<code>.acm-item--update</code>). The panel above is the retired legacy look, kept for reference.</dd>
-    <dt>a tab's menu, and a fold-out beside a menu (#1838)</dt>
+        (<code>.acm-item--update</code>), and "rotate conversation" wears the coral square rotate icon
+        (<code>.acm-item--rotate</code>, #3591) with its conversation-size details in the hover tooltip. The panel above is the retired legacy look, kept for reference.</dd>
+    <dt>a tab's menu, and the terminal kebab (#1838, #3563)</dt>
     <dd>A right click on a terminal tab (the Menu key or Shift+F10 on a focused tab) opens the row menu for that tab's
         session at the pointer, in that session's own theme and the global theme for a session with none
-        (<code>Themes.applyScopeTo</code> on the panel and on the "add to" cascade host, handed back on close). The kebab's
-        "actions" item opens the same panel as a FOLD-OUT beside the kebab menu, which stays open: hover, click or
-        ArrowRight opens it, ArrowLeft or Escape retracts it (a second Escape closes the menu), and hovering a sibling item
-        retracts it. A fold-out is placed by the app's one placement rule, <code>placeMenu</code>
-        (<code>window.CloudeWeb.placeMenu</code>): right of the host, flipped to its left when there is no room, shifted up
-        off the bottom edge and height-capped to scroll, so it never sits under or past the window's edge. No new class: it is
-        the one item menu's <code>CascadeMenu</code>, which wears <code>popup-focus</code>.</dd>
+        (<code>Themes.applyScopeTo</code> on the panel and on the "add to" cascade host, handed back on close). The terminal
+        kebab opens the same row menu directly (no first-layer popover, #3563) right-aligned to the kebab, with the terminal's
+        tool icons evenly distributed in a top icon row (<code>.acm-icon-row</code>, <code>.acm-icon-row--only</code> when no
+        rows sit below it) built from base quiet <code>IconButton</code>s over a hairline rule. No new menu driver: it is the
+        one item menu's <code>CascadeMenu</code>, which wears <code>popup-focus</code>.</dd>
     <dt>a nested branch, from a flat panel (#954)</dt>
     <dd>"add to" (a Layout row: "add"), and "send to", are branch items: since the row menu is the one item menu (S-6
         part 2) they are ordinary <code>CascadeMenu</code> submenus, their levels built by <code>addToNodes</code>

@@ -947,9 +947,6 @@
    "spacing": 2,
    "z-index": 1
   },
-  "web/src/lib/ledger/LedgerAccountsEditor.svelte": {
-   "line-height": 1
-  },
   "web/src/lib/ledger/LedgerNotices.svelte": {
    "tracking": 1
   },
@@ -1392,7 +1389,7 @@
   "web/src/lib/settings-page/settings-page.css": {
    "border-width": 4,
    "duration": 2,
-   "fallback": 7,
+   "fallback": 5,
    "font": 2,
    "line-height": 4,
    "spacing": 6,
@@ -1599,9 +1596,6 @@
   "web/src/lib/task-status-list/ListRowOpen.svelte": {
    "line-height": 1,
    "spacing": 2
-  },
-  "web/src/lib/task-status-list/MissingPopup.svelte": {
-   "line-height": 1
   },
   "web/src/lib/terminal-background/TerminalBackgroundButton.svelte": {
    "duration": 1,
@@ -1887,9 +1881,9 @@
    "fallback": 1
   },
   "web/src/opscenter/cells/terminal-live/TerminalActions.svelte": {
-   "border-width": 3,
+   "border-width": 2,
    "fallback": 2,
-   "spacing": 5
+   "spacing": 2
   },
   "web/src/opscenter/cells/terminal-live/TerminalFoot.svelte": {
    "border-width": 3,
@@ -2577,16 +2571,16 @@
   }
  },
  "totals": {
-  "border-width": 577,
+  "border-width": 576,
   "color": 4,
   "color-def": 60,
   "duration": 119,
-  "fallback": 644,
+  "fallback": 642,
   "font": 448,
   "inline": 0,
-  "line-height": 389,
+  "line-height": 387,
   "radius": 131,
-  "spacing": 1366,
+  "spacing": 1363,
   "tracking": 329,
   "weight": 223,
   "z-index": 89

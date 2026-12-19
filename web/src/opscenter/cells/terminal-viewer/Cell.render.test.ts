@@ -287,7 +287,7 @@ describe('the one action goes through the host bridge', () => {
     const button = target.querySelector('button.oc-tv-action') as HTMLButtonElement;
     expect(button.textContent?.trim()).toBe('open');
     button.click();
-    expect(CURRENT.openCalls).toEqual([['ses_7', 'ses_7']]);
+    expect(CURRENT.openCalls).toEqual([['ses_7', 'ses_7', { gesture: true }]]);
     unmount(component);
   });
 

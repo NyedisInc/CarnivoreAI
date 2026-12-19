@@ -14,6 +14,7 @@ from src.core.federation import peer_hosts
 from src.core.federation.shadow_rows import MAX_ROWS, PEER_ORIGIN
 from src.core.hosts.ddl import HOST_STATE_UP, LOCAL_HOST_KEY
 from src.core.hosts.identity import REMOTE_ID_PREFIX
+from src.core.project_lineage.creator_parents import read_creator_parents
 from src.core.project_lineage.parents import parent_project_ids
 from src.core.worktrees.store import WorktreeStore
 from src.models import SessionInfo
@@ -69,7 +70,7 @@ def _project_uid_lookup(conn: sqlite3.Connection, project_ids: Iterable[Optional
             "FROM projects p LEFT JOIN companies c ON c.id = p.company_id"
         )
     ]
-    parents = parent_project_ids(all_rows, _worktree_parents_for_db(conn))
+    parents = parent_project_ids(all_rows, _worktree_parents_for_db(conn), creator_parents=read_creator_parents(conn))
     uid_by_id = {row["id"]: row["uid"] for row in all_rows}
     out: Dict[int, ProjectUids] = {}
     for row in all_rows:

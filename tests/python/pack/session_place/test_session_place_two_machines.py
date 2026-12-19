@@ -227,7 +227,7 @@ def test_h6_session_create_with_peer_sends_the_same_body_and_no_placement_fields
     write_tools._created.clear()
     write_tools._reserved.clear()
     asyncio.run(write_tools.session_create(manager, AgentCaller("ses_c", "cloude_c", "ses_c"), {"peer": "tower", "working_dir": "/far", "agent_type": "claude", "name": "n"}))
-    assert sent == [{"working_dir": "/far", "agent_type": "claude", "label": "n"}]
+    assert sent == [{"working_dir": "/far", "agent_type": "claude", "label": "n", "peer_creator_project_uid": ""}]
     write_tools._created.clear()
 
 

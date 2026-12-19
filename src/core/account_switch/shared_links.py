@@ -8,7 +8,7 @@ from typing import Dict, List, Tuple
 
 import structlog
 
-from src.config.provider_accounts import DEFAULT_CLAUDE_CONFIG_DIR
+from src.config.provider_accounts import DEFAULT_CLAUDE_CONFIG_DIR, DEFAULT_CODEX_HOME
 
 logger = structlog.get_logger()
 
@@ -41,6 +41,8 @@ SHARED_ENTRIES: Dict[str, Tuple[str, ...]] = {
         "ide",
     ),
 }
+
+CODEX_SHARED_ENTRIES: Tuple[str, ...] = ("AGENTS.md", "AGENTS.override.md")
 
 MIGRATE_INTO_SHARED: Tuple[str, ...] = ("plans",)
 
@@ -217,3 +219,42 @@ def ensure_shared_links(
         entries=entries,
         resume_safe=safe,
     )
+
+
+def ensure_codex_shared_links(profile_dir: str, *, managed: bool) -> Dict[str, str]:
+    if not managed:
+        return {}
+    default_root = _expanded(DEFAULT_CODEX_HOME)
+    profile = _expanded(profile_dir)
+    if profile == default_root or not os.path.isdir(profile) or os.path.islink(profile):
+        return {}
+    shared_codex = os.path.realpath(default_root)
+    entries: Dict[str, str] = {}
+    for entry in CODEX_SHARED_ENTRIES:
+        target = os.path.join(profile, entry)
+        source = os.path.join(shared_codex, entry)
+        if os.path.lexists(target):
+            if os.path.islink(target):
+                entries[entry] = ALREADY_LINKED if os.path.realpath(target) == os.path.realpath(source) else FOREIGN_LINK
+            else:
+                entries[entry] = PRESENT
+            continue
+        if not os.path.lexists(source):
+            entries[entry] = SOURCE_MISSING
+            continue
+        try:
+            os.symlink(os.path.realpath(source), target)
+        except FileExistsError:
+            if os.path.islink(target):
+                entries[entry] = ALREADY_LINKED if os.path.realpath(target) == os.path.realpath(source) else FOREIGN_LINK
+            else:
+                entries[entry] = PRESENT
+        except OSError as exc:
+            logger.warning("account_switch_link_failed", provider="codex", entry=entry, error=type(exc).__name__)
+            entries[entry] = FAILED
+        else:
+            entries[entry] = LINKED
+    created = [name for name, state in entries.items() if state == LINKED]
+    if created:
+        logger.info("account_switch_links_created", provider="codex", entries=created)
+    return entries

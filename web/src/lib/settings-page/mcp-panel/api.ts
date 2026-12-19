@@ -34,18 +34,25 @@ export const fetchTokens = async (fetcher: Fetcher = authFetch): Promise<McpToke
 export const setEnabled = (enabled: boolean, fetcher: Fetcher = authFetch): Promise<{ enabled: boolean }> =>
     fetcher('/mcp-admin/settings', { method: 'PUT', body: JSON.stringify({ enabled }) });
 
-export interface AgentTools { readonly huddle: boolean; readonly swarm: boolean; readonly app_settings: boolean }
+export interface AgentTools { readonly task_manager: boolean; readonly swarm: boolean; readonly app_settings: boolean }
 
-export async function fetchAgentTools(fetcher: Fetcher = authFetch): Promise<AgentTools> {
-    const body = await fetcher<AgentTools>('/mcp-admin/agent-tools');
-    if (typeof body?.huddle !== 'boolean' || typeof body?.swarm !== 'boolean' || typeof body?.app_settings !== 'boolean') {
+type RawAgentTools = { readonly task_manager?: boolean; readonly huddle?: boolean; readonly swarm?: boolean; readonly app_settings?: boolean };
+
+function normalizeAgentTools(body: RawAgentTools | undefined): AgentTools {
+    const taskManager = typeof body?.task_manager === 'boolean' ? body.task_manager : body?.huddle;
+    if (typeof taskManager !== 'boolean' || typeof body?.swarm !== 'boolean' || typeof body?.app_settings !== 'boolean') {
         throw new Error('unexpected agent tools response');
     }
-    return body;
+    return { task_manager: taskManager, swarm: body.swarm, app_settings: body.app_settings };
 }
 
-export const setAgentTools = (change: Partial<AgentTools>, fetcher: Fetcher = authFetch): Promise<AgentTools> =>
-    fetcher('/mcp-admin/agent-tools', { method: 'PUT', body: JSON.stringify(change) });
+export async function fetchAgentTools(fetcher: Fetcher = authFetch): Promise<AgentTools> {
+    return normalizeAgentTools(await fetcher<RawAgentTools>('/mcp-admin/agent-tools'));
+}
+
+export async function setAgentTools(change: Partial<AgentTools>, fetcher: Fetcher = authFetch): Promise<AgentTools> {
+    return normalizeAgentTools(await fetcher<RawAgentTools>('/mcp-admin/agent-tools', { method: 'PUT', body: JSON.stringify(change) }));
+}
 
 export const setTrustedProxies = (hosts: readonly string[], fetcher: Fetcher = authFetch): Promise<{ hosts: string[] }> =>
     fetcher('/mcp-admin/trusted-proxies', { method: 'PUT', body: JSON.stringify({ hosts }) });

@@ -247,8 +247,8 @@ def test_a_matching_key_is_immutable_and_anything_else_revalidates() -> None:
 
 
 def test_a_conditional_request_for_a_keyed_url_is_still_immutable() -> None:
-    url = "/static/css/styles.css"
-    key = keys.content_key(CLIENT_DIR / "css" / "styles.css")
+    url = "/static/css/app-root.css"
+    key = keys.content_key(CLIENT_DIR / "css" / "app-root.css")
     with _client() as client:
         first = client.get(f"{url}?v={key}")
         second = client.get(
@@ -259,10 +259,10 @@ def test_a_conditional_request_for_a_keyed_url_is_still_immutable() -> None:
 
 
 def test_a_keyed_css_response_is_still_served_and_still_compressible() -> None:
-    key = keys.content_key(CLIENT_DIR / "css" / "styles.css")
+    key = keys.content_key(CLIENT_DIR / "css" / "app-root.css")
     with _client() as client:
         response = client.get(
-            f"/static/css/styles.css?v={key}", headers={"Accept-Encoding": "gzip"}
+            f"/static/css/app-root.css?v={key}", headers={"Accept-Encoding": "gzip"}
         )
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/css")

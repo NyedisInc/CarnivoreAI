@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { createEnvironment } from './mini-dom.mjs';
 import { resolveZ } from './helpers/z-scale.mjs';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const CATALOG = (await import('../client/js/i18n/catalog.en.js')).default;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -97,7 +98,7 @@ function overlay(env) {
 
 test('NOTICE_Z beats every chrome layer that used to cover the pill', () => {
     const { win } = load();
-    const styles = clientFile('css', 'styles.css');
+    const styles = readAppCss();
     const tools = clientFile('css', 'terminal-tools.css');
     const copy = clientFile('css', 'copy-output.css');
 
@@ -117,7 +118,7 @@ test('NOTICE_Z beats every chrome layer that used to cover the pill', () => {
 });
 
 test('the notice clears the header rather than painting over its title', () => {
-    const styles = clientFile('css', 'styles.css');
+    const styles = readAppCss();
     const at = styles.indexOf('.fab-menu-notice {');
     const block = styles.slice(at, styles.indexOf('}', at));
     assert.ok(/top:\s*calc\(var\(--header-h\)/.test(block),

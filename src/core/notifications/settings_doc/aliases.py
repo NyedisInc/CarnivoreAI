@@ -51,14 +51,43 @@ def _fold_path(doc: Doc, old: str, new: str, me: str, now: float) -> Doc:
     return doc
 
 
+def _retired_paths(doc: Mapping[str, Any]) -> List[str]:
+    retired = set(types.RETIRED_IDS)
+    if not retired:
+        return []
+    found = []
+    for path in set(doc["global"]) | set(doc["local"]):
+        head, _, rest = path.partition("/")
+        if head in (doc_model.KIND_DEFAULT, doc_model.KIND_MUTE, doc_model.KIND_STYLE) and rest in retired:
+            found.append(path)
+        elif head == doc_model.KIND_TICK:
+            _, _, type_id = rest.partition("/")
+            if type_id in retired:
+                found.append(path)
+        elif path.startswith(doc_model.LOCAL_PREFIX + "corner.") and path[len(doc_model.LOCAL_PREFIX) + len("corner."):] in retired:
+            found.append(path)
+    return sorted(found)
+
+
+def _drop_retired(doc: Doc, path: str, me: str, now: float) -> Doc:
+    doc["local"].pop(path, None)
+    g_old = doc["global"].get(path)
+    if _live(g_old):
+        doc["global"][path] = {"tomb": now, "ver": [_counter(g_old) + 1, me]}
+    return doc
+
+
 def _fold_mute_here(doc: Doc) -> Doc:
+    retired = set(types.RETIRED_IDS)
     for key, rec in list(doc["local"].items()):
         if not key.startswith(_HERE_PREFIX) or not isinstance(rec, Mapping) or not isinstance(rec.get("types"), list):
             continue
-        if not any(isinstance(t, str) and t in types.ALIASES for t in rec["types"]):
+        if not any(isinstance(t, str) and (t in types.ALIASES or t in retired) for t in rec["types"]):
             continue
         renamed: List[Any] = []
         for t in rec["types"]:
+            if isinstance(t, str) and t in retired:
+                continue
             t = types.canonical(t)
             if t not in renamed:
                 renamed.append(t)
@@ -81,6 +110,8 @@ def fold(doc: Mapping[str, Any], me: str, now: Optional[float] = None) -> Doc:
     stamp = time.time() if now is None else now
     for old, new in _old_paths(out):
         out = _fold_path(out, old, new, me, stamp)
+    for path in _retired_paths(out):
+        out = _drop_retired(out, path, me, stamp)
     return _move_seeds(_fold_mute_here(out), me)
 
 

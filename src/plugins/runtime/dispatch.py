@@ -91,6 +91,8 @@ class HostServices:
     flow_run_part: Optional[Async] = None
     service_call: Optional[Async] = None
     events_emit: Optional[Async] = None
+    runs: Optional[Async] = None
+    card_answers: Optional[Async] = None
 
 
 class _Window:
@@ -276,7 +278,23 @@ class HostDispatcher:
             "process.snapshot": self._process_snapshot, "mcp.config": self._mcp_config, "mcp.links": self._mcp_links,
             "flow.run": self._flow_run, "flow.run_part": self._flow_run_part, "flow.feed": self._flow_feed, "flow.tasks": self._flow_tasks,
             "service.call": self._service_call, "events.emit": self._events_emit,
+            "runs.start": self._runs("start"), "runs.get": self._runs("get"), "runs.stop": self._runs("stop"),
+            "runs.show": self._runs("show"),
+            "taskmanager.questions": self._card_answers("questions"), "taskmanager.answer": self._card_answers("answer"),
         }
+
+    def _card_answers(self, verb: str) -> Callable[[PluginContext, Dict[str, Any]], Awaitable[Any]]:
+        async def handle(ctx: PluginContext, params: Dict[str, Any]) -> Dict[str, Any]:
+            self._need(ctx, "taskmanager.hooks")
+            return dict(await self._service("card_answers")(ctx, verb, params))
+        return handle
+
+    def _runs(self, verb: str) -> Callable[[PluginContext, Dict[str, Any]], Awaitable[Any]]:
+        async def handle(ctx: PluginContext, params: Dict[str, Any]) -> Dict[str, Any]:
+            self._need(ctx, "sessions.run_hidden")
+            create_params.require_sideload(ctx.tier)
+            return dict(await self._service("runs")(ctx, verb, params))
+        return handle
 
 
     async def _sessions_list(self, ctx: PluginContext, params: Dict[str, Any]) -> Dict[str, Any]:

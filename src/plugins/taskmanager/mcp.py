@@ -6,7 +6,7 @@ import dataclasses
 from typing import Any, Optional
 
 from src.plugins.taskmanager import actor_log, answers as answers_wire, artifacts, batch, inbox, inbox_filing, mcp_artifact, mcp_inbox, callers, changes_view, files, flags, fork as forks, from_project, github_issue, groups, held, item_marker, item_owner, kinds, lane, lean_read, lifecycle, owner_read, own_list, progress, reply_paths, review, review_checks, rich_ask, rules, schedule, scheduled, service, steer, structured, perceived_ask, title as titles, triggers, your_items
-from src.plugins.taskmanager import child_hold, mcp_file_remove, mcp_wait, owner_guards, question_toasts, reply_return, review_lock, schedule_offer, state_request, waits
+from src.plugins.taskmanager import child_hold, mcp_file_remove, mcp_wait, owner_guards, question_toasts, reply_return, review_lock, schedule_offer, state_request, wait_answers, waits
 from src.plugins.taskmanager.roles import dnd_gate, mcp_lead, mcp_tags, mcp_roles, service as roles_service
 from src.plugins.taskmanager.rules import CLAUDE, JOE, QUESTION, TaskManagerError, TaskManagerNotFound
 from src.plugins.taskmanager.guide_rev import TASK_MANAGER_GUIDE_CHANGELOG, TASK_MANAGER_GUIDE_REV, guide_answer, guide_section_revs
@@ -88,6 +88,8 @@ _TYPED_QUESTION = {
         "other": {"type": "boolean"}, "min": {"type": "integer", "minimum": 0}, "max": {"type": "integer", "minimum": 0},
         "max_length": {"type": "integer", "minimum": 1, "maximum": rich_ask.MAX_LONG}, "placeholder": {"type": "string"},
         "recommend": {"type": "object"},
+        wait_answers.KEY: {"type": "object", "additionalProperties": {"type": "string"}, "description": (
+            "single, alone in its ask: {cleared|failed|skipped: option id}; the wait callback then answers this card with that option (source callback); the owner's own answer wins.")},
         "command": {"anyOf": [{"type": "string", "maxLength": rich_ask.MAX_COMMAND}, {
             "type": "object", "required": ["text"], "properties": {
                 "text": {"type": "string", "maxLength": rich_ask.MAX_COMMAND}, "lang": {"type": "string", "maxLength": rich_ask.MAX_COMMAND_LANG}}}]}},

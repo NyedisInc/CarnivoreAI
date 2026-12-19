@@ -17,7 +17,7 @@ interface WebNamespace {
   openSettingsScreen?: () => boolean;
   openSessionsScreen?: () => boolean;
   launchpad?: {
-    openRunningSession?: (sessionId: string, tmuxName: string) => Promise<void>;
+    openRunningSession?: (sessionId: string, tmuxName: string, options: { gesture: boolean }) => Promise<void>;
     selectProject?: (
       project: Record<string, unknown>,
       choice?: Record<string, unknown> | null,
@@ -54,6 +54,7 @@ function closeOtherMenuScreens(except: string): void {
 export function openSession(
   sessionId: string | null | undefined,
   tmuxName: string | null | undefined,
+  options: { gesture: boolean },
 ): boolean {
   const id = (sessionId ?? '').trim();
   const name = (tmuxName ?? '').trim();
@@ -65,7 +66,7 @@ export function openSession(
   }
   const open = web()?.launchpad?.openRunningSession;
   if (typeof open !== 'function') return missing('CloudeWeb.launchpad.openRunningSession');
-  void open(id, name);
+  void open(id, name, options);
   return true;
 }
 

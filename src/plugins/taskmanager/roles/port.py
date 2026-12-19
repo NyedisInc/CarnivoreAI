@@ -67,7 +67,7 @@ _port: Optional[RolesPort] = None
 
 def register(ctx: CplugContext) -> RolesPort:
     global _port
-    if _port is None:
+    if _port is None or _port._ctx is not ctx:
         _port = RolesPort(ctx)
     ports.register(NAME, _port)
     return _port

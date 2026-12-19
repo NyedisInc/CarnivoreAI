@@ -193,13 +193,17 @@ def test_every_store_write_announces_its_topic(world):
     done.append(fires("reconcile_boot", R, lambda: store.reconcile_boot("b2")))
     skipped = store.insert_run(made["a"]["automation_id"], "b2")
     done.append(fires("finish_skip", R, lambda: store.finish_skip(skipped["run_id"], m.R_DISABLED)))
+    waiter = store.insert_run(made["a"]["automation_id"], "b2")
+    done.append(fires("mark_waiting", R, lambda: store.mark_waiting(waiter["run_id"])))
+    done.append(fires("begin_run", R, lambda: store.begin_run(waiter["run_id"], 1.0)))
+    store.update_run(waiter["run_id"], status="cancelled", ended_at=1.0)
     done.append(fires("repoint_project", A, lambda: store.repoint_project(made["a"].get("project_id") or 1, 999)))
     done.append(fires("delete", both, lambda: store.delete(made["a"]["automation_id"])))
     assert len(done) >= 10
     writers = {n for n, f in inspect.getmembers(AutomationStore, inspect.isfunction)
                if not n.startswith("_") and ("self._write(" in inspect.getsource(f) or "self.update(" in inspect.getsource(f))}
     assert writers == {"create", "update", "set_enabled", "delete", "claim_due", "finish_skip", "insert_run", "update_run",
-                       "reconcile_boot", "add_run_sessions", "mark_run_session", "settle_retry", "repoint_project"}, writers
+                       "reconcile_boot", "add_run_sessions", "mark_run_session", "settle_retry", "repoint_project", "mark_waiting", "begin_run"}, writers
     assert writers <= {d.split("_on")[0].split("_live")[0].split("_terminal")[0].split("_missed")[0] for d in done}
 
 

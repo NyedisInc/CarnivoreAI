@@ -172,6 +172,8 @@ def worker_hooks(app: Any) -> Tuple[CreateWorker, StopWorker]:
         uuid = await asyncio.to_thread(_uuid_of_row, int(info.session_row_id))
         if not uuid:
             raise JobError("worker_not_created", "the worker session has no stored row yet", 503)
+        from src.core.sessions import ghost_mode
+        await ghost_mode.mark_ghost(app.state, session_id=created.id, session_uuid=uuid)
         return WorkerRef(created.id, uuid, info.tmux_session, info.session.tmux_created_epoch)
 
     async def stop_worker(session_id: str, session_uuid: Optional[str] = None) -> None:

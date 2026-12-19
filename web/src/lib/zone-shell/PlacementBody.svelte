@@ -74,10 +74,15 @@
   const home = useHomeTerminal(() => ({ active: widget.id === 'core.terminal' && !unseen, target, claimKey: placementKey || `${host}:${widget.id}` }));
   const resolved = $derived(resolvePlacement({ widget, view, target: home.target ?? target ?? (home.pending || home.failed ? 'pending' : null), instance: copy }));
   const manifest = $derived(resolved?.cell ?? widget);
-  const slot = $derived((resolved?.slot ?? widget.id.slice('core.'.length)) as SlotId);
-  const family = $derived(manifest.instancing !== 'singleton');
+  const slot = $derived((resolved?.slot ?? (widget.id.startsWith('core.') ? widget.id.slice('core.'.length) : widget.id)) as SlotId);
   const entry = $derived(entryFor(slot));
-  const meta = $derived(family ? metaFor(slot, META) : META[slot as keyof typeof META]);
+  const meta = $derived.by(() => {
+    try {
+      return metaFor(slot, META);
+    } catch {
+      return undefined;
+    }
+  });
   const key = $derived(look.keyFor(manifest, target, copy));
   const box = $derived(sizeOf(key));
   const Cell = $derived(entry?.component);

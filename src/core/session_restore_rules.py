@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from typing import FrozenSet, Mapping, Optional, Tuple
+from typing import AbstractSet, Any, FrozenSet, Mapping, Optional, Tuple
 
 WRAPPER_FROM_ROW_CORROBORATED: str = "row_corroborated_by_process"
 WRAPPER_FROM_PROCESS: str = "process_unique_match"
@@ -12,6 +12,28 @@ WRAPPER_NONE: str = "none"
 
 CONVERSATION_MEASURED: str = "measured"
 CONVERSATION_RECORDED: str = "recorded"
+
+
+PLAIN_TERMINAL_FAMILIES: FrozenSet[str] = frozenset({"", "shell"})
+
+
+def is_plain_terminal_row(row: Mapping[str, Any]) -> bool:
+    family = str(row.get("agent_family") or "").strip().lower()
+    if family not in PLAIN_TERMINAL_FAMILIES or (not family and row.get("agent_type")):
+        return False
+    return not row.get("claude_session_uuid")
+
+
+def plain_terminal_is_back(row: Mapping[str, Any], lost: Mapping[str, Any], plain_names: AbstractSet[str]) -> bool:
+    if row.get("tmux_name") not in plain_names or not is_plain_terminal_row(row):
+        return False
+    return not (lost.get("conversation_measured") or lost.get("argv"))
+
+
+def plain_terminal_ended(row: Mapping[str, Any], lost: Mapping[str, Any]) -> bool:
+    if row.get("origin") != "adopted" or lost.get("plain_terminal_measured") is not True:
+        return False
+    return is_plain_terminal_row(row) and not (lost.get("conversation_measured") or lost.get("conversation_recorded") or lost.get("argv"))
 
 
 def pick_conversation(

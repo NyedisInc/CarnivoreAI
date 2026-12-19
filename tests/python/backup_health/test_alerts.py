@@ -68,6 +68,27 @@ def test_usb_backup_stale_missing_drive_and_resolve(world):
     assert _active(world)[K.KEY_USB]["title_key"] == K.TITLE_USB_MISSING
 
 
+def _slot(w, number, text, age_days):
+    info = w.drive / "carnivore-installs" / "state-backups" / f"slot-{number}" / ".slot-info"
+    info.parent.mkdir(parents=True, exist_ok=True)
+    info.write_text(text, encoding="utf-8")
+    stamp = NOW - age_days * DAY
+    os.utime(info, (stamp, stamp))
+
+
+def test_usb_backup_in_the_reused_slots_counts_only_when_complete(world):
+    _slot(world, 1, "incomplete: pre-abc, started 20261217T013513Z\n", age_days=0)
+    _run(world)
+    row = _active(world)[K.KEY_USB]
+    assert row["detail_key"] == K.DETAIL_USB_NONE and row["params"] == {"path": str(world.drive)}
+    _slot(world, 2, "pre-abc (installed over def), 20261217T013513Z\n", age_days=K.BACKUP_MAX_AGE_DAYS + 3)
+    _run(world)
+    row = _active(world)[K.KEY_USB]
+    assert row["detail_key"] == K.DETAIL_USB_STALE and row["params"]["days"] == 17
+    _slot(world, 3, "pre-abc (installed over def), 20261217T013513Z\n", age_days=1)
+    assert _run(world)[K.KEY_USB] == "resolved" and K.KEY_USB not in _active(world)
+
+
 def test_usb_check_can_be_switched_off_and_moved(monkeypatch):
     monkeypatch.setenv("CARNIVORE_BACKUP_VOLUME", "off")
     assert checks.backup_volume() is None and checks.check_usb_backup(NOW) is None
@@ -116,7 +137,7 @@ def test_boot_seeding_retires_the_catchup_row_and_the_restore_point_alerts(world
     assert set(outcome) - {K.KEY_USB} == {
         K.KEY_VAULT_UNAVAILABLE, K.KEY_VAULT_STALE, K.KEY_VAULT_UNCOVERED, K.KEY_VAULT_OVER_CAP, K.KEY_VAULT_DAMAGED,
         K.KEY_VAULT_MASS_GONE, K.KEY_VAULT_FROZEN, K.KEY_TRANSCRIPTS_GONE_UNPROTECTED,
-        K.KEY_VAULT_PURGE_UNVERIFIED, K.KEY_VAULT_SCRUB_DAMAGED, K.KEY_VAULT_RESTORE_FAILED, K.KEY_VAULT_LEDGER_UNREADABLE}
+        K.KEY_VAULT_PURGE_UNVERIFIED, K.KEY_VAULT_SCRUB_DAMAGED, K.KEY_VAULT_RESTORE_FAILED, K.KEY_VAULT_LEDGER_UNREADABLE, K.KEY_VAULT_HELD_NEWER}
 
 
 def test_usb_alert_from_a_named_drive_resolves_when_the_check_goes_off(world, monkeypatch):

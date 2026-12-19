@@ -5,7 +5,7 @@ import sqlite3
 import threading
 from collections import Counter
 from datetime import datetime, timezone
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional, Set, Tuple
 
 import structlog
 
@@ -16,14 +16,29 @@ logger = structlog.get_logger()
 
 Key = Tuple[str, str, str, str]
 _pending: "Counter[Key]" = Counter()
+_logged: Set[Tuple[str, str, str, str]] = set()
+_logged_day = ""
 _lock = threading.Lock()
+
+
+def _first_today(day: str, use: Tuple[str, str, str, str]) -> bool:
+    global _logged_day
+    if day != _logged_day:
+        _logged.clear()
+        _logged_day = day
+    if use in _logged:
+        return False
+    _logged.add(use)
+    return True
 
 
 def record(kind: str, name: str, via: str, caller: str = "", now: Optional[datetime] = None) -> None:
     day = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).date().isoformat()
     with _lock:
         _pending[(day, str(kind), str(name), str(via))] += 1
-    logger.info("old_name_used", kind=kind, name=name, via=via, caller=caller)
+        first = _first_today(day, (str(kind), str(name), str(via), str(caller)))
+    if first:
+        logger.info("old_name_used", kind=kind, name=name, via=via, caller=caller)
 
 
 def install() -> None:

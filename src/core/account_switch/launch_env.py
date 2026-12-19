@@ -9,7 +9,7 @@ import structlog
 
 from src.config.provider_account_switch import ProviderAccountSwitchConfig
 from src.config.provider_accounts import ProviderAccount, profile_dir_for
-from src.core.account_switch import profile_setup, shared_links, store
+from src.core.account_switch import copy_prompt_launch, profile_setup, shared_links, store
 from src.core.account_switch.active import PROVIDERS, find_account
 from src.core.provider_ledger import accounts_store, poller_scan, relay_accounts
 from src.core.provider_ledger.login_command import PROFILE_ENV_VARS, login_profile_dir
@@ -57,6 +57,15 @@ def _codex_launch_env(account: ProviderAccount) -> AccountEnv:
     if not Path(home).is_dir():
         logger.warning("account_switch_codex_home_missing", account_id=account.id)
         return {}
+    if account.managed:
+        shared_links.ensure_codex_shared_links(home, managed=True)
+        from src.config import settings
+        from src.core.codex_config import install_hooks as codex_install_hooks
+
+        try:
+            codex_install_hooks.install_codex_home(Path(home), settings.get_state_dir())
+        except (OSError, ValueError) as exc:
+            logger.warning("codex_sentence_hook_launch_install_failed", account_id=account.id, error=type(exc).__name__)
     if relay_accounts.is_codex_relay_account(account):
         return dict(codex_relay_env(home))
     return {"CODEX_HOME": home}
@@ -155,18 +164,31 @@ def _config_path() -> Path:
 
 
 async def new_pane_env(
-    spawn_env: Mapping[str, str], *, claude_account: Optional[str] = None, family: str = "claude"
+    spawn_env: Mapping[str, str], *, claude_account: Optional[str] = None, family: str = "claude", tmux_name: Optional[str] = None
 ) -> Dict[str, Optional[str]]:
     env = await asyncio.to_thread(account_env, _config_path(), claude_account=claude_account, family=family)
-    return apply_to_new_pane(spawn_env, env)
+    merged = apply_to_new_pane(spawn_env, env)
+    if family == "claude" and tmux_name:
+        await copy_prompt_launch.note_create(tmux_name, merged, explicit=claude_account is not None)
+    return merged
 
 
 async def _kept_pane_home(
     config_path: Path, pane: Optional[Tuple[str, str]], claude_account: Optional[str], family: str, read_profile=None,
+    conversation_uuid: Optional[str] = None,
 ) -> Optional["KeptHome"]:
     from src.core.account_switch import codex_follow, pane_account
 
-    if family != "codex" or claude_account is not None or pane is None:
+    if family != "codex" or claude_account is not None:
+        return None
+    if conversation_uuid:
+        try:
+            by_rollout = await asyncio.to_thread(codex_follow.rollout_home, config_path, conversation_uuid)
+            if by_rollout is not None:
+                return by_rollout
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            logger.warning("account_switch_codex_rollout_home_unavailable", error=type(exc).__name__)
+    if pane is None:
         return None
     reader = read_profile or pane_account.read_pane_profile
     current = await reader(pane[0], pane[1], PROFILE_ENV_VARS["codex"])
@@ -181,16 +203,18 @@ async def _kept_pane_home(
 
 async def respawn_pane_env(
     spawn_env: Mapping[str, str], *, claude_account: Optional[str] = None, family: str = "claude",
-    pane: Optional[Tuple[str, str]] = None, read_profile=None,
+    pane: Optional[Tuple[str, str]] = None, read_profile=None, conversation_uuid: Optional[str] = None,
 ) -> Dict[str, Optional[str]]:
     path = _config_path()
-    kept = await _kept_pane_home(path, pane, claude_account, family, read_profile)
+    kept = await _kept_pane_home(path, pane, claude_account, family, read_profile, conversation_uuid=conversation_uuid)
     if kept is not None and kept.account_id is None:
         env: AccountEnv = {}
     else:
         account = kept.account_id if kept is not None else claude_account
         env = await asyncio.to_thread(account_env, path, claude_account=account, family=family)
     merged = apply_to_new_pane(spawn_env, env)
+    if family == "claude" and pane is not None:
+        await copy_prompt_launch.note_respawn(pane[0], pane[1], merged, explicit=claude_account is not None, read_profile=read_profile)
     if family == "codex":
         for variable in _removals("codex"):
             merged.setdefault(variable, None)
@@ -250,12 +274,14 @@ async def restart_refusal(
     read_profile=None,
     claude_account: Optional[str] = None,
     family: str = "claude",
+    conversation_uuid: Optional[str] = None,
 ) -> Optional[str]:
     from src.core.account_switch import pane_account
 
     reader = read_profile or pane_account.read_pane_profile
     path = config_path if config_path is not None else _config_path()
-    if await _kept_pane_home(path, (socket, tmux_name), claude_account, family, reader) is not None:
+    if await _kept_pane_home(path, (socket, tmux_name), claude_account, family, reader,
+                             conversation_uuid=conversation_uuid) is not None:
         return None
     follow = await asyncio.to_thread(_codex_follow_refusal, path, claude_account, family)
     if follow:

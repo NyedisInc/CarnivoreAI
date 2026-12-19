@@ -4,6 +4,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
@@ -25,6 +26,9 @@ _publisher: Optional[Publisher] = None
 _raised_listeners: List[Callable[[Mapping[str, Any]], None]] = []
 
 _FRAME_FOR = {store.EV_RAISED: K.FRAME_RAISED, store.EV_UPDATED: K.FRAME_UPDATED, store.EV_RESOLVED: K.FRAME_RESOLVED}
+
+
+_PREFIX_SCAN_LIMIT = 500
 
 
 def on_raised(listener: Callable[[Mapping[str, Any]], None]) -> None:
@@ -90,20 +94,64 @@ def raise_alert(key: str, *, source: str, severity: str, title_key: str,
     return row
 
 
-def resolve(key: str, *, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+@dataclass(frozen=True)
+class ResolveResult:
+
+    rows: List[Dict[str, Any]]
+    ok: bool
+
+
+def resolve_checked(key: str, *, db_path: Optional[Path] = None) -> ResolveResult:
     path = db_path or _db_path
     if path is None:
-        return []
+        return ResolveResult([], False)
     try:
         with closing(_connect(path)) as conn:
             rows = store.resolve(conn, key)
     except (sqlite3.Error, OSError) as exc:
         logger.error("app_alert_resolve_failed", key=key, error=str(exc), error_type=type(exc).__name__)
-        return []
+        return ResolveResult([], False)
     for row in rows:
         logger.info("app_alert_resolved", key=key, alert_id=row["id"])
         _publish(row, store.EV_RESOLVED)
-    return rows
+    return ResolveResult(rows, True)
+
+
+def resolve(key: str, *, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    return resolve_checked(key, db_path=db_path).rows
+
+
+def resolve_prefix_checked(prefix: str, *, keep: Optional[str] = None, only: Optional[Callable[[str], bool]] = None,
+                           db_path: Optional[Path] = None) -> ResolveResult:
+    path = db_path or _db_path
+    if path is None:
+        return ResolveResult([], False)
+    try:
+        listed = list_view(path, include_closed=False, limit=_PREFIX_SCAN_LIMIT)["alerts"]
+    except (sqlite3.Error, OSError) as exc:
+        logger.error("app_alert_resolve_prefix_failed", prefix=prefix, error=str(exc), error_type=type(exc).__name__)
+        return ResolveResult([], False)
+    keys = sorted({a["key"] for a in listed if a["key"].startswith(prefix) and a["key"] != keep
+                   and (only is None or only(a["key"][len(prefix):]))})
+    results = [resolve_checked(key, db_path=path) for key in keys]
+    return ResolveResult([row for r in results for row in r.rows], all(r.ok for r in results))
+
+
+def resolve_prefix(prefix: str, *, keep: Optional[str] = None, only: Optional[Callable[[str], bool]] = None,
+                   db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    return resolve_prefix_checked(prefix, keep=keep, only=only, db_path=db_path).rows
+
+
+def is_open(prefix: str, *, db_path: Optional[Path] = None) -> bool:
+    path = db_path or _db_path
+    if path is None:
+        return False
+    try:
+        listed = list_view(path, include_closed=False, limit=_PREFIX_SCAN_LIMIT)["alerts"]
+    except (sqlite3.Error, OSError) as exc:
+        logger.error("app_alert_is_open_failed", prefix=prefix, error=str(exc), error_type=type(exc).__name__)
+        return False
+    return any(a["key"].startswith(prefix) for a in listed)
 
 
 def drop_actions(key: str, action_ids: Sequence[str], *, db_path: Optional[Path] = None) -> int:

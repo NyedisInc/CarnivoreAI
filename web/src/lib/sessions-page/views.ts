@@ -1,6 +1,6 @@
 import { readChoice, writeChoice } from '../../opscenter/ui/stored-choice';
 
-export const VIEWS = ['list', 'pivot', 'timeline'] as const;
+export const VIEWS = ['list', 'pivot', 'timeline', 'data'] as const;
 export type SessionsView = (typeof VIEWS)[number];
 
 const KEY = 'carnivore.sessions-page.view';

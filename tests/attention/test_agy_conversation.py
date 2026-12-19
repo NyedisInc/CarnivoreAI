@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from pathlib import Path
 
 from src.config.agent_command import agent_command
@@ -64,8 +66,11 @@ def test_a_recorded_conversation_resumes_through_the_profile_template(monkeypatc
     assert f"--conversation {CONV}" in command and "--resume" not in command
 
 
-def test_unapproved_prefix_or_no_id_launches_plain(monkeypatch, tmp_path):
-    assert "--conversation" not in _command(["--resume", CONV], [], monkeypatch, tmp_path)
+def test_unapproved_prefix_is_refused_and_no_id_launches_plain(monkeypatch, tmp_path):
+    from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
+
+    with pytest.raises(ResumePrefixNotApproved):
+        _command(["--resume", CONV], [], monkeypatch, tmp_path)
     assert "--conversation" not in _command(None, ["agy"], monkeypatch, tmp_path)
 
 

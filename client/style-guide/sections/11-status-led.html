@@ -33,6 +33,16 @@ Full model: <code>docs/session-status.md</code>.</p>
 so one busy session in a column of quiet ones never looks bigger than its neighbours. <code>unknown</code> is a real answer
 and is never drawn as <code>idle</code>.</p>
 
+<h3>the stuck mark</h3>
+<p>A small amber square, <code>.stuck-mark</code> (<code>client/css/stuck-mark.css</code>, its own file after <code>status-led.css</code>), drawn beside the light while something in that session looks stuck: a shell
+quiet for hours, a sleep loop an ended agent left behind, a parked agent waiting too long, a frozen screen, a tool call that never
+came back. It is not a ninth state and the light underneath is unchanged. Its tooltip lists each item by kind, with the sentence
+the server gave. Nothing is stopped for it; stopping is the owner's call through the background stop routes. A click on the mark opens the "looks stuck" popup (<code>StuckPopup</code>, <a href="#dialogs">dialogs</a>) where each item has a "this is expected" button; the mark names its session in <code>data-stuck-session</code> (the second argument of <code>StuckMark.html</code> and the <code>session</code> prop), one document listener (<code>web/src/lib/stuck/stuck-mark-click.ts</code>) opens the popup and keeps the row under it from acting, and the mark's <code>::after</code> reaches past the square for the pointer without moving the layout. Svelte:
+<code>&lt;StuckMark label={...} session={...} /&gt;</code> (<code>web/src/lib/stuck/StuckMark.svelte</code>), drawn by
+<code>&lt;SessionFace&gt;</code>; legacy: <code>StuckMark.html(StuckMark.label(row), sessionId)</code> (<code>client/js/stuck-mark.js</code>). Both build the same
+markup, byte for byte. The color is <code>--oc-stuck</code> (an amber of its own, never the question yellow) and the size is <code>--oc-space-1-5</code>. Null (not measured) and an empty list
+(nothing stuck) draw nothing.</p>
+
 <dl class="sg-facts">
     <dt>use</dt>
     <dd>Every surface that shows a session: a drawer row, a home table row, a tab, a menu entry, a group header (collapsed

@@ -7,7 +7,7 @@
   import { lookup, ensureReport } from '../feed-store.svelte';
   import { isUnread, slotOf, type FeedRow } from '../logic/feed';
   import { face } from '../logic/report-rules';
-  import { runTime, tookWords } from '../logic/words';
+  import { markStatus, runTime, tookWords } from '../logic/words';
   import Mark from '../Mark.svelte';
   import { data, openDrawer, pageClock } from '../page-store.svelte';
   import { markRead, unread } from '../read-state.svelte';
@@ -31,7 +31,7 @@
 <Card title={title} compact>
   {#snippet children()}
     <div class="ap-dr-st">
-      <Mark status={run.status} {size} /><b>{t(`automations.simple.row.word.${runWord(run).key}`)}</b><span class="t-quiet">{facts}</span>
+      <Mark status={markStatus(run)} {size} /><b>{t(`automations.simple.row.word.${runWord(run).key}`)}</b><span class="t-quiet">{facts}</span>
     </div>
     <svelte:element this={heading ? 'h2' : 'div'} class={heading ? 'ap-dr-name' : 'ap-dr-title'} data-dr-title>{words.title}</svelte:element>
     {#if words.summary}<p class="ap-dr-sum" data-dr-summary>{words.summary}</p>{/if}

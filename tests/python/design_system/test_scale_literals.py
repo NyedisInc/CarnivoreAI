@@ -8,10 +8,10 @@ from pathlib import Path
 
 from scripts.design.raw_values import css_text, is_exempt, strip_vars
 from tests.python.design_system.test_theme_contract import PRE_MIGRATION_RADII
+from tests.helpers.app_css import read_app_css
 
 REPO = Path(__file__).resolve().parents[3]
 TOKENS = REPO / "web" / "src" / "opscenter" / "tokens.css"
-STYLES = REPO / "client" / "css" / "styles.css"
 THEMES = REPO / "client" / "css" / "themes"
 ROOTS = (REPO / "web" / "src", REPO / "client" / "css")
 SHAPES = frozenset({"--oc-radius-round", "--oc-radius-circle", "--oc-radius-frame"})
@@ -27,7 +27,7 @@ _VAR = re.compile(r"var\((--[a-z0-9-]+)(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)"
 _PX = re.compile(r"(-?\d*\.?\d+)px")
 
 RADIUS_LITERALS_KNOWN: dict[str, int] = {
-    "client/css/styles.css": 1,
+    "client/css/app-notices-fab.css": 1,
     "web/src/plugins/taskmanager/chat/ChatWidget.svelte": 1,
     "web/src/plugins/taskmanager/swarm/SwarmLedger.svelte": 4,
     "web/src/plugins/taskmanager/swarm/SwarmOrg.svelte": 4,
@@ -169,7 +169,7 @@ def corners(theme_env: dict[str, str]) -> dict[str, float]:
     env = dict(theme_env)
     rungs = dict(_RUNG.findall(TOKENS.read_text(encoding="utf-8")))
     env.update(rungs)
-    legacy = dict(_LEGACY.findall(STYLES.read_text(encoding="utf-8")))
+    legacy = dict(_LEGACY.findall(read_app_css()))
     return {name: _px(raw, env) for name, raw in {**rungs, **legacy}.items() if name not in SHAPES}
 
 

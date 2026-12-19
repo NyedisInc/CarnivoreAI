@@ -32,7 +32,8 @@ SDK_UNHANDLED_MESSAGE = "KeyError"
 FEED_GRANTS = {"feed.meta": ("feed.view: meta", "feed.view: scrubbed", "feed.view: raw", "feed:meta", "feed:scrub", "feed:raw"),
                "feed.scrubbed": ("feed.view: scrubbed", "feed.view: raw", "feed:scrub", "feed:raw"),
                "feed.raw": ("feed.view: raw", "feed:raw"),
-               "mcp.health": ("mcp.health.read",)}
+               "mcp.health": ("mcp.health.read",),
+               "run.state": ("sessions.run_hidden",)}
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class PluginSpec:
     run_cmd: Tuple[str, ...] = ()
     run_mode: str = "rpc"
     tier0: bool = False
+    resident: bool = False
 
 
 class ProcessEnded(Exception):

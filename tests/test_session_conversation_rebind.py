@@ -34,6 +34,7 @@ from src.core.session_conversation_rebind import (
     REBIND_MARGIN_SECONDS,
     REBIND_UNRESOLVED,
     REBIND_WROTE,
+    REASON_DERIVED_FROM_ROW,
     REASON_MATCH,
     REASON_REGISTRY_TRANSCRIPT_MISSING,
     REASON_REGISTRY_TRANSCRIPT_NEWER,
@@ -115,6 +116,36 @@ def test_a_difference_inside_the_margin_does_not_rebind(corpus):
         working_dir=WORKING_DIR,
         corpus_root=corpus,
     )
+
+    assert decision.rebind is False
+    assert decision.reason == REASON_WITHIN_MARGIN
+
+
+def test_a_cleared_conversation_naming_the_row_rebinds_inside_the_margin(corpus):
+    _transcript(corpus, ROW_UUID, ROW_MTIME)
+    new = _transcript(corpus, REGISTRY_UUID, ROW_MTIME + 5)
+    new.write_text(
+        '{"type":"mode","mode":"normal"}\n'
+        '{"type":"derived-from","v":1,"sessionId":"%s","sessions":'
+        '[{"type":"claude_code_session","id":"%s","via":"clear"}]}\n' % (REGISTRY_UUID, ROW_UUID),
+        encoding="utf-8")
+    os.utime(new, (ROW_MTIME + 5, ROW_MTIME + 5))
+
+    decision = decide_conversation_rebind(
+        row_uuid=ROW_UUID, registry_uuid=REGISTRY_UUID, working_dir=WORKING_DIR, corpus_root=corpus)
+
+    assert decision.rebind is True
+    assert decision.reason == REASON_DERIVED_FROM_ROW
+
+
+def test_a_derived_from_naming_another_conversation_does_not_rebind(corpus):
+    _transcript(corpus, ROW_UUID, ROW_MTIME)
+    new = _transcript(corpus, REGISTRY_UUID, ROW_MTIME + 5)
+    new.write_text('{"type":"derived-from","sessions":[{"id":"%s","via":"clear"}]}\n' % "33333333-3333-3333-3333-333333333333", encoding="utf-8")
+    os.utime(new, (ROW_MTIME + 5, ROW_MTIME + 5))
+
+    decision = decide_conversation_rebind(
+        row_uuid=ROW_UUID, registry_uuid=REGISTRY_UUID, working_dir=WORKING_DIR, corpus_root=corpus)
 
     assert decision.rebind is False
     assert decision.reason == REASON_WITHIN_MARGIN

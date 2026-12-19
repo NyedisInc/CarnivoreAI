@@ -7,6 +7,12 @@
     "web/src/plugins/taskmanager/swarm/SwarmMemberFace.svelte": {
       "section": "status-led",
       "classes": []
+    },
+    "web/src/plugins/taskmanager/peek/TaskPeek.svelte": {
+      "section": "chrome",
+      "classes": [
+        "tm-peek__body"
+      ]
     }
   }
 }

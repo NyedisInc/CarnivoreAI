@@ -104,3 +104,38 @@ def recorded_home(config_path: Path, launch_record: Optional[str]) -> Optional[K
         return kept_home(config_path, None)
     account = find_account(session_pin.all_accounts(config_path), account_id, "codex")
     return kept_home(config_path, login_profile_dir(account)) if account is not None else None
+
+
+def rollout_home(config_path: Path, thread_uuid: Optional[str]) -> Optional[KeptHome]:
+    from src.core.attention import codex_gather
+
+    tid = (thread_uuid or "").strip()
+    if not tid:
+        return None
+    accounts = session_pin.all_accounts(config_path)
+    seen: set[str] = set()
+    best: Optional[tuple[tuple[int, int], KeptHome]] = None
+
+    def _consider(home: str, kept: KeptHome) -> None:
+        nonlocal best
+        real = _real(home)
+        if real in seen:
+            return
+        seen.add(real)
+        found = codex_gather.rollout_path_in_sessions(home, tid)
+        if found is None or not home_logged_in(home):
+            return
+        try:
+            st = os.stat(found)
+            rank = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            rank = (0, 0)
+        if best is None or rank > best[0]:
+            best = (rank, kept)
+
+    for account in accounts:
+        if account.provider != "codex" or not session_pin.is_launchable(account):
+            continue
+        _consider(login_profile_dir(account), KeptHome(account.id))
+    _consider(DEFAULT_CODEX_HOME, KeptHome(None))
+    return best[1] if best is not None else None

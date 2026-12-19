@@ -72,6 +72,7 @@ export type GroupId =
     | 'account.status'
     | 'account.privacy'
     | 'general.paths'
+    | 'general.identity'
     | 'general.time'
     | 'general.checkpoints'
     | 'general.updates'
@@ -103,8 +104,10 @@ export type SettingControl =
     | { readonly kind: 'auto-sleep-minutes' }
     | { readonly kind: 'auto-sleep-unread' }
     | { readonly kind: 'auto-sleep-unread-minutes' }
+    | { readonly kind: 'auto-sleep-leads' }
     | { readonly kind: 'animations' }
     | { readonly kind: 'quiet-watched' }
+    | { readonly kind: 'optional-alerts' }
     | { readonly kind: 'row-lights' }
     | { readonly kind: 'rail-dock-names' }
     | { readonly kind: 'sidebar-waiting-row' }
@@ -117,6 +120,7 @@ export type SettingControl =
     | { readonly kind: 'cell-dim' }
     | { readonly kind: 'comet' }
     | { readonly kind: 'time-zone' }
+    | { readonly kind: 'owner-identity' }
     | { readonly kind: 'row-icons' }
     | { readonly kind: 'theme-picker' }
     | { readonly kind: 'foot-bar-layout'; readonly half: 'collapsed' | 'open' }
@@ -151,7 +155,7 @@ export interface SettingDef {
     readonly id: string;
     readonly section: SectionId;
     readonly group: GroupId;
-    readonly saves: 'instant' | 'batch' | 'panel';
+    readonly saves: 'instant' | 'commit' | 'panel';
     readonly control: SettingControl;
     readonly info?: boolean;
     readonly feature?: AccountFeature;
@@ -189,16 +193,18 @@ export const SETTINGS: readonly SettingDef[] = [
     { id: 'comet', section: 'appearance', group: 'appearance.motion', saves: 'instant', control: { kind: 'comet' } },
 
     { id: 'auto_sleep', section: 'sessions', group: 'sessions.auto_sleep', saves: 'instant', control: { kind: 'auto-sleep' }, info: true },
-    { id: 'auto_sleep_minutes', section: 'sessions', group: 'sessions.auto_sleep', saves: 'batch', control: { kind: 'auto-sleep-minutes' }, parent: 'auto_sleep' },
+    { id: 'auto_sleep_minutes', section: 'sessions', group: 'sessions.auto_sleep', saves: 'commit', control: { kind: 'auto-sleep-minutes' }, parent: 'auto_sleep' },
     { id: 'auto_sleep_unread_blocks', section: 'sessions', group: 'sessions.auto_sleep', saves: 'instant', control: { kind: 'auto-sleep-unread' } },
-    { id: 'auto_sleep_unread_minutes', section: 'sessions', group: 'sessions.auto_sleep', saves: 'batch', control: { kind: 'auto-sleep-unread-minutes' }, parent: 'auto_sleep_unread_blocks' },
+    { id: 'auto_sleep_unread_minutes', section: 'sessions', group: 'sessions.auto_sleep', saves: 'commit', control: { kind: 'auto-sleep-unread-minutes' }, parent: 'auto_sleep_unread_blocks' },
+    { id: 'auto_sleep_leads', section: 'sessions', group: 'sessions.auto_sleep', saves: 'instant', control: { kind: 'auto-sleep-leads' } },
     { id: 'agent_commands', section: 'sessions', group: 'sessions.agents', saves: 'panel', control: { kind: 'link', action: 'open-wrappers' } },
     { id: 'agent_gate', section: 'sessions', group: 'sessions.agents', saves: 'panel', control: { kind: 'agent-gate' } },
     { id: 'mcp_server', section: 'sessions', group: 'sessions.agents', saves: 'panel', control: { kind: 'mcp-server' } },
     // the plugins page
 
-    { id: 'default_shell', section: 'terminal', group: 'terminal.startup', saves: 'batch', control: { kind: 'text', field: ws('default_shell'), placeholder: '/bin/zsh' } },
-    { id: 'environment', section: 'terminal', group: 'terminal.startup', saves: 'batch', control: { kind: 'env' } },
+    { id: 'default_shell', section: 'terminal', group: 'terminal.startup', saves: 'commit', control: { kind: 'text', field: ws('default_shell'), placeholder: '/bin/zsh' } },
+    { id: 'environment', section: 'terminal', group: 'terminal.startup', saves: 'commit', control: { kind: 'env' } },
+    { id: 'codex_fold_commands', section: 'terminal', group: 'terminal.startup', saves: 'instant', control: { kind: 'config-toggle', field: ws('codex_fold_commands') } },
     { id: 'tui_cli', section: 'terminal', group: 'terminal.tui', saves: 'panel', control: { kind: 'tui-cli' } },
     { id: 'terminal_font', section: 'terminal', group: 'terminal.text', saves: 'instant', control: { kind: 'terminal-font' } },
     { id: 'cell_dim', section: 'terminal', group: 'terminal.text', saves: 'instant', control: { kind: 'cell-dim' } },
@@ -210,6 +216,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
     { id: 'toast_style', section: 'notifications', group: 'notifications.delivery', saves: 'instant', control: { kind: 'toast-mode' } },
     { id: 'quiet_watched', section: 'notifications', group: 'notifications.delivery', saves: 'instant', control: { kind: 'quiet-watched' } },
+    { id: 'optional_alerts', section: 'notifications', group: 'notifications.delivery', saves: 'instant', control: { kind: 'optional-alerts' } },
     { id: 'notification_destinations', section: 'notifications', group: 'notifications.channels', saves: 'panel', control: { kind: 'notify-destinations' } },
     { id: 'notification_inspector', section: 'notifications', group: 'notifications.routing', saves: 'panel', control: { kind: 'notify-inspector' } },
     { id: 'web_push', section: 'notifications', group: 'notifications.web_push', saves: 'panel', control: { kind: 'web-push' } },
@@ -222,14 +229,15 @@ export const SETTINGS: readonly SettingDef[] = [
     { id: 'log_processor_cplugs', section: 'log_processor', group: 'log_processor.cplugs', saves: 'panel', control: { kind: 'pipeline-status' } },
     { id: 'deepsearch_scope', section: 'log_processor', group: 'log_processor.cplugs', saves: 'panel', control: { kind: 'deepsearch-scope' } },
 
-    { id: 'development_root', section: 'general', group: 'general.paths', saves: 'batch', control: { kind: 'text', field: ws('development_root'), placeholder: '~/Development' } },
-    { id: 'default_editor', section: 'general', group: 'general.paths', saves: 'batch', control: { kind: 'text', field: ws('default_editor'), placeholder: 'code -w' } },
+    { id: 'development_root', section: 'general', group: 'general.paths', saves: 'commit', control: { kind: 'text', field: ws('development_root'), placeholder: '~/Development' } },
+    { id: 'default_editor', section: 'general', group: 'general.paths', saves: 'commit', control: { kind: 'text', field: ws('default_editor'), placeholder: 'code -w' } },
+    { id: 'owner_identity', section: 'general', group: 'general.identity', saves: 'panel', control: { kind: 'owner-identity' } },
     { id: 'time_zone', section: 'general', group: 'general.time', saves: 'instant', control: { kind: 'time-zone' } },
     { id: 'checkpoints_usage', section: 'general', group: 'general.checkpoints', saves: 'panel', control: { kind: 'checkpoints-usage' } },
 
     { id: 'app_updates', section: 'general', group: 'general.updates', saves: 'panel', control: { kind: 'app-update' } },
 
-    { id: 'bind_address', section: 'remote', group: 'remote.access', saves: 'batch', control: { kind: 'bind' } },
+    { id: 'bind_address', section: 'remote', group: 'remote.access', saves: 'commit', control: { kind: 'bind' } },
     { id: 'prefer_tls', section: 'remote', group: 'remote.access', saves: 'instant', control: { kind: 'config-toggle', field: { group: 'server_prefs', key: 'tls_preferred' } } },
     { id: 'phone_link', section: 'remote', group: 'remote.phone_link', saves: 'panel', control: { kind: 'phone-link' }, feature: 'phone_link' },
     { id: 'custom_domain_remove', section: 'remote', group: 'remote.phone_link', saves: 'panel', control: { kind: 'custom-domain-remove' }, feature: 'phone_link', lifecycle: true },
@@ -288,5 +296,5 @@ export function rowDomId(id: string): string {
 
 export function isWideControl(control: SettingControl): boolean {
     if (control.kind === 'stats-collection' && control.part === 'lifecycle') return false;
-    return !['text', 'secret', 'bind', 'theme-picker', 'custom-domain-remove', 'auto-sleep', 'auto-sleep-minutes', 'auto-sleep-unread', 'auto-sleep-unread-minutes', 'config-toggle', 'crosstalk-card', 'row-lights', 'rail-dock-names', 'sidebar-waiting-row', 'sidebar-waiting-group', 'bell-group', 'sidebar-section', 'link'].includes(control.kind);
+    return !['text', 'secret', 'bind', 'theme-picker', 'custom-domain-remove', 'auto-sleep', 'auto-sleep-minutes', 'auto-sleep-unread', 'auto-sleep-unread-minutes', 'auto-sleep-leads', 'config-toggle', 'crosstalk-card', 'row-lights', 'rail-dock-names', 'sidebar-waiting-row', 'sidebar-waiting-group', 'bell-group', 'sidebar-section', 'link'].includes(control.kind);
 }

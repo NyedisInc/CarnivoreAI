@@ -1,6 +1,6 @@
 import { tabRegistry, type TabRegistry } from '../dynamic-tabs/registry';
 import { sidebarTabs } from '../dynamic-tabs/tab-store.svelte';
-import type { DynamicTabDef } from '../dynamic-tabs/types';
+import { toneOf, type DynamicTabDef } from '../dynamic-tabs/types';
 import { sidebarWidgets, type SidebarWidgetRegistry } from './registry';
 import type { SidebarWidget } from './types';
 
@@ -26,6 +26,7 @@ export function tabFlyoutWidget(def: DynamicTabDef, registry: SidebarWidgetRegis
     order: def.order,
     present: () => sidebarTabs.isPresent(def) && !claimedElsewhere(def.id, registry),
     badge: def.badge ? () => def.badge?.() ?? null : undefined,
+    tone: def.tone ? () => toneOf(def) : undefined,
     tab: def.railAction ? undefined : def.id,
     opensFromTab: def.railAction ? undefined : true,
     action: def.railAction,

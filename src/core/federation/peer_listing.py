@@ -491,7 +491,7 @@ def _state_word(state: str) -> str:
 _UNMEASURED = ("activity_hint", "parked_summary", "workflow_active", "subagents_state", "subagents_running",
                "subagents_total", "subagents_stalled", "timers_state", "timers_live", "timers_next_fire_at", "automations_state", "automations_total",
                "automations_enabled", "automations_next", "skills_state", "skills_fired",
-               "skill_last", "background_open", "usage_limit", "login_expired", "background_processes", "agent_update", "mcp_health", "stats",
+               "skill_last", "background_open", "usage_limit", "login_expired", "stuck", "stuck_expected", "background_processes", "agent_update", "mcp_health", "stats",
                "task_lead", "do_not_disturb")
 
 

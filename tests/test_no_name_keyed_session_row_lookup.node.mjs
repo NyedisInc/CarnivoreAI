@@ -100,6 +100,8 @@ const ALLOWED_MATCHES = {
         "KNOWN, LINK ONLY: the quiet notice's change link names a session by tmux name (`?session=<tmux name>`) and the hit only preselects a choice in a form the owner confirms; a reused name can at worst preselect the wrong row, never act on it.",
     'web/src/lib/drawer/fetch-same-name.test.ts::.find((r) => r.name === NAME':
         'NOT A SESSION LOOKUP: a test fixture about same-name sessions; it picks the one row the loader returned for the fixture name and asserts its uuid and stamp.',
+    'web/src/opscenter/phone/session-face.svelte.ts::.find((row) => row.tmux_session === key':
+        "KNOWN, FALLBACK ONLY: an open request's target can itself be a tmux name (rejoin, deep link), so the row is matched by session id first and by name only when no id matches; no existing helper resolves a row by tmux name; the hit only decides whether the pre-resize grid is sent, and a wrong answer costs one missing pre-resize (the terminal's own connect still sends its vote).",
     'web/src/lib/skills-page/SkillsScreen.svelte::.find((row) => row.name === name':
         'NOT A SESSION LOOKUP: matches a skill census row by the skill\'s own name.',
     'web/src/plugins/devwidgetlab/lab-selection.ts::.find((one) => one.name === size':

@@ -19,6 +19,7 @@ interface ArchivedRecord {
     tmux_created_epoch?: number;
     last_work_at?: string | null;
     notifications_muted?: boolean;
+    agent_managed?: boolean;
     pinned_theme?: string | null;
 }
 
@@ -57,6 +58,7 @@ export function archivedRows(
             project_name: rec.project_name != null ? rec.project_name : null,
             working_dir: rec.working_dir != null ? rec.working_dir : null,
             notifications_muted: !!rec.notifications_muted,
+            agent_managed: !!rec.agent_managed,
             pinned_theme: rec.pinned_theme || null,
             running_model: null,
             running_model_effort: null,

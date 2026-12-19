@@ -1,5 +1,6 @@
 import { whenListingPushBooted } from '../../lib/listing-push/boot';
 import { browserSessionsSearchHost } from '../../lib/sessions-search/host';
+import type { NavBeginOptions } from '../../lib/launchpad/nav-generation';
 import { hostWindow } from '../../lib/sessions/env';
 import { addSession, refusalLine } from '../../opscenter/engine/components-actions';
 import type { LayoutStore } from '../../opscenter/engine/layout.svelte';
@@ -13,12 +14,14 @@ export interface ListingRow {
   status_source?: string | null;
   activity_hint?: string | null;
   claude_session_uuid?: string | null;
+  session_uuid?: string | null;
   startup_gate?: string | null;
   running_context_used_pct?: number | null;
   tmux_session?: string | null;
   host_key?: string | null;
   host_label?: string | null;
   host_state?: string | null;
+  project_id?: number | null;
   prompt_suggestion?: string | null;
   session?: { id?: string };
 }
@@ -59,6 +62,22 @@ export function sessionRow(sessionId: string | null): ListingRow | undefined {
   return sessionId ? index.get(sessionId) : undefined;
 }
 
+export function listingRows(): readonly ListingRow[] {
+  follow();
+  void listing.version;
+  return [...index.values()];
+}
+
+export function sessionName(sessionId: string | null): string {
+  const row = sessionRow(sessionId);
+  if (!row) return '';
+  const resolver = (globalThis as { SessionLabel?: { resolve(row: { label: string | null; name: string | null }): string | null } }).SessionLabel;
+  const label = row.label ?? null;
+  const tmux = row.tmux_session ?? null;
+  const resolved = resolver ? resolver.resolve({ label, name: tmux }) : null;
+  return (resolved ?? label ?? tmux ?? '').trim();
+}
+
 export function sessionRowForConversation(conversationId: string): ListingRow | undefined {
   follow();
   void listing.version;
@@ -66,8 +85,8 @@ export function sessionRowForConversation(conversationId: string): ListingRow | 
   return undefined;
 }
 
-export function openSession(sessionId: string, tmuxName: string): Promise<boolean> {
-  return browserSessionsSearchHost().navigate(sessionId, tmuxName);
+export function openSession(sessionId: string, tmuxName: string, options: NavBeginOptions): Promise<boolean> {
+  return browserSessionsSearchHost().navigate(sessionId, tmuxName, { gesture: options?.gesture === true });
 }
 
 export function terminalAvailable(): boolean {

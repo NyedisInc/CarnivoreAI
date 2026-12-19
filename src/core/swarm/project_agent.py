@@ -105,7 +105,7 @@ async def turn_on(app_state: Any, project_id: int, launch_profile: Optional[str]
                   owner_message_ref: Optional[str] = None) -> Dict[str, Any]:
     switch.require_on()
     if launch_profile:
-        launch_profile = await asyncio.to_thread(profiles.require_known, launch_profile)
+        launch_profile = await asyncio.to_thread(profiles.require_upper_capable, launch_profile)
     found = await body.run_db(lambda c: (_project(c, project_id), store.get_project_agent(c, project_id)))
     project, existing = found
     if project is None:

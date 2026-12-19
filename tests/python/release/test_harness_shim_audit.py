@@ -71,7 +71,7 @@ def _live_snapshot() -> dict[str, set[str]]:
         for line in env_file.read_text().splitlines():
             if line.startswith("PORT=") and line[5:].strip().strip("'\"").isdigit():
                 port = line[5:].strip().strip("'\"")
-    snap = {f"listener:{p}": _listeners_on(p) for p in (port, *map(str, VALIDATION_PORTS))}
+    snap = {f"listener:{port}": _listeners_on(port)}
     electron = re.escape(f"{main}/macOS/node_modules/electron/dist/Electron.app/Contents/")
     snap["electron"] = set(subprocess.run(["pgrep", "-f", f"^{electron}"], capture_output=True, text=True, check=False).stdout.split())
     socket = Path(f"/private/tmp/tmux-{os.getuid()}/cloude")
@@ -103,6 +103,13 @@ def test_the_live_snapshot_check_goes_red_and_warns(monkeypatch: pytest.MonkeyPa
     with pytest.warns(UserWarning, match="NOTHING WAS MEASURED"):
         with _live_listener_unchanged("probe", lambda *a: None):
             pass
+
+
+def test_live_snapshot_excludes_ephemeral_validation_ports(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys.modules[__name__], "_listeners_on", lambda p: {f"pid-{p}"})
+    snap = _live_snapshot()
+    assert all(f"listener:{p}" not in snap for p in VALIDATION_PORTS)
+    assert any(k.startswith("listener:") for k in snap) and "electron" in snap and "tmux:cloude server" in snap
 
 
 def _run(argv: list[str], env: dict[str, str], cwd: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:

@@ -1,0 +1,151 @@
+:root {
+    --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Monaco,
+                 'Cascadia Mono', 'Roboto Mono', 'Courier New', monospace;
+
+    --color-bg:               #1e1e1e;
+    --color-bg-page:          #0a0a0a;
+    --color-bg-elevated:      #2d2d30;
+    --color-bg-card:          #252526;
+    --color-bg-hover:         #323235;
+    --color-bg-overlay:       rgba(0, 0, 0, 0.85);
+    --color-header-bg: var(--color-bg);
+    --color-bg-overlay-soft:  rgba(0, 0, 0, 0.5);
+    --color-bg-overlay-faint: rgba(0, 0, 0, 0.3);
+
+    --color-fg:        #d4d4d4;
+    --color-fg-muted:  #858585;
+    --color-fg-subtle: #666;
+    --color-fg-faint:  #888;
+
+    --color-border:        #3e3e42;
+    --color-border-subtle: #2d2d30;
+
+    --color-accent:                #d77757;
+    --color-accent-strong:         #e88768;
+    --color-accent-bg-soft:        rgba(215, 119, 87, 0.08);
+    --color-accent-bg-faint:       rgba(215, 119, 87, 0.10);
+    --color-accent-bg:             rgba(215, 119, 87, 0.15);
+    --color-accent-bg-hover:       rgba(215, 119, 87, 0.25);
+    --color-accent-bg-active:      rgba(215, 119, 87, 0.35);
+    --color-accent-border-soft:    rgba(215, 119, 87, 0.20);
+    --color-accent-border:         rgba(215, 119, 87, 0.30);
+    --color-accent-border-strong:  rgba(215, 119, 87, 0.60);
+    --color-accent-border-mid:     rgba(215, 119, 87, 0.50);
+    --color-accent-glow:           rgba(215, 119, 87, 0.40);
+    --color-accent-glow-strong:    rgba(215, 119, 87, 0.50);
+    --color-accent-shadow-soft:    rgba(215, 119, 87, 0.30);
+    --color-on-accent:             #1e1e1e;
+
+    --color-success:        #4ade80;
+    --color-warning:        #fbbf24;
+    --color-danger:         #ff4444;
+    --color-info:           #4fc1ff;
+
+    --color-danger-bg:       rgba(255, 68, 68, 0.10);
+    --color-danger-bg-hover: rgba(255, 68, 68, 0.20);
+    --color-danger-border:   rgba(255, 68, 68, 0.30);
+    --color-danger-glow:     rgba(255, 68, 68, 0.40);
+
+    --color-info-bg:     rgba(79, 193, 255, 0.10);
+    --color-info-border: rgba(79, 193, 255, 0.30);
+
+    --color-warning-bg:     rgba(251, 191, 36, 0.18);
+    --color-warning-border: rgba(251, 191, 36, 0.35);
+
+    --color-danger-soft:        #e88;
+    --color-danger-strong:      #ff6b6b;
+    --color-danger-strong-bg:   rgba(255, 107, 107, 0.12);
+
+    --color-status-connected: #00ff00;
+    --color-status-error:     #ff0000;
+    --color-status-pending:   #ffa500;
+    --color-status-connected-glow: rgba(0, 255, 0, 0.8);
+    --color-status-error-glow:     rgba(255, 0, 0, 0.8);
+    --color-status-pending-glow:   rgba(255, 165, 0, 0.6);
+
+    --color-badge-owned-bg:    #2a3a2a;
+    --color-badge-owned-fg:    #4ade80;
+    --color-badge-tmux-bg:     #2a2a3a;
+    --color-badge-tmux-fg:     #8899ff;
+    --color-badge-external-bg: #4a3a2a;
+    --color-badge-external-fg: #fbbf24;
+
+    --color-family-fact-bg:    #2a3a3a;
+    --color-family-fact-fg:    #5eead4;
+    --color-family-guess-bg:   #3a2a3a;
+    --color-family-guess-fg:   #e879f9;
+    --color-family-unknown-bg: #333333;
+    --color-family-unknown-fg: #999999;
+
+    --badge-color-claude:    #d77757;
+    --badge-color-codex:     #4ade80;
+    --badge-color-hermes:    #8899ff;
+    --badge-color-openclaw:  #fbbf24;
+
+    --color-syntax-cyan: #4ec9b0;
+    --color-syntax-blue: #569cd6;
+
+    --shadow-modal: 0 4px 12px rgba(0, 0, 0, 0.5);
+
+    --radius-pill: var(--oc-radius-round);
+    --radius-full: var(--oc-radius-circle);
+
+    --sidebar-gutter: 22px;
+
+
+    --header-pad-y: 12px;
+    --header-pad-x: 20px;
+    /* the home screen */
+    --screen-pad-x: 20px;
+    --header-border: 2px;
+    --home-subheader-extra: 0px;
+    --header-h: calc(var(--control-size) + var(--header-pad-y) * 2
+                     + var(--header-border) + var(--home-subheader-extra));
+    /* the home screen */
+    --overlay-top: var(--header-h);
+
+    --control-size: 36px;
+}
+
+:root, [data-session-theme] { --radius-sm: var(--legacy-radius-sm, var(--oc-radius-tight)); --radius-md: var(--legacy-radius-md, var(--oc-radius-sm)); --radius-lg: var(--legacy-radius-lg, var(--oc-radius-lg)); }
+
+@media (max-width: 768px) {
+    :root {
+        --header-pad-y: 10px;
+        --header-pad-x: 15px;
+        --control-size: 44px;
+    }
+}
+
+@media (max-width: 480px) {
+    :root {
+        --header-pad-y: 8px;
+        --header-pad-x: 12px;
+        --control-size: 40px;
+    }
+}
+
+@layer reset {
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+}
+
+html {
+    background: var(--color-bg);
+}
+
+body {
+    font-family: var(--font-mono);
+    background: transparent;
+    color: var(--color-fg);
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    overflow: hidden;
+}
+

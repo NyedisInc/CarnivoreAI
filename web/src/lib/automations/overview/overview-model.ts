@@ -4,6 +4,7 @@ import { isUnread, type UnreadState } from '../logic/feed';
 import { lightOf } from '../logic/marks';
 import { signalsOf } from '../logic/signals';
 import type { RecentRun } from '../logic/types';
+import { isWaitingForPlace } from '../logic/words';
 
 export const GROUP_CAP = 12;
 export const FIND_AFTER = 20;
@@ -75,14 +76,16 @@ export function cardTag(a: Pick<Automation, 'recent'>, enabled: boolean, paused:
 }
 
 export interface CardWord {
-  key: 'off' | 'paused' | 'running' | 'failed' | 'needs_you' | 'skipped';
+  key: 'off' | 'paused' | 'running' | 'waiting' | 'failed' | 'needs_you' | 'skipped';
   tone: Tone;
 }
 
 export function cardWord(a: Pick<Automation, 'recent'>, enabled: boolean, paused: boolean): CardWord | null {
   if (!enabled) return { key: paused ? 'paused' : 'off', tone: 'calm' };
   if (paused) return { key: 'paused', tone: 'calm' };
-  const light = lightOf(enabled, paused, signalsOf({ recent: a.recent ?? [], median_took_s: null, newest_output_empty: false }, enabled).last?.status ?? null);
+  const last = signalsOf({ recent: a.recent ?? [], median_took_s: null, newest_output_empty: false }, enabled).last;
+  if (last && isWaitingForPlace(last)) return { key: 'waiting', tone: 'calm' };
+  const light = lightOf(enabled, paused, last?.status ?? null);
   if (light.kind !== 'run') return null;
   switch (light.status) {
     case 'failed':

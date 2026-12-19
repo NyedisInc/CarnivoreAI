@@ -71,6 +71,7 @@ def plan_recreate(
     choice_detail: str = "",
     agent_type: Optional[str] = None,
     directory: Optional[ResumeDirectory] = None,
+    resume_outcome: Optional[str] = None,
 ) -> RecreatePlan:
     if not row_read_ok or row is None:
         return RecreatePlan(
@@ -114,6 +115,7 @@ def plan_recreate(
         choice_detail=choice_detail,
         agent_type=agent_type,
         directory=directory,
+        resume_outcome=resume_outcome,
     )
 
     if inner.kind != RESPAWN_AGENT:

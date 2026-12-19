@@ -113,7 +113,7 @@ export function loadRowInteractions(sidebarShell: unknown): LegacyWindow {
         },
         async _fetchAndRender() { events.push(['refetch']); ctrl.repaint(); },
         _closeAfterSwitch() { events.push(['close-after-switch']); },
-        activateRow(rowEl: Element) { return Clicks.activateRow(ctrl as never, rowEl); },
+        activateRow(rowEl: Element) { return Clicks.activateRow(ctrl as never, rowEl, { gesture: true }); },
         close() { events.push(['close']); },
     };
     w.SessionSidebar = ctrl;

@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from src.api.auth import require_auth
 from src.core.session_change_notice import publish
-from src.core.stats import catalog, config, live_view, pack_scope, queries, query_buckets
+from src.core.stats import catalog, config, dimensions, live_view, pack_scope, queries, query_buckets
 from src.core.stats.store import StatsStore
 from src.models.stats import (
     AnnotationPatch, AnnotationWrite, BackfillRequest, ChartPatch, ChartWrite,
@@ -263,7 +263,7 @@ async def get_dimensions(
     if dimension == "host":
         self_label, online = await asyncio.to_thread(pack_scope.roster_view)
         return await _run(pack_scope.host_dimension, await _on(request), self_label, online)
-    return await _run(queries.dimensions, await _on(request), dimension=dimension, filters=filters,
+    return await _run(dimensions.dimensions, await _on(request), dimension=dimension, filters=filters,
                       start=int(from_.timestamp()) if from_ else None,
                       end=int(to.timestamp()) if to else None, limit=limit, cursor=cursor, scope=scope)
 

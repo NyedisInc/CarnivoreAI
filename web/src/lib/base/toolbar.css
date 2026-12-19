@@ -28,6 +28,7 @@
   .oc-toolbar__search .oc-page__search {
     flex: 1 1 auto;
     max-width: none;
+    min-width: 0;
   }
 
   .oc-toolbar .oc-field {
@@ -94,6 +95,12 @@
     .oc-toolbar:not(.oc-toolbar--wrap) .oc-toolbar__end {
       margin-left: 0;
     }
+  }
+
+  .oc-toolbar--wrap .oc-toolbar__facets {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 
   .oc-toolbar--wrap .oc-toolbar__extras {

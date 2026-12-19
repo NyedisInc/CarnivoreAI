@@ -11,7 +11,7 @@
     }
     const { view, onView, t }: Props = $props();
 
-    const ICON: Record<SessionsView, string> = { list: 'list', pivot: 'grid', timeline: 'activity' };
+    const ICON: Record<SessionsView, string> = { list: 'list', pivot: 'grid', timeline: 'activity', data: 'database' };
 </script>
 
 <Segmented data-view-switch iconOnly label={t('sessions.page.view.label')} value={view} onchange={(next) => onView(next as SessionsView)}

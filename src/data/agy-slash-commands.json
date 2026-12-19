@@ -1,0 +1,427 @@
+{
+  "source_url": "https://antigravity.google/docs/cli/reference.md",
+  "read_at": "2026-12-15",
+  "note": "the 'Core slash commands' table of agy's CLI reference, by hand; /codesearch (removed) and /swarm board are left out. Skills add their own /<name> commands at runtime.",
+  "commands": [
+    {
+      "command": "/add-dir",
+      "args": "<path>",
+      "description": "adds a directory to the active workspace",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/agents",
+      "args": "",
+      "description": "opens the agent manager to switch custom agents and watch background subagents",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/agy-customizations",
+      "args": "[request]",
+      "description": "loads the customization reference to build or fix rules, skills, plugins, hooks and mcp servers",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/antigravity-guide",
+      "args": "[question]",
+      "description": "answers questions about using or configuring antigravity from the official docs",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/artifact",
+      "args": "",
+      "description": "opens the artifact review panel",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/boost",
+      "args": "<task>",
+      "description": "runs on-demand multi-agent deep reasoning loops",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/browser",
+      "args": "<task>",
+      "description": "hands web browsing, ui checks and in-browser debugging to a browser subagent",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/btw",
+      "args": "<query>",
+      "description": "asks a side question in the background without interrupting the conversation",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/changelog",
+      "args": "",
+      "description": "opens the release notes viewer",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/clear",
+      "args": "",
+      "description": "clears the terminal and resets the active conversation context",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/new",
+      "args": "",
+      "description": "alias of /clear",
+      "type": "agy-command",
+      "alias_of": "/clear"
+    },
+    {
+      "command": "/compact",
+      "args": "[message]",
+      "description": "summarizes the conversation into a checkpoint to free context",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/config",
+      "args": "",
+      "description": "opens the settings editor",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/settings",
+      "args": "",
+      "description": "alias of /config",
+      "type": "agy-command",
+      "alias_of": "/config"
+    },
+    {
+      "command": "/context",
+      "args": "",
+      "description": "opens the context usage panel",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/copy",
+      "args": "[n|btw]",
+      "description": "copies the last response, the n-th most recent one, or the latest /btw answer",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/credentials",
+      "args": "[list|delete <credential-id>]",
+      "description": "manages cloud credentials and secrets in remote agents sessions",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/creds",
+      "args": "",
+      "description": "alias of /credentials",
+      "type": "agy-command",
+      "alias_of": "/credentials"
+    },
+    {
+      "command": "/credits",
+      "args": "",
+      "description": "shows remaining ai credits and purchase links",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/diff",
+      "args": "",
+      "description": "opens the diff viewer for changes, turns and commits",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/effort",
+      "args": "[level]",
+      "description": "sets or shows the model's reasoning effort level",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/exit",
+      "args": "",
+      "description": "closes the session and returns to the shell",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/quit",
+      "args": "",
+      "description": "alias of /exit",
+      "type": "agy-command",
+      "alias_of": "/exit"
+    },
+    {
+      "command": "/feedback",
+      "args": "",
+      "description": "opens the feedback panel",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/fork",
+      "args": "[project_id]",
+      "description": "branches the conversation into a new parallel session",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/branch",
+      "args": "",
+      "description": "alias of /fork",
+      "type": "agy-command",
+      "alias_of": "/fork"
+    },
+    {
+      "command": "/goal",
+      "args": "<objective>",
+      "description": "runs autonomously until the objective is verified complete",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/grill-me",
+      "args": "[task]",
+      "description": "has the agent interview you one question at a time before working",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/help",
+      "args": "",
+      "description": "opens the help panel listing commands and shortcuts",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/hooks",
+      "args": "",
+      "description": "browses active hooks",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/keybindings",
+      "args": "",
+      "description": "opens the keyboard shortcut editor",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/learn",
+      "args": "[instruction]",
+      "description": "saves session corrections as persistent rules or skills through a reviewable proposal",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/logout",
+      "args": "",
+      "description": "disconnects your profile and clears saved credentials",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/mcp",
+      "args": "",
+      "description": "opens the mcp server manager",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/migrate-agent-settings",
+      "args": "",
+      "description": "migrates mcp servers, skills, commands, subagents and instructions from other agent clis into one plugin",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/model",
+      "args": "",
+      "description": "chooses the default reasoning model",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/open",
+      "args": "<path>",
+      "description": "opens the path in your default system editor",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/permissions",
+      "args": "",
+      "description": "opens the tool permissions manager",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/plan",
+      "args": "[task]",
+      "description": "explores the codebase and drafts a reviewable implementation plan",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/plugin",
+      "args": "",
+      "description": "opens the plugins manager or runs inline install, uninstall, enable, disable and list",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/plugins",
+      "args": "",
+      "description": "alias of /plugin",
+      "type": "agy-command",
+      "alias_of": "/plugin"
+    },
+    {
+      "command": "/projects",
+      "args": "",
+      "description": "creates and edits local projects, or cloud projects in remote agents sessions",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/rename",
+      "args": "<name>",
+      "description": "renames the current session thread",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/remote-control",
+      "args": "[on/off]",
+      "description": "toggles remote control for the terminal session",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/resume",
+      "args": "",
+      "description": "opens the conversation picker to load a previous thread",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/switch",
+      "args": "",
+      "description": "alias of /resume",
+      "type": "agy-command",
+      "alias_of": "/resume"
+    },
+    {
+      "command": "/conversation",
+      "args": "",
+      "description": "alias of /resume",
+      "type": "agy-command",
+      "alias_of": "/resume"
+    },
+    {
+      "command": "/rewind",
+      "args": "",
+      "description": "rolls the conversation back to a previous message",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/undo",
+      "args": "",
+      "description": "alias of /rewind",
+      "type": "agy-command",
+      "alias_of": "/rewind"
+    },
+    {
+      "command": "/schedule",
+      "args": "<when> <task>",
+      "description": "sets a one-shot timer or recurring schedule that wakes the agent with an instruction",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/skills",
+      "args": "",
+      "description": "browses loaded local and global agent skills",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/statusline",
+      "args": "",
+      "description": "opens the status bar customization overlay",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/tasks",
+      "args": "",
+      "description": "opens the task manager to watch background shell logs",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/swarm",
+      "args": "<task>",
+      "description": "runs a swarm of named workers and a verifier on a shared message board",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/teamwork",
+      "args": "<task>",
+      "description": "launches collaborative multi-agent teams for long projects (paid plans)",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/thinking",
+      "args": "[on|off]",
+      "description": "toggles keeping the model's thinking expanded in the transcript",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/title",
+      "args": "[on/off]",
+      "description": "toggles terminal window title updates",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/usage",
+      "args": "",
+      "description": "shows model quota usage",
+      "type": "agy-command",
+      "alias_of": null
+    },
+    {
+      "command": "/quota",
+      "args": "",
+      "description": "alias of /usage",
+      "type": "agy-command",
+      "alias_of": "/usage"
+    },
+    {
+      "command": "/voice",
+      "args": "",
+      "description": "starts a voice conversation (/voice live) or dictation (/voice dictate)",
+      "type": "agy-command",
+      "alias_of": null
+    }
+  ]
+}

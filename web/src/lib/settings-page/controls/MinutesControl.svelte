@@ -5,6 +5,7 @@
     import { autoSleep } from '../../auto-sleep/auto-sleep-store.svelte';
     import { settingsDoc } from '../settings-doc.svelte';
     import { minutesRange } from './minutes-range';
+    import { commitOnFinish } from './commit-on-finish';
 
     interface Props {
         t: Translate;
@@ -39,6 +40,7 @@
                 const raw = (event.currentTarget as HTMLInputElement).value;
                 settingsDoc.setDraft(settingId, raw === '' ? NaN : Number(raw));
             }}
+            {@attach commitOnFinish(settingId)}
         />
         <span class="st-unit__suffix" aria-hidden="true">{t('settings.unit.minutes')}</span>
     </span>

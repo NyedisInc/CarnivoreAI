@@ -38,6 +38,7 @@ from src.core.session_status_source import (
     STATUS_SOURCE_PANE,
     STATUS_SOURCE_REGISTRY,
     STATUS_SOURCE_SEED_ROW,
+    STATUS_SOURCE_SHELL,
     STATUS_SOURCE_TMUX,
     STATUS_SOURCE_TRANSCRIPT,
     source_for_seed_rung,
@@ -637,6 +638,7 @@ def test_every_source_is_one_of_the_six_named_values():
         STATUS_SOURCE_TRANSCRIPT,
         STATUS_SOURCE_SEED_ROW,
         STATUS_SOURCE_TMUX,
+        STATUS_SOURCE_SHELL,
         STATUS_SOURCE_NONE,
     }
     assert "hook" not in ALL_STATUS_SOURCES

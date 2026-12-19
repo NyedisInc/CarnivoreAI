@@ -37,7 +37,16 @@ def collect_ids(cwd: Path) -> list[str] | None:
     return ids if r.returncode == 0 and ids else None
 
 
-def plan(shard: str, out: Path, durations: str, serial: list[str], cwd: Path) -> int:
+def shard_ids_for(mine: list[str], by_file: dict[str, list[str]], shard_index: int, serial_tests: list[str]) -> list[str]:
+    st = set(serial_tests)
+    out = [x for f in mine for x in by_file[f] if x not in st]
+    if shard_index == 1:
+        present = {x for ids in by_file.values() for x in ids}
+        out.extend(t for t in serial_tests if t in present)
+    return out
+
+
+def plan(shard: str, out: Path, durations: str, serial: list[str], cwd: Path, serial_tests: list[str] | None = None) -> int:
     i, n = (int(x) for x in shard.split("/"))
     if not 1 <= i <= n:
         print(f"suite_shard: bad shard {shard}", file=sys.stderr)
@@ -50,14 +59,15 @@ def plan(shard: str, out: Path, durations: str, serial: list[str], cwd: Path) ->
     by_file = group_by_file(ids)
     capacity = [float(x) for x in os.environ.get("CLOUDE_SHARD_CAPACITY", "").split(",") if x.strip()]
     mine = split_files(list(by_file), n, serial, weights, capacity)[i - 1]
+    mine_ids = shard_ids_for(mine, by_file, i, serial_tests or [])
     out.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=cwd, capture_output=True, text=True).stdout.strip()
     (out / "sha.txt").write_text(sha + "\n")
     (out / "collected-all.txt").write_text("\n".join(ids) + "\n")
-    (out / "collected-shard.txt").write_text("\n".join(x for f in mine for x in by_file[f]) + "\n")
+    (out / "collected-shard.txt").write_text("\n".join(mine_ids) + "\n")
     (out / "pass1-files.txt").write_text("".join(f + "\n" for f in mine if f not in serial))
     (out / "pass2-files.txt").write_text("".join(f + "\n" for f in mine if f in serial))
-    print(f"suite_shard: shard {shard}: {len(mine)} of {len(by_file)} files, {sum(len(by_file[f]) for f in mine)} of {len(ids)} ids")
+    print(f"suite_shard: shard {shard}: {len(mine)} of {len(by_file)} files, {len(mine_ids)} of {len(ids)} ids")
     return 0
 
 
@@ -68,8 +78,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--durations", default="")
     ap.add_argument("--serial", action="append", default=[])
+    ap.add_argument("--serial-test", action="append", default=[])
     a = ap.parse_args(argv)
-    return plan(a.shard, Path(a.out), a.durations, a.serial, Path.cwd())
+    return plan(a.shard, Path(a.out), a.durations, a.serial, Path.cwd(), a.serial_test)
 
 
 if __name__ == "__main__":

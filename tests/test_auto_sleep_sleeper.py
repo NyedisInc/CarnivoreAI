@@ -115,7 +115,7 @@ def world(tmp_path, monkeypatch):
     w.sleeper = AutoSleeper(
         app_state, clock, sleep=sleep,
         config_path=lambda: config, db_path=lambda: db_path_for(state),
-        now=lambda: NOW, listeners=snapshot,
+        now=lambda: NOW, listeners=snapshot, boot_grace_seconds=0,
     )
     return w
 
@@ -209,10 +209,10 @@ def test_the_minutes_are_read_from_the_setting(world):
     assert len(_run(world)) == 1
 
 
-def test_a_browser_attached_blocks(world):
-    sid, _ = _add(world)
+def test_a_browser_attached_does_not_block(world):
+    sid, uuid = _add(world)
     world.manager._registry.subscribers[sid] = [object()]
-    assert _run(world) == []
+    assert _run(world) == [uuid]
 
 
 def test_a_pinned_idle_session_is_slept_and_a_keep_awake_one_is_not(world):
@@ -278,8 +278,8 @@ def test_the_listener_of_one_session_keeps_only_that_session_awake(world):
 
 
 def test_no_snapshot_is_taken_when_no_session_reaches_the_check(world):
-    sid, _ = _add(world)
-    world.manager._registry.subscribers[sid] = [object()]
+    _, uuid = _add(world)
+    _config(world, auto_sleep={"keep_awake": [uuid]})
     assert _run(world) == []
     assert world.snapshots == []
 
@@ -358,7 +358,7 @@ def test_unread_sleep_still_honours_every_other_condition(world):
     assert _run(world) == []
 
 
-@pytest.mark.parametrize(("rank", "alerts"), [("alpha", 0), ("company", 0), ("project", 0), ("feature", 1), ("task", 1)])
+@pytest.mark.parametrize(("rank", "alerts"), [("alpha", 0), ("company", 0), ("feature", 1), ("task", 1)])
 def test_leader_swarm_agents_sleep_without_an_alert_on_any_channel(world, monkeypatch, rank, alerts):
     from src.core.auto_sleep import swarm_rule
     from src.core.notifications import contracts

@@ -61,10 +61,9 @@ def live(tmp_path: Path):
     sources.install(None)
 
 
-async def test_finished_card_carries_minutes_files_and_per_file_line_counts(live) -> None:
+async def test_finished_card_is_retired_to_notice_when_called_directly(live) -> None:
     built = await build_card(event("session.finished", kind="Stop"), "", detail=True)
-    assert built.kind == "finished" and built.card["mins"] == 6 and built.card["nfiles"] == 2
-    assert dict(zip(built.card["files"], built.card["stats"])) == {"a.py": [3, 1], "b.py": [2, 0]}
+    assert built.kind == "notice"
 
 
 async def test_a_finished_turn_without_a_trusted_duration_or_diff_leaves_those_fields_out(live, tmp_path: Path) -> None:

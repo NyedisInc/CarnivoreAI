@@ -1,10 +1,11 @@
 <script lang="ts">
   import { flushSync, untrack } from 'svelte';
+  import IconButton from '../base/IconButton.svelte';
   import Icon from '../../opscenter/ui/Icon.svelte';
   import { t } from '../i18n/index.svelte';
   import { truncatedTip } from '../tooltip/truncated-tip';
   import SessionFace from '../sessions/SessionFace.svelte';
-  import { placeMenu, placeMenuAbove, type MenuNode, type Placement } from './add-component-menu';
+  import { placeMenu, placeMenuAbove, type MenuHeaderAction, type MenuNode, type Placement } from './add-component-menu';
   import { keysOfNodes, pressMenuKey } from '../menu-keys/menu-keys';
   import MenuKey from '../menu-keys/MenuKey.svelte';
   import ProjectColorRow from '../project-colors/ProjectColorRow.svelte';
@@ -24,6 +25,7 @@
     wide = false,
     alignEnd = false,
     panelId = undefined,
+    headerActions = undefined,
   }: {
     root: MenuNode[];
     anchor: HTMLElement | null;
@@ -37,9 +39,12 @@
     wide?: boolean;
     alignEnd?: boolean;
     panelId?: string;
+    headerActions?: MenuHeaderAction[] | (() => MenuHeaderAction[]);
   } = $props();
 
-  const remote = untrack(() => (isRemotable(root) ? remoteMenuHost() : null));
+  const topIcons = $derived(typeof headerActions === 'function' ? headerActions() : (headerActions ?? []));
+
+  const remote = untrack(() => (!headerActions && isRemotable(root) ? remoteMenuHost() : null));
   const remoteId = nextRemoteMenuId();
   $effect(() => {
     if (!remote) return;
@@ -81,6 +86,9 @@
 
   const items = (level: number): HTMLElement[] =>
     [...(panels[level]?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]') ?? [])];
+
+  const iconButtons = (): HTMLElement[] =>
+    [...(panels[0]?.querySelectorAll<HTMLElement>('[data-menu-icon-row] button:not(:disabled)') ?? [])];
 
   const itemFor = (level: number, id: string): HTMLElement | undefined =>
     items(level).find((el) => el.dataset.node === id);
@@ -130,6 +138,35 @@
   const keysOf = (nodes: MenuNode[]): string[] => keysOfNodes(nodes);
 
   function onKeydown(level: number, event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (level === 0 && target?.closest('[data-menu-icon-row]')) {
+      const icons = iconButtons();
+      const idx = icons.indexOf(target);
+      if (event.key === 'ArrowRight' && icons.length > 0) {
+        event.preventDefault();
+        icons[(idx + 1) % icons.length]?.focus();
+        return;
+      }
+      if (event.key === 'ArrowLeft' && icons.length > 0) {
+        event.preventDefault();
+        icons[(idx - 1 + icons.length) % icons.length]?.focus();
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        const first = items(0)[0];
+        if (first) { event.preventDefault(); first.focus(); return; }
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (path.length > 0) closeBelow(path.length - 1);
+        else close();
+        return;
+      }
+      if (event.key === 'Tab') { onClose(); return; }
+      if (pressMenuKey(event, panels[0])) return;
+      return;
+    }
     if (pressMenuKey(event, panels[level])) return;
     const list = items(level);
     const at = list.indexOf(event.target as HTMLElement);
@@ -236,7 +273,7 @@
   $effect(() => {
     if (focused || !panels[0]) return;
     focused = true;
-    items(0)[0]?.focus({ preventScroll: true });
+    (items(0)[0] ?? iconButtons()[0])?.focus({ preventScroll: true });
   });
 </script>
 
@@ -261,6 +298,36 @@
     bind:this={panels[level]}
     onkeydown={(event) => onKeydown(level, event)}
   >
+    {#if level === 0 && topIcons.length > 0}
+      <div
+        class="acm-icon-row"
+        class:acm-icon-row--only={nodes.length === 0}
+        role="group"
+        aria-label={t('terminal.tools.label')}
+        data-menu-icon-row
+        onpointerenter={() => { if (path.length > 0) path = []; }}
+      >
+        {#each topIcons as act (act.id)}
+          <IconButton
+            variant="quiet"
+            label={act.label}
+            pressed={act.pressed}
+            disabled={act.disabled}
+            tabindex={-1}
+            data-tool={act.id}
+            data-icon-tone={act.tone}
+            onpointerdown={() => act.onPointerDown?.()}
+            onclick={(event: MouseEvent) => {
+              if (act.disabled) return;
+              if (!act.keepOpen) onClose();
+              act.run(event);
+            }}
+          >
+            <span class="acm-icon-glyph" data-glyph-tone={act.tone}><Icon name={act.icon} size={15} /></span>
+          </IconButton>
+        {/each}
+      </div>
+    {/if}
     {#if level === 0 && heading}
       <p class="acm-heading">{heading}{#if subheading}<span class="acm-heading__sub">{subheading}</span>{/if}</p>
     {/if}
@@ -278,6 +345,7 @@
         class:acm-sep={node.sep}
         class:acm-item--danger={node.danger}
         class:acm-item--update={node.tone === 'update'}
+        class:acm-item--rotate={node.tone === 'rotate'}
         class:acm-locked={node.locked}
         tabindex="-1"
         data-node={node.id}
@@ -391,6 +459,10 @@
       color: var(--oc-green);
     }
 
+    .acm-item--rotate:not([aria-disabled='true']) .acm-icon {
+      color: var(--oc-coral);
+    }
+
     .acm-item[aria-disabled='true'] {
       color: var(--oc-text-dim);
       cursor: default;
@@ -487,6 +559,55 @@
 
     .acm-chevron :global(svg) {
       display: block;
+    }
+
+    .acm-icon-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-evenly;
+      flex-wrap: nowrap;
+      gap: var(--oc-space-0-5);
+      padding: var(--oc-space-0-5) 0 var(--oc-space-1);
+      margin-bottom: var(--oc-space-1);
+      box-shadow: 0 1px 0 0 var(--oc-line-rule);
+      --oc-ibtn-size: var(--oc-control-h-sm);
+    }
+
+    .acm-icon-row--only {
+      margin-bottom: 0;
+      padding-bottom: var(--oc-space-0-5);
+      box-shadow: none;
+    }
+
+    @media (max-width: 1023px) {
+      .acm-icon-row {
+        flex-wrap: wrap;
+      }
+    }
+
+    .acm-icon-glyph {
+      display: inline-grid;
+      place-items: center;
+    }
+
+    .acm-icon-glyph[data-glyph-tone='violet'] {
+      color: var(--oc-violet);
+    }
+
+    .acm-icon-glyph[data-glyph-tone='gold'] {
+      color: var(--oc-yellow-bright);
+    }
+
+    .acm-icon-glyph[data-glyph-tone='gold'] :global(svg) {
+      fill: currentColor;
+    }
+
+    .acm-icon-glyph[data-glyph-tone='gold-dim'] {
+      color: var(--oc-yellow);
+    }
+
+    .acm-icon-glyph[data-glyph-tone='cyan'] {
+      color: var(--oc-cyan);
     }
 
     .acm-heading {

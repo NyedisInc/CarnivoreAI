@@ -7,7 +7,9 @@ from typing import Optional, Protocol
 
 import structlog
 
+from src.api.attach_settle import read_pane_geometry
 from src.core.hosts.identity import is_remote_backend
+from src.models import WSMessageType
 
 
 logger = structlog.get_logger()
@@ -82,7 +84,11 @@ async def paint_on_attach(
             return "none"
         alternate = True if alternate_known is None else bool(alternate_known)
         try:
-            await websocket.send_text(json.dumps({"type": "pane_screen", "alternate": alternate_known}))
+            pane_screen_msg: dict[str, object] = {"type": "pane_screen", "alternate": alternate_known}
+            mouse_sgr_known = getattr(backend, "_last_attach_mouse_sgr", None)
+            if isinstance(mouse_sgr_known, bool):
+                pane_screen_msg["mouse_sgr"] = mouse_sgr_known
+            await websocket.send_text(json.dumps(pane_screen_msg))
         except Exception as exc:
             logger.warning("ws_paint_pane_screen_send_failed", error=str(exc))
     else:
@@ -114,6 +120,27 @@ async def paint_on_attach(
             logger.info("ws_paint_stall_announced")
             return "stalled"
         return "none"
+
+    paint_grid = getattr(backend, "_last_attach_geometry", None)
+    if paint_grid is None:
+        paint_grid = await read_pane_geometry(backend)
+    if (
+        isinstance(paint_grid, tuple)
+        and len(paint_grid) == 2
+        and paint_grid[0] > 0
+        and paint_grid[1] > 0
+        and hasattr(websocket, "send_text")
+    ):
+        try:
+            await websocket.send_text(json.dumps({
+                "type": WSMessageType.TERMINAL_SIZE,
+                "cols": paint_grid[0],
+                "rows": paint_grid[1],
+                "measured": True,
+                "paint_follows": True,
+            }))
+        except Exception as exc:
+            logger.warning("ws_paint_size_send_failed", error=str(exc))
 
     try:
         await websocket.send_bytes(_CLEAR_AND_HOME + screen)

@@ -58,7 +58,13 @@ def rollout_path_in_sessions(codex_home: str, thread_uuid: str) -> Optional[str]
     index = fs_event_index.current()
     sessions_root = os.path.join(os.path.expanduser(codex_home), "sessions")
     if index is not None and index.ready and index.covers(sessions_root):
-        return index.lookup(thread_uuid, fs_event_index.CODEX)
+        found = index.lookup(thread_uuid, fs_event_index.CODEX)
+        if found is None:
+            return None
+        root_real = os.path.realpath(sessions_root)
+        found_real = os.path.realpath(found)
+        if found_real.startswith(root_real + os.sep):
+            return found
     return codex_read_cache.remembered_rollout(
         codex_home, thread_uuid, lambda: _walk_sessions(codex_home, thread_uuid)
     )

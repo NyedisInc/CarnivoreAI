@@ -33,7 +33,7 @@ def test_restart_startup_turn_is_quiet_and_a_later_real_turn_still_alerts(
     assert run.manager.toasts == [], "startup turn must raise no finished toast"
     _finish_turn(run)
     assert run.manager.unread_writes, "a real turn must still set unread"
-    assert run.manager.toasts, "a real turn must still raise a toast"
+    assert run.manager.toasts == [], "done_idle raises no turn-finished toast (#3536)"
 
 
 def test_quiet_period_expires_and_swallows_only_once():

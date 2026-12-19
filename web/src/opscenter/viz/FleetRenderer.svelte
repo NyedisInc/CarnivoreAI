@@ -42,7 +42,7 @@
         {#each model.rows as row (row.key)}
           <li class="viz-fleet__row" data-fleet-row={row.sessionId}>
             <SessionFace facts={{ ...row.led, transport: transportFor(row.sessionId) }} />
-            <a class="viz-fleet__name" href="#session" title={t('fleet.open')} onclick={(event) => { event.preventDefault(); openSession(row.sessionId, row.tmuxSession); }}>{row.name}</a>
+            <a class="viz-fleet__name" href="#session" title={t('fleet.open')} onclick={(event) => { event.preventDefault(); openSession(row.sessionId, row.tmuxSession, { gesture: true }); }}>{row.name}</a>
             <span class="viz-fleet__project" title={row.project ?? ''}>{row.project ?? ''}</span>
             {#if tier === 'full'}<span class="viz-fleet__model" title={row.model ?? ''}>{row.model ?? ''}</span>{/if}
             <span class="viz-fleet__context">

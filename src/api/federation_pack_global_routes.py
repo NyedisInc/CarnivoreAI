@@ -207,7 +207,13 @@ def _apply_panel(doc: dict, request: Request, from_main: bool, caller: Optional[
     def after_commit(conn: Any, committed: Any, iid: str) -> None:
         panel_merge.rebaseline(conn, committed, iid, path, member=from_main)
 
-    report, arrangement, result = panel_apply.run_locked(store, open_db, compute, after_commit)
+    undo: list = []
+
+    def checkpointed(conn: Any, iid: str, current: Any) -> tuple:
+        undo.append(panel_merge.arrangement_checkpoint(path))
+        return compute(conn, iid, current)
+
+    report, arrangement, result = panel_apply.run_locked(store, open_db, checkpointed, after_commit, on_refused=lambda: undo[0]() if undo else None)
     return report, arrangement, store, result
 
 

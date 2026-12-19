@@ -21,7 +21,8 @@ class SessionConfig(BaseModel):
       than sent as one blob.
     - ``disable_alternate_screen``: when on, Claude launches receive
       ``CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1`` and Codex launches receive
-      ``--no-alt-screen``, so tmux and xterm.js can accumulate real
+      ``--no-alt-screen`` unless ``workspace.codex_fold_commands`` is enabled for the pane.
+      The normal screen lets tmux and xterm.js accumulate real
       scrollback. It is on by default because on the
       alternate screen there is no scrollback to accumulate anywhere in
       the chain - tmux keeps zero history for such a pane no matter how

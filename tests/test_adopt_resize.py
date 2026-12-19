@@ -54,6 +54,7 @@ def mock_settings(tmp_path: Path):
     with patch("src.core.session_manager.settings") as settings_mock:
         settings_mock.load_auth_config.return_value = _auth_cfg()
         settings_mock.get_session_metadata_path.return_value = tmp_path / "metadata"
+        settings_mock.get_unread_state_path.return_value = tmp_path / "unread.json"
         yield settings_mock
 
 

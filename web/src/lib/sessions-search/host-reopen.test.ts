@@ -24,7 +24,7 @@ describe('sessions-search navigate after the terminal tab is closed', () => {
     it('opens, and opens again after each close, twice over', async () => {
         const host = browserSessionsSearchHost();
         for (let round = 1; round <= 3; round += 1) {
-            expect(await host.navigate('ses_a', 'carnivore_a')).toBe(true);
+            expect(await host.navigate('ses_a', 'carnivore_a', { gesture: true })).toBe(true);
             expect(returned).toHaveLength(round);
             screen = 'launchpad';
         }
@@ -32,8 +32,8 @@ describe('sessions-search navigate after the terminal tab is closed', () => {
 
     it('does not reconnect a terminal that is already on show', async () => {
         const host = browserSessionsSearchHost();
-        await host.navigate('ses_a', 'carnivore_a');
-        await host.navigate('ses_a', 'carnivore_a');
+        await host.navigate('ses_a', 'carnivore_a', { gesture: true });
+        await host.navigate('ses_a', 'carnivore_a', { gesture: true });
         expect(returned).toHaveLength(1);
     });
 });

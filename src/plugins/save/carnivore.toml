@@ -122,6 +122,20 @@ hintKey = "cplug.save.offload.setting_hint"
 default = false
 hidden = true
 
+[settings_schema.fields.offloadAgentDaily]
+kind = "boolean"
+labelKey = "cplug.save.offload.agent_daily_setting_label"
+hintKey = "cplug.save.offload.agent_daily_setting_hint"
+default = false
+hidden = true
+
+[settings_schema.fields.offloadIdleDaily]
+kind = "boolean"
+labelKey = "cplug.save.offload.idle_daily_setting_label"
+hintKey = "cplug.save.offload.idle_daily_setting_hint"
+default = false
+hidden = true
+
 [[data]]
 id = "vault"
 kind = "folder"

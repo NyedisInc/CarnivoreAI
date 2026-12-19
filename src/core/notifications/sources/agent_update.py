@@ -92,7 +92,23 @@ def check_now() -> bool:
     if _get_watcher is None:
         return False
     try:
-        return check_once(_get_watcher(), manager=_get_manager() if _get_manager is not None else None)
+        fired = check_once(_get_watcher(), manager=_get_manager() if _get_manager is not None else None)
     except (AttributeError, OSError, ValueError) as exc:
         logger.warning("agent_update_check_failed", error_type=type(exc).__name__)
         return False
+    _schedule_auto_update()
+    return fired
+
+
+def _schedule_auto_update() -> None:
+    if _loop is None or _loop.is_closed() or _app_state is None:
+        return
+    from src.core.sessions import auto_agent_update  # noqa: PLC0415
+
+    future = asyncio.run_coroutine_threadsafe(auto_agent_update.run_pass(_app_state), _loop)
+    future.add_done_callback(_log_pass_failure)
+
+
+def _log_pass_failure(future: Any) -> None:
+    if not future.cancelled() and future.exception() is not None:
+        logger.error("auto_agent_update_pass_crashed", error_type=type(future.exception()).__name__, error=str(future.exception())[:160])

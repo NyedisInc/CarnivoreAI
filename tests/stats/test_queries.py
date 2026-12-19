@@ -6,7 +6,7 @@ import sqlite3
 import pytest
 
 from tests.stats import seed
-from src.core.stats import config, project_groups, queries, query_buckets
+from src.core.stats import config, dimensions, project_groups, queries, query_buckets
 from src.core.stats.store import StatsStore
 from src.core.stats.plugin.extract import project_key
 from src.core.db import db_path_for
@@ -193,9 +193,9 @@ def test_zero_token_synthetic_history_is_not_usage_or_unknown_cost(store):
     assert queries.coverage(store)["minute_rows"] == 3
     contributed = queries.contributions(store, _query("estimated_cost_nano_usd"), limit=10, cursor=0)
     assert {item["conversation_id"] for item in contributed["items"]} == {"priced", "unpriced", "real-zero"}
-    dimensions = queries.dimensions(store, dimension="model", filters=_query().filters,
+    listed = dimensions.dimensions(store, dimension="model", filters=_query().filters,
                                     start=stamp, end=stamp + 60, limit=10, cursor=0)
-    assert {item["key"] for item in dimensions["items"]} == {"opus", "unknown"}
+    assert {item["key"] for item in listed["items"]} == {"opus", "unknown"}
 
 
 def test_project_dimension_uses_configured_name_without_exposing_path(store):
@@ -223,7 +223,7 @@ def test_project_dimension_uses_configured_name_without_exposing_path(store):
     assert ranked[0]["filter_value"] == project_key(known_path)
     assert ranked[1]["filter_value"] is None
     assert ranked[1]["detail"] == {"count": 2, "folders": ["scratch-folder"], "unnamed": 1}
-    dimension = queries.dimensions(store, dimension="project", filters=_query().filters,
+    dimension = dimensions.dimensions(store, dimension="project", filters=_query().filters,
                                    start=stamp, end=stamp + 60, limit=10, cursor=0)
     assert [item["label"] for item in dimension["items"]] == [item["label"] for item in ranked]
     assert dimension["total"] == 2

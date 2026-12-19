@@ -31,7 +31,7 @@ from src.core.attention.transcript_facts import (  # noqa: E402
 from src.core.attention.watcher import AttentionWatcher, WatchTarget  # noqa: E402
 from src.core.attention_wiring import build_attention_watcher  # noqa: E402
 from src.core.event_hub import EventHub  # noqa: E402
-from src.core.session_activity import EVENT_STOP  # noqa: E402
+from src.core.session_activity import EVENT_PERMISSION_REQUEST, EVENT_STOP  # noqa: E402
 from src.core.sessions.toast_inbox import ToastInbox  # noqa: E402
 from src.models import Toast  # noqa: E402
 from src.core.session_status import (  # noqa: E402
@@ -288,6 +288,20 @@ def done_pair(*, at: datetime = None, prompt_at: datetime = None):
     )
 
 
+def blocked_pair(*, at: datetime = None):
+    at = at if at is not None else datetime.now(timezone.utc)
+    return (
+        registry("idle", at=at - timedelta(seconds=5)),
+        TranscriptFacts(
+            verdict=FACTS_FOUND,
+            newest_assistant_at=at - timedelta(seconds=1),
+            newest_append_at=at - timedelta(seconds=1),
+            blocked_on_tool="ExitPlanMode",
+            detail="waiting on plan approval",
+        ),
+    )
+
+
 
 
 def test_a_failing_evidence_read_costs_one_session_and_not_the_others(
@@ -414,7 +428,7 @@ def test_the_production_build_fires_every_job_the_hook_route_carried(
         ("ses_a", "PreToolUse"), ("ses_a", "Stop"),
     ]
     assert no_real_pulls["title"], "the /rename pull never ran"
-    assert [toast.kind for toast in manager.toasts] == [EVENT_STOP]
+    assert manager.toasts == []
 
 
 def test_the_sort_key_is_not_written_when_nothing_says_the_session_worked(
@@ -473,11 +487,7 @@ def test_one_transition_raises_one_toast_while_the_listing_resolves_it_too(
 
     manager, painted = asyncio.run(drive())
 
-    assert len(manager.toasts) == 1, (
-        "a session that stays finished must be announced once, not once per pass"
-    )
-    assert manager.toasts[0].kind == EVENT_STOP
-    assert manager.toasts[0].notify_type == "session.finished"
+    assert manager.toasts == [], "done_idle raises no turn-finished toast (#3536)"
     assert {status for status, _source, _hint in painted} == {"finished_unread"}
     assert {source for _status, source, _hint in painted} == {"registry"}
     assert {hint for _status, _source, hint in painted} == {None}
@@ -493,7 +503,11 @@ def test_a_toast_body_never_carries_the_resolvers_own_diagnostic(no_real_pulls):
         await watcher.tick_once()
         manager._reads["cloude_a"] = busy_pair()
         await watcher.tick_once()
-        manager._reads["cloude_a"] = done_pair()
+        manager._reads["cloude_a"] = blocked_pair()
+        await watcher.tick_once()
+        for entry in watcher._ledger._entries.values():
+            if entry.candidate_since is not None:
+                entry.candidate_since -= timedelta(seconds=60)
         await watcher.tick_once()
         return manager
 
@@ -504,7 +518,7 @@ def test_a_toast_body_never_carries_the_resolvers_own_diagnostic(no_real_pulls):
         "looking at nothing"
     )
     for toast in manager.toasts:
-        assert toast.body is None, (
+        assert "waiting on plan approval" not in (toast.body or ""), (
             "a toast card carried %r as its body. That is the resolver's "
             "own audit sentence, which belongs in the log." % (toast.body,)
         )
@@ -542,14 +556,27 @@ def test_a_muted_session_gets_no_toast_but_still_gets_its_unread_flag(
     assert manager.unread_writes == [("cloude_a", "auto", True, EPOCH)]
 
 
+async def _ask_a_session(manager):
+    watcher = build_attention_watcher(manager, tick_seconds=0.0)
+    await watcher.tick_once()
+    manager._reads["cloude_a"] = busy_pair()
+    await watcher.tick_once()
+    manager._reads["cloude_a"] = blocked_pair()
+    await watcher.tick_once()
+    for entry in watcher._ledger._entries.values():
+        if entry.candidate_since is not None:
+            entry.candidate_since -= timedelta(seconds=60)
+    await watcher.tick_once()
+
+
 def test_an_unmuted_session_with_a_policy_store_attached_still_gets_its_toast(
     no_real_pulls,
 ):
     manager = _muteable_manager(suppresses=False)
 
-    asyncio.run(_finish_a_session(manager))
+    asyncio.run(_ask_a_session(manager))
 
-    assert [toast.kind for toast in manager.toasts] == [EVENT_STOP]
+    assert [toast.kind for toast in manager.toasts] == [EVENT_PERMISSION_REQUEST]
 
 
 

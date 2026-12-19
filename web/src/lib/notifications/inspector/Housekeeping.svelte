@@ -1,5 +1,6 @@
 
 <script lang="ts">
+    import { onMount } from 'svelte';
     import Check from '../../../opscenter/ui/Check.svelte';
     import { Button, Fold } from '../../base';
     import type { Translate } from '../../sessions/types';
@@ -7,16 +8,24 @@
     import SyncPanel from '../sync/SyncPanel.svelte';
     import { linkKindKey, linkReasonKey } from '../matrix/logic';
     import { matrix, setPaused } from '../matrix/store.svelte';
+    import { ghostMode, saveGhostMode, startGhostMode } from '../ghost-mode.svelte';
 
     interface Props { advanced: boolean; onAdvanced: () => void; t: Translate }
     const { advanced, onAdvanced, t }: Props = $props();
     const link = $derived(matrix.settings.link);
+
+    onMount(() => {
+        startGhostMode();
+    });
 </script>
 
 <section class="ins-panel ins-house" data-ins="house">
     <div class="ins-bar"><h2>{t('notify.routing.house.title')}</h2></div>
     <div class="ins-house__pause">
         <Check role="switch" label={t('settings.notify.pause.label')} hint={t('settings.notify.pause.hint')} checked={matrix.settings.paused} data-ins="pause" onToggle={(next) => void setPaused(next)} />
+    </div>
+    <div class="ins-house__pause">
+        <Check role="switch" label={t('settings.notify.ghost_mode.label')} hint={t('settings.notify.ghost_mode.hint')} checked={ghostMode.on} data-ins="ghost-mode" onToggle={(next) => void saveGhostMode(next)} />
     </div>
     {#if !advanced && link.kind === 'none'}
         <div class="ins-warn ins-warn--row" role="note" data-ins="no-link">

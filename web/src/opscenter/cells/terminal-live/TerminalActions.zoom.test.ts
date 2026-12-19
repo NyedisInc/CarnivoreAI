@@ -6,6 +6,11 @@ import { terminalAction } from './actions';
 import { terminalLayout } from '../../engine/layout.svelte';
 import { layoutZoom, watchZoomKeys } from '../../engine/layout-zoom.svelte';
 import type { Layout } from '../../engine/types';
+import { rowMenuBridge } from '../../../lib/item-menu/row-bridge';
+import { closeItemMenu } from '../../../lib/item-menu/open.svelte';
+import { installPopoverPolyfill } from '../../../lib/popover-jsdom-polyfill';
+
+installPopoverPolyfill();
 
 vi.mock('./actions', () => ({ terminalAction: vi.fn(), toolShowing: () => false }));
 vi.mock('../../api', () => ({
@@ -15,7 +20,7 @@ vi.mock('../../api', () => ({
   asleep: { refresh: vi.fn() },
   sleepSession: vi.fn(),
 }));
-vi.mock('../../api/host', () => ({ primarySessionId: () => '' }));
+vi.mock('../../api/host', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/host')>()), primarySessionId: () => '' }));
 
 const mounted: ReturnType<typeof mount>[] = [];
 let baseline: Layout;
@@ -25,6 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  closeItemMenu();
   for (const component of mounted.splice(0)) await unmount(component);
   document.body.replaceChildren();
   terminalLayout.restore(baseline);
@@ -34,6 +40,7 @@ afterEach(async () => {
 });
 
 function setup(groupSlot: string | null, width = 1200): HTMLElement {
+  vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
   const target = document.createElement('div');
   document.body.append(target);
   mounted.push(mount(TerminalActions, {
@@ -41,7 +48,6 @@ function setup(groupSlot: string | null, width = 1200): HTMLElement {
     props: { slot: 'terminal:second', sessionId: 'second', width, groupSlot },
   }));
   flushSync();
-  (target.querySelector('.cell-options') as HTMLElement).hidePopover = vi.fn();
   return target;
 }
 
@@ -192,15 +198,21 @@ test('zooming never writes into terminalLayout\'s own (synced) layout value', ()
   expect(JSON.stringify(terminalLayout.state.layout)).toBe(before);
 });
 
-test('folded to the overflow menu (a narrow component): Shift+Click still zooms, a plain click still opens search', () => {
+test('folded to the kebab top icon row (a narrow component): Shift+Click still zooms, a plain click still opens search', () => {
   terminalLayout.add('terminal', 'ses_a');
   const root = setup('terminal:second', 200);
   expect(searchButton(root)).toBeNull();
-  const overflowSearch = () => root.querySelector('.cell-options [data-tool="search"]') as HTMLButtonElement;
+  const openKebab = () => {
+    closeItemMenu();
+    (root.querySelector('[data-tool="overflow"]') as HTMLButtonElement).click();
+    flushSync();
+  };
+  openKebab();
+  const overflowSearch = () => document.querySelector('[data-menu-icon-row] [data-tool="search"]') as HTMLButtonElement;
   expect(overflowSearch()).not.toBeNull();
 
   holdShift();
-  expect(overflowSearch().classList.contains('tool-zoom-armed')).toBe(true);
+  expect(overflowSearch().getAttribute('data-icon-tone')).toBe('cyan');
   expect(overflowSearch().querySelector('[data-icon="expand"]')).not.toBeNull();
   releaseShift();
 
@@ -208,9 +220,11 @@ test('folded to the overflow menu (a narrow component): Shift+Click still zooms,
   flushSync();
   expect(terminalAction).not.toHaveBeenCalled();
   expect(layoutZoom.zoomed).toBe('terminal:second');
-  expect(root.querySelector('.cell-options [data-tool="leave-fullscreen"]')).not.toBeNull();
+  openKebab();
+  expect(document.querySelector('[data-menu-icon-row] [data-tool="leave-fullscreen"]')).not.toBeNull();
 
   layoutZoom.restore();
+  openKebab();
   overflowSearch().dispatchEvent(new MouseEvent('click', { bubbles: true }));
   flushSync();
   expect(terminalAction).toHaveBeenCalledWith('terminal:second', 'search', expect.anything(), undefined);

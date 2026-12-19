@@ -35,6 +35,7 @@ export interface SidebarWidget {
   present?: () => boolean;
   hiddenUntilData?: () => number | boolean;
   badge?: () => number | null;
+  tone?: () => 'default' | 'question';
   tab?: string;
   opensFromTab?: boolean;
   close?: () => void;

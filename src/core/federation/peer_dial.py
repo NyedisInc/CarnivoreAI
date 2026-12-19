@@ -1,9 +1,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import secrets
+import stat
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -78,7 +80,14 @@ class InitiatorTransport:
         except (ForwardError, SshTransportError) as exc:
             raise LinkDown(str(exc)) from None
         self._body = body
-        await self.renew(self._make_client(route))
+        tmp_client = self._make_client(route)
+        try:
+            await self.renew(tmp_client)
+        finally:
+            close_fn = getattr(tmp_client, "close", None)
+            if callable(close_fn):
+                with contextlib.suppress(Exception):
+                    await close_fn()
         return route
 
     async def renew(self, client: PeerClient) -> None:
@@ -90,6 +99,17 @@ class InitiatorTransport:
         peer_prove.LIVE_ROUTES.discard(self._route_id)
         self._route_id = ""
 
+    def _unlink_out_socket(self) -> None:
+        with contextlib.suppress(FileNotFoundError, OSError):
+            if stat.S_ISSOCK(os.lstat(self.out_path).st_mode):
+                os.unlink(self.out_path)
+
+    async def reset(self) -> None:
+        self._drop_route_id()
+        await self.master.disconnect()
+        self._unlink_out_socket()
+
     async def close(self) -> None:
         self._drop_route_id()
         await self.master.disconnect()
+        self._unlink_out_socket()

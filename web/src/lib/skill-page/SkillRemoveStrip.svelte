@@ -37,8 +37,8 @@
 {/snippet}
 
 <section class="skp-rmstrip" id="skp-rm" aria-label={t('skp.rm.aria', { name: group.name })} data-skill-remove-strip>
-    {#if single && removeBlock(single) === 'read_only'}
-        <span class="skp-rm__ro">{t('skp.rm.read_only')}</span>
+    {#if single && (removeBlock(single) === 'read_only' || removeBlock(single) === 'linked')}
+        <span class="skp-rm__ro" data-skill-linked={removeBlock(single) === 'linked' ? '' : undefined}>{t(removeBlock(single) === 'linked' ? 'skp.rm.linked' : 'skp.rm.read_only')}</span>
         <button type="button" class="modal-btn modal-btn-secondary" data-act="close" onclick={onClose}>{t('skp.rm.close')}</button>
     {:else if single && removeBlock(single) === 'catalog'}
         <span class="skp-rm__ro">{t('skp.rm.catalog')}</span>
@@ -57,6 +57,7 @@
                     <span class="skp-loc__h">{harnessWord(loc.harness)}</span>
                     <span class="skp-loc__path">{loc.path}</span>
                     {#if block === 'read_only'}<span class="skp-rm__ro">{t('skp.rm.read_only')}</span>
+                    {:else if block === 'linked'}<span class="skp-rm__ro" data-skill-linked>{t('skp.rm.linked')}</span>
                     {:else if block === 'catalog'}<span class="skp-rm__ro">{t('skp.rm.catalog')}</span>
                     {:else if picked === loc.location_id}{@render confirmRow(loc, true)}
                     {:else}<button type="button" class="modal-btn modal-btn-secondary" data-act="remove-copy" onclick={() => (picked = loc.location_id)}>{t('skp.rm.this_copy')}</button>{/if}

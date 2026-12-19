@@ -1,0 +1,27 @@
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~/project
+
+
+❯ run a check
+
+⏺ Agent(check)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to expand)
+
+⏺ The ask looked like this:
+
+  ```
+  Ask · Number
+
+  What is your favorite number?
+  ❯ 1. 7
+    2. 9
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel
+  ```
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ my half written draft
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

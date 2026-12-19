@@ -4,6 +4,7 @@ const CACHE_LABEL_KEY = 'usage.tokens.cache';
 
 const AFTER_KEY = 'tokens';
 
+/* an older answer */
 export function withCacheRow(rows, usage, t) {
     const read = toNumber(usage.cache_read_input_tokens);
     const write = toNumber(usage.cache_creation_input_tokens);

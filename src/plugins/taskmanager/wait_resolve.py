@@ -35,7 +35,7 @@ async def resolve(ctx: CplugContext, item_id: int, result: str, reason: Optional
     if by_agent and wait["status"] == waits.ESCALATED:
         raise TaskManagerForbidden("the owner has been asked about this wait (push, drop or wait longer); he answers it, an agent cannot end it")
     status, text, detail = _ending(result, reason, wait["waiting_on"] or "the wait")
-    item = await wait_runner.finish(ctx, wait, status, text, detail)
+    item = await wait_runner.finish(ctx, wait, status, text, detail, answer=None if by_agent else result)
     if item is None:
         raise TaskManagerForbidden(REFUSED)
     logger.info("task_manager_wait_callback", item=item_id, result=result, authed=authed)

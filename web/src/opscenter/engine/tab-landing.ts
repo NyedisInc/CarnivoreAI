@@ -35,7 +35,7 @@ export async function createAsTab(
     return;
   }
   mine.nav = currentNav();
-  mine.ours = beginNav('tab landing');
+  mine.ours = beginNav('tab landing', { gesture: true });
   if (mine.nav == null || mine.ours == null) {
     armed = null;
   }

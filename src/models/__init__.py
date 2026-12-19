@@ -78,6 +78,7 @@ from .restart import (
     RestartSessionResponse,
 )
 from .companion_shell import CompanionShell
+from .runs import RunInfo, RunList, StartRunRequest
 from .common import (
     ErrorResponse,
     SuccessResponse,
@@ -144,6 +145,9 @@ from .catalog_statement import release_statement
 
 __all__ = [
     "CompanionShell",
+    "RunInfo",
+    "RunList",
+    "StartRunRequest",
     "AddProviderModelRequest", "AdoptSessionRequest", "AdoptSessionResponse",
     "AttachableListingStatus", "AttachableSession",
     "AuthTokenResponse",

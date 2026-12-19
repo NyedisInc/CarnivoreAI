@@ -10,7 +10,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set
 import structlog
 
 from src.plugins.taskmanager import rules, service
-from src.plugins.taskmanager.cards import driven, flow, moves, policy, queue, reads, tx
+from src.plugins.taskmanager.cards import after, driven, flow, moves, policy, queue, reads, tx
 from src.plugins.sdk import CplugContext
 from src.plugins.sdk.cards import CardRefused
 
@@ -37,6 +37,7 @@ _FLOW_OPS: Dict[str, Callable[..., flow.FlowResult]] = {
     "archive": lambda c, i, a, by, now: flow.archive(c, i, on=bool(a["on"]), by=by, now=now, reason=a.get("reason", "")),
     "auto_promote": lambda c, i, a, by, now: flow.set_auto_promote(c, i, on=bool(a["on"]), by=by, now=now),
     "promote": lambda c, i, a, by, now: flow.promote(c, i, by=by, now=now),
+    "after": lambda c, i, a, by, now: after.set_after(c, i, ids=a["after"], by=by, now=now),
     "queue": lambda c, i, a, by, now: queue.queue(c, i, by=by, reason=a.get("reason", ""), now=now),
     "owner_note": lambda c, i, a, by, now: flow.owner_note(c, i, note=a.get("note", ""), by=by, now=now),
     "validation": lambda c, i, a, by, now: flow.validation(c, i, state=a["state"], proof=a.get("proof", ""), agent_id=a.get("agent_id"), now=now,
@@ -123,6 +124,10 @@ class TaskManagerCardPort:
                         changed = policy.deal_state(conn, args["project_key"], args["state"], now, offered=args.get("offered", ()),
                                                     attempt=bool(args.get("attempt")), only_from=args.get("only_from", ()))
                         return {"card": None, "effects": [], "data": {"changed": changed}}
+                    if op == "request_deal":
+                        touched.add(args["project_key"])
+                        policy.request_deal(conn, args["project_key"], args.get("reason") or "queue_not_covered", None, now)
+                        return {"card": None, "effects": [], "data": {}}
                     if op == "set_grant":
                         touched.add("all")
                         return {"card": None, "effects": [], "data": {"grant": policy.set_grant(conn, args["scope"], args.get("slots"), by, args.get("reason", ""), now)}}

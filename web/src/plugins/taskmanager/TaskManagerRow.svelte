@@ -7,6 +7,8 @@
   import { taskRowMenu } from './task-manager-row-menu';
   import { Button, Check } from '../sdk/ui';
   import { tickItem } from './task-manager-tick-confirm.svelte';
+  import { placeOf } from './tick-place';
+  const place = placeOf();
   import { forwardMenuKey, menuRightClick, providerMark, t, truncatedTip } from '../sdk';
   import { huddle, loadThread, saveNote, toggleRow } from './huddle.svelte';
   import { askDelete } from './task-manager-tick-confirm.svelte';
@@ -150,7 +152,7 @@
     <span class="tkm-grip-gap" aria-hidden="true"></span>
   {/if}
   <Check label="" bare checked={isApproved(item.state)} ariaLabel={t('cplug.taskmanager.row.approve', { text: item.text })}
-         data-task-manager-check={String(item.id)} onToggle={(next) => void tickItem(item, next)} />
+         data-task-manager-check={String(item.id)} onToggle={(next) => void tickItem(item, next, place)} />
 {/snippet}
 
 {#snippet headLine()}
@@ -216,7 +218,7 @@
               title={t(item.note ? 'cplug.taskmanager.row.note_edit' : 'cplug.taskmanager.row.note_add')} onclick={editNote}><Icon name="docs" size={ico.main} strokeWidth={ico.stroke} /></button>
       <button type="button" class="oc-ibtn oc-ibtn--bare tkm-key tkm-remove" data-task-manager-delete={item.id}
               aria-label={t('cplug.taskmanager.row.delete', { text: plainText })}
-              onclick={() => askDelete(item)}><Icon name="close" size={ico.small} strokeWidth={ico.stroke} /></button>
+              onclick={() => askDelete(item, place)}><Icon name="close" size={ico.small} strokeWidth={ico.stroke} /></button>
     </span>
 {/snippet}
 
@@ -254,7 +256,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <li class="hdr" bind:this={row} class:hdr--wrapped={wrapped} class:tkm--placeholder={dragging} class:tkm--asking={asking} class:tkm--open={open} class:tkm--info={isInfo(item)}
-    class:tkm--focus={focused} style:--_state={stripe} data-task-manager-density={density} data-row-icons={options.drawerIcons ? 'drawer' : undefined} data-huddle-item={item.id} data-state={item.state} data-status={status} data-task-manager-signal={signal ?? undefined} data-task-manager-marker={marker ?? undefined}
+    class:tkm--focus={focused} style:--_state={stripe} data-task-manager-density={density} data-row-icons={options.drawerIcons ? 'drawer' : undefined} data-huddle-item={item.id} data-task-manager-row={item.id} data-state={item.state} data-status={status} data-task-manager-signal={signal ?? undefined} data-task-manager-marker={marker ?? undefined}
     data-kind={item.kind || undefined} data-by={item.created_by} data-task-manager-focused={focused ? 'on' : undefined}
     onkeydown={(event) => forwardMenuKey(event, row ?? null)} {...menuRightClick(() => taskRowMenu(item))}>
   {#if wrapped}

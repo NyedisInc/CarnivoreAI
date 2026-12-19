@@ -3,6 +3,8 @@ import { savePluginSettings, type Fetcher } from './plugin-settings-api';
 
 export const OFFLOAD_TOPIC = 'cplug.save.offload';
 export const OFFLOAD_SETTING = 'offloadEnabled';
+export const AGENT_DAILY_SETTING = 'offloadAgentDaily';
+export const IDLE_DAILY_SETTING = 'offloadIdleDaily';
 export const PAGE_SIZE = 50;
 
 const ROUTE = '/cplugs/save/offload';
@@ -59,6 +61,10 @@ export interface OffloadRestoreBatch {
 
 export interface OffloadPage {
     readonly enabled: boolean;
+    readonly agent_daily: boolean;
+    readonly idle_daily: boolean;
+    readonly idle_daily_days: number;
+    readonly idle_daily_max: number;
     readonly batch: OffloadBatch | null;
     readonly restore_batch: OffloadRestoreBatch | null;
     readonly totals: { readonly rows: number; readonly conversations: number; readonly bytes: number };
@@ -72,6 +78,10 @@ export async function fetchOffloaded(cursor: string | null, fetcher: Fetcher = a
     const body = await fetcher<Partial<OffloadPage>>(`${ROUTE}?${query}`);
     return {
         enabled: body?.enabled === true,
+        agent_daily: body?.agent_daily === true,
+        idle_daily: body?.idle_daily === true,
+        idle_daily_days: body?.idle_daily_days ?? 0,
+        idle_daily_max: body?.idle_daily_max ?? 0,
         batch: body?.batch ?? null,
         restore_batch: body?.restore_batch ? { ...body.restore_batch, items: body.restore_batch.items ?? [] } : null,
         totals: body?.totals ?? { rows: 0, conversations: 0, bytes: 0 },
@@ -107,6 +117,14 @@ export function keepPicked(picked: readonly string[], rows: readonly OffloadRow[
 
 export async function saveOffloadSwitch(on: boolean, fetcher: Fetcher = authFetch): Promise<void> {
     await savePluginSettings(() => ({ [OFFLOAD_SETTING]: on }), fetcher);
+}
+
+export async function saveAgentDailySwitch(on: boolean, fetcher: Fetcher = authFetch): Promise<void> {
+    await savePluginSettings(() => ({ [AGENT_DAILY_SETTING]: on }), fetcher);
+}
+
+export async function saveIdleDailySwitch(on: boolean, fetcher: Fetcher = authFetch): Promise<void> {
+    await savePluginSettings(() => ({ [IDLE_DAILY_SETTING]: on }), fetcher);
 }
 
 const PLUGIN_ROUTE = '/cplugs/save';

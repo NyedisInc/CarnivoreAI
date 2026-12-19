@@ -1085,6 +1085,70 @@
     },
     {
       "kind": "widget",
+      "id": "core.sessionchat",
+      "name": "session chat",
+      "version": "1.0.0",
+      "api_version": 1,
+      "min_app_version": "1.16.1",
+      "author": "Carnivore",
+      "tier": "builtin",
+      "scope": [
+        "global",
+        "project"
+      ],
+      "source": "builtin",
+      "declarative": false,
+      "instancing": "singleton",
+      "sizes": [
+        "medium",
+        "large",
+        "full"
+      ],
+      "any_size": true,
+      "hosts": [
+        "home",
+        "terminal",
+        "drawer",
+        "popout"
+      ],
+      "reads": [
+        {
+          "kind": "route",
+          "ref": "GET /cplugs/sessionchat/sessions/{id}/rows"
+        },
+        {
+          "kind": "route",
+          "ref": "GET /projects"
+        },
+        {
+          "kind": "route",
+          "ref": "GET /sessions/list"
+        },
+        {
+          "kind": "route",
+          "ref": "GET /sessions/{id}/timeline/events"
+        },
+        {
+          "kind": "route",
+          "ref": "GET /sessions/{id}/timeline/events/*"
+        },
+        {
+          "kind": "route",
+          "ref": "GET /sessions/{id}/timeline/state"
+        }
+      ],
+      "fixtures": [
+        "data",
+        "empty"
+      ],
+      "fixture": "core.sessionchat",
+      "max_per_surface": 1,
+      "remembers": [
+        "level"
+      ]
+    },
+    {
+      "kind": "widget",
       "id": "core.crosstalk",
       "name": "crosstalk",
       "version": "1.0.0",
@@ -1747,6 +1811,47 @@
       "reads": [],
       "fixtures": [],
       "fixture": "core.warroom",
+      "max_per_surface": 1
+    },
+    {
+      "kind": "widget",
+      "id": "core.runs",
+      "name": "runs",
+      "version": "1.0.0",
+      "api_version": 1,
+      "min_app_version": "1.16.1",
+      "author": "Carnivore",
+      "tier": "builtin",
+      "scope": [
+        "global"
+      ],
+      "source": "builtin",
+      "declarative": false,
+      "instancing": "singleton",
+      "sizes": [
+        "tall",
+        "medium",
+        "large",
+        "full"
+      ],
+      "any_size": true,
+      "hosts": [
+        "home",
+        "terminal",
+        "drawer",
+        "popout"
+      ],
+      "reads": [
+        {
+          "kind": "route",
+          "ref": "GET /runs"
+        }
+      ],
+      "fixtures": [
+        "data",
+        "empty"
+      ],
+      "fixture": "core.runs",
       "max_per_surface": 1
     },
     {

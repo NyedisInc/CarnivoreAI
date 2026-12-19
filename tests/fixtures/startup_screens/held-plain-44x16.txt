@@ -1,0 +1,16 @@
+
+────────────────────────────────────────────
+ Held message from another session
+ From uds:/tmp/cc-socks/19475.sock
+ [verified pid 19475] (peer claims name:
+ sender-a)
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ please rebase onto master and run the
+ approvals tests
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ To deliver by default, see /config.
+ ❯ Deny — drop it and tell the sender it
+   was declined
+   Deliver this message to Claude
+ ctrl+x a to always deliver › · esc to
+ cancel

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any, List, Mapping, Sequence, Tuple
 
-from src.plugins.taskmanager import rich_ask, rules
+from src.plugins.taskmanager import rich_ask, rules, wait_stuck_form
 from src.plugins.taskmanager.rules import TaskManagerInvalid
 
 
@@ -51,7 +51,7 @@ def question_ids(parts: str) -> List[str]:
 def form_of_row(row: Mapping[str, Any]) -> List[dict]:
     form = rich_ask.form_of(row["parts"] if "parts" in row.keys() else "")
     if form is not None:
-        return form
+        return wait_stuck_form.upgrade(form, row["category"] if "category" in row.keys() else "")
     _context, strings = wire(row)
     return [{"id": f"q{at}", "type": rich_ask.LONG_TEXT, "prompt": q, "required": False} for at, q in enumerate(strings or [row["text"]], 1)]
 

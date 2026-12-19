@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Dict, Optional, Sequence
 
-from src.plugins.taskmanager import files, kinds, service, task_files
+from src.plugins.taskmanager import files, kinds, service, task_files, terminal_mirror
 from src.plugins.taskmanager.rules import JOE, REPLY, TaskManagerError
 from src.plugins.sdk import CplugContext
 from src.plugins.sdk.swarm import SwarmError
@@ -37,6 +37,8 @@ async def post_reply(ctx: CplugContext, item_id: int, text: str, *, file_ids: Se
         return service.store(ctx).post(item_id, text, actor=JOE, kind=kinds.COMMENT if comment else REPLY, parts=stored,
                                           allow_blank=bool(stored), ack_through=ack_through)
 
+    if not comment and text and parts is None and not file_ids:
+        await terminal_mirror.answer_dialog(ctx, item_id, text)
     posted = await asyncio.to_thread(write)
     if comment:
         return posted

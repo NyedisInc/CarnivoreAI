@@ -356,7 +356,7 @@ def _owners(store: Any, view: Any, app: sqlite3.Connection, signature: str) -> O
         here = key in local
         if not here and len(holders) == 1:
             continue
-        home = homes.get(groups.group_of(local[key])) if (here and groups is not None) else None
+        home = homes.get(groups.group_of(local[key], key[0])) if (here and groups is not None) else None
         hint = sorted(h for h in hinted.get(key, ()) if h in holders or (h == self_id and here))
         if home in holders:
             owner = home
@@ -389,7 +389,7 @@ def ownership(store: Any, view: Any) -> Optional[Ownership]:
                 v113 = _v113_table_stamp(app)
                 if states or v113:
                     homes = project_homes(app)
-                    grouping = sorted(project_groups.groups_for(store).group.items()) if homes else []
+                    grouping = project_groups.groups_for(store).signature() if homes else ""
                     signature = digest(states, v113, sorted(homes.items()), grouping) if v113 else digest(
                         states, sorted(homes.items()), grouping)
                     key = (view.usage_revision(), signature)
@@ -652,7 +652,8 @@ def pack_groups(store: Any, groups: ProjectGroups) -> ProjectGroups:
         hit = _groups_cache.get(str(store.state_dir))
     if hit is not None and hit[0] == key:
         return hit[1]
-    out = ProjectGroups(group=dict(groups.group), labels=dict(groups.labels), folders=dict(groups.folders))
+    out = ProjectGroups(group=dict(groups.group), labels=dict(groups.labels), folders=dict(groups.folders),
+                        conversations=groups.conversations, parents=groups.parents)
     local_by_name: Dict[str, str] = {}
     for group_key in sorted(groups.labels):
         local_by_name.setdefault(groups.labels[group_key].strip().casefold(), group_key)

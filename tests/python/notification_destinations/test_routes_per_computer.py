@@ -24,7 +24,7 @@ from tests.python.notifications.engine_fakes import FakeSender, ev  # noqa: E402
 
 BASE = "/api/v1/notifications"
 ME, TOWER = "iid-nostromo", "iid-tower"
-TYPE = "session.finished"
+TYPE = "session.died"
 LOCKED = "alert.notifications"
 PUSH = kind_specs.apns_destination_id("d_0123456789ab")
 

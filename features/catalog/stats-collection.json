@@ -25,7 +25,8 @@
     1189,
     1547,
     1900,
-    3128
+    3128,
+    3522
   ],
   "keywords": [
     "stats",
@@ -44,7 +45,7 @@
   "surfaces": [
     "web/src/lib/settings-page/StatsCollectionPanel.svelte"
   ],
-  "updated": "2026-11-21",
+  "updated": "2026-12-14",
   "where": [
     "Settings, advanced, statistics."
   ]

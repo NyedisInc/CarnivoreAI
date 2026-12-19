@@ -3,14 +3,16 @@ import { str } from './row-field';
 import { badgeSlotPlan, bellLit, type BadgeSlotPlan } from '../session-badges';
 import { t } from '../i18n/index.svelte';
 import { hostOffline, loginExpiredLabel, usageLimitLabel } from '../led';
+import { stuckLabel } from '../stuck/stuck-label';
 import type { Membership } from '../swarm-membership/member-face';
 import { closedPart } from './row-closed';
 import { offloadedPart } from './row-offloaded';
-import { sessionMark } from '../sessions/agent-marks';
+import { sessionMark, showsStatusLight } from '../sessions/agent-marks';
 import { iconVisible } from '../drawer/row-icon-prefs';
 import type { SidebarRow } from './legacy';
 import { colorValue, isRowIcon } from '../open-files/row-looks';
 import { codexHelpersFlag } from './codex-helpers-flag';
+import { rotateOfferFlag } from './rotate-offer-flag';
 import { rowBodyPlan, type BodyFlag, type RowBodyPlan } from './row-body';
 import { contextPlan, type ContextPlan } from './row-context';
 import type { LayoutRowParts } from '../drawer/layouts-row-html';
@@ -50,6 +52,8 @@ export interface LedPlan {
     hostOffline: string | null;
     usageLimit: string | null;
     loginExpired: string | null;
+    stuck?: string | null;
+    stuckSession?: string | null;
 }
 
 export interface ModelPlan {
@@ -175,6 +179,7 @@ function sessionRowAttrs(r: SidebarRow, band: string | undefined, renameState: s
         ...bandAttrs(r.name, band),
         'data-active': r.is_this_tab ? '1' : '0',
         'data-asleep': r.asleep ? '1' : undefined,
+        'data-ghost': r.agent_managed === true ? '1' : undefined,
         'data-archived': r.archived === true ? '1' : undefined,
         'data-closed': r.closed === true ? '1' : undefined,
         'data-pinned': r.is_pinned ? '1' : '0',
@@ -190,10 +195,12 @@ function sessionRowAttrs(r: SidebarRow, band: string | undefined, renameState: s
 }
 
 function ledPlanFor(r: SidebarRow, host: RowHost): LedPlan | null {
-    if (r.agent_family === 'shell' || r.closed === true || r.archived === true) return null;
+    if (!showsStatusLight(str(r.agent_family) || null, str(r.status_source) || null) || r.closed === true || r.archived === true) return null;
+    const isGhost = r.agent_managed === true;
+    const rawStatus = str(r.status);
     return {
-        status: str(r.status),
-        unread: !!r.unread,
+        status: isGhost && rawStatus === 'finished_unread' ? 'idle' : rawStatus,
+        unread: !isGhost && !!r.unread,
         startupGate: str(r.startup_gate),
         statusSource: str(r.status_source),
         activityHint: str(r.activity_hint),
@@ -202,6 +209,8 @@ function ledPlanFor(r: SidebarRow, host: RowHost): LedPlan | null {
         hostOffline: hostOffline(r),
         usageLimit: usageLimitLabel(r),
         loginExpired: loginExpiredLabel(r),
+        stuck: stuckLabel(r),
+        stuckSession: r.session_id ? String(r.session_id) : null,
     };
 }
 
@@ -224,6 +233,7 @@ function sessionRowPlan(
             renameReason: noteReason,
             band,
             menuHidden: !menuVisible,
+            compactRotateIcon: mode === 'compact',
         }))
         : null;
     const led = ledPlanFor(r, host);
@@ -265,7 +275,7 @@ function sessionRowPlan(
             : null,
         cozyWhen: legacyMode === 'cozy' ? whenChip(r) : null,
         hostInline: legacyMode === 'detailed' ? null : hostChip(r),
-        notice: body?.mode === 'detailed' ? null : codexHelpersFlag(r),
+        notice: body?.mode === 'detailed' ? null : (codexHelpersFlag(r) ?? (mode === 'compact' ? null : rotateOfferFlag(r))),
         ...archivedPart(r),
         ...closedPart(r),
         ...offloadedPart(r, resolved === null ? r.name : resolved),

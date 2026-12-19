@@ -1,4 +1,5 @@
 // grouped by session
+// the session name
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

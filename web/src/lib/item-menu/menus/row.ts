@@ -7,17 +7,18 @@ import type { RowMenuCtx, RowMenuType } from '../row-context';
 import { pluginItemsFor, runPluginItem } from '../row-plugins';
 import { defineItemMenu } from '../registry';
 import type { ItemMenuEnv } from '../types';
-import { groupFor, ROW_ITEMS } from './row-items';
+import { groupFor, PROMOTED_ORDER, ROW_ITEMS } from './row-items';
 import { joinSwarm, leaveSwarm } from '../../swarm-membership/membership';
 
 export interface ResolvedRowItem {
     id: string;
     order: number;
     label: string;
+    title?: string;
     enabled: boolean;
     reason: string;
     separatorBefore: boolean;
-    tone?: 'update';
+    tone?: 'update' | 'rotate';
     danger?: boolean;
     locked?: string;
     plugin?: boolean;
@@ -41,9 +42,13 @@ const g = (): RowRunGlobals => globalThis as unknown as RowRunGlobals;
 export function rowMenuItems(ctx: RowMenuCtx): ResolvedRowItem[] {
     const out: ResolvedRowItem[] = ROW_ITEMS.filter((item) => item.available(ctx)).map((item) => {
         const ok = !!item.enabled(ctx);
+        const title = item.title?.(ctx) || '';
         return {
-            id: item.id, order: item.order, separatorBefore: false, label: item.label(ctx), enabled: ok,
-            reason: ok ? '' : item.reason(ctx) || '', ...(item.tone ? { tone: item.tone } : {}), ...(item.danger ? { danger: true } : {}),
+            id: item.id, order: item.promoted?.(ctx) ? PROMOTED_ORDER : item.order, separatorBefore: false, label: item.label(ctx), enabled: ok,
+            reason: ok ? '' : item.reason(ctx) || '',
+            ...(title ? { title } : {}),
+            ...(item.tone ? { tone: item.tone } : {}),
+            ...(item.danger ? { danger: true } : {}),
         };
     });
     const captured = String(ctx.pluginItems || '').split(',');
@@ -119,6 +124,7 @@ export function rowNodes(ctx: RowMenuCtx, env: ItemMenuEnv): MenuNode[] {
     return rowMenuItems(ctx).map((item): MenuNode => {
         const html = env.glyph(item.id === 'group' ? 'add' : item.id);
         const node: MenuNode = { id: item.id, label: item.label, ...(html ? { glyphHtml: html } : {}) };
+        if (item.title) node.title = item.title;
         if (item.separatorBefore) node.sep = true;
         if (!item.enabled) node.blocked = item.reason || 'Unavailable';
         if (item.tone) node.tone = item.tone;

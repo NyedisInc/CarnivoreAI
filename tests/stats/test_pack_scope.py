@@ -290,7 +290,8 @@ def test_a_project_group_change_redoes_the_ownership_while_homes_exist(world, mo
     groups = project_groups.groups_for(store)
     monkeypatch.setattr(project_groups, "groups_for",
                         lambda _store, **_kw: SimpleNamespace(group={**groups.group, "folder-new": "g-new"},
-                                                              group_of=groups.group_of))
+                                                              group_of=groups.group_of,
+                                                              signature=lambda: "a-new-grouping"))
     assert look() != first and len(runs) == 2
 
 

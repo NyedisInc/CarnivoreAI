@@ -75,6 +75,8 @@ class SessionBackend(ABC):
         self,
         text: str,
         gate: Optional[Callable[[], Awaitable[None]]] = None,
+        require_empty_input: bool = False,
+        family: Optional[str] = None,
     ) -> None:
         pass
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import os
 from typing import Any, Dict
 
@@ -81,7 +82,7 @@ async def start_in_worktree(working_dir: str, spec: Any) -> launch.Prepared:
     except _REFUSALS as exc:
         raise refusal(exc) from exc
     try:
-        ensure_project(done.path, f"{os.path.basename(done.repo)} ({done.branch})")
+        await asyncio.to_thread(ensure_project, done.path, f"{os.path.basename(done.repo)} ({done.branch})")
     except StepFailed as exc:
         raise api_error(400, exc.problem.code, exc, step="worktree_project") from exc
     return done

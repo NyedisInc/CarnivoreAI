@@ -9,6 +9,11 @@ import type { SlotId } from '../../engine/types';
 import { fakeRail, THREE } from '../../../lib/terminal-search/prompt-header-harness';
 import { noteConnection, transportFor } from './connection.svelte';
 import { INNER_LABELS } from '../../../lib/led';
+import { rowMenuBridge } from '../../../lib/item-menu/row-bridge';
+import { closeItemMenu } from '../../../lib/item-menu/open.svelte';
+import { installPopoverPolyfill } from '../../../lib/popover-jsdom-polyfill';
+
+installPopoverPolyfill();
 
 const search = vi.hoisted(() => ({ current: null as unknown }));
 
@@ -49,6 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  closeItemMenu();
   if (app) await unmount(app);
   app = null;
   hosted.rail.dispose();
@@ -57,6 +63,7 @@ afterEach(async () => {
   resetTabCache();
   document.body.replaceChildren();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 function draw(width = 1200): HTMLElement {
@@ -106,13 +113,16 @@ test('every icon keeps its accessible name, and a narrow component folds them in
   void unmount(app!);
   app = null;
   document.body.replaceChildren();
+  vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
   root = draw(240);
   strip = root.querySelector('.oc-frame-strip') as HTMLElement;
   const kebab = strip.querySelector('[data-tool="overflow"]') as HTMLButtonElement;
   expect(kebab).not.toBeNull();
   expect(kebab.getAttribute('aria-haspopup')).toBe('menu');
   expect(strip.querySelector('.cell-tools [data-tool="search"]')).toBeNull();
-  expect(strip.querySelector('.cell-options [role="menuitem"][data-tool="search"]')).not.toBeNull();
+  kebab.click();
+  flushSync();
+  expect(document.querySelector('[data-menu-icon-row] [data-tool="search"]')).not.toBeNull();
   const title = root.querySelector('.oc-frame-title') as HTMLElement;
   expect(title.querySelector('.prompt-header__preview')).not.toBeNull();
 });
@@ -161,4 +171,17 @@ test('a dropped socket reddens the tab light and names the drop on the tab; back
   flushSync();
   expect(tab().querySelector('.status-led')?.getAttribute('data-inner')).not.toBe('disconnected');
   expect(tab().hasAttribute('title')).toBe(false);
+});
+
+test('once a tabbed session has prompts, a transient empty rescan does not collapse the title row (#3529)', () => {
+  const root = draw();
+  expect(root.querySelector('.oc-frame-title')).not.toBeNull();
+  const frame = root.querySelector<HTMLElement>('.oc-frame');
+  expect(frame?.style.gridTemplateRows.match(/var\(--oc-titlerow\)/g)?.length ?? 0).toBe(2);
+
+  hosted.rail.prompts = [];
+  flushSync();
+
+  expect(root.querySelector('.oc-frame-title')).not.toBeNull();
+  expect(frame?.style.gridTemplateRows.match(/var\(--oc-titlerow\)/g)?.length ?? 0).toBe(2);
 });

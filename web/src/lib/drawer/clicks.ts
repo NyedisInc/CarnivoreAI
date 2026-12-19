@@ -6,6 +6,7 @@ import { openSubagents, openShare, openTimers, toggleKeepAwake } from '../sideba
 import { tookClick } from '../sidebar-shell/row-drag';
 import { onPinClick } from '../sidebar-shell/row-reorder';
 import { activateRow, paintSelection } from './row-switch';
+import { holdThroughOpeningClick } from '../session-faces/arrival-hold';
 import { onKeyClick as onBrowserKeyClick } from './browser-rows';
 import { runRestart as runRestartFlow } from './restart-click';
 
@@ -71,7 +72,9 @@ export async function onRowClick(ctrl: ClickCtrl, e: MouseEvent): Promise<void> 
         return;
     }
     const rowEl = target.closest<HTMLElement>('.session-sidebar-row');
-    if (rowEl) await activateRow(ctrl, rowEl);
+    if (rowEl) {
+        await holdThroughOpeningClick(rowEl, () => activateRow(ctrl, rowEl, { gesture: true, viaClick: true }));
+    }
 }
 
 type RestartRest = [hostKey?: string, focusWrapper?: boolean, armedByGesture?: boolean, busyWork?: boolean, direct?: boolean];

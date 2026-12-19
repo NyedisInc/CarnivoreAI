@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 import structlog
 
@@ -12,9 +12,15 @@ from src.plugins.sdk import transcript_events
 
 logger = structlog.get_logger()
 
+LANE_KEY_FIELDS = ("app_id", "tmux_name", "session_uuid")
+
 TOPIC = "feed"
 LEASE_S = 45.0
 KEEPALIVE_S = 20.0
+
+
+def lease_keys(run: Dict[str, Any]) -> List[str]:
+    return [key for lane in run["lanes"] for key in (lane.get(name) for name in LANE_KEY_FIELDS) if key]
 
 
 class FeedWatch:

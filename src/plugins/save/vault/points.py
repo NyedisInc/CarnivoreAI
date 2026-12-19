@@ -11,12 +11,12 @@ from typing import Any, Dict, List, Optional, Tuple
 import structlog
 
 from src.plugins.save.vault import constants as K
-from src.plugins.save.vault import restore
+from src.plugins.save.vault import agy_restore, restore
 from src.plugins.save.vault.describe import describe
-from src.plugins.save.vault.manifest import Manifest, ManifestError, check_unit
+from src.plugins.save.vault.manifest import HOME_AGY, Manifest, ManifestError, check_unit
 from src.plugins.save.offload import ledger as offload_ledger
 from src.plugins.save.vault.store import Vault
-from src.plugins.sdk import transcript_files as tf, vault_sources
+from src.plugins.sdk import transcript_files as tf, vault_agy, vault_sources
 from src.plugins.save.vault.manifest import codex_account_home_key, is_codex_account_home
 
 SESSION_INDEX_TTL: float = 30.0
@@ -90,11 +90,19 @@ class PointRestore:
     wrapper: Optional[str]
     session_uuid: Optional[str]
     redirected_homes: Tuple[str, ...] = ()
+    database: str = ""
+    database_rows: Optional[int] = None
+    backup_rows: Optional[int] = None
 
 
 def restore_point(vault: Vault, unit: str, point_id: str, homes: Dict[str, Path]) -> PointRestore:
     manifest = read_point(vault, unit, point_id)
     _refuse_offloaded(vault, unit)
+    if manifest.family == vault_agy.FAMILY:
+        done = agy_restore.restore_agy_point(vault.blobs, manifest, unit, Path(homes.get(HOME_AGY) or vault_agy.agy_home()))
+        return PointRestore(restore.STATUS_WRITTEN if done.written else restore.STATUS_ALREADY_PRESENT, done.transcript_path,
+                            sum(1 for w in done.written if w != done.transcript_path), len(done.already_present), unit, manifest.working_dir, manifest.wrapper, manifest.session_uuid,
+                            database=done.database, database_rows=done.existing_rows, backup_rows=done.backup_rows)
     accounts = {codex_account_home_key(path, account_id): path for account_id, path in vault_sources.codex_account_homes()}
     full = {"codex": tf.default_codex_home(), "state": Path(tf.state_dir()), **accounts, **{k: Path(v) for k, v in homes.items()}}
     projects = full.get("claude/projects", full["claude"] / "projects")

@@ -5,8 +5,9 @@ the chunk blobs read only (plain file reads, no ledger or vault object that writ
 
 Per conversation it checks: the pinned point's manifest exists and its digest matches the ledger; every chunk exists, decompresses and matches
 its recorded hash and length; each file's whole hash (content or chain kind) and length match the manifest; the file count and total bytes match
-the ledger; every JSONL file ends in a whole line, every line is valid JSON and the newline count equals the recorded ``lines``. Whether the
-original transcript is still on disk is REPORTED, never a failure.
+the ledger; every JSONL file ends in a whole line and the newline count equals the recorded ``lines``. Whether the original transcript is still
+on disk is REPORTED, never a failure. So is a line that is not valid JSON in a file whose size and hash match: the source had that line when it
+was backed up, so the copy is whole (a NOTE; Joe (ccsliinc), 2026-12-07, #3460).
 
 Usage: python3 src/plugins/save/offload/restore_check.py --scratch DIR [--vault DIR] [--state DIR] [--sample 5] [--seed N]
        [--changed-paths FILE] [--slice MOD REM] [--include-uuids FILE] [--deadline SECONDS] [--left-out FILE]
@@ -14,7 +15,7 @@ Subset mode (the nightly USB copy, a hard time cap): any of --changed-paths (vau
 or chunks they are), --slice (conversations whose index in sorted-uuid order mod MOD equals REM) and --include-uuids (a carried-over list) narrows the
 pass to the union; none of them means every conversation. --deadline stops starting new conversations after that many seconds and writes the ones
 not reached to --left-out. Exit 3 means a clean but PARTIAL pass.
-Output: one JSON document (summary, failures, sample restore results) at ``<scratch>/check-results.json``; a short summary on stdout.
+Output: one JSON document (summary, failures, notes, sample restore results) at ``<scratch>/check-results.json``; a short summary on stdout.
 Only uuids, paths and counts are printed, never conversation content.
 """
 
@@ -79,6 +80,7 @@ class Totals:
     original_gone: int = 0
     in_holding: int = 0
     failures: List[Failure] = field(default_factory=list)
+    notes: List[Failure] = field(default_factory=list)
 
 
 def open_json(path: Path) -> Dict[str, Any]:
@@ -124,7 +126,7 @@ def check_file(blobs: BlobStore, entry: FileEntry, uuid: str, totals: Totals) ->
         return Failure(uuid, KIND_HASH, entry.rel, f"size {total} vs recorded {entry.length}, hash match {whole == entry.sha256}")
     totals.raw_bytes += total
     if bad_json:
-        return Failure(uuid, KIND_JSON, entry.rel, f"{bad_json} line(s) are not valid JSON")
+        totals.notes.append(Failure(uuid, KIND_JSON, entry.rel, f"{bad_json} line(s) are not valid JSON"))
     if is_jsonl:
         if tail.strip():
             return Failure(uuid, KIND_TAIL, entry.rel, f"{len(tail)} byte(s) after the last newline")
@@ -152,8 +154,11 @@ def check_conversation(row: Dict[str, Any], manifests: ManifestStore, blobs: Blo
         totals.failures.append(Failure(uuid, KIND_MANIFEST_DIGEST, "", "the point's file list digest differs from the ledger"))
     if len(manifest.files) != row.get("files"):
         totals.failures.append(Failure(uuid, KIND_FILE_COUNT, "", f"{len(manifest.files)} in the point vs {row.get('files')} in the ledger"))
-    if manifest.raw_bytes() != row.get("bytes"):
-        totals.failures.append(Failure(uuid, KIND_BYTES, "", f"{manifest.raw_bytes()} in the point vs {row.get('bytes')} in the ledger"))
+    point_bytes = row.get("point_bytes")
+    if point_bytes is None:
+        point_bytes = row.get("bytes")
+    if manifest.raw_bytes() != point_bytes:
+        totals.failures.append(Failure(uuid, KIND_BYTES, "", f"{manifest.raw_bytes()} in the point vs {point_bytes} in the ledger"))
     for entry in manifest.files:
         totals.files += 1
         failed = check_file(blobs, entry, uuid, totals)
@@ -173,7 +178,7 @@ def pick_sample(rows: Sequence[Dict[str, Any]], count: int, seed: int) -> List[D
     if count <= 0 or not rows:
         return []
     ordered = sorted(rows, key=lambda r: r["bytes"])
-    chosen = [ordered[-1], ordered[0]]
+    chosen = [ordered[-1]] + ordered[:1] if len(ordered) > 1 else [ordered[0]]
     rest = [r for r in ordered[1:-1]]
     chosen += random.Random(seed).sample(rest, max(0, min(count - 2, len(rest))))
     return chosen
@@ -321,10 +326,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
            "files": totals.files, "selected": len(selected), "left_out": len(left_out), "raw_bytes": totals.raw_bytes, "json_lines": totals.json_lines,
            "original_present": totals.original_present, "original_partial": totals.original_partial,
            "original_gone": totals.original_gone, "still_in_holding": totals.in_holding,
-           "failures": [f.__dict__ for f in totals.failures], "samples": samples,
+           "failures": [f.__dict__ for f in totals.failures], "notes": [n.__dict__ for n in totals.notes], "samples": samples,
            "security": permissions_report(vault, args.state, rows)}
     (args.scratch / "check-results.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
-    print(json.dumps({k: v for k, v in out.items() if k not in ("failures", "samples", "security")}), f"failures={len(totals.failures)}")
+    print(json.dumps({k: v for k, v in out.items() if k not in ("failures", "notes", "samples", "security")}),
+          f"failures={len(totals.failures)} notes={len(totals.notes)}")
     if totals.failures:
         return 1
     return EXIT_PARTIAL if left_out else 0

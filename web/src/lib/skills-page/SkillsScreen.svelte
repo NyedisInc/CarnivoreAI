@@ -94,6 +94,7 @@
     let projects = $state<ProjectRef[]>([]);
     let projectsFailed = $state(false);
     let requiredEntries = $state<RequiredEntry[]>([]);
+    let requiredLoaded = $state(false);
     let installing = $state<{ id: string; error: string | null } | null>(null);
     let hints = $state<{ restart: boolean; claude: string | null }>({ restart: false, claude: null });
     let globalGroupId: string | null = null;
@@ -226,8 +227,9 @@
             })),
     );
     $effect(() => {
+        if (!requiredLoaded) return;
         const bundled = new Set(requiredEntries.map((e) => e.item_id));
-        const ids = ctl.items.map(storeIdOf).filter((id): id is string => Boolean(id) && !bundled.has(id as string));
+        const ids = ctl.items.map(storeIdOf).filter((id): id is string => Boolean(id) && !bundled.has(id) && !isBundledSkill([id]));
         if (ids.length > 0) skillRatings.want(ids, catalogHost ?? browserCatalogHost());
     });
 
@@ -238,6 +240,8 @@
             requiredEntries = (await fetcher<{ items: RequiredEntry[] }>('/catalog/required-skills')).items;
         } catch {
             requiredEntries = [];
+        } finally {
+            requiredLoaded = true;
         }
     }
 
@@ -343,6 +347,7 @@
         [
             { id: 'claude', test: (item: ManagerItem) => (item as SkillItem).harnesses.includes('claude') },
             { id: 'codex', test: (item: ManagerItem) => (item as SkillItem).harnesses.includes('codex') },
+            { id: 'agy', test: (item: ManagerItem) => (item as SkillItem).harnesses.includes('agy') },
             { id: 'off', test: (item: ManagerItem) => (item as SkillItem).off },
             { id: 'favorites', test: (item: ManagerItem) => skillFavorites.has(item.id) },
         ].map((chip) => ({ ...chip, label: t(`skills.page.filter.${chip.id}`), on: chips.includes(chip.id) })),

@@ -6,7 +6,10 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from src.core.session_journal_store import iso_to_epoch
 from src.core.session_restore_rules import pick_conversation
+from src.core.session_status import STATUS_IDLE, STATUS_WORKING, STATUS_WORKING_SUBAGENT
 
+PASS_INTERVAL_SECONDS: int = 30
+WAS_WORKING_FRESH_SECONDS: int = 2 * PASS_INTERVAL_SECONDS
 LAST_SEEN_HEARTBEAT_SECONDS: int = 300
 GONE_RETENTION_SECONDS: int = 30 * 24 * 3600
 
@@ -25,7 +28,7 @@ STABLE_FIELDS: Tuple[str, ...] = (
     "tmux_name", "tmux_epoch", "session_uuid", "row_id", "title", "group",
     "pinned_theme", "agent_type", "working_dir", "cwd", "claude_pid", "argv",
     "observed_flags", "conversation_measured", "conversation_measured_source",
-    "conversation_recorded", "conversation_agree", "state", "gone_reason",
+    "conversation_recorded", "conversation_agree", "state", "gone_reason", "plain_terminal_measured",
 )
 
 
@@ -41,6 +44,8 @@ class PaneFacts:
     conversation: Optional[str] = None
     conversation_source: Optional[str] = None
     cwd: Optional[str] = None
+    plain_terminal: Optional[bool] = None
+    plain_terminal_carry: bool = False
 
 
 @dataclass
@@ -51,11 +56,25 @@ class ObserveResult:
     changed: bool = False
 
 
+def was_working_of(activity_state: Optional[str]) -> Optional[bool]:
+    if activity_state in (STATUS_WORKING, STATUS_WORKING_SUBAGENT):
+        return True
+    return False if activity_state == STATUS_IDLE else None
+
+
 def instance_key(name: str, epoch: Optional[int]) -> str:
     return f"{name}@{epoch if epoch is not None else 'unknown'}"
 
 
-def _entry(pane: PaneFacts, row: Optional[Mapping[str, Any]], group: Optional[str]) -> Dict[str, Any]:
+def was_working_measured(entry: Mapping[str, Any], loss_iso: Optional[str]) -> Optional[bool]:
+    measured, loss = iso_to_epoch(entry.get("was_working_at")), iso_to_epoch(loss_iso)
+    if entry.get("was_working") is None or measured is None or loss is None or loss - measured > WAS_WORKING_FRESH_SECONDS:
+        return None
+    return entry.get("was_working")
+
+
+def _entry(pane: PaneFacts, row: Optional[Mapping[str, Any]], group: Optional[str], now_iso: str) -> Dict[str, Any]:
+    working = was_working_of((row or {}).get("activity_state"))
     recorded = (row or {}).get("claude_session_uuid")
     _uuid, _src, agree = pick_conversation(pane.conversation, recorded)
     return {
@@ -76,6 +95,9 @@ def _entry(pane: PaneFacts, row: Optional[Mapping[str, Any]], group: Optional[st
         "conversation_measured_source": pane.conversation_source,
         "conversation_recorded": recorded,
         "conversation_agree": agree,
+        "plain_terminal_measured": pane.plain_terminal,
+        "was_working": working,
+        "was_working_at": now_iso if working is not None else None,
         "state": STATE_GONE if pane.dead else STATE_LIVE,
         "gone_reason": GONE_PANE_DEAD if pane.dead else None,
     }
@@ -111,7 +133,7 @@ def observe(
         key = instance_key(pane.name, pane.epoch)
         seen_keys.add(key)
         row = rows_by_instance.get((pane.name, pane.epoch))
-        fresh = _entry(pane, row, groups.get((row or {}).get("session_uuid")))
+        fresh = _entry(pane, row, groups.get((row or {}).get("session_uuid")), now_iso)
         prior = sessions.get(key)
         if prior is None:
             fresh["first_seen"] = now_iso
@@ -134,6 +156,8 @@ def observe(
         if fresh["conversation_measured"] is None and prior.get("conversation_measured") and not pane.dead:
             for f in ("conversation_measured", "conversation_measured_source"):
                 fresh[f] = prior.get(f)
+        if fresh["plain_terminal_measured"] is None and pane.plain_terminal_carry:
+            fresh["plain_terminal_measured"] = prior.get("plain_terminal_measured")
         fresh["first_seen"] = prior.get("first_seen") or now_iso
         last = prior.get("last_seen_live")
         if fresh["state"] == STATE_LIVE and (

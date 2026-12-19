@@ -12,6 +12,7 @@ import GlyphSet from './specimens/GlyphSet.svelte';
 import TabsDemo from './specimens/TabsDemo.svelte';
 import PageTabsDemo from './specimens/PageTabsDemo.svelte';
 import OpsPrimitives from './specimens/OpsPrimitives.svelte';
+import StackedTable from './specimens/StackedTable.svelte';
 import Modals from './specimens/Modals.svelte';
 import AnchoredPopupDemo from './specimens/AnchoredPopupDemo.svelte';
 import Catalog from './specimens/Catalog.svelte';
@@ -96,6 +97,7 @@ export const SPECIMENS: readonly Specimen[] = [
     { id: 'sg-live-sparkline', component: as(OpsPrimitives), props: { part: 'spark' } },
     { id: 'sg-live-sort', component: as(OpsPrimitives), props: { part: 'sort' } },
     { id: 'sg-live-table', component: as(OpsPrimitives), props: { part: 'table' } },
+    { id: 'sg-live-table-stacked', component: as(StackedTable) },
     { id: 'sg-live-modals', component: as(Modals) },
     { id: 'sg-live-anchored-popup', component: as(AnchoredPopupDemo) },
     { id: 'sg-live-catalog-toolbar', component: as(Catalog), props: { part: 'toolbar' } },

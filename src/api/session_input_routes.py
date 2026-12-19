@@ -15,6 +15,7 @@ from src.api.remote_route_guard import refuse_remote
 from src.api.uploads import save_upload_to_session_dir, validate_upload
 from src.config import settings
 from src.core.budget_hold.gate import live_hold_check
+from src.core.session_delivery import input_lock
 from src.core.sessions.errors import SessionInputFailed, SessionNotRunning
 from src.models import CommandRequest, SuccessResponse, UploadImageResponse
 from src.api.error_response import api_error
@@ -66,6 +67,11 @@ async def send_command(request: Request, body: CommandRequest):
     try:
         logger.info("api_send_command", length=len(body.command))
 
+        async def send(_held: str) -> object:
+            return await session_manager.send_command(body.command, session_id=checked_id)
+
+        if input_lock.admit(session_manager.tmux_name_for(checked_id), body.command, send) is input_lock.Admission.HELD:
+            return SuccessResponse(message="Command held until the running send ends")
         await session_manager.send_command(body.command, session_id=checked_id)
 
         return SuccessResponse(message="Command sent successfully")

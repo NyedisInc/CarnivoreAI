@@ -93,8 +93,14 @@ describe('the calls', () => {
     test('a restore answer tells the transcript and the session apart', async () => {
         script.next = () => Promise.resolve({ transcript_status: 'written', session: { status: 'refused', code: 'grant_needed', session_uuid: 'u2', detail: 'the plugin needs the sessions.create permission' } });
         expect(await pointsApi.restore('u', 'p1')).toEqual({
-            kind: 'ok', value: { transcriptStatus: 'written', sessionStatus: 'refused', sessionCode: 'grant_needed', sessionUuid: 'u2', detail: 'the plugin needs the sessions.create permission' },
+            kind: 'ok', value: { transcriptStatus: 'written', sessionStatus: 'refused', sessionCode: 'grant_needed', sessionUuid: 'u2', detail: 'the plugin needs the sessions.create permission', database: '', databaseRows: null, backupRows: null },
         });
+    });
+
+    test('an Antigravity restore answer keeps the database part and the rows of both', async () => {
+        script.next = () => Promise.resolve({ transcript_status: 'written', database: 'kept_existing', database_rows: 20, backup_rows: 3, session: { status: 'not_attempted' } });
+        const answer = await pointsApi.restore('u', 'p1');
+        expect(answer).toMatchObject({ kind: 'ok', value: { database: 'kept_existing', databaseRows: 20, backupRows: 3 } });
     });
 
     test('each call hits its documented route with the documented body', async () => {

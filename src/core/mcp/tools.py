@@ -17,15 +17,18 @@ from src.core.db import DatastoreUnreadableError, connect, db_path_for
 from src.plugins.host import mcp as cplug_mcp
 from src.core.mcp import (session_target, companion_shell_tools, dashboard_tools, description_tools, project_color_tools, color_tools, layout_tools, dialog_tools, notification_tools, preference_tools,
                           project_lifecycle_tools, project_replica_tools, session_control_tools, automation_tools, beast_mode, bookmark_tools, lineage_tools, timeline_tools, board_tools, byoai_tools, crosstalk_tools, federated, launch_profile_tools, notify_tools,
-                          messaging_tools, card_capacity_tools, card_tools, card_validate_tools, company_tools, group_tools, swarm_memory_tools, swarm_tools, pin_tools, pipeline_tools, session_delete_tools, session_folder_move_tools, session_purge_tools, project_tools, project_pack_tools, catalog_tools, mod_tools, skill_tools, read_tools, swarm_order_tools, write_tools, computers_tools, pack_machines_tools, app_update_tools, plugin_sideload_tools, plugin_admin_tools, pack_relay_tools, api_key_tools, pack_skills_tools, pack_global_sync_tools, pack_leftovers_tools, pack_placement_tools, pack_transport_tools, pack_span_tools, pack_migrate_tools, pack_move_tools, browser_open_tools, files_open_tools, ui_show_tools, row_look_tools, pack_send_tools, usage_tools, session_usage_tools, session_inspect_tools, session_recovery_tools, session_background_tools, stats_tools, project_library_tools, swarm_switch_tools, argent_tools, swarm_member_tools, beast_tools, autonomy_tools, deepsearch_tools, wait_tools, pack_jobs_tools, pack_jobs_reply_tools, pack_jobs_metrics_tools, ssh_targets_tools, codex_helpers_tools, retention_tools, session_events_tools)
+                          messaging_tools, card_capacity_tools, card_tools, card_validate_tools, company_tools, group_tools, swarm_memory_tools, swarm_tools, pin_tools, pipeline_tools, session_delete_tools, session_folder_move_tools, session_purge_tools, project_tools, project_pack_tools, catalog_tools, mod_tools, skill_tools, read_tools, swarm_order_tools, write_tools, computers_tools, pack_machines_tools, app_update_tools, plugin_sideload_tools, plugin_admin_tools, pack_relay_tools, api_key_tools, pack_skills_tools, pack_global_sync_tools, pack_leftovers_tools, pack_placement_tools, pack_transport_tools, pack_span_tools, pack_migrate_tools, pack_move_tools, browser_open_tools, files_open_tools, ui_show_tools, row_look_tools, pack_send_tools, usage_tools, session_usage_tools, sessions_data_tools, session_inspect_tools, session_recovery_tools, session_background_tools, session_keep_awake_tools, stats_tools, project_library_tools, swarm_switch_tools, swarm_lockdown_tools, argent_tools, swarm_member_tools, beast_tools, autonomy_tools, deepsearch_tools, wait_tools, pack_jobs_tools, pack_jobs_reply_tools, pack_jobs_metrics_tools, ssh_targets_tools, codex_helpers_tools, retention_tools, session_events_tools, run_tools, device_name_tools, connect_tools)
+from src.core.mcp.attachment_probe import tool as attachment_probe_tool
 from src.core.mcp import agent_tool_switches, aliases, merged_tools, pane_only, read_only_hint, tool_switches
 from src.core.mcp import lean_answers, reply_sentence
 from src.core.mcp.approvals import call_context
 from src.core.mcp.caller import AgentCaller
+from src.core.terminal_viewers import whoami as whoami_view
 from src.plugins.sdk import old_names
 from src.core.flow_data import mcp_events
 from src.core.pack.span import proxy_client as span_proxy
 from src.core.swarm import guard as swarm_guard
+from src.core.swarm import lead_tools, lead_typing
 from src.core.mcp.common import (  # noqa: F401
     _TARGET_SCHEMA,
     ToolError,
@@ -37,7 +40,7 @@ from src.core.mcp.common import (  # noqa: F401
     _summary,
 )
 from src.core.session_group_membership_migrate import resolve_session_uuid
-from src.core.stream_redactor import StreamRedactor, redact_whole
+from src.core.stream_redactor import redact_whole
 
 logger = structlog.get_logger()
 
@@ -48,11 +51,14 @@ MAX_LIST_ROWS = 200
 
 async def whoami(manager: Any, caller: AgentCaller, args: dict) -> dict:
     hidden = agent_tool_switches.hidden_families(caller)
+    store = getattr(getattr(getattr(manager, "app", None), "state", None), "ui_preferences_store", None)
+    read = store.read if store is not None else (lambda: {})
     if caller.external:
-        return _ok({"external_client": caller.token_name, "scope": caller.scope, "hidden_families": hidden})
+        return _ok({"external_client": caller.token_name, "scope": caller.scope, "hidden_families": hidden, **whoami_view.answer_for(read, None)})
     for info in await _local_infos(manager):
         if info.tmux_session == caller.tmux_name:
-            return _ok({**_summary(info), "session_id_in_env": caller.session_id, "hidden_families": hidden})
+            return _ok({**_summary(info), "session_id_in_env": caller.session_id, "hidden_families": hidden,
+                        **whoami_view.answer_for(read, info.session.id)})
     raise ToolError("your session is not in the live listing")
 
 
@@ -202,7 +208,7 @@ async def session_notes_get(manager: Any, caller: AgentCaller, args: dict) -> di
 Handler = Callable[[Any, AgentCaller, dict], Awaitable[dict]]
 
 _TOOLS: dict[str, tuple[str, dict, list, Handler]] = {
-    "whoami": ("Say who you are: your own session row (an external client gets its token name and scope) plus hidden_families, the tool families this computer is not offering you and how the owner turns each on. Call it when a tool you expect is missing.", {}, [], whoami),
+    "whoami": ("Say who you are: your session row (an external client: token name and scope), owner (name, aliases), computer (name), watching (the device the owner last typed into this session from, when, and the other open windows; never an address) and hidden_families (tool families not offered to you, and how to turn them on). Call it when a tool is missing.", {}, [], whoami),
     "sessions_list": ("List sessions on this computer and each paired computer (host column). include_asleep adds asleep ones "
                       "(id is the session_uuid; wake with session_wake); 50 rows by default (total says how many exist), limit up to 200.",
                       {"include_asleep": {"type": "boolean", "description": "also list asleep sessions (default false)"},
@@ -267,8 +273,9 @@ _TOOLS.update(swarm_tools.TOOLS)
 _TOOLS.update(card_tools.TOOLS)
 _TOOLS.update(card_validate_tools.TOOLS)
 _TOOLS.update(card_capacity_tools.TOOLS)
+_TOOLS.update(attachment_probe_tool.TOOLS)
 _ROUTE_MODULES = (swarm_memory_tools, session_control_tools, companion_shell_tools, dialog_tools, dashboard_tools, preference_tools, notification_tools,
-                  project_lifecycle_tools, project_replica_tools, messaging_tools, description_tools, project_color_tools, color_tools, layout_tools, computers_tools, pack_machines_tools, app_update_tools, plugin_sideload_tools, plugin_admin_tools, pack_relay_tools, api_key_tools, pack_skills_tools, pack_global_sync_tools, pack_leftovers_tools, pack_placement_tools, pack_transport_tools, pack_span_tools, pack_migrate_tools, pack_move_tools, browser_open_tools, files_open_tools, ui_show_tools, row_look_tools, pack_send_tools, usage_tools, session_usage_tools, session_inspect_tools, session_recovery_tools, session_background_tools, stats_tools, project_library_tools, swarm_switch_tools, argent_tools, swarm_member_tools, beast_tools, autonomy_tools, pack_jobs_tools, pack_jobs_reply_tools, pack_jobs_metrics_tools, ssh_targets_tools, codex_helpers_tools, retention_tools, session_events_tools)
+                  project_lifecycle_tools, project_replica_tools, messaging_tools, description_tools, project_color_tools, color_tools, layout_tools, computers_tools, pack_machines_tools, app_update_tools, plugin_sideload_tools, plugin_admin_tools, pack_relay_tools, api_key_tools, pack_skills_tools, pack_global_sync_tools, pack_leftovers_tools, pack_placement_tools, pack_transport_tools, pack_span_tools, pack_migrate_tools, pack_move_tools, browser_open_tools, files_open_tools, ui_show_tools, row_look_tools, pack_send_tools, usage_tools, session_usage_tools, sessions_data_tools, session_inspect_tools, session_recovery_tools, session_background_tools, session_keep_awake_tools, stats_tools, project_library_tools, swarm_switch_tools, swarm_lockdown_tools, argent_tools, swarm_member_tools, beast_tools, autonomy_tools, pack_jobs_tools, pack_jobs_reply_tools, pack_jobs_metrics_tools, ssh_targets_tools, codex_helpers_tools, retention_tools, session_events_tools, run_tools, device_name_tools, connect_tools)
 for _module in _ROUTE_MODULES:
     _TOOLS.update(_module.READ_TOOLS)
     _TOOLS.update(_module.WRITE_TOOLS)
@@ -304,6 +311,7 @@ def allowed(caller: Optional[AgentCaller], name: str, switches: Optional[agent_t
     if (
         not cplug_mcp.available(canonical, live, enabled_memo)
         or notify_tools.hidden_reason(caller, canonical)
+        or attachment_probe_tool.hidden_reason(caller, canonical)
         or tool_switches.hidden_reason(caller, canonical, called_as=name)
         or (canonical != name and tool_switches.hidden_reason(caller, name))
         or agent_tool_switches.hidden_reason(caller, name, switches)
@@ -321,9 +329,12 @@ GATED_TOOLS = call_context.GATED_TOOLS | cplug_mcp.INBOX_TOOLS
 
 ALWAYS_LOAD = frozenset({"delegate"})
 
+TOOL_META = {attachment_probe_tool.NAME: attachment_probe_tool.META}
+
 
 def tool_definitions(caller: Optional[AgentCaller] = None) -> list[dict]:
     switches = agent_tool_switches.current() if caller is not None else None
+    lead_rank = lead_tools.listing_rank(caller)
     live = cplug_mcp.live_tools()
     memo: dict[str, bool] = {}
     return [
@@ -332,10 +343,11 @@ def tool_definitions(caller: Optional[AgentCaller] = None) -> list[dict]:
             "description": desc,
             "inputSchema": {"type": "object", "properties": props, "required": required},
             **({"annotations": hint} if (hint := read_only_hint.annotations(aliases.canonical(name), WRITE_TOOLS)) else {}),
-            **({"_meta": {"anthropic/alwaysLoad": True}} if name in ALWAYS_LOAD else {}),
+            **({"_meta": {**({"anthropic/alwaysLoad": True} if name in ALWAYS_LOAD else {}), **TOOL_META.get(name, {})}}
+               if name in ALWAYS_LOAD or name in TOOL_META else {}),
         }
         for name, (desc, props, required, _h) in _TOOLS.items()
-        if allowed(caller, name, switches, enabled_memo=memo)
+        if allowed(caller, name, switches, enabled_memo=memo) and not lead_tools.listed_out(lead_rank, aliases.canonical(name))
     ] + [
         {
             "name": name,
@@ -344,7 +356,7 @@ def tool_definitions(caller: Optional[AgentCaller] = None) -> list[dict]:
             **({} if tool.gate != "read" else {"annotations": read_only_hint.READ_ONLY}),
         }
         for name, tool in live.items()
-        if allowed(caller, name, switches, live, memo)
+        if allowed(caller, name, switches, live, memo) and not lead_tools.listed_out(lead_rank, name)
     ]
 
 
@@ -368,7 +380,9 @@ async def call_tool(manager: Any, caller: AgentCaller, name: str, args: Any) -> 
     mcp_events.take_gate_denied()
     reply_sentence.begin_call()
     why = (
-        tool_switches.hidden_reason(caller, name, called_as=called)
+        await lead_tools.refusal(manager, caller, name, args, called=called)
+        or await lead_typing.target_refusal(manager, caller, name, args, called=called)
+        or tool_switches.hidden_reason(caller, name, called_as=called)
         or (name != called and tool_switches.hidden_reason(caller, called))
         or agent_tool_switches.hidden_reason(caller, called)
         or (name != called and agent_tool_switches.hidden_reason(caller, name))
@@ -405,7 +419,7 @@ async def _dispatch(manager: Any, caller: AgentCaller, name: str, args: dict) ->
     if not cplug_mcp.available(name, live):
         mcp_events.mark_gate_denied()
         return _fail(f"{name} is off: its plugin is disabled (plugins_list)")
-    if (why := notify_tools.hidden_reason(caller, name)):
+    if (why := notify_tools.hidden_reason(caller, name) or attachment_probe_tool.hidden_reason(caller, name)):
         mcp_events.mark_gate_denied()
         return _fail(why)
     if not allowed(caller, name, live=live):

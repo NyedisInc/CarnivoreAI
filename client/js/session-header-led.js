@@ -1,3 +1,4 @@
+/* the session name */
 
 console.log('[SessionHeaderLed Module] Loading...');
 
@@ -16,8 +17,8 @@ console.log('[SessionHeaderLed Module] Loading...');
 
     /* there is nothing */
     function ledHtmlFor(row) {
-        if (!row || !window.SessionStatusUI || row.agent_family === 'shell') return '';
-        return window.SessionStatusUI.dotHtml(row.status, {
+        if (!row || !window.SessionStatusUI || row.agent_family === 'shell' || row.status_source === 'shell') return '';
+        const light = window.SessionStatusUI.dotHtml(row.status, {
             unread: !!row.unread,
             startup_gate: row.startup_gate,
             status_source: row.status_source,
@@ -27,6 +28,7 @@ console.log('[SessionHeaderLed Module] Loading...');
             login_expired: window.StatusLed ? window.StatusLed.loginExpiredLabel(row) : null,
             size: '10px',
         });
+        return light + (window.StuckMark ? window.StuckMark.html(window.StuckMark.label(row), row.session_id) : '');
     }
 
     let requestGeneration = 0;
@@ -84,6 +86,8 @@ console.log('[SessionHeaderLed Module] Loading...');
             parked_summary: i.parked_summary,
             usage_limit: i.usage_limit,
             login_expired: i.login_expired,
+            stuck: i.stuck,
+            session_id: i.session && i.session.id,
             agent_family: i.agent_family,
         };
     }

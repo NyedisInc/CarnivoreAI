@@ -49,6 +49,8 @@ class McpConfig(BaseModel):
         events_enabled: OpenAI MCP Events webhook subscriptions on ``POST /mcp`` (``events/list``, ``events/subscribe``,
             ``events/unsubscribe``), default OFF. Must be explicitly enabled by the owner; keeps ``initialize`` dark
             and returns -32601 for event methods while off. ``src/core/mcp/events/``.
+        owner_link_base_url: the http(s) origin the owner opens a one-time approval link at (card 1849, ``events/owner_link.py``);
+            None means ``http://localhost:<the server's configured port>`` (this computer only). Set it to the origin the owner's phone reaches Carnivore on.
     """
 
     enabled: bool = True
@@ -68,3 +70,4 @@ class McpConfig(BaseModel):
     trusted_proxy_hosts: list[str] = Field(default_factory=list)
     tool_overrides: dict[str, bool] = Field(default_factory=dict)
     events_enabled: bool = False
+    owner_link_base_url: str | None = None

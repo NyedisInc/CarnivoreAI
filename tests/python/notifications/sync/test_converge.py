@@ -31,16 +31,16 @@ def test_two_computers_converge_after_edits_on_both_sides(cluster, make):
     a, b = make("A"), make("B")
     link_all(cluster, "A", "B")
     dest = create(a)
-    ticks.put_default(b.service.docs, "session.finished", False)
+    ticks.put_default(b.service.docs, "session.died", False)
     assert a.sync() == {"B": "refused"}
     rounds(a, b)
     assert a.doc()["global"] == b.doc()["global"]
     assert view.dest_scope(b.doc(), dest) == "global"
-    assert view.default_tick(a.doc(), "session.finished") is False
-    ticks.put_tick(b.service.docs, "screen", "session.finished", False)
+    assert view.default_tick(a.doc(), "session.died") is False
+    ticks.put_tick(b.service.docs, "screen", "session.died", False)
     rounds(b, a, n=1)
     assert a.doc()["global"] == b.doc()["global"]
-    assert view.cell(a.doc(), "screen", "session.finished").value is False
+    assert view.cell(a.doc(), "screen", "session.died").value is False
 
 
 def test_a_third_computer_converges_through_the_second(cluster, make):
@@ -60,14 +60,14 @@ def test_a_locally_pinned_override_survives_every_exchange(cluster, make):
     link_all(cluster, "A", "B")
     create(a)
     rounds(a, b)
-    ticks.put_tick(a.service.docs, "screen", "session.finished", False, "local")
+    ticks.put_tick(a.service.docs, "screen", "session.died", False, "local")
     for _ in range(2):
-        ticks.put_tick(b.service.docs, "screen", "session.finished", True, "global")
+        ticks.put_tick(b.service.docs, "screen", "session.died", True, "global")
         rounds(a, b, n=1)
-        assert view.cell(a.doc(), "screen", "session.finished").value is False
-        assert view.cell(a.doc(), "screen", "session.finished").source == "local"
-        assert doc_model.is_pinned(a.doc(), doc_model.tick_path("screen", "session.finished"))
-    assert view.cell(b.doc(), "screen", "session.finished").value is True
+        assert view.cell(a.doc(), "screen", "session.died").value is False
+        assert view.cell(a.doc(), "screen", "session.died").source == "local"
+        assert doc_model.is_pinned(a.doc(), doc_model.tick_path("screen", "session.died"))
+    assert view.cell(b.doc(), "screen", "session.died").value is True
 
 
 def test_a_tombstone_deletes_on_the_peer_and_drops_its_keychain_item(cluster, make):
@@ -88,7 +88,7 @@ def test_the_local_part_never_appears_in_an_exchange_body(cluster, make):
     link_all(cluster, "A", "B")
     local_dest = create(a, name="mine", scope="local", url="https://hooks.slack.com/services/T9/B9/LOCALONLY")
     ticks.set_paused(a.service.docs, True)
-    ticks.put_tick(a.service.docs, "screen", "session.finished", False, "local")
+    ticks.put_tick(a.service.docs, "screen", "session.died", False, "local")
     rounds(a, b)
     blob = json.dumps([x[3] for x in cluster.sent] + cluster.answers)
     assert local_dest not in blob and "LOCALONLY" not in blob and "local/" not in blob and "paused" not in blob

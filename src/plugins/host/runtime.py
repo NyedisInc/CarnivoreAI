@@ -21,7 +21,7 @@ from src.core.deepsearch import fallback_hook
 from src.plugins.sdk import settings_aliases
 from src.plugins.sdk.routing import router_prefix
 from src.plugins.sdk.storage import CoreStorageSpec, CplugSchemaError, CplugStorage
-from src.plugins.host import developer_mode
+from src.plugins.host import developer_mode, run_capability
 from src.core.catalog import first_party_listing
 
 logger = structlog.get_logger()
@@ -32,7 +32,7 @@ _UNAUDITED = frozenset({"work"})
 _UNGATED = frozenset({"alert_resolve"})
 _AUDIT_PERMISSION: Dict[str, Any] = {
     "projects": "sessions.read", "activity": "activity.read",
-    "swarm": "swarm", "work": "work", "toast": "notify", "toast_dismiss": "notify", "alert": "notify", "alert_resolve": "notify", "ai": "ai_features",
+    "swarm": "swarm", "work": "work", "runs": "sessions.run_hidden", "toast": "notify", "toast_dismiss": "notify", "alert": "notify", "alert_resolve": "notify", "ai": "ai_features",
     "http": "network_hosts",
 }
 
@@ -301,6 +301,8 @@ class Host:
             caps["swarm"] = capabilities.swarm_capability(self.state_dir, reader, app_state)
         if "work" in grants:
             caps["work"] = capabilities.work_capability(self.state_dir)
+        if "sessions.run_hidden" in grants:
+            caps["runs"] = run_capability.Runs(cplug_id, app_state)
         if "notify" in grants:
             caps["toast"] = (capabilities.toaster(cplug_id, app_state, f"{cplug_id}: ") if outside
                              else capabilities.toaster(cplug_id, app_state))
@@ -357,12 +359,16 @@ class Host:
         if which == "start":
             default_roots.fill(self.state_dir, d.manifest, d.filled_roots)
         hook = {"start": d.on_start, "stop": d.on_stop, "settings": d.on_settings}[which]
-        if hook is None and (system is None or which == "settings"):
+        app_hook = {"start": d.on_app_start, "stop": d.on_app_stop}.get(which) if self.app is not None else None
+        if hook is None and app_hook is None and (system is None or which == "settings"):
             return
-        ctx = self.context(d.id, background=which != "stop", at_boot=at_boot) if hook is not None else None
+        ctx = self.context(d.id, background=which != "stop", at_boot=at_boot) if (hook is not None or app_hook is not None) else None
         try:
-            call = hook(ctx) if hook is not None else system[0 if which == "start" else 1](self.app)
-            await asyncio.wait_for(call, timeout=HOOK_TIMEOUT_S)
+            if app_hook is not None:
+                await asyncio.wait_for(app_hook(self.app, ctx), timeout=HOOK_TIMEOUT_S)
+            if hook is not None or app_hook is None:
+                call = hook(ctx) if hook is not None else system[0 if which == "start" else 1](self.app)
+                await asyncio.wait_for(call, timeout=HOOK_TIMEOUT_S)
         except Exception as exc:  # noqa: BLE001
             logger.error("cplug_hook_failed", cplug=d.id, hook=which, error_type=type(exc).__name__, error=str(exc)[:300], exc_info=True)
             if which == "start":

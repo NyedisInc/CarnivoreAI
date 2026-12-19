@@ -31,9 +31,15 @@ under the header with one scrolling box, a header row, a capped and centred colu
     <dt>files</dt>
     <dd><code>web/src/lib/ledger/</code>: <code>LedgerScreen</code>, <code>LedgerAddButton</code>, <code>LedgerCards</code>, <code>LedgerSessions</code>,
         <code>LedgerTotal</code>, <code>LedgerNotices</code>, <code>LedgerUsageCell</code>, <code>LedgerRowSwatch</code>,
-        <code>LedgerRowActions</code>, <code>LedgerRowEditor</code>, <code>LedgerAccountsEditor</code>,
-        <code>AccountPathFold</code>, <code>ColorSwatches</code>, and <code>ledger-chrome.css</code>. The drawer's compact form
+        <code>LedgerRowActions</code>, <code>LedgerRowEditor</code>, <code>AccountPathFold</code>, <code>ColorSwatches</code>, and <code>ledger-chrome.css</code>. The drawer's compact form
         is <code>web/src/lib/ledger-drawer/DrawerLedger.svelte</code>: only what you act on.</dd>
+    <dt>guided add</dt>
+    <dd><code>web/src/lib/ledger/guide/GuidedAdd.svelte</code> is "add account" for every provider: a base <code>Card</code> holding a
+        provider <code>Select</code> and three steps in one list (<code>.guide__steps</code>, <code>.guide__step</code>): install, sign in, added.
+        Each step's row (<code>.guide__head</code>) has its name (<code>.guide__title</code>) and a <code>Tag</code>; only the step you are on has a
+        body (<code>.guide__body</code>): one <code>State</code> sentence, then one main button with quiet ones beside it (<code>.guide__actions</code>).
+        <code>GuideAccountForm</code> (<code>.guide-form</code>) asks for the name, <code>GuideTerminal</code> (<code>.guide-term</code>, as high as
+        <code>--oc-terminal-embed-h</code>) shows the install or the sign-in live. A failure is a sentence and a button, never an error text.</dd>
     <dt>colour picker</dt>
     <dd><code>ColorSwatches</code> (<code>.ledger-tpick</code>) is the account colour picker, used by the add form and the
         edit form. Closed it is one base button (<code>data-ledger="color-chip"</code>: a square of the colour and its hex); it opens a
@@ -656,6 +662,10 @@ under the header with one scrolling box, a header row, a capped and centred colu
         A panel's frame sits behind a transparent host gate (<code>.cu-gate</code>, <code>.cu-gate__shield</code>): the owner's click on it hands the frame keyboard focus, and until then focus the script grabs is handed back.
         <b>An overlay</b> (<code>.cu-overlay</code>, mounted once by <code>OverlayRoot.svelte</code>) is one transparent full-viewport frame under every popover and modal; the host clips it
         to the rectangles the view declares (<code>clip-path</code> clips painting and clicks), minus every terminal grid, so a click elsewhere reaches the page and the terminal keeps focus and keystrokes.
+        <b>A terminal block</b> (<code>ViewRunBlock.svelte</code>, <code>.cu-run</code>, <code>.cu-run__body</code>, #3370): when an installed plugin's process starts a run for
+        a panel view (<code>runs.start</code> with <code>view</code>), the host draws that run's terminal UNDER the plugin's box and outside it (HostFrame's <code>after</code>):
+        a hairline, the frame's own title strip (<code>.cu-frame__bar</code>, <code>.cu-frame__name</code>) with the run's outcome as a base <code>Tag</code>, then the same
+        <code>RunTerminal</code> the run panel draws. The view never touches the terminal; it hears only the bridge event <code>run {id, outcome, exit_code}</code>.
         The frame draws no chrome of its own; the only channel is <code>bridge.ts</code> (a per-mount nonce, four verbs).</dd>
     <dt>a third-party plugin's declarative view (A9b, #2166)</dt>
     <dd>What a third-party plugin draws in the app: JSON the host re-validates and draws itself (<code>Renderer.svelte</code>), never markup or script.

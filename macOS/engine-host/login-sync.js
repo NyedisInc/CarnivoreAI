@@ -33,6 +33,7 @@ function markLoginOff(userData, warn = console.warn) {
   }
 }
 
+/* the same folder */
 function syncLogin({ strategy, userData, installer, service, fresh, windowAtLogin, recordOnly = false }) {
   const freeze = loginServiceReady(strategy) ? strategy : null;
   const record = handoff.recordPreviousChoice({ userData, installer, windowAtLogin, freeze });

@@ -1,4 +1,4 @@
-import { ListingStore, pushOrPoll, type DeltaFrame, type Snapshot } from './store';
+import { ListingStore, pushOrPoll, type DeltaFrame, type Snapshot, type StatusNoticeFrame } from './store';
 import { hydrateAndPersist } from './cache';
 
 interface HostEvents {
@@ -13,10 +13,12 @@ interface HostApi {
 export interface ListingPushGlobal {
     store: ListingStore;
     isLive(): boolean;
+    sessionField: ListingStore['sessionField'];
     rows<T = Record<string, unknown>>(name: string): T[] | null;
     meta(name: string): Record<string, unknown> | null;
     onChange(fn: (names: string[]) => void): () => void;
     pushOrPoll(refresh: () => void, intervalMs: number, collections: readonly string[]): () => void;
+    clearUnreadAtRest(sessionId: string): boolean;
     provisionalRows<T = Record<string, unknown>>(name: string): Promise<T[] | null>;
 }
 
@@ -46,10 +48,12 @@ export function bootListingPush(): ListingPushGlobal {
     const surface: ListingPushGlobal = {
         store,
         isLive: () => store.isLive(),
+        sessionField: (id, field) => store.sessionField(id, field),
         rows: (name) => store.rows(name),
         meta: (name) => store.meta(name),
         onChange: (fn) => store.onChange(fn),
         pushOrPoll: (refresh, ms, names) => pushOrPoll(store, refresh, ms, names),
+        clearUnreadAtRest: (sessionId) => store.clearUnreadAtRest(sessionId),
         provisionalRows: async <T>(name: string) => {
             await hydrated;
             return store.provisionalRows<T>(name);
@@ -75,6 +79,7 @@ function attach(store: ListingStore): void {
         if (frame.type === 'events.hello') void store.hello();
         else if (frame.type === 'events.closed') store.closed();
         else if (frame.type === 'listing.delta') store.frame(frame as unknown as DeltaFrame);
+        else if (frame.type === 'session.status') store.applyStatusNotice(frame as unknown as StatusNoticeFrame);
     });
     if (events.isConnected()) void store.hello();
 }

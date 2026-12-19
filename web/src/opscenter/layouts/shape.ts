@@ -81,8 +81,9 @@ function renameSlot(layout: Layout, from: string, to: string): Layout {
   };
 }
 
-function freeKey(layout: Layout, candidates: string[]): string {
+function freeKey(layout: Layout, candidates: string[], avoid?: string): string {
   const taken = new Set([...layout.rows.flatMap((row) => row.slots.map((slot) => slot.id as string)), ...layout.hidden]);
+  if (avoid) taken.add(avoid);
   const found = candidates.find(
     (id) => isTabSlot(id) && id !== PRIMARY_SLOT && !id.startsWith('terminal:peer:') && !taken.has(id),
   );
@@ -115,8 +116,14 @@ export function fromServerShape(shape: LayoutShape, anchorRowId: number): Layout
   }
   groups[PRIMARY_SLOT] = { tabs: groups[PRIMARY_SLOT]!.tabs.map((tab) => (tab === anchor ? PRIMARY_SLOT : tab)) };
   for (const component of Object.keys(groups)) {
-    if (!component.startsWith('terminal:peer:')) continue;
-    const moved = freeKey(layout, groups[component]!.tabs);
+    if (component === PRIMARY_SLOT) continue;
+    const ownTabs = groups[component]!.tabs;
+    const collides =
+      component === anchor ||
+      (!ownTabs.includes(component) &&
+        Object.entries(groups).some(([other, group]) => other !== component && group.tabs.includes(component)));
+    if (!component.startsWith('terminal:peer:') && !collides) continue;
+    const moved = freeKey(layout, ownTabs, anchor);
     layout = renameSlot(layout, component, moved);
     groups = { ...groups, [moved]: groups[component]! };
     delete groups[component];

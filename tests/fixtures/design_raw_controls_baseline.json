@@ -314,9 +314,6 @@
   "web/src/lib/task-status-list/ListRowOpen.svelte": {
    "buttons": 1
   },
-  "web/src/lib/task-status-list/MissingPopup.svelte": {
-   "buttons": 1
-  },
   "web/src/lib/terminal-background/TerminalBackgroundButton.svelte": {
    "exempt": 1
   },
@@ -369,7 +366,7 @@
    "buttons": 1
   },
   "web/src/opscenter/cells/terminal-live/TerminalActions.svelte": {
-   "buttons": 7
+   "buttons": 3
   },
   "web/src/opscenter/cells/terminal-live/TerminalFoot.svelte": {
    "buttons": 1
@@ -551,7 +548,7 @@
   }
  },
  "totals": {
-  "buttons": 278,
+  "buttons": 273,
   "checkbox": 7,
   "exempt": 49,
   "fields": 60,

@@ -157,6 +157,36 @@ def count(items: Iterable[TaskItem]) -> TaskCounts:
     return counts
 
 
+def _shadow_begin(path: Path) -> Optional[int]:
+    try:
+        from src.core.timeline import shadow_tasks  # noqa: PLC0415
+
+        return shadow_tasks.begin(path)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_tasks_shadow_begin_failed", conversation=path.stem, error=type(exc).__name__)
+        return None
+
+
+def _shadow_submit(path: Path, items: List[TaskItem], snapshot: Optional[int]) -> None:
+    if snapshot is None:
+        return
+    try:
+        from src.core.timeline import shadow_tasks  # noqa: PLC0415
+
+        shadow_tasks.submit(path, items, snapshot)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_tasks_shadow_submit_failed", conversation=path.stem, error=type(exc).__name__)
+
+
+def _shadow_unreadable(path: Path) -> None:
+    try:
+        from src.core.timeline import shadow_tasks  # noqa: PLC0415
+
+        shadow_tasks.unreadable(path)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("timeline_tasks_shadow_unreadable_failed", conversation=path.stem, error=type(exc).__name__)
+
+
 @dataclass
 class _Memo:
 
@@ -185,6 +215,7 @@ class TaskReader:
 
     def _refuse(self, path: Path, ident: Optional[Tuple[int, int]], size: int, message: str) -> TranscriptUnreadable:
         key = (ident, size.bit_length(), message)
+        _shadow_unreadable(path)
         with self._lock:
             repeat = self._refusals.get(path) == key
             self._refusals[path] = key
@@ -211,6 +242,7 @@ class TaskReader:
         if memo is not None and memo.ident == ident and memo.signature == signature:
             self._store(path, memo)
             return memo.items
+        snapshot = _shadow_begin(path)
         try:
             fresh = self._advance_from(path, memo, ident, signature, stat.st_size)
         except TranscriptUnreadable as exc:
@@ -218,6 +250,7 @@ class TaskReader:
         with self._lock:
             self._refusals.pop(path, None)
         self._store(path, fresh)
+        _shadow_submit(path, fresh.items, snapshot)
         return fresh.items
 
     @staticmethod

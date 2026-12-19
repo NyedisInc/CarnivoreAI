@@ -124,10 +124,11 @@ class RigSlot:
 
     def wait_for(self, tmux_name: str, needle: str, timeout: float = 60.0) -> str:
         deadline = time.monotonic() + timeout
+        folded_needle = " ".join(needle.split()).lower()
         pane = ""
         while time.monotonic() < deadline:
             pane = self.capture(tmux_name)
-            if needle in pane:
+            if needle in pane or (folded_needle and folded_needle in " ".join(pane.split()).lower()):
                 return pane
             time.sleep(1.0)
         raise AssertionError(f"{tmux_name}: {needle!r} never appeared; last pane:\n{pane}")

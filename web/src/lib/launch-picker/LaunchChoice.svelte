@@ -28,8 +28,12 @@
 
     const view = $derived(viewFor(rows.find((r) => r.value === value), accounts));
 
+    let seeded: { accounts: RestartAccounts | null; value: string } | null = null;
+
     $effect(() => {
         if (!view) return;
+        if (seeded && seeded.accounts === accounts && seeded.value === value) return;
+        seeded = { accounts, value };
         expanded = view.pinned === true;
         pinned = view.pinned === true;
         accountId = startAccountId(view);

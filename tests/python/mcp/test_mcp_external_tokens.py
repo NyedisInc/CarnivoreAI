@@ -62,7 +62,9 @@ def test_minted_token_authenticates_and_only_a_hash_is_stored(env, tmp_path):
     client, _, store, _ = env
     row, secret = store.mint("claude desktop", "read")
     assert secret.startswith("cmcp_") and len(secret) > 40
-    assert _tool(client, secret, "whoami")["content"][0]["text"] == json.dumps({"external_client": "claude desktop", "scope": "read", "hidden_families": []})
+    answer = json.loads(_tool(client, secret, "whoami")["content"][0]["text"])
+    assert {k: answer[k] for k in ("external_client", "scope", "hidden_families")} == {"external_client": "claude desktop", "scope": "read", "hidden_families": []}
+    assert set(answer) == {"external_client", "scope", "hidden_families", "owner", "computer"}
     raw = (tmp_path / token_store.FILE_NAME).read_text()
     assert secret not in raw and secret[5:] not in raw and "hash" in raw
     assert oct((tmp_path / token_store.FILE_NAME).stat().st_mode & 0o777) == "0o600"

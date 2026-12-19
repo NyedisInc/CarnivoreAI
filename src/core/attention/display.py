@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Dict, Optional
 
 from src.core.attention.evidence import (
+    NO_AGENT_REASONS,
     REASON_INPUT,
     REASON_PANE_DEAD,
     REASON_PERMISSION,
@@ -38,6 +39,7 @@ from src.core.session_status_source import (
     STATUS_SOURCE_NONE,
     STATUS_SOURCE_PANE,
     STATUS_SOURCE_REGISTRY,
+    STATUS_SOURCE_SHELL,
     STATUS_SOURCE_TMUX,
     STATUS_SOURCE_TRANSCRIPT,
 )
@@ -84,6 +86,8 @@ def to_display(
 
 
 def status_source_for(verdict: AttentionVerdict) -> str:
+    if verdict.reason in NO_AGENT_REASONS:
+        return STATUS_SOURCE_SHELL
     return _TIER_SOURCES.get(verdict.tier, STATUS_SOURCE_NONE)
 
 

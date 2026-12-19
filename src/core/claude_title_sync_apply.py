@@ -11,11 +11,13 @@ import structlog
 from src.core.claude_title_sync import (
     TITLE_APPLIED,
     TITLE_BASELINE_RECORDED,
+    TITLE_BRANCH_KEPT,
     TITLE_NOT_MEASURED,
     decide_title_application,
     read_newest_custom_title,
     registry_user_title,
 )
+from src.core.session_titles.branch_title import automatic_branch_title_for_row
 from src.core.sessions.lazy_write import DatastoreNotWritable, lazy_datastore
 
 logger = structlog.get_logger()
@@ -145,6 +147,45 @@ def _agy_evidence(
     return user_title, mark is not None and mark.agreed_title == recorded
 
 
+def _guard_live_rename(session_id: str, verdict: Any, recorded: Optional[str]) -> Any:
+    from src.core.session_titles import live_rename, live_rename_sync
+
+    return live_rename_sync.guard_sync_verdict(live_rename.LIVE_RENAMES, session_id, verdict,
+                                               recorded_claude_title=recorded)
+
+
+def _follow_live_rename(session_id: str, verdict: Any, current_title: Optional[str]) -> None:
+    from src.core.session_titles import live_rename, live_rename_sync
+
+    live_rename_sync.follow_sync_verdict(live_rename.LIVE_RENAMES, session_id, action=verdict.action,
+                                         current_title=current_title, writes_visible_title=verdict.writes_visible_title)
+
+
+def _live_rename_retry_route(session_manager: Any, session_id: str) -> Any:
+    import functools  # noqa: PLC0415
+
+    from src.core.session_titles import live_rename  # noqa: PLC0415
+    from src.core.session_titles.live_rename_wiring import retry_route  # noqa: PLC0415
+
+    return functools.partial(retry_route, session_manager._registry, session_id,
+                             wrappers_reader=session_manager._wrappers_reader, queue=live_rename.LIVE_RENAMES)
+
+
+def _note_live_retry_exhausted(session_id: str, retry: Any) -> None:
+    from src.core.claude_rename_retry import RETRY_EXHAUSTED  # noqa: PLC0415
+    from src.core.session_titles import live_rename  # noqa: PLC0415
+    from src.core.session_titles.live_rename_wiring import note_retry_exhausted  # noqa: PLC0415
+
+    if retry.verdict == RETRY_EXHAUSTED and retry.label:
+        note_retry_exhausted(session_id, str(retry.label), queue=live_rename.LIVE_RENAMES)
+
+
+def _live_rename_holds_retry(session_id: str, title_after: Optional[str], claude_title_after: Optional[str]) -> bool:
+    from src.core.session_titles import live_rename, live_rename_sync
+
+    return live_rename_sync.retry_held(live_rename.LIVE_RENAMES, session_id, title_after, claude_title_after)
+
+
 def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
     tmux_name = _tmux_name_for(session_manager, session_id)
     if not tmux_name:
@@ -221,6 +262,7 @@ def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
             from src.core.agy.title import read_title
 
             read = read_title(str(uuid))
+            automatic_branch = False
             user_title, ordered = _agy_evidence(
                 read.title if read.found else None,
                 uuid=str(uuid),
@@ -231,6 +273,14 @@ def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
             )
         else:
             read = read_newest_custom_title(path)
+            automatic_branch = read.found and automatic_branch_title_for_row(
+                read.title,
+                visible=current_title,
+                recorded=claude_title,
+                transcript_branched=read.derived_via_branch,
+                tmux_name=tmux_name,
+                claude_session_uuid=str(uuid),
+            )
             user_title, ordered = _registry_evidence(
                 read.title if read.found else None,
                 tmux_name=tmux_name,
@@ -246,7 +296,9 @@ def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
             recorded_claude_title=claude_title,
             registry_user_title=user_title,
             browser_rename_ordered=ordered,
+            automatic_branch_title=bool(automatic_branch),
         )
+        verdict = _guard_live_rename(session_id, verdict, claude_title)
 
         def _with_retry(
             result: TitleSyncResult,
@@ -256,18 +308,19 @@ def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
         ) -> TitleSyncResult:
             from src.core.claude_rename_retry_apply import run_rename_retry
 
-            return replace(
-                result,
-                retry=run_rename_retry(
-                    session_id=session_id,
-                    row_id=row_id,
-                    title=effective_title,
-                    claude_title=effective_claude_title,
-                    claude_uuid=str(uuid),
-                    agent_family=agent_family,
-                    sync_action=verdict.action,
-                ),
+            retry = run_rename_retry(
+                session_id=session_id,
+                row_id=row_id,
+                title=effective_title,
+                claude_title=effective_claude_title,
+                claude_uuid=str(uuid),
+                agent_family=agent_family,
+                sync_action=verdict.action,
+                live_rename_held=_live_rename_holds_retry(session_id, effective_title, effective_claude_title),
+                live_route=_live_rename_retry_route(session_manager, session_id),
             )
+            _note_live_retry_exhausted(session_id, retry)
+            return replace(result, retry=retry)
 
         if verdict.action == TITLE_NOT_MEASURED:
             return _with_retry(
@@ -278,7 +331,7 @@ def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
                 effective_claude_title=claude_title,
             )
 
-        if verdict.action == TITLE_BASELINE_RECORDED:
+        if verdict.action in (TITLE_BASELINE_RECORDED, TITLE_BRANCH_KEPT):
             from src.core.db import transaction
 
             with transaction(conn):
@@ -287,11 +340,14 @@ def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
                     (verdict.title, row_id),
                 )
             logger.info(
-                "claude_title_baseline_recorded",
+                "claude_title_baseline_recorded"
+                if verdict.action == TITLE_BASELINE_RECORDED
+                else "claude_branch_title_kept_name",
                 session_id=session_id,
                 row_id=row_id,
                 note="visible title untouched; see claude_title_sync docstring",
             )
+            _follow_live_rename(session_id, verdict, current_title)
             return _with_retry(
                 TitleSyncResult(
                     SYNC_RAN,
@@ -324,6 +380,7 @@ def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
                 row_id=row_id,
                 moved_visible_title=verdict.writes_visible_title,
             )
+            _follow_live_rename(session_id, verdict, current_title)
             return _with_retry(
                 TitleSyncResult(
                     SYNC_RAN,
@@ -334,7 +391,9 @@ def sync_claude_title(session_manager: Any, session_id: str) -> TitleSyncResult:
                     ),
                     detail=verdict.detail,
                 ),
-                effective_title=verdict.title,
+                effective_title=(
+                    verdict.title if verdict.writes_visible_title else current_title
+                ),
                 effective_claude_title=verdict.title,
             )
 

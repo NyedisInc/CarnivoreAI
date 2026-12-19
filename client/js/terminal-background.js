@@ -351,6 +351,7 @@
                 }));
             } catch (_) {  }
         }
+        // one more thing
         if (activeSession && !overridesLoaded) {
             overridesLoaded = true;
             loadOverrides();

@@ -124,6 +124,7 @@ async function proxyBrowserFor(id: string): Promise<Pick<BrowserInfo, 'id' | 'la
     if (held) return held;
     const reads = await Promise.allSettled([browsers.refresh(true), openPages.refresh(true)]);
     for (const read of reads) {
+        // an unreadable list
         if (read.status === 'rejected') console.warn('pop out: list refresh failed', read.reason);
     }
     if (pageById(id)) return null;

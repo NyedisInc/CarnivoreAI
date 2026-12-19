@@ -96,6 +96,7 @@
     ).byAccount,
   );
   const picked = $derived(new Set(recommend(accounts, now).map((a) => a.pick?.account.id).filter(Boolean)));
+  /* an older answer */
   const staleRead = $derived(snapshot !== null && source.status !== 'ok');
 
   const noAccountsConfigured = $derived(snapshot !== null && snapshot.accounts.length === 0);

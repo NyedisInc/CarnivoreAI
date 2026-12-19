@@ -1,0 +1,108 @@
+@layer components {
+  .sc-layers {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .sc-layer {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .sc-layer[data-covered] {
+    visibility: hidden;
+  }
+
+  .sc-agent {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    background: var(--oc-ground-panel);
+  }
+
+  .sc-agent[data-covered] {
+    visibility: hidden;
+  }
+
+  .sc-agent-bar {
+    --oc-ibtn-size: var(--oc-row-h-dense);
+    display: flex;
+    flex: none;
+    gap: var(--oc-space-2);
+    align-items: center;
+    min-height: calc(var(--oc-row-h-dense) + var(--oc-space-2));
+    padding: 0 var(--oc-space-2);
+    background: var(--oc-ground-titlerow);
+    box-shadow: 0 1px 0 var(--oc-line-rule);
+    color: var(--oc-text-muted);
+    font-size: var(--oc-fs-hint);
+  }
+
+  .sc-agent-ic {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    color: var(--oc-series-7);
+  }
+
+  .sc-agent-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--oc-text-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sc-agent-status {
+    display: inline-flex;
+    flex: none;
+    gap: var(--oc-space-1);
+    align-items: center;
+    color: var(--oc-text-muted);
+    letter-spacing: var(--oc-tracking-caps);
+    text-transform: uppercase;
+  }
+
+  .sc-agent-status[data-status='failed'] {
+    color: var(--oc-coral);
+  }
+
+  .sc-agent-time {
+    flex: none;
+    color: var(--oc-text-dim);
+    font-size: var(--oc-fs-micro);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sc-agent-note {
+    flex: none;
+    padding: var(--oc-space-2) var(--oc-space-3);
+    box-shadow: 0 -1px 0 var(--oc-line-rule);
+    color: var(--oc-text-dim);
+    font-size: var(--oc-fs-hint);
+  }
+
+  .sc-wk-line {
+    display: flex;
+    align-items: center;
+  }
+
+  .sc-wk-line > .sc-wk-row {
+    flex: 1 1 auto;
+  }
+
+  .sc-wk-line > .sc-keys {
+    padding-right: var(--oc-space-1);
+  }
+}

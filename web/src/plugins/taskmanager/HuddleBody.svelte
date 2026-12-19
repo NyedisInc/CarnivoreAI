@@ -48,6 +48,8 @@
   import TaskManagerArtifactDialog from './TaskManagerArtifactDialog.svelte';
   import TaskManagerForkDialog from './TaskManagerForkDialog.svelte';
   import TaskManagerTickConfirm from './TaskManagerTickConfirm.svelte';
+  import { usePlace } from './tick-place';
+  usePlace();
   import { listLabel } from './task-manager-schedule-project';
   import { isAgentList } from './huddle-model';
 
@@ -81,6 +83,7 @@
   const pinnedAll = $derived(pinnedList === AGGREGATE);
   const row = createAddRow(() => ({ pinnedList, pinnedAll }));
   const swarmOn = $derived(!popout && pinnedList === null && swarmView.view === 'swarm');
+  /* a session switch */
   const pinnedProject = $derived(pinnedList !== null && pinnedList !== AGGREGATE && agent === null && !isAgentList(pinnedList));
   const viewList = $derived(pinnedAll ? AGGREGATE : pinnedProject ? (pinnedList as string) : huddle.selected);
   const aggregate = $derived(viewList === AGGREGATE);

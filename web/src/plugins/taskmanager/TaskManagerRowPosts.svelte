@@ -17,7 +17,7 @@
   import TaskManagerFiles from './TaskManagerFiles.svelte';
   import HuddleReply from './HuddleReply.svelte';
 
-  let { item, parts, only = null, unfolded = false, oneLine = false }: { item: HuddleItem; parts: RowParts; only?: number | null; unfolded?: boolean; oneLine?: boolean } = $props();
+  let { item, parts, only = null, unfolded = false, oneLine = false, formOpen = false }: { item: HuddleItem; parts: RowParts; only?: number | null; unfolded?: boolean; oneLine?: boolean; formOpen?: boolean } = $props();
 
   const feed = $derived(only === null ? rowFeed(item) : rowFeed(item).filter((message) => message.id === only));
   const oneCard = $derived(only !== null);
@@ -74,8 +74,8 @@
 {/snippet}
 
 {#snippet files(message: TaskManagerMessage)}
-  {#if message.artifact}<div class="tkm-post-files"><TaskManagerArtifactCard itemId={item.id} artifact={message.artifact} /></div>{/if}
-  {#if message.files?.length}<div class="tkm-post-files"><TaskManagerFiles itemId={item.id} files={message.files} /></div>{/if}
+  {#if message.artifact}<div class="tkm-post-files" data-tooltip-off><TaskManagerArtifactCard itemId={item.id} artifact={message.artifact} /></div>{/if}
+  {#if message.files?.length}<div class="tkm-post-files" data-tooltip-off><TaskManagerFiles itemId={item.id} files={message.files} /></div>{/if}
 {/snippet}
 
 {#if feed.length}
@@ -101,7 +101,7 @@
                       onpointerenter={() => { iconOver = message.id; }} onpointerleave={() => { iconOver = null; }} onfocus={() => { iconOver = message.id; }} onblur={() => { iconOver = null; }}><Icon name={armed(message.id) ? 'close' : QUESTION_BLOCK.icon} size={12} strokeWidth={1.75} /></button>
             {:else}<span class="tkm-post-read tkm-post-mark"><Icon name={QUESTION_BLOCK.icon} size={12} strokeWidth={1.75} /></span>{/if}
           {/snippet}
-          {#snippet body()}<TaskManagerAsk {message} cls="tkm-post-text{oneLine && fold.foldable && !open ? ' tkm-post-text--one' : ''}" folded={!open} oneLine={oneLine} />{/snippet}
+          {#snippet body()}<TaskManagerAsk {message} cls="tkm-post-text{oneLine && fold.foldable && !open ? ' tkm-post-text--one' : ''}" folded={!open} oneLine={oneLine} {formOpen} />{/snippet}
           {#snippet after()}
             {@render foldKey(message.id, fold.foldable, open)}
             {#if closable && armed(message.id)}<span class="tkm-post-close" data-task-manager-post-close={message.id} aria-hidden="true">{t('cplug.taskmanager.post.close_cue')}</span>{/if}
@@ -169,6 +169,10 @@
     .tkm-post-files {
       grid-column: 2 / -1;
       min-width: 0;
+    }
+
+    .tkm-post-files {
+      position: relative;
     }
 
     .tkm-posts-more {

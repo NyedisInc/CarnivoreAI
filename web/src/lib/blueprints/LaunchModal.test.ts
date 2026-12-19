@@ -110,7 +110,7 @@ describe('D9: a finished solo launch', () => {
         const openBtn = footerButtons.find((b) => b.textContent?.trim() === 'open');
         openBtn?.click();
         await settle();
-        expect(openSession).toHaveBeenCalledWith('ses_1', 'cloude_x');
+        expect(openSession).toHaveBeenCalledWith('ses_1', 'cloude_x', { gesture: true });
         expect(closed).toEqual([true]);
     });
 

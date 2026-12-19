@@ -96,8 +96,8 @@ def test_stop_ends_the_batch_after_the_session_in_flight(tmp_path, monkeypatch) 
     world = build_fleet(tmp_path, monkeypatch, 5)
     real = batch_routes.offload_routes._run_if_enabled
 
-    def stopping(session_uuid: str, dry_run: bool) -> Any:
-        out = real(session_uuid, dry_run)
+    def stopping(session_uuid: str, dry_run: bool, agent_bar: bool = False, idle_daily: bool = False, *pinned: Any) -> Any:
+        out = real(session_uuid, dry_run, agent_bar, idle_daily, *pinned)
         asyncio.run(endpoint("/offload/batch/{batch_id}/stop", "POST")(batch_routes.RUNNER.latest().id))
         return out
 
@@ -112,10 +112,10 @@ def test_a_failure_stops_the_batch_at_the_first_failed_session(tmp_path, monkeyp
     world = build_fleet(tmp_path, monkeypatch, 5)
     real = batch_routes.offload_routes._run_if_enabled
 
-    def breaking(session_uuid: str, dry_run: bool) -> Any:
+    def breaking(session_uuid: str, dry_run: bool, agent_bar: bool = False, idle_daily: bool = False, *pinned: Any) -> Any:
         if session_uuid == "S2":
             raise HTTPException(status_code=409, detail={"code": C.CODE_MOVE_FAILED, "detail": "disk full", "reasons": [], "stuck": []})
-        return real(session_uuid, dry_run)
+        return real(session_uuid, dry_run, agent_bar, idle_daily, *pinned)
 
     monkeypatch.setattr(batch_routes.offload_routes, "_run_if_enabled", breaking)
     after = finished(start().id)
@@ -136,7 +136,7 @@ def test_only_one_batch_runs_at_a_time_and_an_unknown_id_is_404(tmp_path, monkey
     build_fleet(tmp_path, monkeypatch, 3)
     gate = threading.Event()
     real = batch_routes.offload_routes._run_if_enabled
-    monkeypatch.setattr(batch_routes.offload_routes, "_run_if_enabled", lambda s, d: (gate.wait(30), real(s, d))[1])
+    monkeypatch.setattr(batch_routes.offload_routes, "_run_if_enabled", lambda s, d, a=False, i=False, *p: (gate.wait(30), real(s, d, a, i, *p))[1])
     first = asyncio.run(endpoint("/offload/batch", "POST")(batch_routes.BatchBody(max_sessions=3, idle_days=30)))
     with pytest.raises(HTTPException) as caught:
         asyncio.run(endpoint("/offload/batch", "POST")(batch_routes.BatchBody(max_sessions=3, idle_days=30)))
@@ -172,15 +172,15 @@ def test_the_batch_tools_start_only_behind_the_owners_card_and_the_switch_and_st
     start_tool, status_tool = offload_mcp.TOOLS["save_offload_batch_start"], offload_mcp.TOOLS["save_offload_batch_status"]
     assert start_tool.gate == "inbox" and start_tool.prepare is not None and status_tool.gate == "read"
     args, sentence = asyncio.run(start_tool.prepare(None, None, {"max_sessions": 10}))
-    assert args == {"max_sessions": 10, "idle_days": 30} and "up to 10" in sentence and "idle 30 days" in sentence
+    assert sorted(args["session_uuids"]) == ["S1", "S2", "S3"] and "exactly 3 sessions" in sentence
     for bad in ({"max_sessions": "10"}, {"max_sessions": 2.5}, {"max_sessions": True}, {"max_sessions": 0}, {"idle_days": -1}):
         with pytest.raises(ToolError):
             asyncio.run(start_tool.prepare(None, None, bad))
     store_settings(monkeypatch)
     with pytest.raises(ToolError, match=C.CODE_OFFLOAD_DISABLED):
-        asyncio.run(offload_mcp.save_offload_batch_start(None, None, {"max_sessions": 10}))
+        asyncio.run(offload_mcp.save_offload_batch_start(None, None, args))
     store_settings(monkeypatch, offloadEnabled=True)
-    started = asyncio.run(offload_mcp.save_offload_batch_start(None, None, {"max_sessions": 10}))
+    started = asyncio.run(offload_mcp.save_offload_batch_start(None, None, args))
     assert batch_routes.RUNNER.join(timeout=60)
     batch_id = batch_routes.RUNNER.latest().id
     status = asyncio.run(offload_mcp.save_offload_batch_status(None, None, {"batch_id": batch_id}))

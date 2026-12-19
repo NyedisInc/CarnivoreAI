@@ -39,6 +39,7 @@ export { default as ApprovalHead } from '../../lib/approvals/ApprovalHead.svelte
 export { default as TypedConfirm } from '../../lib/approvals/TypedConfirm.svelte';
 export { default as ApprovalCard } from '../../lib/approvals/ApprovalCard.svelte';
 export { default as TaskStatusList } from '../../lib/task-status-list/StatusList.svelte';
+export { default as AskForm } from '../../lib/approvals/AskForm.svelte';
 export { default as TaskRows } from '../../opscenter/cells/tasks/TaskRows.svelte';
 export { default as EditorControls } from '../../lib/editor-controls/EditorControls.svelte';
 export { saveLight, type SaveLight } from '../../opscenter/cells/notes/save-light';

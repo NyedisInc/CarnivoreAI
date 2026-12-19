@@ -243,7 +243,7 @@ def test_no_card_tool_and_no_agent_op_reaches_an_approved_state(world, monkeypat
         "swarm_card_verdict": {"card_id": review, "verdict": "pass", "proof": "p"},
         "swarm_card_grant": {"scope": "project:16", "slots": 5, "reason": "r"}, "swarm_card_pace": {"project_id": 16, "pace": "normal"},
         "swarm_card_auto_promote": {"card_id": review, "on": True, "reason": "r"},
-        "swarm_card_queue": {"card_id": review, "reason": "r"},
+        "swarm_card_queue": {"card_id": review, "reason": "r"}, "swarm_card_after": {"card_id": review, "after": []},
         "swarm_card_archive": {"card_id": review, "reason": "r"}, "swarm_card_delete": {"card_id": review, "reason": "r"},
     }
     assert set(args) == write_tools, "a new card write tool needs a case here"
@@ -624,3 +624,33 @@ def test_guard_admits_every_card_tool_in_a_data_turn_but_grant_pace_and_delete()
     assert CARD_TOOLS - OWNER_ONLY_CARD_TOOLS <= guard.DATA_SAFE
     assert not OWNER_ONLY_CARD_TOOLS & guard.DATA_SAFE
     assert deliver.SOURCE == "huddle_tell"
+
+
+def test_an_accept_is_refused_while_the_finish_proof_sha_is_not_on_master(world):
+    import subprocess
+
+    w = world
+    repo = str(w.repo)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q", "-b", "master")
+    git("commit", "-q", "--allow-empty", "-m", "base")
+    git("checkout", "-q", "-b", "side")
+    git("commit", "-q", "--allow-empty", "-m", "the work")
+    sha = git("rev-parse", "HEAD")
+    git("checkout", "-q", "master")
+    parent = dealt_to(w, "builder", "the parent")
+    child = call(w, "builder", "swarm_card_create", summary="a plain line", title="the child", parent=parent)["card"]["id"]
+    call(w, "boss", "swarm_card_deal", card_id=child, agent_id=w.agents["kid"]["id"])
+    call(w, "kid", "swarm_card_start", card_id=child)
+    assert "proof.sha" in refused(w, "kid", "swarm_card_finish", needs_owner=False, card_id=child, result="r", how_to_validate="v", proof={"sha": "nope"})
+    fin = call(w, "kid", "swarm_card_finish", needs_owner=False, card_id=child, result="landed", how_to_validate="v",
+               proof={"sha": sha, "test": "pytest -q tests/x.py", "issue": 7})["card"]
+    report = {"report_id": fin["report_id"], "decision": "accept"}
+    with pytest.raises(reports.ReportRefused) as exc:
+        asyncio.run(reports.accept(w.view, caller("builder"), report))
+    assert "not on master" in str(exc.value) and sha in str(exc.value)
+    git("merge", "-q", "--ff-only", "side")
+    assert asyncio.run(reports.accept(w.view, caller("builder"), report))["decision"] == "accept"

@@ -41,6 +41,10 @@ console.log('[TerminalReadiness Module] Loading...');
                     waitedMs: now() - started };
             }
             reason = verdict.reason;
+            if (reason === 'withdrawn') {
+                return { fitted: false, reason: reason, attempts: attempts,
+                    waitedMs: now() - started };
+            }
             if (now() - started >= bound) break;
             await sleep(gap);
         }

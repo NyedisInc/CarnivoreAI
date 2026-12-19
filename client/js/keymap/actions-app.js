@@ -36,7 +36,7 @@ const APP = [
 const NAV = [
     ['home', '..', 'opscenter.nav.home'], ['hosts', 'h', 'opscenter.nav.hosts'], ['sessions', 's', 'opscenter.nav.sessions'],
     ['warroom', 'c', 'opscenter.nav.warroom'], ['widgets', 'w', 'opscenter.nav.widgets'], ['warez', 'r', 'opscenter.nav.warez'],
-    ['blueprints', 'b', 'blueprint.title'], ['automations', 'u', 'opscenter.nav.automations'], ['providers', 'a', 'opscenter.nav.providers'],
+    ['blueprints', 'b', 'blueprint.title'], ['automations', 'u', 'opscenter.nav.automations'], ['runs', 'n', 'opscenter.nav.runs'], ['providers', 'a', 'opscenter.nav.providers'],
     ['settings', '`', 'opscenter.nav.settings'], ['wrappers', 'l', 'opscenter.nav.wrappers'],
 ].map(([id, key, labelKey]) => def(`nav.${id}`, 'navigation', 'menu:rail', [key], {
     owner: RAIL,

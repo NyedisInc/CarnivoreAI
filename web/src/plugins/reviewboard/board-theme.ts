@@ -46,6 +46,7 @@ export function flatChoices(groups: readonly ThemeGroup[]): ThemeChoice[] {
   return groups.flatMap((g) => g.choices).filter((c) => !seen.has(c.id) && seen.add(c.id));
 }
 
+/* from the first */
 export function tokensFor(id: string): Record<string, string> | null {
   const owner = sources.find((s) => s.list().some((c) => c.id === id));
   return owner ? owner.tokens(id) : null;

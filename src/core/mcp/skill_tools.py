@@ -99,7 +99,7 @@ _COPY_PROPS = {
 
 WRITE_TOOLS: dict = {
     "skill_copy": ("Copy one local skill folder from one project (or a personal skills folder) into other projects or the personal "
-                   "folders (claude ~/.claude/skills shared by every login, codex ~/.agents/skills). Dry run by default (digest, "
+                   "folders (claude ~/.claude/skills shared by every login, codex ~/.agents/skills, agy ~/.gemini/config/skills). Dry run by default (digest, "
                    "scripts list); a real copy needs that dry run's generation and source_digest and waits for the owner's approval. "
                    "A replaced folder goes to the trash.",
                    _COPY_PROPS, ["source_location_id", "source_column_id", "targets"], skill_copy),
@@ -115,7 +115,7 @@ WRITE_TOOLS["skill_remove"] = (
 
 READ_TOOLS: dict = {
     "skills_command_center": ("Every locally installed skill against every non-archived project and the personal skills folders "
-                              "(claude ~/.claude/skills, codex ~/.agents/skills): columns, rows by skill name, cell states "
+                              "(claude ~/.claude/skills, codex ~/.agents/skills, agy ~/.gemini/config/skills; a project's .agents/skills is one column shared by codex and agy): columns, rows by skill name, cell states "
                               "(present, differs, absent, none_yet, shadowed) and a generation stamp.",
                               {"include_archived": {"type": "boolean"}}, [], skills_command_center),
 }

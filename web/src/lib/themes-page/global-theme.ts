@@ -16,6 +16,7 @@ export function recentThemeIds(): string[] {
         const parsed: unknown = JSON.parse(globalThis.localStorage?.getItem(RECENT_THEMES_KEY) ?? '[]');
         return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
     } catch (err) {
+        // an unreadable list
         if (typeof console !== 'undefined') console.warn('CloudeWeb: recent themes unreadable', err);
         return [];
     }

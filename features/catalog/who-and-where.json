@@ -1,0 +1,58 @@
+{
+  "api_routes": [
+    "GET /api/v1/sessions/{session_id}/whoami",
+    "PUT /api/v1/devices/{device_id}/name",
+    "PATCH /api/v1/preferences"
+  ],
+  "area": "settings",
+  "description": "Sessions know who you are and where you are. Settings, general, you holds your name and other handles. Every new session pane gets your name and the computer's name as environment variables. The whoami tool tells an agent your name, its computer, and which device you last typed into this session from (a browser or the app, phone or desktop, seconds ago) plus the other open windows, never an address. You can name your devices.",
+  "docs": [
+    "docs/who-and-where.md",
+    "docs/ui-preferences-inventory.md",
+    "docs/mcp-server.md"
+  ],
+  "examples": [
+    "An agent greets you by name and mentions it runs on mac-mini-m4, because its pane carries CARNIVORE_OWNER_NAME and CARNIVORE_COMPUTER_NAME.",
+    "You type into a session from your phone: whoami now says the last input came from a phone browser on iOS, a few seconds ago, and your laptop is another open window.",
+    "You name your laptop 'my laptop' once, and whoami says that instead of 'browser on macOS'."
+  ],
+  "how_to": [
+    "Open settings, general, you. Type your name and any other handles (a github login), then save. Leave the name empty to use your account name.",
+    "New sessions get the name as CARNIVORE_OWNER_NAME and the computer as CARNIVORE_COMPUTER_NAME. A session already running keeps what it started with.",
+    "Agents: call whoami for owner, computer and watching. To name a device ask for device_name_set with the device_id whoami shows; you approve it."
+  ],
+  "id": "who-and-where",
+  "issues": [
+    3362
+  ],
+  "keywords": [
+    "name",
+    "owner",
+    "whoami",
+    "computer",
+    "device",
+    "typing",
+    "handle",
+    "alias",
+    "personalize"
+  ],
+  "media_exempt": "Two fields and a save key in settings; the capture recipe is added before the next version bump.",
+  "name": "Who and where",
+  "since": "2026-11-25",
+  "status": "beta",
+  "summary": "sessions know your name, their computer, and which of your devices you last typed from.",
+  "surfaces": [
+    "settings, general, you",
+    "web/src/lib/owner-identity/",
+    "src/core/terminal_viewers/",
+    "src/core/owner_identity/spawn_env.py",
+    "src/api/whoami_routes.py",
+    "src/core/mcp/device_name_tools.py"
+  ],
+  "updated": "2026-11-25",
+  "where": [
+    "Settings, general, the you tab: your name and other handles.",
+    "The whoami and device_name_set tools; GET /api/v1/sessions/{id}/whoami.",
+    "Every new session pane's environment."
+  ]
+}

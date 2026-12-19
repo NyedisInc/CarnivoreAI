@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from typing import Optional
+from typing import Optional, Tuple
 
 import structlog
 
@@ -24,10 +24,26 @@ class InvalidLabel(ValueError):
     pass
 
 
+_QUOTE_PAIRS: Tuple[Tuple[str, str], ...] = (('"', '"'), ("'", "'"), ("\u201c", "\u201d"), ("\u2018", "\u2019"))
+
+
+def strip_wrapping_quotes(name: str) -> str:
+    current = name.strip()
+    while len(current) >= 2:
+        pair = next((p for p in _QUOTE_PAIRS if current.startswith(p[0]) and current.endswith(p[1])), None)
+        inner = current[1:-1].strip() if pair else ""
+        if pair and (pair[0] in inner or pair[1] in inner):
+            break
+        if not inner:
+            break
+        current = inner
+    return current
+
+
 def validate_label(label: Optional[str]) -> str:
     if label is None:
         raise InvalidLabel("a session label cannot be empty")
-    cleaned = label.strip()
+    cleaned = strip_wrapping_quotes(label)
     if not cleaned:
         raise InvalidLabel("a session label cannot be empty")
     if len(cleaned) > LABEL_MAX_CHARS:

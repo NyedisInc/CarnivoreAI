@@ -61,7 +61,7 @@ class WriteManager(FakeManager):
                     {"name": n, "pane_current_command": "node", "pane_dead": "1" if mgr.dead else "0"}
                     for n in ("cloude_a", "cloude_b")])
 
-            async def paste_and_submit(self, text, gate=None):
+            async def paste_and_submit(self, text, gate=None, family=None):
                 await gate()
                 pasted.append(text)
 
@@ -557,3 +557,26 @@ def test_resolved_again_refuses_unless_epochs_match(env):
     for known, now in ((5, None), (5, 6), (None, 6)):
         with pytest.raises(write_tools.ToolError):
             asyncio.run(check(known, now))
+
+
+def test_keys_sent_while_a_message_send_is_in_flight_are_held_then_delivered(env, monkeypatch):
+    import asyncio
+
+    from src.core.mcp import held_peer_gate
+    from src.core.session_delivery import input_lock
+
+    client, mgr, cfg, _ = env
+    cfg.gate_cross_session_actions = False
+
+    async def readable_pane(_app, _info):
+        return "ready"
+
+    monkeypatch.setattr(held_peer_gate, "pane_text", readable_pane)
+    window = input_lock.open_window("cloude_b")
+    try:
+        answer = json.loads(_text(_call(client, mgr, "session_send_keys", {"target": "cloude_b", "keys": ["Escape"]})))
+        assert answer["held_until_send_ends"] is True and not mgr.sent and window.aborted
+        asyncio.run(input_lock.close_window(window, lambda keys: asyncio.sleep(0)))
+        assert [data for _, data in mgr.sent] == ["\x1b"]
+    finally:
+        input_lock._WINDOWS.pop("cloude_b", None)

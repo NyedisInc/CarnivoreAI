@@ -107,6 +107,7 @@
             if (window.AppBootComplete) window.AppBootComplete.announce();
             return;
         }
+        if (app.currentScreen === 'auth') app.currentScreen = null;
         if (!bootLayout) {
             app.showLaunchpad();
             return;
@@ -157,6 +158,10 @@
         }
     }
 
+    function namesChat() {
+        return /^#chat\/./.test(window.location.hash || '');
+    }
+
     function resetToLauncher() {
         if (window.SoloWindow && window.SoloWindow.active()) return;
         if (window.DeepLinkTarget) return;
@@ -168,7 +173,7 @@
         }
         if (window.location.pathname === '/') return;
         try {
-            window.history.replaceState({}, '', '/');
+            window.history.replaceState({}, '', namesChat() ? '/' + window.location.hash : '/');
         } catch (e) {
         }
     }
@@ -263,7 +268,7 @@
             return;
         }
         if (window.NavigationGeneration) {
-            window.NavigationGeneration.begin('deeplink:' + target);
+            window.NavigationGeneration.begin('deeplink:' + target, { gesture: false });
         }
         if (window.Launchpad && typeof window.Launchpad.openProjectByName === 'function') {
             console.log('Router: delivering deep-link target to launchpad:', target);
@@ -343,9 +348,10 @@
 
         wireDismissButton();
 
-        applyCurrentPath(false);
+        if (!namesChat()) applyCurrentPath(false);
 
         window.addEventListener('popstate', function () {
+            if (namesChat()) return;
             if (window.CloudeWeb && typeof window.CloudeWeb.namesMenuPage === 'function' &&
                     window.CloudeWeb.namesMenuPage(window.location.hash)) {
                 return;

@@ -168,8 +168,8 @@ describe('motion', () => {
 });
 
 describe('sleep defaults', () => {
-    test('"unread sessions stay awake" reads off before the server has answered', () => {
+    test('"also sleep unread sessions" reads on before the server has answered (stored false, shown inverted)', () => {
         const root = draw(SwitchControl, { def: settingById('auto_sleep_unread_blocks')!, t: (k: string) => k });
-        expect(root.querySelector('button.oc-check[role="switch"]')!.getAttribute('aria-checked')).toBe('false');
+        expect(root.querySelector('button.oc-check[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
     });
 });

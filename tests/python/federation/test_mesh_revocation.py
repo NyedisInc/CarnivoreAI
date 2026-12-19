@@ -89,15 +89,17 @@ def _world(monkeypatch, tmp_path, root) -> _World:
 @contextlib.asynccontextmanager
 async def _serving(monkeypatch, tmp_path, root, w: _World, **pair_args):
     hooks = {"b": w.hooks, **pair_args.pop("hooks", {})}
-    async with _pair(root, tmp_path, hooks=hooks, **pair_args) as p:
-        monkeypatch.setattr(mesh_peers, "REGISTRY", w.reg_b)
-        await mesh_listener.start(app)
-        try:
-            yield p
-        finally:
-            await w.reg_b.stop()
-            await mesh_listener.stop()
-            peer_listing.reset()
+    await mesh_listener.start(app)
+    try:
+        async with _pair(root, tmp_path, hooks=hooks, **pair_args) as p:
+            monkeypatch.setattr(mesh_peers, "REGISTRY", w.reg_b)
+            try:
+                yield p
+            finally:
+                await w.reg_b.stop()
+                peer_listing.reset()
+    finally:
+        await mesh_listener.stop()
 
 
 async def _linked(p, w: _World) -> None:
@@ -120,7 +122,10 @@ async def _raw(session, token, path="/sessions/list", method="GET", dir_=None):
     try:
         route = await transport.establish()
         client = MeshPeerClient(route, session=session, self_iid=B, sign=ss.KEYS["b"].sign, trusted=lambda _p: None)
-        return (await client._send(method, peer_client._url(path), token, None)).status_code
+        try:
+            return (await client._send(method, peer_client._url(path), token, None)).status_code
+        finally:
+            await client.close()
     finally:
         await transport.close()
 
@@ -176,6 +181,7 @@ def test_revocation_closes_open_sockets_and_refuses_at_once(case, monkeypatch, t
                     await _gone(ws, gid)
                     assert await _raw(sess, old_token, dir_=root / "b") == 403
                     transport = MeshTransport(sess, B, root / "b")
+                    client = None
                     try:
                         client = MeshPeerClient(await transport.establish(), session=sess, self_iid=B, sign=ss.KEYS["b"].sign,
                                                 trusted=lambda _p: p.links["b"]._lst)
@@ -190,6 +196,8 @@ def test_revocation_closes_open_sockets_and_refuses_at_once(case, monkeypatch, t
                             await asyncio.wait_for(again.wait_closed(), 2.0)
                             assert again.close_code in (4401, 4403), again.close_code
                     finally:
+                        if client is not None:
+                            await client.close()
                         await transport.close()
                     started = time.monotonic()
                     assert await mesh_peers.connect(w.links_b, C) is None
@@ -248,10 +256,10 @@ def test_takeover_hold_closes_sockets_refuses_and_ends_the_session_at_expiry(mon
                                          roster, rsig, settings_sign.CLAIM, C)
 
     async def scenario() -> None:
+        c_hooks = {"c": {"bind": lambda links: monkeypatch.setattr(mesh, "_ACTIVE", links)}}
         async with _serving(monkeypatch, tmp_path, root, w, only=("a", "b", "c", "d"), meshers=("b", "c", "d"),
-                            clocks={"c": lambda: now[0]}) as p:
+                            clocks={"c": lambda: now[0]}, hooks=c_hooks) as p:
             L, pack = p.links, p.pack
-            monkeypatch.setattr(mesh, "_ACTIVE", L["c"])
             try:
                 await _wait(lambda: C in L["b"]._sessions and B in L["c"]._sessions and w.reg_b.state(C) == CONNECTED)
                 held = pack["b"].custody.held_lists()[0]
@@ -263,6 +271,8 @@ def test_takeover_hold_closes_sockets_refuses_and_ends_the_session_at_expiry(mon
                 await _wait(lambda: w.reg_b.state(C) == CONNECTED, 5.0)
                 ws, gid, old_token = await _open_events(w, p)
                 sbc = L["b"]._sessions[C]
+                for name in ("a", "b", "c", "d"):
+                    pack[name].kick = lambda *_a, **_k: None
                 assert p.alpha.refresh_roster(_inputs(p.idents, p.ports, ("a", "b", "c", "d")), eligible={D: True}).startswith("bump:")
                 for name in ("b", "c", "d"):
                     for peer, post, caps in pack[name]._connected():
@@ -309,6 +319,7 @@ def test_on_demand_dial_drives_a_member_end_to_end_and_unreachable_is_refused_in
                 assert peer_hosts.get(conn, C, include_mesh=True).back_kind == "mesh"
             sess = p.links["b"]._sessions[C]
             transport = MeshTransport(sess, B, root / "b")
+            bare = None
             try:
                 bare = MeshPeerClient(await transport.establish(), session=sess, self_iid=B, sign=ss.KEYS["b"].sign, trusted=lambda _p: None)
                 gid = p.links["c"]._sessions[B].extra["grant_id"]
@@ -322,6 +333,8 @@ def test_on_demand_dial_drives_a_member_end_to_end_and_unreachable_is_refused_in
                 reply = await bare._send("POST", "/api/v1/crosstalk/peer-control", token, control)
                 assert b"peer_unpaired" not in reply.body, reply.body
             finally:
+                if bare is not None:
+                    await bare.close()
                 await transport.close()
             await release(p)
             with closing(w.b_open()) as conn:

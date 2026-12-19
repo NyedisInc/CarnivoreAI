@@ -172,7 +172,7 @@ def test_list_pages_with_has_more_and_next_and_lean_rows(world):
 def test_no_tool_was_added_and_the_name_keyed_sets_are_unchanged():
     assert set(card_tools.TOOLS) == {"swarm_card_list", "swarm_card_get", "swarm_card_board", "swarm_card_create", "swarm_card_start", "swarm_card_handoff",
                                      "swarm_card_finish", "swarm_card_close", "swarm_card_release", "swarm_card_reorder", "swarm_card_deal", "swarm_card_queue",
-                                     "swarm_card_auto_promote", "swarm_card_archive", "swarm_card_delete"}
+                                     "swarm_card_auto_promote", "swarm_card_after", "swarm_card_archive", "swarm_card_delete"}
     assert card_tools.TOOLS["swarm_card_create"][2] == []
     for name in ("swarm_card_create", "swarm_card_finish", "swarm_card_start"):
         assert name in tools.WRITE_TOOLS

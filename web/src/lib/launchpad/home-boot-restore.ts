@@ -5,6 +5,7 @@ import { MENU_PAGE_OPEN_CLASS } from '../menu-page/menu-pages';
 import { primarySessionId, primaryTmuxName } from '../../opscenter/api/host';
 import { currentNav, keepNav, type NavToken } from './nav-generation';
 import { isResolvingDeepLink } from './navigation';
+import { chatLinkTaken } from '../chat-link/link-taken';
 
 const LIST_COLLECTION = 'list';
 const FALLBACK_POLL_MS = 3000;
@@ -41,6 +42,7 @@ export function isHeld(win: Window = window, resolving: () => boolean = isResolv
     Boolean(legacyGlobal('DeepLinkTarget')) ||
     Boolean(legacyGlobal('LayoutDeepLinkTarget')) ||
     resolving() ||
+    chatLinkTaken() ||
     win.document.body.classList.contains(MENU_PAGE_OPEN_CLASS)
   );
 }
@@ -60,7 +62,7 @@ function liveDeps(): BootRestoreDeps {
     held: () => isHeld(),
     nav: currentNav,
     keep: (token) => keepNav(token, 'home-boot-restore'),
-    restore: () => restoreLastView(),
+    restore: () => restoreLastView({ gesture: false }),
     shownIsRestored: () => {
       const view = readLastView();
       if (view?.kind !== 'session') return false;

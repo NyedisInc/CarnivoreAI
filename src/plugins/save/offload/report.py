@@ -58,7 +58,7 @@ def _totals(sessions: int, conversations: Dict[str, ConversationVerdict]) -> Tot
 
 
 def _distinct(sessions: Sequence[SessionVerdict]) -> Dict[str, ConversationVerdict]:
-    return {c.conversation_id: c for s in sessions for c in s.conversations if c.on_disk}
+    return {c.conversation_id: c for s in sessions for c in s.conversations if c.on_disk and c.conversation_id not in s.keeps}
 
 
 def _page_bounds(cursor: Optional[str], limit: int, total: int) -> Tuple[int, int]:

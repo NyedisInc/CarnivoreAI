@@ -5,7 +5,9 @@ const STUCK_AFTER_MS = 60000;
 const TICK_MS = 2000;
 const WATCH_WINDOW_MS = 10 * 60 * 1000;
 
+/* the first window */
 const SETTLE_WAIT_MS = 3000;
+/* the first window */
 const SETTLE_POLL_MS = 250;
 
 const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '::1', '[::1]'];
@@ -46,7 +48,7 @@ function shouldAutoOpen(verdict, owned, holderPid, processPid, joined) {
     owned === true && holderPid !== null && holderPid !== undefined && holderPid === processPid;
 }
 
-/* once per launch */
+/* once per launch the first window */
 async function maybeAutoOpenFirstRun({ serverManager, appWindow, waitForServerHealth, settle }) {
   if (autoOpenedThisLaunch) return false;
   if (!(await waitForServerHealth())) return false;
@@ -136,6 +138,7 @@ function startRestart(deps) {
   return restartPromise;
 }
 
+/* the first window */
 async function settleBeforeFirstWindow(deps) {
   if (restartPromise) {
     await restartPromise;

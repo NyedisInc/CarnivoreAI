@@ -13,7 +13,7 @@ from src.plugins.save.offload import constants as C
 from src.plugins.save.offload import restore_chain, target_folder
 from src.plugins.save.offload.chain import build
 from src.plugins.save.offload.homes import NoProjectsFolder, claude_homes
-from src.plugins.save.offload.ledger import OPERATION, Ledger
+from src.plugins.save.offload.ledger import OPERATION, Ledger, acquire_for_restore, release_for_restore
 from src.plugins.save.service import RUNTIME
 from src.plugins.save.vault.location import VaultUnavailable
 from src.plugins.save.vault.manifest import ManifestError, check_unit
@@ -63,7 +63,8 @@ def _vault() -> Vault:
 
 def _homes() -> Dict[str, Path]:
     try:
-        return claude_homes(RUNTIME.sources().claude_roots)
+        sources = RUNTIME.sources()
+        return claude_homes(sources.claude_roots, sources.agy_home)
     except NoProjectsFolder as exc:
         raise HTTPException(status_code=409, detail={"code": "no_projects_folder", "detail": str(exc)})
 
@@ -75,7 +76,7 @@ def _snapshot() -> session_chains.ChainSnapshot:
         raise HTTPException(status_code=503, detail={"code": "sessions_unreadable", "detail": str(exc)})
 
 
-def run_restore(session_uuid: Optional[str], conversation_id: Optional[str], dry_run: bool) -> RestoreOut:
+def run_restore(session_uuid: Optional[str], conversation_id: Optional[str], dry_run: bool, lock_wait: float = 0.0) -> RestoreOut:
     snapshot = _snapshot()
     if session_uuid is not None:
         chains = build(snapshot).chains
@@ -95,12 +96,12 @@ def run_restore(session_uuid: Optional[str], conversation_id: Optional[str], dry
     if dry_run:
         outcomes = restore_chain.restore_conversations(vault, safe, homes, dry_run=True, ledger=ledger, folders=folders)
     else:
-        if not OPERATION.acquire(blocking=False):
+        if not acquire_for_restore(lock_wait):
             raise HTTPException(status_code=409, detail={"code": C.CODE_BUSY, "detail": "another offload or restore is running; try again when it has finished"})
         try:
             outcomes = restore_chain.restore_conversations(vault, safe, homes, ledger=ledger, folders=folders)
         finally:
-            OPERATION.release()
+            release_for_restore()
     return RestoreOut(session_uuid=session_uuid, dry_run=dry_run, conversations=[ConversationOut(**vars(o)) for o in outcomes])
 
 

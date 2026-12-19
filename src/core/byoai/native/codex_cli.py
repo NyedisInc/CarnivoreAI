@@ -20,6 +20,7 @@ from src.core.byoai.contracts import (
 from src.core.byoai.native import cli_run
 from src.core.provider_ledger import refresh_poke
 from src.core.provider_ledger.login_command import PROFILE_ENV_VARS
+from src.core.sessions.codex_update import codex_install_candidates
 
 logger = structlog.get_logger()
 
@@ -80,7 +81,7 @@ def parse_events(stdout: bytes) -> Tuple[str, Usage, Optional[str]]:
 
 async def _binary_and_home(connection: Connection) -> Tuple[str, Optional[str]]:
     home = await asyncio.to_thread(cli_run.profile_dir, "codex", str(connection.options.get("account") or ""))
-    binary = refresh_poke.resolve_binary("codex", CODEX_INSTALL_CANDIDATES)
+    binary = refresh_poke.resolve_binary("codex", codex_install_candidates())
     if binary is None:
         raise NotConfigured("the codex binary was not found on this computer")
     return binary, home

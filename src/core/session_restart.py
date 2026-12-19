@@ -98,7 +98,10 @@ def resolve_restart_source(
         family,
         uuid,
         working_dir=data.get("working_dir"),
-        codex_home=codex_home_for_row(family, data.get("tmux_socket"), data.get("tmux_name"), identity=gone_identity(data)),
+        codex_home=codex_home_for_row(
+            family, data.get("tmux_socket"), data.get("tmux_name"),
+            identity=gone_identity(data), thread_uuid=uuid,
+        ),
     ) if check_transcript else None
     if presence is not None and presence.missing:
         from src.core.backup_health import offload_guard

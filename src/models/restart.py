@@ -316,6 +316,14 @@ class RestartPlanPreview(BaseModel):
     )
 
 
+class ResumeApprovalNeeded(BaseModel):
+    """The recorded agent's resume command prefix is not approved on this computer (issue #3549)."""
+
+    prefix: str = Field(..., description="the first word of the agent's resume command, the one thing to approve")
+    detail: str = Field(..., description="one plain sentence naming the prefix and what to do")
+    approve: str = Field(..., description="the route that approves it (the owner's card does the same)")
+
+
 class RestartPreviewResponse(BaseModel):
     """Result of ``GET /sessions/restart/preview``. Read-only, always 200.
 
@@ -386,6 +394,13 @@ class RestartPreviewResponse(BaseModel):
             "the launch profile this restart replays (label, harness, account, model, permissions, endpoint, "
             "key_hint), or {missing_profile, codes} when the recorded profile no longer exists, or null for a "
             "row with no launch record"
+        ),
+    )
+    resume_approval: Optional[ResumeApprovalNeeded] = Field(
+        None,
+        description=(
+            "set when the RECORDED agent's resume command is not approved on this computer: the session cannot resume until the "
+            "owner approves it. The preview stays 200 and the other options stay usable; the restart itself answers 409 and raises the card"
         ),
     )
     nothing_running: bool = Field(

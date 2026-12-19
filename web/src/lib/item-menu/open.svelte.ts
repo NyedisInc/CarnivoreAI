@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte';
-import type { MenuNode } from '../drawer-tabs/add-component-menu';
+import type { MenuHeaderAction, MenuNode } from '../drawer-tabs/add-component-menu';
 import { addToMenuBridge } from '../add-to-menu/host';
 import { ensurePanel } from '../mount';
 import { hg } from '../sidebar-shell/interaction-globals';
@@ -15,6 +15,8 @@ export interface OpenItemMenu {
     anchor: Element;
     at: { x: number; y: number } | null;
     nestedIn: HTMLElement | null;
+    alignEnd?: boolean;
+    headerActions?: MenuHeaderAction[] | (() => MenuHeaderAction[]);
     seq: number;
 }
 
@@ -22,6 +24,9 @@ export interface ItemMenuOpenOptions {
     nestedIn?: HTMLElement | null;
     onClose?: () => void;
     pinnedTheme?: string | null;
+    alignEnd?: boolean;
+    headerActions?: MenuHeaderAction[] | (() => MenuHeaderAction[]);
+    extraNodes?: MenuNode[];
 }
 
 interface OpenSource {
@@ -29,6 +34,7 @@ interface OpenSource {
     ctx: unknown;
     onClose: (() => void) | null;
     releaseTheme: (() => void) | null;
+    extraNodes: MenuNode[] | null;
 }
 
 let source: OpenSource | null = null;
@@ -84,9 +90,14 @@ export function openItemMenu<T extends ItemMenuType>(
     const nestedIn = opts.nestedIn ?? null;
     const host = placeHost(nestedIn);
     ensurePanel(MENU_HOST_ID, ItemMenuHost, {});
-    source = { type, ctx, onClose: opts.onClose ?? null, releaseTheme: applyTheme(host, opts.pinnedTheme) };
+    const extraNodes = opts.extraNodes?.length ? opts.extraNodes : null;
+    const nodes = extraNodes ? [...built.nodes, ...extraNodes] : built.nodes;
+    source = { type, ctx, onClose: opts.onClose ?? null, releaseTheme: applyTheme(host, opts.pinnedTheme), extraNodes };
     if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true');
-    itemMenuState.open = { type, nodes: built.nodes, ariaLabel: built.ariaLabel, anchor, at, nestedIn, seq: ++openings };
+    itemMenuState.open = {
+        type, nodes, ariaLabel: built.ariaLabel, anchor, at, nestedIn,
+        alignEnd: opts.alignEnd, headerActions: opts.headerActions, seq: ++openings,
+    };
     flushSync();
     return true;
 }
@@ -109,7 +120,8 @@ export function refreshItemMenu(patch?: Record<string, unknown>): void {
     const built = itemMenu(source.type, ctx as never, ITEM_MENU_ENV);
     if (!built) { closeItemMenu(); return; }
     source.ctx = ctx;
-    itemMenuState.open = { ...open, nodes: built.nodes, ariaLabel: built.ariaLabel };
+    const nodes = source.extraNodes ? [...built.nodes, ...source.extraNodes] : built.nodes;
+    itemMenuState.open = { ...open, nodes, ariaLabel: built.ariaLabel };
 }
 
 export function openItemMenuContext(): unknown {

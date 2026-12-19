@@ -1,0 +1,60 @@
+{
+  "api_routes": [
+    "POST /api/v1/runs",
+    "GET /api/v1/runs",
+    "GET /api/v1/runs/{run_id}",
+    "POST /api/v1/runs/{run_id}/stop"
+  ],
+  "area": "sessions",
+  "docs": [
+    "docs/run-terminals.md"
+  ],
+  "examples": [
+    "Run one command in a terminal you can watch, without it ever becoming a session in the sidebar.",
+    "Look back at what ran where: the command, folder, computer, exit code and the last lines it printed."
+  ],
+  "how_to": [
+    "Press runs in the main menu, next to automations, to open the run log; it is also the count in the terminal foot bar (hidden when no run is going), which opens it with a click.",
+    "Add the runs widget from the widget drawer: it lists the runs going now and the last ten with their exit code; press a row to open its live terminal (running) or its output (finished); start a run from the widget's menu.",
+    "Open the automations page, advanced tab, and press runs; press start a run, type a command and a folder, and the run's terminal opens in a temporary panel.",
+    "Each row of the run log has open and stop (a live run) and output (the command and the last lines it printed).",
+    "An agent or script starts one with the MCP tool run_create (it waits for your approval) and lists the log with runs_list.",
+    "A first-party plugin you granted sessions.run_hidden starts one with ctx.runs.start.",
+    "While it runs, its terminal panel is live and shows the exit code when the command ends; a minute later the terminal is closed and only the log entry stays."
+  ],
+  "id": "run-terminals",
+  "issues": [
+    3359
+  ],
+  "keywords": [
+    "run terminal",
+    "throwaway terminal",
+    "run log",
+    "run_create",
+    "runs_list",
+    "sessions.run_hidden",
+    "runs widget",
+    "foot bar run count"
+  ],
+  "media_exempt": "the log page and the live panel need a real run to show; their capture script is a follow-up for the next version bump",
+  "name": "Run terminals",
+  "since": "2026-11-25",
+  "status": "beta",
+  "summary": "one command in a throwaway terminal that stays out of every session list, reaped when it ends, and recorded in a run log you can reach from the main menu, a widget or the foot bar.",
+  "surfaces": [
+    "src/api/run_routes.py",
+    "src/core/mcp/run_tools.py",
+    "src/core/runs/service.py",
+    "src/plugins/host/run_capability.py",
+    "web/src/lib/runs/FootRuns.svelte",
+    "web/src/lib/runs/RunTerminalModal.svelte",
+    "web/src/lib/runs/RunsScreen.svelte",
+    "web/src/lib/runs/StartRunModal.svelte",
+    "web/src/opscenter/cells/runs/Cell.svelte"
+  ],
+  "updated": "2026-12-02",
+  "where": [
+    "The main menu's runs row (next to automations), the runs widget (add it to a bar or dashboard), and the run count in the terminal foot bar while a run is going.",
+    "The run log page (#runs), opened from the automations page's advanced tab (the runs button beside the scheduler log), plus the MCP tools run_create, runs_list, run_get and run_stop and the /api/v1/runs routes."
+  ]
+}

@@ -101,3 +101,18 @@
         board is open. <code>HeaderSend.svelte</code> is the lowercase "send" key at the right end of the board header: the base confirm
         <code>Button</code> (small), disabled while the draft is empty and reading "sending" while the round posts. <code>SendStatus.svelte</code> is the confirm line and the "send failed" warning, shared by the
         prompts tray and, while the tray is folded, the header beside the key.</p>
+<h3 class="sg-h3" id="chrome-review-widget">review board plugin: unified review widget, terminal tray bar and detail modal</h3>
+<p><code>ReviewWidget.svelte</code> (<code>reviewboard.review</code>) mounts <code>ReviewListView.svelte</code>,
+        <code>ReviewDropCard.svelte</code>, and <code>ReviewBoardCard.svelte</code> (<code>review-widget.css</code>:
+        <code>.rb-w-host</code>, <code>.rb-w</code>, <code>.rb-w-toolbar</code>, <code>.rb-w-mode</code>, <code>.rb-w-scope</code>, <code>.rb-w-scope-dot</code>, <code>.rb-w-agent</code>, <code>.rb-w-scroll</code>,
+        <code>.rb-w-entries</code>, <code>.rb-entry</code>, <code>.rb-entry-media-wrap</code>, <code>.rb-entry-media</code>, <code>.rb-entry-img</code>, <code>.rb-entry-video</code>, <code>.rb-entry-media-fallback</code>, <code>.rb-entry-play</code>, <code>.rb-entry-media-pill</code>, <code>.rb-entry-head</code>, <code>.rb-entry-head-main</code>, <code>.rb-entry-head-inner</code>, <code>.rb-entry-summary</code>, <code>.rb-entry-head-actions</code>, <code>.rb-entry-meta</code>, <code>.rb-entry-meta-text</code>, <code>.rb-entry-meta-time</code>, <code>.rb-entry-body</code>, <code>.rb-entry-textbox</code>, <code>.rb-entry-attach</code>, <code>.rb-entry-reply</code>, <code>.rb-entry-reply-row</code>, <code>.rb-entry-reply-grow</code>, <code>.rb-entry-actions</code>, <code>.rb-entry-err</code>,
+        <code>.rb-w-section</code>, <code>.rb-w-row</code>, <code>.rb-w-row--done</code>, <code>.rb-w-row-main</code>, <code>.rb-w-row-inner</code>,
+        <code>.rb-w-thumb</code>, <code>.rb-w-thumb--sm</code>, <code>.rb-w-thumb-img</code>, <code>.rb-w-row-copy</code>, <code>.rb-w-row-title</code>,
+        <code>.rb-w-row-meta</code>, <code>.rb-w-row-actions</code>, <code>.rb-w-fold</code>, <code>.rb-w-fold-label</code>, <code>.rb-w-empty</code>)
+        combining Review Boards and <code>review_send</code> deliverables with a base <code>Segmented</code> scope toggle. Clicking a drop opens
+        <code>ReviewItemModal.svelte</code> (<code>ModalShell look="titlerow"</code>, <code>.rb-modal-body</code>, <code>.rb-modal-meta</code>,
+        <code>.rb-modal-text</code>, <code>.rb-modal-preview</code>, <code>.rb-modal-img</code>, <code>.rb-modal-attach</code>, <code>.rb-modal-link</code>,
+        <code>.rb-modal-warn</code>, <code>.rb-modal-foot</code>). Above the terminal status bar, <code>TerminalReviewStrip.svelte</code>
+        (<code>.rb-bar-wrap</code>, <code>.rb-bar</code>, <code>.rb-bar-lead</code>, <code>.rb-bar-thumbs</code>, <code>.rb-bar-main</code>,
+        <code>.rb-bar-text</code>, <code>.rb-bar-count</code>, <code>.rb-bar-title</code>, <code>.rb-bar-sheet</code>, <code>.rb-bar-sheet-head</code>,
+        <code>.rb-bar-sheet-title</code>) shows compact thumbnails and slides up the shared list on desktop and mobile.</p>

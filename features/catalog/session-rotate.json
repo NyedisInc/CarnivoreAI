@@ -1,0 +1,61 @@
+{
+  "id": "session-rotate",
+  "name": "Session rotate",
+  "area": "sessions",
+  "status": "stable",
+  "since": "2026-12-03",
+  "updated": "2026-12-03",
+  "summary": "rotates a large claude session into a fresh conversation in one step: the session writes a handoff, is cleared, and is pointed at the handoff with the old conversation's id and file recorded.",
+  "description": "A claude conversation that has grown huge is slow and heavy to carry. Rotate swaps it for a fresh conversation without losing the thread: the session is asked to write a handoff file (goal, state, open items, decisions and why, files and commands, next steps, open task manager items), or you point at a handoff you already wrote. Carnivore waits for the turn to end, appends the previous conversation's id and its real file to the handoff, types /clear, waits for the row to follow the new conversation, then sends a first prompt that tells the fresh conversation to read the handoff, search the old conversation instead of reading it whole, and re-claim its working task manager items. Each step is measured and bounded; a failure stops there and names the step. Nothing is deleted: the old conversation stays on disk. It is refused unless the session is a live local claude session at rest with nothing running. A session may rotate itself: it writes its handoff, calls the tool with the path and ends its turn, and the rest runs after that. When a live local claude conversation grows past 500 MB (decimal megabytes), the row wears a quiet line naming its size, the row menu's rotate item moves to the top with the size beside it, and one notification is raised the first time that conversation crosses the line (muted like any other notification type). Nothing rotates on its own: the click, with its confirm, is still yours. Codex sessions are not offered.",
+  "surfaces": [
+    "src/api/session_rotate_routes.py",
+    "src/core/session_rotate/machine.py",
+    "src/core/session_rotate/handoff.py",
+    "src/core/session_rotate/live_ports.py",
+    "src/core/session_rotate/jobs.py",
+    "src/core/mcp/session_control_tools.py",
+    "web/src/lib/item-menu/run/rotate-action.ts",
+    "web/src/lib/item-menu/menus/row-items.ts",
+    "src/core/session_rotate/offer.py",
+    "src/core/session_rotate/offer_notice.py",
+    "src/core/session_rotate/conversation_size.py",
+    "src/api/rotate_offer_listing.py",
+    "web/src/lib/sidebar-shell/rotate-offer-flag.ts"
+  ],
+  "api_routes": [
+    "POST /api/v1/sessions/{session_id}/rotate",
+    "GET /api/v1/sessions/{session_id}/rotate/{job_id}"
+  ],
+  "docs": [
+    "docs/session-rotate.md",
+    "docs/mcp-server.md"
+  ],
+  "issues": [
+    3476
+  ],
+  "keywords": [
+    "rotate",
+    "rotation",
+    "handoff",
+    "clear",
+    "large session",
+    "fresh conversation",
+    "conversation size"
+  ],
+  "where": [
+    "A live claude session's row menu: rotate (enabled while the session is idle at its prompt).",
+    "The session_rotate tool in the sessions section of the MCP tools.",
+    "The session row: a quiet muted line, conversation is 612 mb, rotate it from the menu, once the conversation passes 500 MB.",
+    "Notifications: a conversation is big notification, once per conversation, with its own mute switch."
+  ],
+  "how_to": [
+    "Open the row menu of an idle claude session and pick rotate; a notice says the handoff is being written, then that the session is in a fresh conversation, or the step it stopped at.",
+    "From an agent, call session_rotate with the session as target; to rotate your own session write your handoff file first and pass its path as handoff_path, then end your turn.",
+    "When a row shows the quiet size line, or the notification arrives, open the row menu: rotate leads it with the size beside it; the same confirm applies."
+  ],
+  "examples": [
+    "A 500 MB planning session is slow to resume; you rotate it and it carries on from its handoff, with the old conversation still searchable by id.",
+    "An orchestrator writes its own handoff, calls session_rotate on itself and finishes its reply; the fresh conversation opens with the pointer prompt."
+  ],
+  "media_exempt": "one row menu entry and a toast; the menu entry follows the shared item menu look and the work happens in the pane"
+}

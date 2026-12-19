@@ -1,4 +1,5 @@
 import { createAreaDrag, indexInArea, type AreaDrag } from '../zone-motion/area-drag.svelte';
+import { spotAtRail } from '../zone-motion/rail-motion';
 import { isRepeatable, zoneItemKey, type ZoneItem } from '../drawer-zone/zone-model';
 import { RAIL_EDGES, RAIL_MAX_ITEMS, RAIL_SPECS, type RailEdge } from './rail-model';
 import { RailStore, saveRailWrites } from './rail-layout-store.svelte';
@@ -119,8 +120,12 @@ function aimAtRail(edge: RailEdge, x: number, y: number, skip: string | null, do
     const after = Number(ghost.dataset['railGhost']);
     return { spot: { section: after, index: 0, split: true }, offer: after };
   }
+  const mounted = spotAtRail(edge, { x, y }, skip, doc);
+  if (mounted) return mounted;
   const layout = railStores[edge].layout;
   for (const section of root.querySelectorAll<HTMLElement>('[data-rail-section]')) {
+    const box = section.getBoundingClientRect();
+    if (box.width === 0 && box.height === 0) continue;
     const index = indexInArea(section, x, y, skip, axis);
     if (index === null) continue;
     const at = Number(section.dataset['railSection']);

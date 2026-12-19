@@ -24,6 +24,16 @@ BUILTIN_LOCAL_SCRIPTS = (
 
 _PORTABLE_PREFIXES = (
     "/dev/", "/usr/bin", "/usr/local/bin", "/opt/homebrew", "/bin/", "/sbin/", "/usr/sbin", "/etc/",
+    "/Applications/",
+)
+
+_PORTABLE_HOME_SUFFIXES = (
+    "/.agents/skills/",
+    "/.claude/skills/",
+    "/.gemini/config/skills/",
+    "/.codex/skills/",
+    "/.cache/",
+    "/Library/Caches/",
 )
 
 _ABS_PATH_RE = re.compile(r"(?:^|[=:\s'\"(])((?:/Users/|/home/|/Applications/|/Library/|~/|\$HOME/|\$\{HOME\}/)[^\s'\"`;|&)>]+)")
@@ -56,6 +66,14 @@ def _expand_path(raw: str) -> str:
     return raw
 
 
+def _is_portable_home_path(raw: str) -> bool:
+    for prefix in ("~", "$HOME", "${HOME}"):
+        if raw.startswith(prefix + "/"):
+            suffix = raw[len(prefix):]
+            return any(suffix.startswith(s) for s in _PORTABLE_HOME_SUFFIXES)
+    return False
+
+
 def _outside_project_path(command: str, project_root: str) -> Optional[str]:
     if not project_root:
         return None
@@ -63,7 +81,7 @@ def _outside_project_path(command: str, project_root: str) -> Optional[str]:
     roots = (os.path.normpath(project_root), real_root)
     for match in _ABS_PATH_RE.finditer(command):
         raw = match.group(1)
-        if any(raw.startswith(p) for p in _PORTABLE_PREFIXES):
+        if any(raw.startswith(p) for p in _PORTABLE_PREFIXES) or _is_portable_home_path(raw):
             continue
         cleaned = raw.rstrip(".,:")
         expanded = _expand_path(cleaned)

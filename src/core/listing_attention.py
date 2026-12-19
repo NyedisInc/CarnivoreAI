@@ -4,11 +4,11 @@ from __future__ import annotations
 import os
 import threading
 from datetime import datetime
-from typing import Any, Dict, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 import structlog
 
-from src.core.attention import registry_index
+from src.core.attention import light_paint, registry_index
 from src.core.attention.absent_transcript_cache import ABSENT_TRANSCRIPTS
 from src.core.attention.display import (
     activity_hint_for,
@@ -30,7 +30,11 @@ from src.core.attention.transcript_facts import (
     TranscriptFacts,
     read_transcript_facts,
 )
+from src.core.approvals import response_questions
+from src.core.session_status import STATUS_FINISHED_UNREAD, STATUS_IDLE, STATUS_QUESTION
+from src.core.timeline import fold_source as timeline_fold_source
 from src.core.timeline import hot as timeline_hot
+from src.models.light_paint import LightPaint
 
 logger = structlog.get_logger()
 
@@ -111,7 +115,7 @@ def _facts_for_path(
     with _FACTS_MEMO_LOCK:
         cached = _FACTS_MEMO.get(path)
     if cached is not None and (cached[0], cached[1]) == key:
-        return cached[2]
+        return timeline_fold_source.select_facts(cached[2])
 
     facts = read_transcript_facts(path, now=now)
     with _FACTS_MEMO_LOCK:
@@ -119,7 +123,7 @@ def _facts_for_path(
             _FACTS_MEMO.clear()
         _FACTS_MEMO[path] = (key[0], key[1], facts)
     timeline_hot.shadow_read(path, key, facts, now=now)
-    return facts
+    return timeline_fold_source.select_facts(facts)
 
 
 def attention_reads_for_name(
@@ -245,6 +249,37 @@ def resolve_row_status_live(
         now=now,
         codex=codex,
         process_floor_at=evidence_process_floor(epoch, restarted_at),
+    )
+
+
+def row_status_for_listing(
+    observation: Optional[Any],
+    *,
+    unread: bool,
+    tmux_status: str,
+    now: datetime,
+    restart_floor: Callable[[], Optional[datetime]],
+    session_id: Optional[str] = None,
+    **live_args: Any,
+) -> Tuple[str, str, Optional[str], Optional[LightPaint]]:
+    waiting_rq = bool(session_id) and response_questions.get_store().is_waiting(session_id)
+    if observation is None:
+        status, source, hint = resolve_row_status_live(
+            unread=unread, tmux_status=tmux_status, now=now, restarted_at=restart_floor(), **live_args)
+        if waiting_rq and status in (STATUS_IDLE, STATUS_FINISHED_UNREAD):
+            status = STATUS_QUESTION
+        return status, source, hint, None
+    verdict = observation.verdict
+    status = to_display(verdict, unread=unread, tmux_status=tmux_status)
+    light = light_paint.light_of(observation, unread=unread)
+    if waiting_rq and status in (STATUS_IDLE, STATUS_FINISHED_UNREAD):
+        status = STATUS_QUESTION
+        light = None
+    return (
+        status,
+        status_source_for(verdict),
+        verdict.activity_hint or activity_hint_for(observation.evidence.registry),
+        light,
     )
 
 

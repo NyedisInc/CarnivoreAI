@@ -87,6 +87,9 @@ class FakeManager:
         self.commands.append(command)
         return True
 
+    def tmux_name_for(self, session_id):
+        return None
+
     def tmux_socket_name(self):
         return "cloude-test-never-used"
 
@@ -166,7 +169,7 @@ def world(db, monkeypatch):
         if await dialog_gate.dialog_verdict(app_state, session_id) != dialog_gate.CLEAR:
             raise PasteRefused("pane_dialog_open", "a dialog is open")
         pasted.append({"session_id": session_id, "text": text})
-        return channel_delivery.DeliveryResponse(pasted_bytes=len(text), submitted=True, delivered_via="paste")
+        return channel_delivery.DeliveryResponse(pasted_bytes=len(text), submitted=True, delivered_via="paste", sent_text=text)
 
     monkeypatch.setattr(channel_delivery, "deliver_through_gates", fake_deliver)
     alerts: List[Dict[str, Any]] = []

@@ -1,6 +1,7 @@
 import type { SessionInfo } from '../../opscenter/api/types';
 import { t } from '../i18n/index.svelte';
 import { hostOffline, loginExpiredLabel, usageLimitLabel } from '../led';
+import { stuckLabel } from '../stuck/stuck-label';
 import { hostWindow } from './env';
 
 export interface AgentMarkFacts {
@@ -13,10 +14,13 @@ export interface AgentMarkFacts {
   activityHint: string | null;
   usageLimit?: string | null;
   loginExpired?: string | null;
+  stuck?: string | null;
+  stuckSession?: string | null;
   parkedSummary?: string | null;
   hostOffline?: string | null;
   icon?: string | null;
   transport: string | null;
+  agentManaged?: boolean;
 }
 
 export const NOT_MEASURED: Readonly<AgentMarkFacts> = Object.freeze({
@@ -28,6 +32,8 @@ export const NOT_MEASURED: Readonly<AgentMarkFacts> = Object.freeze({
   activityHint: null,
   usageLimit: null,
   loginExpired: null,
+  stuck: null,
+  stuckSession: null,
   parkedSummary: null,
   hostOffline: null,
   transport: null,
@@ -72,11 +78,15 @@ export interface FaceRow {
   parked_summary?: string | null;
   usage_limit?: unknown;
   login_expired?: unknown;
+  stuck?: unknown;
+  session_id?: string | null;
+  session?: { id?: string | null } | null;
   host_key?: string | null;
   host_label?: string | null;
   host_state?: string | null;
   tmux_session?: string | null;
   name?: string | null;
+  agent_managed?: boolean | null;
 }
 
 export interface FaceOptions {
@@ -86,29 +96,34 @@ export interface FaceOptions {
 
 export function faceFacts(row: FaceRow, opts: FaceOptions = {}): AgentMarkFacts {
   const family = row.agent_family ?? null;
+  const ghost = row.agent_managed === true;
   if (opts.lifecycle) {
     return {
       ...NOT_MEASURED,
       family,
       icon: row.agent_wrapper_icon ?? null,
       status: opts.lifecycle,
-      unread: opts.lifecycle === 'asleep' && row.unread === true,
+      unread: !ghost && opts.lifecycle === 'asleep' && row.unread === true,
       transport: opts.transport ?? null,
+      agentManaged: ghost,
     };
   }
   return {
     family,
     icon: row.agent_wrapper_icon ?? null,
-    status: row.activity_status ?? row.status ?? null,
-    unread: row.unread === true,
+    status: ghost && (row.activity_status ?? row.status) === 'finished_unread' ? 'idle' : (row.activity_status ?? row.status ?? null),
+    unread: !ghost && row.unread === true,
     startupGate: row.startup_gate ?? null,
     statusSource: row.status_source ?? null,
     activityHint: row.activity_hint ?? null,
     parkedSummary: row.parked_summary ?? null,
     usageLimit: usageLimitLabel(row),
     loginExpired: loginExpiredLabel(row),
+    stuck: stuckLabel(row),
+    stuckSession: row.session_id ?? row.session?.id ?? null,
     hostOffline: hostOffline(row),
     transport: opts.transport !== undefined ? opts.transport : transportFor(row.tmux_session ?? row.name ?? null),
+    agentManaged: ghost,
   };
 }
 
@@ -145,8 +160,10 @@ export function wrapperMark(icon: string | null, family: string | null, size = 1
   return { ...base, svg: mod.svg(facts, size), source: mod.source(facts) };
 }
 
-export function showsStatusLight(family: string | null | undefined): boolean {
-  return family !== 'shell' && family !== 'browser';
+export const SHELL_STATUS_SOURCE = 'shell';
+
+export function showsStatusLight(family: string | null | undefined, statusSource?: string | null): boolean {
+  return family !== 'shell' && family !== 'browser' && statusSource !== SHELL_STATUS_SOURCE;
 }
 
 export function sessionMark(family: string | null, icon: string | null | undefined, size = 14): ProviderMark {

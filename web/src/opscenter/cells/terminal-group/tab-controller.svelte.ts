@@ -35,7 +35,8 @@ import { moveWidgetTabOptions } from './widget-tab-source.svelte';
 import { browsers, createBrowser } from '../../../lib/browser/api.svelte';
 import { openPages } from '../../../lib/browser/pages.svelte';
 import { openFiles } from '../../../lib/open-files/api.svelte';
-import { rowIdOfSlot, slotForSession } from '../../engine/slot-identity';
+import { rowIdOfSlot } from '../../engine/slot-identity';
+import { showSessionTab, tabOfSession } from '../../engine/show-session-tab';
 import { transportFor } from '../terminal-live/connection.svelte';
 import { layoutActive } from '../../layouts/mode.svelte';
 import { anchorGone, removeAnchor } from '../../layouts/page.svelte';
@@ -81,7 +82,7 @@ export function createTabController(instance: () => string, focusPane: (tab: str
     if (instance() !== PRIMARY_SLOT) return;
     const onGone = (): void => {
       if (layoutActive()) void anchorGone();
-      else close(PRIMARY_SLOT);
+      else close(PRIMARY_SLOT, true);
     };
     globalThis.addEventListener(PRIMARY_SESSION_GONE_EVENT, onGone);
     return () => globalThis.removeEventListener(PRIMARY_SESSION_GONE_EVENT, onGone);
@@ -170,7 +171,7 @@ export function createTabController(instance: () => string, focusPane: (tab: str
     void tick().then(() => focusPane(tab));
   }
 
-  function close(tab: string): void {
+  function close(tab: string, automatic = false): void {
     if (tab === PRIMARY_SLOT && layoutActive()) {
       void removeAnchor();
       return;
@@ -188,7 +189,7 @@ export function createTabController(instance: () => string, focusPane: (tab: str
       return;
     }
     const id = sessionOf(next);
-    navigateTo(id, rowFor(sessions.data, id)?.tmux_session ?? null);
+    navigateTo(id, rowFor(sessions.data, id)?.tmux_session ?? null, { gesture: automatic !== true });
   }
 
   async function kill(tab: string): Promise<void> {
@@ -218,7 +219,7 @@ export function createTabController(instance: () => string, focusPane: (tab: str
     const target = { name: tmuxName, label: row?.label ?? null, session_id: sessionId } as RunningSessionRow;
     await runRowAction(target, ACTION_CLOSE, host, t);
     void sessions.refresh();
-    if (killed) close(tab);
+    if (killed) close(tab, true);
   }
 
   let newAnchor = $state<HTMLElement | null>(null);
@@ -245,9 +246,8 @@ export function createTabController(instance: () => string, focusPane: (tab: str
   }
 
   function openSession(sessionId: string): void {
-    const tab = sessionId === boundSession ? PRIMARY_SLOT : slotForSession(sessionId, sessions.data);
-    inputFocus.claim(tab);
-    openTab(terminalLayout, instance(), tab);
+    const tab = tabOfSession(sessionId, boundSession);
+    showSessionTab(sessionId, instance(), boundSession);
     void tick().then(() => focusTab(tab));
   }
 

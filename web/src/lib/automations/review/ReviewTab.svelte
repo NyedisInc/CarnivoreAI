@@ -8,7 +8,7 @@
   import { feed, loadOlder, lookup } from '../feed-store.svelte';
   import { isUnread, slotOf, type FeedRow } from '../logic/feed';
   import { face } from '../logic/report-rules';
-  import { runTime } from '../logic/words';
+  import { markStatus, runTime } from '../logic/words';
   import { data, feedParams, openDrawer, pageClock, reloadFeed } from '../page-store.svelte';
   import { markAllRead, markRead, unread } from '../read-state.svelte';
   import './review.css';
@@ -185,7 +185,7 @@
           {@const lines = runLines(run, run.title ? '' : face(run, slotOf(run as FeedRow, lookup), { clock, tz: data.tz, now: data.now }).text)}
           <ReviewRow
             runId={run.run_id}
-            status={run.status}
+            status={markStatus(run)}
             name={run.automation_name || data.automations.find((a) => a.automation_id === run.automation_id)?.name || ''}
             clock={clock.hm12(runTime(run))}
             word={runWord(run)}

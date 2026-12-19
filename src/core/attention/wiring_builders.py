@@ -14,19 +14,20 @@ from src.core import resource_push, session_change_notice
 from src.core.attention.listing_marks import marks_stamp
 from src.core.attention.manager_port import AttentionManager
 from src.core.attention.display import activity_hint_for, to_display
-from src.core.attention.evidence import FAMILY_CODEX, REASON_QUESTION, STATE_NEEDS_USER, Evidence, EvidenceIdentity
+from src.core.attention.evidence import FAMILY_CODEX, REASON_QUESTION, STATE_BUSY, STATE_NEEDS_USER, Evidence, EvidenceIdentity
 from src.core.attention.ledger import Transition
 from src.core.attention.side_effects import AttentionSideEffects
 from src.core.attention.codex_pane_home import pane_codex_home
 from src.core.attention.toast_detail import detail_for
+from src.core.attention import light_paint
 from src.core.attention.watcher import AttentionWatcher, Observation, WatchTarget
 from src.core.auto_sleep.idle_seed import SeedResult, pick_idle_seed
 from src.core.auto_sleep.idle_seed_paths import resolve_agy_seed, resolve_claude_seed, resolve_codex_seed
-from src.core.approvals import plugin_approvals
+from src.core.approvals import plugin_approvals, response_questions
 from src.core.approvals.inbox import ApprovalsInbox, DialogProvider
 from src.core.approvals.waiting_sources import WaitingRegistry
 from src.core.approvals.startup_prompt_provider import StartupPromptProvider, journal_writer
-from src.core.hook_event_presentation import hook_event_presentation, question_toast_title
+from src.core.hook_event_presentation import QUESTION_TOAST_BODY, hook_event_presentation, question_toast_title
 from src.core.mcp import pending
 from src.core.notifications.sources import toast as toast_source
 from src.core.notifications.cards import settle as card_settle
@@ -34,7 +35,8 @@ from src.core.notify_caps import retire as caps_retire
 from src.core.notifications.sources.approvals import ApprovalsSource
 from src.core.session_output import escape_notices
 from src.core.session_output import waits as session_waits
-from src.core.session_status import STATUS_UNKNOWN
+from src.core.session_titles import live_rename_wiring
+from src.core.session_status import STATUS_FINISHED_UNREAD, STATUS_IDLE, STATUS_QUESTION, STATUS_UNKNOWN
 from src.core.timeline import parity as timeline_parity
 from src.core.unread_store import UnreadStore
 from src.models import SessionRenamedMessage, ToastNewMessage
@@ -93,7 +95,7 @@ def make_raise_toast(manager: AttentionManager, effects: AttentionSideEffects, s
             effects.withdraw_answered_ask(target, transition)
         title, body = hook_event_presentation(kind, {})
         if kind == "PermissionRequest" and transition.reason == REASON_QUESTION:
-            title = question_toast_title(transition.verdict.activity_hint)
+            title, body = question_toast_title(transition.verdict.activity_hint), QUESTION_TOAST_BODY
         toast = manager.record_toast(
             session_id=target.session_id,
             kind=kind,
@@ -159,8 +161,10 @@ def idle_seed_thunk(manager: AttentionManager, target: WatchTarget, observation:
                 config_path=Path(settings.auth_config_file).expanduser(),
                 activity_at=getattr(evidence.transcript, "newest_activity_at", None),
             )
+        read_at = manager._unread_store.read_times.get(UnreadStore.compose_key(tmux_name, session_started_epoch)) if tmux_name else None
         return pick_idle_seed(
-            now=observation.observed_at, process_started_at=floor, candidates=candidates
+            now=observation.observed_at, process_started_at=floor,
+            candidates=candidates, owner_read_at=read_at,
         )
 
     return _seed
@@ -183,6 +187,22 @@ def make_fresh_evidence(list_targets: Callable[[], Sequence[WatchTarget]], read_
     return fresh_evidence
 
 
+def _wire_owner_links(inbox: ApprovalsInbox) -> None:
+    from src.config import settings  # noqa: PLC0415
+    from src.core.mcp.events.approval_push import ApprovalPush  # noqa: PLC0415
+    from src.core.mcp.events.dispatcher import get_dispatcher  # noqa: PLC0415
+
+    def base_url() -> Optional[str]:
+        try:
+            return settings.load_auth_config().mcp.owner_link_base_url
+        except (ValueError, OSError):
+            return None
+
+    push = ApprovalPush(get_inbox=lambda: inbox, get_dispatcher=get_dispatcher, base_url=base_url)
+    inbox.on_gain_ids(push.on_gain)
+    inbox.on_lose_ids(push.on_lost)
+
+
 def build_inbox(manager: AttentionManager, app_state: Any, get_watcher: Callable[[], AttentionWatcher]) -> Tuple[ApprovalsInbox, Callable[[], Path]]:
     inbox = ApprovalsInbox(lambda frame: session_change_notice.publish(app_state, frame))
     inbox.register(DialogProvider(get_watcher, lambda: manager))
@@ -197,6 +217,32 @@ def build_inbox(manager: AttentionManager, app_state: Any, get_watcher: Callable
     agent_actions = pending.get_store()
     inbox.register(pending.AgentActionProvider(agent_actions, lambda: manager))
     agent_actions.subscribe(inbox.refresh)
+    rq_store = response_questions.get_store()
+    inbox.register(response_questions.ResponseQuestionProvider(rq_store, lambda: manager))
+
+    def _on_response_question_change(session_id: str) -> None:
+        inbox.refresh()
+        watcher = get_watcher()
+        obs = watcher.observation_for(session_id) if watcher is not None else None
+        if rq_store.is_waiting(session_id):
+            display = STATUS_QUESTION
+        elif obs is not None:
+            ident = getattr(getattr(obs, "evidence", None), "identity", None)
+            tname = getattr(ident, "tmux_name", None)
+            epoch = getattr(ident, "epoch", None)
+            unread = bool(manager._is_unread(tname, epoch)) if tname else False
+            display = to_display(obs.verdict, unread=unread, tmux_status=STATUS_UNKNOWN)
+        else:
+            return
+        session_change_notice.publish_attention_status(
+            app_state, manager, session_id,
+            activity_status=display, light_status=display, to_listeners=True,
+        )
+        publisher = getattr(app_state, "listing_publisher", None)
+        if publisher is not None:
+            publisher.wake()
+
+    rq_store.subscribe(_on_response_question_change)
     waiting = WaitingRegistry(on_change=inbox.refresh)
     inbox.register(waiting)
     plugin_approvals.register(waiting, app_state)
@@ -208,6 +254,7 @@ def build_inbox(manager: AttentionManager, app_state: Any, get_watcher: Callable
     inbox.on_gain_ids(ApprovalsSource(get_watcher, lambda: manager, pending.get_store).on_gain)
     inbox.on_lose_ids(caps_retire.on_lost)
     inbox.on_lose_ids(card_settle.on_lost)
+    _wire_owner_links(inbox)
     return inbox, journal_state_dir
 
 
@@ -223,6 +270,10 @@ class ObservationHooks:
     raise_skill_notice: Callable[[WatchTarget, Any], None]
     raise_stall_notice: Callable[[WatchTarget, Any], None]
     raise_login_notice: Callable[[WatchTarget, Any], None] = lambda target, observation: None
+    raise_stuck_notice: Callable[[WatchTarget, Any], None] = lambda target, observation: None
+    raise_rotate_offer: Callable[[WatchTarget, Any], None] = lambda target, observation: None
+    state_audit: Any = None
+    new_screens: Any = None
 
 
 @dataclass
@@ -230,6 +281,7 @@ class ObservationMemos:
 
     published: dict[str, tuple] = field(default_factory=dict)
     marks: dict[str, tuple] = field(default_factory=dict)
+    painted: dict[str, str] = field(default_factory=dict)
 
 
 def make_on_pass_end(manager: AttentionManager, hooks: ObservationHooks, memos: ObservationMemos) -> Callable[[], None]:
@@ -248,11 +300,16 @@ def make_on_pass_end(manager: AttentionManager, hooks: ObservationHooks, memos: 
         for session_id in set(memos.published) - manager._registry.sessions.keys():
             del memos.published[session_id]
             memos.marks.pop(session_id, None)
+            memos.painted.pop(session_id, None)
 
     def on_pass_end() -> None:
         guarded("prune_memos", prune_memos)
         guarded("auto_answer_forget", lambda: hooks.auto_answer.forget(manager._registry.sessions.keys()))
         guarded("inbox_refresh", hooks.inbox.refresh)
+        if hooks.new_screens is not None:
+            guarded("new_screens", lambda: hooks.new_screens.retain(manager._registry.sessions.keys()))
+        if hooks.state_audit is not None:
+            guarded("state_audit", lambda: hooks.state_audit.end_pass(manager._registry.sessions.keys()))
 
     return on_pass_end
 
@@ -264,7 +321,8 @@ def make_on_observation(
     history, died_tracker = hooks.history, hooks.died_tracker
     beast_prompts, auto_answer, pipeline_feed = hooks.beast_prompts, hooks.auto_answer, hooks.pipeline_feed
     raise_skill_notice, raise_stall_notice = hooks.raise_skill_notice, hooks.raise_stall_notice
-    raise_login_notice = hooks.raise_login_notice
+    raise_login_notice, raise_rotate_offer = hooks.raise_login_notice, hooks.raise_rotate_offer
+    raise_stuck_notice = hooks.raise_stuck_notice
     memos = memos if memos is not None else ObservationMemos()
     published, marks = memos.published, memos.marks
 
@@ -283,16 +341,23 @@ def make_on_observation(
 
     def on_observation(target: WatchTarget, observation: Observation) -> None:
         history.on_observation(target, observation)
+        if hooks.state_audit is not None:
+            hooks.state_audit.observe(target.session_id, observation)
         died_tracker.observe(target, observation)
         beast_prompts.on_observation(target, observation)
         auto_answer.on_observation(target, observation)
         effects.on_observation(target, observation)
+        live_rename_wiring.on_observation(app_state, target.session_id, observation)
         findings = getattr(getattr(observation.evidence, "skills", None), "tripwire", ())
         if findings:
             raise_skill_notice(target, findings)
         raise_stall_notice(target, getattr(getattr(observation.evidence, "subagents", None), "long_stalled", ()))
         raise_login_notice(target, observation)
+        raise_stuck_notice(target, observation)
+        raise_rotate_offer(target, observation)
         verdict = observation.verdict
+        if verdict.state == STATE_BUSY:
+            response_questions.get_store().on_busy(target.session_id)
         decision = getattr(observation.evidence, "screen_decision", None)
         logger.debug("attention_status_decided", session_id=target.session_id, state=verdict.state,
                      reason=verdict.reason, tier=verdict.tier, stale=observation.stale,
@@ -300,6 +365,8 @@ def make_on_observation(
         name, epoch = effects.instance_for(target.session_id)
         unread = bool(manager._is_unread(name, epoch)) if name else False
         display = to_display(verdict, unread=unread, tmux_status=STATUS_UNKNOWN)
+        if display in (STATUS_IDLE, STATUS_FINISHED_UNREAD) and response_questions.get_store().is_waiting(target.session_id):
+            display = STATUS_QUESTION
         pipeline_feed.on_observation(target.session_id, observation, display)
         escape_notices.NOTICES.on_observation(
             target.session_id, display, observation.evidence.agent_family,
@@ -319,12 +386,17 @@ def make_on_observation(
             if publisher is not None:
                 publisher.wake()
         marks[target.session_id] = mark_stamp
+        light = light_paint.light_of(observation, unread=unread)
+        paint = display if (light is None or display == STATUS_QUESTION) else light.activity_status
         stamp = (display, verdict.reason, verdict.tier, verdict.activity_hint, unread)
-        if published.get(target.session_id) != stamp:
+        raw_moved = published.get(target.session_id) != stamp
+        if raw_moved or paint != memos.painted.get(target.session_id, display):
             session_change_notice.publish_attention_status(
                 app_state, manager, target.session_id,
-                activity_status=display,
+                activity_status=display, light_status=paint, to_listeners=raw_moved,
             )
+        memos.painted[target.session_id] = paint
+        if raw_moved:
             published[target.session_id] = stamp
             git_watch = getattr(app_state, 'git_status_watch', None)
             if git_watch is not None:

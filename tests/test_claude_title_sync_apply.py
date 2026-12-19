@@ -61,6 +61,7 @@ class _FakeManager:
                 tmux_name, working_dir
             )
         self.hook_tokens = HookTokenAuthority(lambda: state_dir)
+        self._wrappers_reader = list
         self.connections_opened = 0
 
     def tmux_socket_name(self):

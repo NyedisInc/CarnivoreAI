@@ -66,6 +66,8 @@ REGISTRY: Tuple[Permission, ...] = (
     _row("sessions.message", HIGH, declarable=True),
     _row("sessions.create", HIGH, declarable=True),
     _row("sessions.control", HIGH, declarable=True),
+    _row("sessions.run_hidden", HIGH, declarable=True),
+    _row("taskmanager.hooks", HIGH, declarable=True),
     _row("agent_writes", HIGH, declarable=True),
     _row("agent_tools", HIGH),
     _row("cross_session", HIGH),

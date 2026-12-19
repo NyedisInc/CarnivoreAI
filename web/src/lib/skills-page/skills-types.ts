@@ -17,12 +17,14 @@ export interface ManagedInfo {
     readonly update_available?: boolean;
 }
 
+export type SkillHarness = 'claude' | 'codex' | 'agy';
+
 export interface SkillLocationRow {
     readonly location_id: string;
     readonly root_key: string;
     readonly folder: string;
     readonly name: string;
-    readonly harness: 'claude' | 'codex';
+    readonly harness: SkillHarness;
     readonly scope: 'personal' | 'project' | 'plugin' | 'system';
     readonly path: string;
     readonly description: string;
@@ -41,6 +43,10 @@ export interface SkillLocationRow {
     readonly managed: ManagedInfo | null;
     readonly shadowed_by: string | null;
     readonly shadows: readonly string[];
+    readonly shared_with?: readonly SkillHarness[];
+    readonly linked_parent?: boolean;
+    readonly not_loaded?: boolean;
+    readonly not_measured?: boolean;
     /* the Task Manager */
     readonly extends?: string | null;
     readonly guide_rev?: number | null;
@@ -108,7 +114,7 @@ export interface SessionSkills {
     readonly skills?: readonly SessionSkill[];
     readonly budget_tokens_est?: number;
     readonly tokens_label?: string;
-    readonly restart_required?: boolean;
+    readonly restart_required?: boolean | null;
     readonly reload_hint?: string | null;
 }
 
@@ -120,7 +126,7 @@ export interface CensusFires {
 
 export interface CensusRow {
     readonly name: string;
-    readonly harnesses: readonly ('claude' | 'codex')[];
+    readonly harnesses: readonly SkillHarness[];
     readonly scopes: readonly string[];
     readonly locations: number;
     readonly states: Readonly<Record<string, string>>;

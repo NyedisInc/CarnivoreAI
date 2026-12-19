@@ -224,6 +224,16 @@ describe('a picked point', () => {
     expect(notice.classList.contains('tlx-card__notice--error')).toBe(true);
   });
 
+  test('an antigravity restore says what became of the database, in plain words', async () => {
+    own.openRestorePoint.mockResolvedValueOnce({ transcript_status: 'written', database: 'kept_existing', database_rows: 3, backup_rows: 50, session: { status: 'not_attempted', detail: '' } });
+    await draw(timelineFixture(), WIDE);
+    markBtn('restore:conv-b:20261010T112500Z-kill').click();
+    await settle();
+    act('copy')!.click();
+    await settle();
+    expect(q('.tlx-card__notice').textContent).toBe(`${t('opscenter.cell.timeline.copy.not_attempted')}. ${t('opscenter.cell.timeline.copy.db_kept_more', { backup: 50, existing: 3 })}`);
+  });
+
   test('a second click on the same mark lets go, and Escape clears a pick', async () => {
     await draw(timelineFixture(), WIDE);
     markBtn('bookmark:1').click();

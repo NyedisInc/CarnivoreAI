@@ -40,3 +40,24 @@
         {state === 'copied' ? t('settings.copy.copied') : state === 'failed' ? t('settings.copy.failed') : t('settings.copy.copy')}
     </Button>
 </div>
+
+<style>
+  @layer components {
+    .st-copy {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--oc-space-2);
+        min-width: 0;
+    }
+
+    .st-copy__value {
+        min-width: 0;
+        font-family: var(--oc-font);
+        font-size: var(--oc-fs-body);
+        color: var(--oc-text-primary);
+        overflow-wrap: anywhere;
+        user-select: all;
+    }
+  }
+</style>

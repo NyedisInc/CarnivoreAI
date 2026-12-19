@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Optional, Tuple
 
+from src.core.session_label import strip_wrapping_quotes
+from src.core.session_titles.branch_title import branch_stem, records_show_branch
 from src.core.transcript_contract.parsed import ParsedLine
 from src.core.transcript_contract.tail import decode_window, typed_lines
 
@@ -42,6 +44,8 @@ TITLE_UNCHANGED: str = "unchanged"
 
 TITLE_NOT_MEASURED: str = "not_measured"
 
+TITLE_BRANCH_KEPT: str = "branch_kept"
+
 
 @dataclass(frozen=True)
 class CustomTitleRead:
@@ -51,6 +55,7 @@ class CustomTitleRead:
     file_size: int = 0
     scanned_from: int = 0
     detail: Optional[str] = None
+    derived_via_branch: bool = False
 
     @property
     def found(self) -> bool:
@@ -181,8 +186,8 @@ def read_newest_custom_title(
         if record.get("type") != CUSTOM_TITLE_RECORD_TYPE:
             continue
         value = record.get(CUSTOM_TITLE_FIELD)
-        if isinstance(value, str) and value.strip():
-            newest = value.strip()
+        if isinstance(value, str) and strip_wrapping_quotes(value):
+            newest = strip_wrapping_quotes(value)
 
     if newest is None:
         return CustomTitleRead(
@@ -201,6 +206,9 @@ def read_newest_custom_title(
         title=newest,
         file_size=read.file_size,
         scanned_from=read.scanned_from,
+        derived_via_branch=(
+            branch_stem(newest) is not None and records_show_branch(read.records)
+        ),
     )
 
 
@@ -231,6 +239,7 @@ def decide_title_application(
     recorded_claude_title: Optional[str],
     registry_user_title: Optional[str] = None,
     browser_rename_ordered: bool = False,
+    automatic_branch_title: bool = False,
 ) -> TitleApplication:
     if not read.found or not read.title:
         return TitleApplication(
@@ -242,6 +251,21 @@ def decide_title_application(
     recorded = (recorded_claude_title or "").strip() or None
     visible = (current_title or "").strip()
     user_set = registry_user_title is not None and registry_user_title == observed
+
+    if automatic_branch_title and visible and observed != visible:
+        if observed == recorded:
+            return TitleApplication(
+                TITLE_UNCHANGED,
+                detail="claude's automatic branch title is already recorded",
+            )
+        return TitleApplication(
+            TITLE_BRANCH_KEPT,
+            title=observed,
+            detail=(
+                "claude code titled a branch of this conversation on its "
+                "own, which is not a rename, so the session keeps its name"
+            ),
+        )
 
     if recorded is not None and observed == recorded:
         if observed != visible and (

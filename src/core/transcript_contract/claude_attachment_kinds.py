@@ -58,6 +58,10 @@ ATTACHMENT_KINDS: Dict[str, AttachmentKind] = {
     "credential_org": _kind("2.1.281", 488, {
         "organizationUuid": (STR, True),
     }),
+    "critical_system_reminder": _kind("2.1.329", 196, {
+        "content": (STR, True),
+        "onlyAsSystemMessage": (BOOL, False),
+    }),
     "date": _kind("2.1.260", 861, {
         "changed": (BOOL, False),
         "date": (STR, True),

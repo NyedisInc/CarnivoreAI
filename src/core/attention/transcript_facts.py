@@ -46,6 +46,7 @@ class TranscriptFacts:
     newest_append_at: Optional[datetime] = None
     newest_activity_at: Optional[datetime] = None
     blocked_on_tool: Optional[str] = None
+    open_tool_call: Optional[Tuple[str, Optional[datetime]]] = None
     queued_reinvoke: bool = False
     queued_reinvoke_at: Optional[datetime] = None
     open_async_agents: int = 0
@@ -115,6 +116,7 @@ def classify_transcript_records(
         pending, workflows = 0, 0
 
     blocked_on_tool: Optional[str] = None
+    open_tool_call: Optional[Tuple[str, Optional[datetime]]] = None
     if last_meaningful is not None and last_meaningful.get("type") == "assistant":
         blocks = content_blocks(last_meaningful, "tool_use")
         block = blocks[-1] if blocks else None
@@ -127,6 +129,7 @@ def classify_transcript_records(
                 if name in BLOCKING_TOOL_NAMES:
                     blocked_on_tool = name
                 else:
+                    open_tool_call = (name, parse_timestamp(last_meaningful.get("timestamp")))
                     notes.append(
                         "the window ends on an unanswered call to "
                         + name
@@ -231,6 +234,7 @@ def classify_transcript_records(
         newest_append_at=newest_append_at,
         newest_activity_at=walk.newest_activity_at,
         blocked_on_tool=blocked_on_tool,
+        open_tool_call=open_tool_call,
         queued_reinvoke=queued_reinvoke,
         queued_reinvoke_at=newest_enqueue_at if queued_reinvoke else None,
         open_async_agents=open_async,

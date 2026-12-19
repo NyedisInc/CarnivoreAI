@@ -2,29 +2,34 @@
 from __future__ import annotations
 
 import re
-from typing import List, Optional, Pattern, Sequence, Tuple, Union
+from typing import Callable, List, Optional, Pattern, Sequence, Tuple, Union
 
 from src.core.attention.evidence import PaneVerdict
+from src.core.attention.key_hints import hint_regex
 from src.core.attention.pane_prompt_box import line_above_prompt_box
 from src.core.session_permission_verify import (
     PERMISSION_TAIL_LINES,
     detect_permission_dialog,
 )
-from src.core.session_startup_gate import detect_startup_prompt
+from src.core.attention.ask_footer import ask_footer_start
+from src.core.attention.login_screen import detect_login_code_screen
+from src.core.screens.catalog import (
+    FAMILY_CLAUDE,
+    FEED_LIGHT,
+    FEED_STARTUP_GATE,
+    READER_PANE_MARKERS,
+    SCREEN_ASK,
+    SCREEN_LOGIN_CODE,
+    SCREEN_PERMISSION,
+    SCREEN_RESTING_PROMPT,
+    register as register_screen,
+)
+from src.core.session_startup_gate import SCREEN_TRUST, detect_startup_prompt
 
 BLOCK_SEPARATOR_BLANK_LINES: int = 2
 
 BLOCK_MAX_LINES: int = PERMISSION_TAIL_LINES
 
-QUESTION_DIALOG_MARKERS: Tuple[Union[str, Pattern[str]], ...] = (
-    re.compile(
-        r"^\s*Enter to select\s*[·•|,-]?\s*"
-        r"(?:Tab/Arrow keys|↑/↓) to navigate"
-        r"(?:\s*[·•|,-]\s*[^·•|\n]+?)*?"
-        r"\s*[·•|,-]?\s*Esc to cancel\s*$",
-        re.M,
-    ),
-)
 
 
 RESTING_TAIL_LINES: int = 12
@@ -61,6 +66,19 @@ RESTING_BUSY_MARKERS: Tuple[Union[str, Pattern[str]], ...] = (
         re.M,
     ),
 )
+
+
+PANE_DIALOG_TESTS: Tuple[Tuple[str, str, Callable[[Sequence[str], str], Optional[bool]]], ...] = (
+    (SCREEN_PERMISSION, FEED_LIGHT, lambda block, text: detect_permission_dialog(text)),
+    (SCREEN_ASK, FEED_LIGHT, lambda block, text: ask_footer_start(block) is not None),
+    (SCREEN_TRUST, FEED_STARTUP_GATE, lambda block, text: detect_startup_prompt(text)),
+    (SCREEN_LOGIN_CODE, FEED_LIGHT, lambda block, text: detect_login_code_screen(block)),
+)
+
+PANE_STATE_SCREENS: Tuple[Tuple[str, str], ...] = ((SCREEN_RESTING_PROMPT, FEED_LIGHT),)
+
+for _screen, _feed in (*((sid, feed) for sid, feed, _ in PANE_DIALOG_TESTS), *PANE_STATE_SCREENS):
+    register_screen(_screen, family=FAMILY_CLAUDE, reader=READER_PANE_MARKERS, feed=_feed)
 
 
 def bottom_non_blank_lines(
@@ -127,12 +145,6 @@ def _matches(text: str, markers: Tuple[Union[str, Pattern[str]], ...]) -> bool:
     return False
 
 
-def _with_wrapped_lines_joined(block: Sequence[str]) -> str:
-    joined = [" ".join(s.strip() for s in block[i:i + span])
-              for i in range(len(block)) for span in (2, 3) if i + span <= len(block)]
-    return "\n".join([*block, *joined])
-
-
 def classify_pane_tail(lines: Optional[Sequence[str]]) -> PaneVerdict:
     block = last_text_block(lines)
     if not block:
@@ -145,12 +157,16 @@ def classify_pane_tail(lines: Optional[Sequence[str]]) -> PaneVerdict:
         )
 
     text = "\n".join(block)
-    permission = detect_permission_dialog(text)
-    question = _matches(_with_wrapped_lines_joined(block), QUESTION_DIALOG_MARKERS)
-    trust = detect_startup_prompt(text)
+    measured = {screen: test(block, text) for screen, _feed, test in PANE_DIALOG_TESTS}
+    permission, question, trust = measured[SCREEN_PERMISSION], measured[SCREEN_ASK], measured[SCREEN_TRUST]
+    login = measured[SCREEN_LOGIN_CODE]
+    from src.core.approvals.held_peer_message import is_owner_screen
+
+    if is_owner_screen(list(block)):
+        permission, question, trust = True, False, False
 
     resting = detect_resting_prompt(lines)
-    if resting and (permission is True or question is True or trust is True):
+    if resting and (permission is True or question is True or trust is True or login is True):
         resting = False
 
     found = [
@@ -159,6 +175,7 @@ def classify_pane_tail(lines: Optional[Sequence[str]]) -> PaneVerdict:
             ("permission", permission),
             ("question", question),
             ("trust", trust),
+            ("login_code", login),
         )
         if value is True
     ]
@@ -170,6 +187,7 @@ def classify_pane_tail(lines: Optional[Sequence[str]]) -> PaneVerdict:
         permission_dialog=permission,
         question_dialog=question,
         trust_dialog=trust,
+        login_code=login,
         resting_prompt=resting,
         detail=(
             "read the last %d line(s) of the pane capture and %s; the live "

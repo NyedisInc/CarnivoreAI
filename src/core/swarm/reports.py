@@ -10,7 +10,7 @@ import structlog
 from src.core import db
 from src.core.mcp.caller import AgentCaller
 from src.core.swarm import activity, body, delivery, memory, push, say, spawn, promotion_store, store, teardown, thread_port
-from src.core.swarm.cards import effects as card_effects, port as card_port
+from src.core.swarm.cards import effects as card_effects, port as card_port, proof as card_proof
 from src.plugins.sdk.cards import CardRefused
 
 logger = structlog.get_logger()
@@ -114,6 +114,11 @@ async def accept(view: Any, caller: AgentCaller, args: Dict[str, Any]) -> Dict[s
     found = await body.run_db(lambda c: store.get_report(c, report_id))
     if found is None or found["parent_id"] != agent["id"]:
         raise ReportRefused("that report is not from one of your own agents")
+    if decision == "accept":
+        child = await body.run_db(lambda c: store.get_agent(c, found["agent_id"]))
+        refused = await card_proof.refusal(found["summary"], (child or {}).get("repo_dir"))
+        if refused:
+            raise ReportRefused(refused)
     return await decide(view.app.state, agent, found, decision, note)
 
 

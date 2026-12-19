@@ -1,14 +1,14 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Collection, List, Optional
 
 import structlog
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from src.plugins.save.offload import run, settings
+from src.plugins.save.offload import constants as C, run, settings
 from src.plugins.save.offload.homes import NoProjectsFolder, claude_homes
 from src.plugins.save.offload.ledger import Ledger
 from src.plugins.save.offload.move import holding_root
@@ -47,17 +47,17 @@ class OffloadOut(BaseModel):
     already_offloaded: List[str] = Field(description="chain conversations an earlier offload already holds (now also this session's)")
 
 
-def _run(session_uuid: str, dry_run: bool) -> OffloadOut:
-    evaluator, ready = open_install()
+def _run(session_uuid: str, dry_run: bool, agent_bar: bool = False, pinned: Optional[Collection[str]] = None, daily_idle_days: Optional[float] = None) -> OffloadOut:
+    evaluator, ready = open_install(agent_bar)
     vault = RUNTIME.vault()
     sources = RUNTIME.sources()
     try:
-        homes = claude_homes(sources.claude_roots)
+        homes = claude_homes(sources.claude_roots, sources.agy_home)
     except NoProjectsFolder as exc:
         raise HTTPException(status_code=409, detail={"code": "no_projects_folder", "detail": str(exc)})
     try:
         result = run.offload_session(session_uuid, evaluator=evaluator, ready=ready, vault=vault, scanner=Scanner(sources), ledger=Ledger(vault.root, sources.state_dir),
-                                     holding_root=holding_root(sources.state_dir), running_now=session_chains.read_running, homes=homes, dry_run=dry_run)
+                                     holding_root=holding_root(sources.state_dir), running_now=session_chains.read_running, homes=homes, dry_run=dry_run, pinned=pinned, daily_idle_days=daily_idle_days)
     except run.UnknownSession:
         raise HTTPException(status_code=404, detail=f"no session {session_uuid}")
     except run.OffloadRefused as exc:
@@ -67,9 +67,15 @@ def _run(session_uuid: str, dry_run: bool) -> OffloadOut:
                       conversations=[OffloadedConversationOut(**vars(c)) for c in result.conversations])
 
 
-def _run_if_enabled(session_uuid: str, dry_run: bool) -> OffloadOut:
-    settings.require_enabled(RUNTIME.sources().state_dir)
-    return _run(session_uuid, dry_run)
+def _run_if_enabled(session_uuid: str, dry_run: bool, agent_bar: bool = False, idle_daily: bool = False, pinned: Optional[Collection[str]] = None) -> OffloadOut:
+    state_dir = RUNTIME.sources().state_dir
+    settings.require_enabled(state_dir)
+    if agent_bar:
+        settings.require_agent_daily(state_dir)
+    if idle_daily:
+        settings.require_idle_daily(state_dir)
+    bar = C.AGENT_ASLEEP_IDLE_DAYS if agent_bar else (C.DEFAULT_IDLE_DAYS if idle_daily else None)
+    return _run(session_uuid, dry_run, agent_bar, pinned, daily_idle_days=bar)
 
 
 def add_to(router: APIRouter) -> None:

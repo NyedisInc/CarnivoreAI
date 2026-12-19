@@ -9,10 +9,13 @@ import structlog
 
 from src.core.approvals.answer import SETTLE_SECONDS, AnswerRefused, Choice, answer_dialog
 from src.core.approvals.answer_all import QuestionAnswer, answer_all
-from src.core.approvals.ask_questions import locate_ask
+from src.core.approvals.ask_outcome import transcript_confirm
+from src.core.approvals.ask_questions import locate_ask, locate_ask_path
+from src.core.approvals import held_peer_message
 from src.core.approvals.extract import DIALOG_SCROLLBACK_LINES, Dialog, unreadable_dialog
 from src.core.approvals.plain_answer import APPROVABLE_KINDS, summarize
 from src.core.attention_reader import AttentionEvidenceReader
+from src.core.session_delivery import input_lock
 
 logger = structlog.get_logger()
 
@@ -69,9 +72,13 @@ async def deliver_answer(*, manager: Any, watcher: Optional[Any], info: Any, fin
     socket = manager.tmux_socket_name()
 
     async def capture() -> Optional[str]:
-        return await asyncio.to_thread(AttentionEvidenceReader._capture, socket, str(tmux_name), DIALOG_SCROLLBACK_LINES)
+        text = await asyncio.to_thread(AttentionEvidenceReader._capture, socket, str(tmux_name), DIALOG_SCROLLBACK_LINES)
+        if source in (SOURCE_BEAST, SOURCE_AUTO) and text and held_peer_message.is_owner_screen(text.splitlines()):
+            raise AnswerRefused("no_plain_yes")
+        return text
 
     async def send(data: str) -> None:
+        await input_lock.abort_and_wait(tmux_name, input_lock.REASON_DIALOG_ANSWER)
         try:
             await manager.send_input(data, session_id=session_id)
         except ValueError as exc:
@@ -102,6 +109,7 @@ async def deliver_answers(*, manager: Any, watcher: Optional[Any], info: Any, qu
         return await asyncio.to_thread(AttentionEvidenceReader._capture, socket, str(tmux_name), DIALOG_SCROLLBACK_LINES)
 
     async def send(data: str) -> None:
+        await input_lock.abort_and_wait(tmux_name, input_lock.REASON_DIALOG_ANSWER)
         try:
             await manager.send_input(data, session_id=session_id)
         except ValueError as exc:
@@ -115,7 +123,8 @@ async def deliver_answers(*, manager: Any, watcher: Optional[Any], info: Any, qu
             raise AnswerRefused("no_questions")
         if asked.fingerprint != questions_fingerprint:
             raise AnswerRefused("questions_changed")
-        via = await answer_all(asked=asked, answers=answers, capture=capture, send=send)
+        confirm = transcript_confirm(lambda: locate_ask_path(info, watcher))
+        via = await answer_all(asked=asked, answers=answers, capture=capture, send=send, confirm=confirm)
         seen = watcher.observation_for(session_id) if watcher is not None else None
         shown = getattr(getattr(seen, "evidence", None), "dialog", None)
         if shown is not None:

@@ -17,9 +17,10 @@ from src.core.stats import config as stats_config
 
 class RecipeFailed(Exception):
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, detail: str = "") -> None:
         super().__init__(reason)
         self.reason = reason
+        self.detail = detail
 
 
 class RecipeSkipped(Exception):

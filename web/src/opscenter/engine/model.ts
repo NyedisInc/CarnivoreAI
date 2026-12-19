@@ -1,6 +1,6 @@
 
 import type { CellId, InstanceKind, Layout, LayoutPage, MetaMap, Reservation, RowId, RowModel, Slot, SlotId } from './types';
-import { isPluginSlot } from './plugin-kinds';
+import { isPluginSlot, pluginKindMeta } from './plugin-kinds';
 import { INSTANCE_KINDS, META, instanceId, isInstanceId, kindOf, metaFor } from './meta';
 import { FIT_DECLARATIONS } from '../widgets/fit-declarations';
 import { NOMINAL_HEIGHT, NOMINAL_WIDTH, keepTrailingRowPixels } from './fold-size';
@@ -347,7 +347,7 @@ export function hideCell(layout: Layout, id: SlotId, width: number = NOMINAL_WID
 
 export function showCell(layout: Layout, id: SlotId, metas: MetaMap = META): Layout {
   const placed = layout.rows.some((row) => row.slots.some((slot) => slot.id === id));
-  if (placed || (!layout.hidden.includes(id) && !(id in metas))) return layout;
+  if (placed || (!layout.hidden.includes(id) && !(id in metas) && !pluginKindMeta(id))) return layout;
   const meta = metaFor(id, metas);
   const hidden = layout.hidden.filter((other) => other !== id);
   const home = rowOf(layout, meta.defaultRow);
@@ -425,7 +425,7 @@ export function fitRows(layout: Layout, availablePx: number, gutter: number, met
 }
 
 /* the home screen */
-export const HIDDEN_BY_DEFAULT: readonly CellId[] = ['notes', 'files', 'scheduled-tasks', 'keep-awake', 'machine-stats', 'changes', 'task-manager-mk2', 'task-manager-mk2-all', 'crosstalk', 'tasks', 'tasks-all', 'bookmarks', 'bookmarks-all', 'pipeline', 'automations', 'automations-all', 'shell', 'timeline', 'questions', 'developer', 'session-contents', 'warroom', 'projects'];
+export const HIDDEN_BY_DEFAULT: readonly CellId[] = ['notes', 'files', 'scheduled-tasks', 'keep-awake', 'machine-stats', 'changes', 'task-manager-mk2', 'task-manager-mk2-all', 'sessionchat', 'crosstalk', 'tasks', 'tasks-all', 'bookmarks', 'bookmarks-all', 'pipeline', 'automations', 'automations-all', 'shell', 'timeline', 'questions', 'developer', 'session-contents', 'warroom', 'projects', 'runs'];
 
 export function offSurfaceIds(layout: Layout): SlotId[] {
   const missing = HIDDEN_BY_DEFAULT.filter(

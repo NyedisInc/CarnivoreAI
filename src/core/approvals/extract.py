@@ -6,7 +6,11 @@ import re
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, List, Optional, Pattern, Tuple
 
-from src.core.attention.pane_markers import QUESTION_DIALOG_MARKERS
+from src.core.approvals import ask_signs, live_dialog
+from src.core.attention.key_hints import hint_regex
+from src.core.attention import ask_footer
+from src.core.attention.login_screen import detect_login_code_screen
+from src.core.screens.catalog import FEED_INBOX, READER_DIALOG_EXTRACT, register as register_screen
 from src.core.timers.redact import redact
 
 FAMILY_CLAUDE = "claude"
@@ -21,6 +25,14 @@ KIND_CODEX = "codex_approval"
 KIND_OTHER = "other"
 KIND_UNREADABLE = "unreadable"
 
+DIALOG_SCREENS: Tuple[Tuple[str, str, str], ...] = (
+    (KIND_ASK, KIND_ASK, FAMILY_CLAUDE), (KIND_PLAN, KIND_PLAN, FAMILY_CLAUDE), (KIND_TRUST, "trust", FAMILY_CLAUDE),
+    (KIND_PERMISSION, KIND_PERMISSION, FAMILY_CLAUDE), (KIND_CODEX, KIND_CODEX, FAMILY_CODEX),
+)
+NON_SCREEN_KINDS: Tuple[str, ...] = (KIND_OTHER, KIND_UNREADABLE)
+for _kind, _screen, _family in DIALOG_SCREENS:
+    register_screen(_screen, family=_family, reader=READER_DIALOG_EXTRACT, feed=FEED_INBOX)
+
 ROLE_OPTION = "option"
 ROLE_OTHER = "other"
 ROLE_CHAT = "chat"
@@ -33,11 +45,12 @@ _DESCRIPTION_LINE = re.compile(r"^ {3,}\S")
 
 DIALOG_SCROLLBACK_LINES: int = _QUESTION_SCAN_LINES + 5
 
-_ASK_FOOTER: Pattern[str] = QUESTION_DIALOG_MARKERS[0]
-_CLAUDE_FOOTER: Pattern[str] = re.compile(
-    r"^\s*(?:Esc to cancel|ctrl[+-]g to edit in Vim)(?:\s*[·•|,-].*)?\s*$", re.M)
+_CLAUDE_FOOTER: Pattern[str] = hint_regex(
+    r"^\s*(?:(?:Tab to amend|ctrl[+-][^·•|\n]{0,79}[^·•|\s])\s*[·•|]\s*)*"
+    r"(?:Esc to cancel|ctrl[+-]g to edit in Vim)(?:\s*[·•|,-].*)?\s*$", re.M)
 _CODEX_FOOTER: Pattern[str] = re.compile(
-    r"^\s*Press enter to (?:confirm or esc to cancel|continue)\s*$", re.M | re.I)
+    r"^\s*(?:Press enter to (?:confirm or esc to cancel|continue)"
+    r"|enter to submit \| esc to cancel)\s*$", re.M | re.I)
 _RULE: Pattern[str] = re.compile(r"^\s*[─━-]{10,}\s*$")
 ANY_RULE: Pattern[str] = re.compile(r"^\s*[─━╌╍╎╏┄┅┈┉-]{10,}\s*$")
 _ROW: Pattern[str] = re.compile(r"^(\s*)([❯›>])?\s*(?:(\d+)\.\s+)?(?:\[([^\]])\]\s+)?(\S.*?)\s*$")
@@ -96,13 +109,14 @@ class Dialog:
     def has_other(self) -> bool:
         return any(r.role == ROLE_OTHER for r in self.rows)
 
-    def index_of(self, label: str, role: str = ROLE_OPTION) -> Optional[int]:
+    def label_matches(self, label: str, role: str = ROLE_OPTION) -> List[int]:
         want = squash(label)
         same = [i for i, r in enumerate(self.rows) if r.role == role and squash(r.label) == want]
-        if same:
-            return same[0]
-        near = [i for i, r in enumerate(self.rows) if r.role == role and want and r.key.startswith(want)]
-        return near[0] if len(near) == 1 else None
+        return same or [i for i, r in enumerate(self.rows) if r.role == role and want and r.key.startswith(want)]
+
+    def index_of(self, label: str, role: str = ROLE_OPTION) -> Optional[int]:
+        found = self.label_matches(label, role)
+        return found[0] if len(found) == 1 else None
 
     def index_of_role(self, role: str) -> Optional[int]:
         for i, r in enumerate(self.rows):
@@ -148,13 +162,22 @@ def _substance(lines: List[str], q_at: int, first: int, ask: bool) -> str:
         if _RULE.match(lines[i]):
             top = i + 1
             break
-    return _AUTODENY_CLOCK.sub(r"\1", normalize_body([ln for ln in lines[top:first] if not ANY_RULE.match(ln)]))
+    return _AUTODENY_CLOCK.sub(r"\1", normalize_body([_FIELD_HEADER.sub("", ln.strip()) for ln in lines[top:first] if not ANY_RULE.match(ln)]))
 
 
-def _footer_index(lines: List[str], family: str) -> Tuple[Optional[int], Optional[str]]:
-    pats = (("codex", _CODEX_FOOTER),) if family == FAMILY_CODEX else (
-        ("ask", _ASK_FOOTER), ("claude", _CLAUDE_FOOTER))
-    best: Tuple[Optional[int], Optional[str]] = (None, None)
+_NOT_FOOTER_TAIL: Pattern[str] = re.compile(r"^\s*(?:[─━╌╍┄┅┈┉│❯⏺⎿`]|\d+\.\s)")
+
+
+def _wrapped_tail_end(lines: List[str], end: int) -> int:
+    stop = min(len(lines), end + _FOOTER_WRAP_LINES)
+    while end + 1 < stop and lines[end + 1].strip() and not _NOT_FOOTER_TAIL.match(lines[end + 1]):
+        end += 1
+    return end
+
+
+def _footer_index(lines: List[str], fam: str) -> Tuple[Optional[int], Optional[str], int]:
+    pats = (("codex", _CODEX_FOOTER),) if fam == FAMILY_CODEX else (("ask", None), ("claude", _CLAUDE_FOOTER))
+    best: Tuple[Optional[int], Optional[str], int] = (None, None, -1)
     covered = 0
     for i in range(len(lines)):
         if i < covered:
@@ -164,9 +187,12 @@ def _footer_index(lines: List[str], family: str) -> Tuple[Optional[int], Optiona
                 chunk = lines[i:i + span]
                 if len(chunk) < span or not all(ln.strip() for ln in chunk):
                     break
-                if pat.match(" ".join(ln.strip() for ln in chunk)):
+                hit = (ask_footer.is_ask_footer(lines, i, span) if pat is None
+                       else pat.match(" ".join(ln.strip() for ln in chunk)))
+                if hit:
                     if best[0] is None or i >= best[0]:
-                        best, covered = (i, tag), i + span
+                        end = _wrapped_tail_end(lines, i + span - 1) if tag == "claude" else i + span - 1
+                        best, covered = (i, tag, end), end + 1
                     break
             if covered > i:
                 break
@@ -224,7 +250,15 @@ def _parse_rows(lines: List[str], first: int, end: int) -> Tuple[List[Row], Opti
     return rows, cursor
 
 
+_FIELD_HEADER: Pattern[str] = re.compile(r"^Field \d+/\d+(?:\s*\(\d+ required unanswered\))?\s*(?=\S|$)")
+
+
 def _question(lines: List[str], first: int, ask: bool) -> Tuple[str, int]:
+    text, top = _question_raw(lines, first, ask)
+    return _FIELD_HEADER.sub("", text), top
+
+
+def _question_raw(lines: List[str], first: int, ask: bool) -> Tuple[str, int]:
     lo = max(0, first - _QUESTION_SCAN_LINES)
     if not ask:
         for i in range(first - 1, lo - 1, -1):
@@ -247,6 +281,8 @@ def _question(lines: List[str], first: int, ask: bool) -> Tuple[str, int]:
 
 _TAB_STRIP: Pattern[str] = re.compile(r"^\s*←\s.*→\s*$")
 _TAB: Pattern[str] = re.compile(r"([☐☒✔☑✓])\s+(\S.*?)\s*$")
+_TAB_STRIP_341: Pattern[str] = re.compile(r"^\s*Ask\s{2,}(\S.*?)\s*$")
+_TAB_341: Pattern[str] = re.compile(r"^(\S.*?)(?:\s+([✔✓☒☑]))?$")
 _TAB_SUBMIT: str = "submit"
 _ANSWERED_GLYPHS: str = "☒☑✓✔"
 
@@ -257,16 +293,23 @@ def _tab_strip(lines: List[str], q_at: int, ticked: bool = False) -> Tuple[Tuple
         return (), None
     strip = lines[at]
     top = at
-    while not strip.lstrip().startswith("←") and top > 0 and at - top < 2 and lines[top - 1].strip():
+    while not _TAB_STRIP_341.match(strip) and not strip.lstrip().startswith("←") and top > 0 and at - top < 2 and lines[top - 1].strip():
         top -= 1
         strip = f"{lines[top].rstrip()}  {strip.lstrip()}"
-    if not _TAB_STRIP.match(strip):
-        return (), None
     tabs: List[Tab] = []
-    for chunk in re.split(r"\s{2,}", strip.strip().strip("←→").strip()):
-        m = _TAB.match(chunk.strip())
-        if m and m.group(2).strip().lower() != _TAB_SUBMIT:
-            tabs.append(Tab(m.group(2).strip(), m.group(1) in _ANSWERED_GLYPHS))
+    new_strip = _TAB_STRIP_341.match(strip)
+    if new_strip:
+        for chunk in re.split(r"\s{2,}", new_strip.group(1)):
+            m = _TAB_341.match(chunk.strip())
+            if m and m.group(1).lower() != _TAB_SUBMIT:
+                tabs.append(Tab(m.group(1), m.group(2) is not None))
+    elif _TAB_STRIP.match(strip):
+        for chunk in re.split(r"\s{2,}", strip.strip().strip("←→").strip()):
+            m = _TAB.match(chunk.strip())
+            if m and m.group(2).strip().lower() != _TAB_SUBMIT:
+                tabs.append(Tab(m.group(2).strip(), m.group(1) in _ANSWERED_GLYPHS))
+    else:
+        return (), None
     if not tabs:
         return (), None
     first_open = next((i + 1 for i, t in enumerate(tabs) if not t.answered), len(tabs) + 1)
@@ -287,7 +330,7 @@ def _classify(family: str, tag: str, question: str, keys: List[str]) -> str:
     return KIND_PERMISSION if keys else KIND_OTHER
 
 
-_TRUST_FOOTER: Pattern[str] = re.compile(r"^\s*Enter to confirm\s*[·•|,.-]\s*Esc to [a-z][a-z ]*$")
+_TRUST_FOOTER: Pattern[str] = live_dialog.FOOTER
 _TRUST_QUESTION: str = "Quick safety check"
 _TRUST_LABELS = frozenset({"No, exit", "Yes, I trust this folder"})
 _IMPORTS_QUESTION: str = "Allow external CLAUDE.md"
@@ -353,7 +396,11 @@ def startup_footer_index(lines: List[str]) -> Optional[int]:
 
 def _claude_footer_dialog(lines: List[str]) -> Optional[Dialog]:
     from src.core.approvals import startup_extract
+    from src.core.session_startup_gate import SCREEN_ACCOUNT_COPY, lowest_named_marker
 
+    lowest = lowest_named_marker("\n".join(lines))
+    if lowest is not None and lowest[0] == SCREEN_ACCOUNT_COPY:
+        return startup_extract.decode_startup_choice(lines)
     exact = (_claude_trust(lines) or _claude_footer_choice(lines, _IMPORTS_QUESTION, _IMPORTS_LABELS, KIND_OTHER)
              or _claude_footer_choice(lines, _CHROME_QUESTION, _CHROME_LABELS, KIND_OTHER)
              or _claude_footer_choice(lines, DEV_CHANNELS_TITLE, _DEV_CHANNELS_LABELS, KIND_OTHER, through_rows=True))
@@ -396,6 +443,8 @@ def extract_dialog(text: str, family: Optional[str]) -> Optional[Dialog]:
         if other is not None:
             return other
     lines = (text or "").splitlines()
+    if fam == FAMILY_CLAUDE and detect_login_code_screen(lines):
+        return None
     if fam == FAMILY_CLAUDE and "new MCP servers found in this project" in (text or ""):
         from src.core.approvals import mcp_multi
 
@@ -408,15 +457,21 @@ def extract_dialog(text: str, family: Optional[str]) -> Optional[Dialog]:
         nudge = effort_nudge.decode(lines)
         if nudge is not None:
             return nudge
+    if fam == FAMILY_CLAUDE:
+        from src.core.approvals import held_peer_message
+
+        if held_peer_message.is_owner_screen(lines):
+            return held_peer_message.decode(lines)
     if fam == FAMILY_CODEX and "Update available" in (text or ""):
         from src.core.approvals import codex_update_prompt
 
         update = codex_update_prompt.decode(text)
         if update is not None:
             return update
-    foot, tag = _footer_index(lines, fam)
+    foot, tag, foot_end = _footer_index(lines, fam)
     if foot is None and fam == FAMILY_CLAUDE:
         foot, tag = _footerless_end(lines), "claude"
+        foot_end = foot
     if foot is None or tag is None:
         return _claude_footer_dialog(lines) if fam == FAMILY_CLAUDE else None
     last = next((i for i in range(foot - 1, -1, -1) if _NUMBERED.match(lines[i])), None)
@@ -446,7 +501,11 @@ def extract_dialog(text: str, family: Optional[str]) -> Optional[Dialog]:
     while top > 0 and not _RULE.match(lines[top - 1]) and q_at - top < _QUESTION_SCAN_LINES:
         top -= 1
     keys = [r.key for r in rows]
+    if fam == FAMILY_CLAUDE and tag != "ask" and ask_signs.shows_ask_screen(lines, top, last, foot):
+        return None
     kind = _classify(fam, tag, question, keys)
+    if fam == FAMILY_CLAUDE and (kind == KIND_PERMISSION or tag == "ask") and not live_dialog.is_lowest_on_screen(lines, foot_end):
+        return None
     tabs, qidx = _tab_strip(lines, q_at, any(r.checked for r in rows)) if tag == "ask" else ((), None)
     body_lines = [ln.rstrip() for ln in lines[top:foot] if ln.strip() and not ANY_RULE.match(ln)]
     body = redact("\n".join(body_lines)).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")

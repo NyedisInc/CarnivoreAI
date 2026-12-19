@@ -17,7 +17,7 @@
   let { projectColors, statusBar, hiddenStatuses, onShowAll, taskState, view, children }: { projectColors: boolean; statusBar: boolean; hiddenStatuses: readonly TaskManagerSectionKey[]; onShowAll: () => void; taskState: TaskState; view: Mk2ViewHolder; children: Snippet } = $props();
 
   const openTagged: TaggedOpener = (sessionUuid) => {
-    void sessionIdForUuid(sessionUuid).then((id) => { if (id) openSession(id, null); });
+    void sessionIdForUuid(sessionUuid).then((id) => { if (id) openSession(id, null, { gesture: true }); });
   };
 
   setContext(DETAIL_SLOT, Mk2TaskTabs);

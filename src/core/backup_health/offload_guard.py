@@ -12,7 +12,7 @@ from src.core.deepsearch import fallback_hook
 
 logger = structlog.get_logger()
 
-RESUME_FLAGS: Tuple[str, ...] = ("--resume", "-r")
+RESUME_FLAGS: Tuple[str, ...] = ("--resume", "-r", "--conversation")
 OFFLOADED_CODE: str = "offloaded"
 RESTORE_ROUTE: str = "/offload/sessions/{session_uuid}/restore"
 SAVE_SOURCE_ID: str = "save"

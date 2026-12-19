@@ -197,7 +197,7 @@
                 <Button
                     variant="quiet"
                     data-studio-open-terminal
-                    onclick={() => void openSession(sessionId, sessionStatus.tmux_session ?? workspace.session_tmux ?? null)}
+                    onclick={() => void openSession(sessionId, sessionStatus.tmux_session ?? workspace.session_tmux ?? null, { gesture: true })}
                 >
                     {t('plugin_studio.terminal.open_in_terminal')}
                 </Button>
@@ -228,7 +228,7 @@
                             <Button
                                 variant="secondary"
                                 data-studio-open-terminal-fallback
-                                onclick={() => void openSession(sessionId, sessionStatus.tmux_session ?? workspace.session_tmux ?? null)}
+                                onclick={() => void openSession(sessionId, sessionStatus.tmux_session ?? workspace.session_tmux ?? null, { gesture: true })}
                             >
                                 {t('plugin_studio.terminal.open_in_terminal')}
                             </Button>

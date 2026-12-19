@@ -51,7 +51,6 @@ def test_every_record_toast_caller_passes_a_registered_notify_type() -> None:
 
 def test_attention_notify_type_table_is_registered_and_complete() -> None:
     cases = {
-        ("Stop", "turn_ended"): "session.finished",
         ("PermissionRequest", "permission"): "session.permission",
         ("PermissionRequest", "question"): "session.question",
         ("PermissionRequest", "plan_approval"): "session.plan_approval",
@@ -61,6 +60,8 @@ def test_attention_notify_type_table_is_registered_and_complete() -> None:
     for (kind, reason), expected in cases.items():
         assert toast_source.attention_notify_type(kind, reason) == expected
         assert T.is_registered(expected)
+    with pytest.raises(ValueError):
+        toast_source.attention_notify_type("Stop", "turn_ended")
     with pytest.raises(ValueError):
         toast_source.attention_notify_type("Mystery", "input")
 

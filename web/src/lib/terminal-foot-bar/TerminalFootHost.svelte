@@ -1,6 +1,7 @@
 
 <script lang="ts">
     import TerminalFoot from '../../opscenter/cells/terminal-live/TerminalFoot.svelte';
+    import TerminalFootTray from './TerminalFootTray.svelte';
 
     let sessionId = $state('');
     let width = $state(0);
@@ -28,6 +29,7 @@
 
 <div class="terminal-foot-host" bind:this={root}>
     {#if sessionId}
+        <TerminalFootTray {sessionId} {width} />
         <TerminalFoot {sessionId} {width} />
     {/if}
 </div>

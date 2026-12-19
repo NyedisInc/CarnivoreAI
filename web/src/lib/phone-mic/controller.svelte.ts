@@ -1,3 +1,4 @@
+/* a session switch */
 
 import { createKeepAwake, pageHidden } from './wake-lock';
 

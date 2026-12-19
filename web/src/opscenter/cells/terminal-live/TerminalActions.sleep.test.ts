@@ -2,6 +2,11 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
 import TerminalActions from './TerminalActions.svelte';
+import { rowMenuBridge } from '../../../lib/item-menu/row-bridge';
+import { closeItemMenu } from '../../../lib/item-menu/open.svelte';
+import { installPopoverPolyfill } from '../../../lib/popover-jsdom-polyfill';
+
+installPopoverPolyfill();
 
 const state = vi.hoisted(() => ({ primary: '' }));
 const mocks = vi.hoisted(() => ({
@@ -20,7 +25,7 @@ vi.mock('../../api', () => ({
   asleep: { refresh: mocks.refreshAsleep },
   sleepSession: mocks.sleepSession,
 }));
-vi.mock('../../api/host', () => ({ primarySessionId: () => state.primary }));
+vi.mock('../../api/host', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/host')>()), primarySessionId: () => state.primary }));
 
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -28,6 +33,7 @@ function settle(): Promise<void> {
 
 const mounted: ReturnType<typeof mount>[] = [];
 afterEach(async () => {
+  closeItemMenu();
   for (const component of mounted.splice(0)) await unmount(component);
   document.body.replaceChildren();
   state.primary = '';
@@ -46,7 +52,6 @@ function setup(sessionId: string, width = 1200): HTMLElement {
   document.body.append(target);
   mounted.push(mount(TerminalActions, { target, props: { slot: `terminal:${sessionId}`, sessionId, width } }));
   flushSync();
-  (target.querySelector('.cell-options') as HTMLElement).hidePopover = vi.fn();
   return target;
 }
 
@@ -117,14 +122,17 @@ test('sleeping the page\'s own primary pane dispatches the hand-off event; a sec
   }
 });
 
-test('the sleep item also renders, and works, from the folded kebab presentation', async () => {
+test('the sleep item also renders, and works, from the folded kebab top icon row', async () => {
+  vi.stubGlobal('CloudeWeb', { rowMenu: rowMenuBridge });
   stubIdentityBridge({ cloude_second: 'u-second' });
   sleepSession.mockResolvedValue({ status: 'asleep', session_uuid: 'u-second' });
   const target = setup('second', 200);
   expect(target.querySelector('.cell-tools [data-tool="sleep"]')).toBeNull();
-  const overflow = target.querySelector('.cell-options [data-tool="sleep"]') as HTMLButtonElement;
+  target.querySelector<HTMLButtonElement>('[data-tool="overflow"]')!.click();
+  flushSync();
+  const overflow = document.querySelector('[data-menu-icon-row] [data-tool="sleep"]') as HTMLButtonElement;
   expect(overflow).not.toBeNull();
-  expect(overflow.textContent?.trim()).toBe('sleep this session');
+  expect(overflow.getAttribute('aria-label')).toBe('sleep this session');
   overflow.click();
   await settle();
   expect(sleepSession).toHaveBeenCalledWith('u-second');

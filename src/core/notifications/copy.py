@@ -37,7 +37,7 @@ _FAMILY_SEVERITY: Dict[str, str] = {
 _TYPE_SEVERITY: Dict[str, str] = {
     "session.died": SEVERITY_ERROR, "account.switched": SEVERITY_WARN, "provider.needs_login": SEVERITY_WARN,
     "computer.wrong_code": SEVERITY_ERROR, "computer.link_cert": SEVERITY_ERROR,
-    "computer.knock": SEVERITY_WARN,
+    "computer.knock": SEVERITY_WARN, "alert.codex_notice": SEVERITY_INFO,
 }
 
 _PLACEHOLDER = re.compile(r"\{(session|project|computer|from_account|to_account|limit|version)\}")

@@ -41,6 +41,8 @@ def resolve_auto_acks(
     for toast in records or ():
         if toast is None or toast.acknowledged:
             continue
+        if getattr(toast, "notify_type", None) == "agent.review":
+            continue
         if toast.kind not in kinds:
             continue
         if cutoff is not None and _raised_after(toast, cutoff):

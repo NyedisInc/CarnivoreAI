@@ -28,7 +28,10 @@ final class NotificationViewController: UIViewController, @preconcurrency UNNoti
     func didReceive(_ notification: UNNotification) {
         state.load(content: notification.request.content, requireValidMAC: true)
         if let info = state.info {
-            extensionContext?.notificationActions = NotifyCategories.actions(kind: info.kind, acts: info.acts)
+            let forceForeground: Set<String> = (info.kind == .video && state.media.player == nil) ? ["play"] : []
+            extensionContext?.notificationActions = NotifyCategories.actions(
+                kind: info.kind, acts: info.acts, forceForegroundIds: forceForeground
+            )
         } else {
             extensionContext?.notificationActions = []
         }
@@ -60,6 +63,9 @@ final class NotificationViewController: UIViewController, @preconcurrency UNNoti
             return completion(.dismissAndForwardAction)
         }
         guard let info = state.info else { return completion(.dismiss) }
+        if id == "play" && state.media.player == nil {
+            return completion(.dismissAndForwardAction)
+        }
         if NotifyCategories.contractAction(kind: info.kind, id: id)?.foreground == true {
             return completion(.dismissAndForwardAction)
         }

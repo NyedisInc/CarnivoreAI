@@ -6,7 +6,7 @@ import copy
 import os
 import threading
 from pathlib import Path
-from typing import Any, Dict, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Optional, Set, Tuple
 
 import structlog
 
@@ -21,14 +21,17 @@ from src.core.boot_time import (
     read_boot_time,
 )
 from src.core.session_journal_measure import Measurement, measure
-from src.core.session_journal_observe import STATE_LIVE, live_entries, observe
+from src.core.session_journal_observe import PASS_INTERVAL_SECONDS, STATE_LIVE, live_entries, observe
 from src.core.swarm import switch as swarm_switch
 from src.core.hosts.ddl import LOCAL_HOST_KEY
 from src.core.notifications.sources import restore as restore_source
+from src.core.session_restore_eval import evaluate_offer, worth_opening
 from src.core.session_ops import close_intent
 from src.core.product_identity import test_mode_enabled
+from src.core.mass_death import activity_sidecar, quiet_reopen
 from src.core.session_restore_offer import (
     OFFER_OPEN,
+    OFFER_SUPERSEDED,
     REASON_SESSIONS_GONE,
     REASON_TMUX_SERVER_GONE,
     build_offer,
@@ -41,7 +44,7 @@ logger = structlog.get_logger()
 
 ENABLE_ENV: str = "CLOUDE_SESSION_JOURNAL"
 INTERVAL_ENV: str = "CLOUDE_SESSION_JOURNAL_INTERVAL"
-DEFAULT_INTERVAL_SECONDS: int = 30
+DEFAULT_INTERVAL_SECONDS: int = PASS_INTERVAL_SECONDS
 MIN_INTERVAL_SECONDS: int = 5
 _FALSEY = {"0", "false", "no", "off"}
 _TRUTHY = {"1", "true", "yes", "on"}
@@ -81,9 +84,12 @@ def _offerable_rows(rows):
 
 
 def _set_offer(journal: Dict[str, Any], state_dir: Path, m: Measurement, reason: str,
-               boot: Optional[BootTime], previous_epoch: Optional[int], now: str) -> None:
+               boot: Optional[BootTime], previous_epoch: Optional[int], now: str,
+               activity: Optional[Dict[str, Any]] = None) -> None:
     candidates = offer_candidates(journal, _offerable_rows(m.rows), live_instances=m.live_instances(),
-                                  dead_instances=m.dead_instances())
+                                  dead_instances=m.dead_instances(), now_iso=now, activity=activity,
+                                  boot_epoch=boot.epoch if boot and boot.measured else None,
+                                  plain_names=m.plain_terminal_names())
     previous = journal.get("offer")
     if previous and previous.get("state") == OFFER_OPEN:
         held = {c.get("instance"): c.get("reason") or previous.get("reason")
@@ -98,7 +104,7 @@ def _set_offer(journal: Dict[str, Any], state_dir: Path, m: Measurement, reason:
     if offer is None:
         if previous and previous.get("state") == OFFER_OPEN:
             closed = dict(previous)
-            closed.update({"state": "superseded", "decided_at": now})
+            closed.update({"state": OFFER_SUPERSEDED, "decided_at": now})
             journal["offer"] = closed
             store.append_human_log(state_dir, "restore_offer_withdrawn", "nothing left to reopen")
         return
@@ -106,11 +112,34 @@ def _set_offer(journal: Dict[str, Any], state_dir: Path, m: Measurement, reason:
         names = ", ".join(c.get("title") or c.get("tmux_name") for c in candidates)
         store.append_human_log(state_dir, "restore_offered", f"reason={reason} count={len(candidates)} sessions={names}")
         logger.info("session_restore_offered", reason=reason, count=len(candidates))
-        restore_source.on_offered(offer.get("id"))
+        _announce(offer, m)
     journal["offer"] = offer
 
 
-def _log_offer(state_dir: Path, offer: Dict[str, Any], previous: Optional[Dict[str, Any]]) -> None:
+_PENDING = threading.local()
+
+_EVALUATION_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError)
+
+
+def _announce(offer: Dict[str, Any], m: Measurement) -> None:
+    if not hasattr(_PENDING, "items"):
+        _PENDING.items = []
+    _PENDING.items.append((offer, m))
+
+
+def _flush_announcements() -> None:
+    pending, _PENDING.items = getattr(_PENDING, "items", []), []
+    for offer, m in pending:
+        try:
+            send = worth_opening(evaluate_offer(offer, m))
+        except _EVALUATION_ERRORS as exc:
+            logger.warning("session_restore_notice_evaluation_failed", error=str(exc), error_type=type(exc).__name__)
+            send = True
+        if send:
+            restore_source.on_offered(offer.get("id"))
+
+
+def _log_offer(state_dir: Path, offer: Dict[str, Any], previous: Optional[Dict[str, Any]], m: Measurement) -> None:
     cands = offer.get("candidates") or []
     names = ", ".join(c.get("title") or c.get("tmux_name") or "?" for c in cands)
     folded = offer.get("folded_from")
@@ -120,7 +149,7 @@ def _log_offer(state_dir: Path, offer: Dict[str, Any], previous: Optional[Dict[s
                            f"reason={offer.get('reason')} count={len(cands)}{extra} sessions={names}")
     logger.info("session_restore_offered", reason=offer.get("reason"), count=len(cands),
                 folded_from=folded, had_open=bool(previous and previous.get("state") == OFFER_OPEN))
-    restore_source.on_offered(offer.get("id"))
+    _announce(offer, m)
 
 
 def mutate_journal(state_dir: Path, fn) -> Any:
@@ -141,10 +170,22 @@ def mutate_journal(state_dir: Path, fn) -> Any:
         return result
 
 
-def boot_pass(state_dir: Path, settings: Any, socket_name: str, db_path: Path) -> Dict[str, Any]:
+def _take_quiet_reopens(journal: Dict[str, Any], m: Measurement, now: str, sink: Optional[list]) -> None:
+    if sink is not None and m.listing_complete and m.rows_ok:
+        before = journal.get("offer") or {}
+        sink.extend(quiet_reopen.take(journal, m.rows, m.live_instances(), now, m.plain_terminal_names()))
+        after = journal.get("offer") or {}
+        if after is not before and before:
+            left = set(before.get("instances") or []) - set(after.get("instances") or [])
+            logger.info("session_restore_offer_returned", returned=sorted(left), offer_state=after.get("state"))
+
+
+def boot_pass(state_dir: Path, settings: Any, socket_name: str, db_path: Path,
+              quiet_sink: Optional[list] = None) -> Dict[str, Any]:
     boot = read_boot_time()
     m = measure(settings, socket_name, db_path)
     now = store.now_iso()
+    activity = activity_sidecar.load(state_dir)
 
     def fn(journal):
         previous = (journal.get("boot") or {}).get("epoch")
@@ -156,15 +197,18 @@ def boot_pass(state_dir: Path, settings: Any, socket_name: str, db_path: Path) -
             store.append_human_log(state_dir, "reboot_detected", f"boot time {previous} -> {boot.epoch}")
         elif change == CHANGE_CANNOT_DETERMINE:
             store.append_human_log(state_dir, "boot_time_unmeasured", boot.detail)
+        _take_quiet_reopens(journal, m, now, quiet_sink)
         if m.listing_complete and m.rows_ok:
             if not m.server_running and live_entries(journal) and change != CHANGE_REBOOTED:
                 store.append_human_log(state_dir, "tmux_server_gone", f"{len(live_entries(journal))} sessions were live")
-            _set_offer(journal, state_dir, m, choose_reason(change, m.server_running), boot, previous, now)
+            _set_offer(journal, state_dir, m, choose_reason(change, m.server_running), boot, previous, now, activity)
         else:
             store.append_human_log(state_dir, "restore_offer_not_evaluated",
                                    f"listing_complete={m.listing_complete} rows_ok={m.rows_ok}")
         result = observe(journal, listing_ok=m.listing_ok, listing_complete=m.listing_complete,
                          panes=m.panes, rows_by_instance=m.rows_by_instance(), groups=m.groups, now_iso=now)
+        if m.listing_ok:
+            activity_sidecar.record(state_dir, now, result.journal.get("sessions") or {})
         journal.clear()
         journal.update(result.journal)
         journal["socket"] = socket_name
@@ -177,6 +221,7 @@ def boot_pass(state_dir: Path, settings: Any, socket_name: str, db_path: Path) -
         return summary, True
 
     summary = mutate_journal(state_dir, fn) or {"journal": "unreadable"}
+    _flush_announcements()
     logger.info("session_journal_boot_pass", **summary)
     return summary
 
@@ -199,25 +244,29 @@ def _without_app_stops(state_dir: Path, journal: Dict[str, Any], touched: close_
 
 
 def _offer_new_losses(state_dir: Path, journal: Dict[str, Any], new: Dict[str, Any], m: Measurement, now: str,
-                      reason: str, touched: close_intent.Touched, socket_name: str, stamped: float) -> bool:
+                      reason: str, touched: close_intent.Touched, socket_name: str, stamped: float,
+                      activity: Optional[Dict[str, Any]] = None) -> bool:
     was_live = {k: e for k, e in (journal.get("sessions") or {}).items() if e.get("state") == STATE_LIVE}
     readable = _without_app_stops(state_dir, dict(journal, sessions=was_live), touched, socket_name,
                                   m.live_instances(), stamped)
     fresh = offer_candidates(readable, _offerable_rows(m.rows), live_instances=m.live_instances(),
-                             dead_instances=m.dead_instances())
+                             dead_instances=m.dead_instances(), now_iso=now, activity=activity,
+                             plain_names=m.plain_terminal_names())
     previous = new.get("offer")
     offer, minted = fold_offer(previous, fresh, reason=reason, now_iso=now,
                                boot_epoch=(journal.get("boot") or {}).get("epoch"))
     if minted:
-        _log_offer(state_dir, offer, previous)
+        _log_offer(state_dir, offer, previous, m)
         new["offer"] = offer
     return minted
 
 
-def observe_pass(state_dir: Path, settings: Any, socket_name: str, db_path: Path) -> Dict[str, Any]:
+def observe_pass(state_dir: Path, settings: Any, socket_name: str, db_path: Path,
+                 quiet_sink: Optional[list] = None) -> Dict[str, Any]:
     stamped = close_intent.stamp()
     m = measure(settings, socket_name, db_path)
     now = store.now_iso()
+    activity = activity_sidecar.load(state_dir)
 
     def fn(journal):
         had_live = bool(live_entries(journal))
@@ -225,24 +274,33 @@ def observe_pass(state_dir: Path, settings: Any, socket_name: str, db_path: Path
                          panes=m.panes, rows_by_instance=m.rows_by_instance(), groups=m.groups, now_iso=now)
         changed = result.changed
         new = result.journal
+        before_offer = new.get("offer")
+        _take_quiet_reopens(new, m, now, quiet_sink)
+        changed = changed or new.get("offer") is not before_offer
         if had_live and m.listing_complete and m.rows_ok:
             touched = close_intent.touched_since(stamped)
             if not m.server_running:
                 store.append_human_log(state_dir, "tmux_server_gone", "the socket has no server")
             reason = REASON_SESSIONS_GONE if m.server_running else REASON_TMUX_SERVER_GONE
-            if _offer_new_losses(state_dir, journal, new, m, now, reason, touched, socket_name, stamped):
+            if _offer_new_losses(state_dir, journal, new, m, now, reason, touched, socket_name, stamped, activity):
                 changed = True
+        if m.listing_ok:
+            activity_sidecar.record(state_dir, now, new.get("sessions") or {})
         journal.clear()
         journal.update(new)
         _log_events(state_dir, result.events)
         return {"changed": changed, "events": len(result.events)}, changed
 
-    return mutate_journal(state_dir, fn) or {"journal": "unreadable"}
+    result = mutate_journal(state_dir, fn) or {"journal": "unreadable"}
+    _flush_announcements()
+    return result
 
 
 class SessionJournalScheduler:
 
-    def __init__(self, state_dir: Path, settings: Any, socket_name: str, db_path: Path) -> None:
+    def __init__(self, state_dir: Path, settings: Any, socket_name: str, db_path: Path,
+                 on_quiet_reopen: Optional[Callable[[list], None]] = None) -> None:
+        self.on_quiet_reopen = on_quiet_reopen
         self.state_dir = Path(state_dir)
         self.settings = settings
         self.socket_name = socket_name
@@ -269,14 +327,17 @@ class SessionJournalScheduler:
         first = True
         boot_failures = 0
         while not self._cancel.is_set():
+            sink: Optional[list] = [] if self.on_quiet_reopen is not None else None
             try:
                 if first:
                     self.boot_summary = await asyncio.to_thread(
-                        boot_pass, self.state_dir, self.settings, self.socket_name, self.db_path)
+                        boot_pass, self.state_dir, self.settings, self.socket_name, self.db_path, sink)
                     first = False
                 else:
                     await asyncio.to_thread(
-                        observe_pass, self.state_dir, self.settings, self.socket_name, self.db_path)
+                        observe_pass, self.state_dir, self.settings, self.socket_name, self.db_path, sink)
+                if sink:
+                    self.on_quiet_reopen(sink)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001

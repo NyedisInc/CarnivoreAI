@@ -8,10 +8,18 @@ console.log('[NavigationGeneration Module] Loading...');
 
     var currentTarget = null;
 
-    function begin(target) {
+    function begin(target, options) {
         generation += 1;
         currentTarget = describeTarget(target);
+        announceBegin(!!(options && options.gesture === true));
         return generation;
+    }
+
+    /* at the gesture */
+    function announceBegin(gesture) {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('carnivore:navigation-begin', { detail: { gesture: gesture } }));
+        }
     }
 
     function current() {

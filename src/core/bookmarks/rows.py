@@ -62,6 +62,27 @@ def read_row(session_uuid: str, path: Optional[Path] = None) -> SessionRow:
     return SessionRow(**dict(row), host_key=host)
 
 
+LISTED, ARCHIVED, MISSING = "listed", "archived", "missing"
+
+
+def listing_state(session_uuid: str, path: Optional[Path] = None) -> str:
+    from src.core.db import DatastoreUnreadableError, connect
+
+    target = path or db_path()
+    try:
+        if not target.exists():
+            raise DatastoreUnreadableError(f"no datastore at {target.name}")
+        with closing(connect(target, create=False)) as conn:
+            row = conn.execute("SELECT archived_at FROM sessions WHERE session_uuid = ? LIMIT 1", (session_uuid,)).fetchone()
+    except (DatastoreUnreadableError, sqlite3.Error) as exc:
+        error = BookmarkError(f"the session store could not be read: {exc}")
+        error.status, error.code = 503, "datastore_unreadable"
+        raise error from exc
+    if row is None:
+        return MISSING
+    return LISTED if row["archived_at"] is None else ARCHIVED
+
+
 def labels_for(session_uuids: Sequence[str], path: Optional[Path] = None) -> Dict[str, SessionRow]:
     from src.core.db import DatastoreUnreadableError, connect
 

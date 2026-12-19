@@ -11,11 +11,11 @@ import structlog
 from src.core.notifications import contracts, types
 from src.core.notifications.sources import common, open_checks
 from src.core.swarm import watch
-from src.core.session_activity import EVENT_NOTIFICATION, EVENT_PERMISSION_REQUEST, EVENT_STOP
+from src.core.session_activity import EVENT_NOTIFICATION, EVENT_PERMISSION_REQUEST
 
 logger = structlog.get_logger(__name__)
 
-POSTED_IN_APP_ONLY = ("session.finished", "session.attention", "agent.message")
+POSTED_IN_APP_ONLY = ("session.attention", "agent.message")
 
 
 SELF_DELIVERED = ("swarm.question_climbed", "swarm.alert", "swarm.flash", "agent.update_ready")
@@ -36,8 +36,6 @@ CARD_HINT: contextvars.ContextVar[Optional[Mapping[str, Any]]] = contextvars.Con
 
 
 def attention_notify_type(kind: str, reason: Optional[str]) -> str:
-    if kind == EVENT_STOP:
-        return "session.finished"
     if kind == EVENT_NOTIFICATION:
         return "session.attention"
     if kind == EVENT_PERMISSION_REQUEST:

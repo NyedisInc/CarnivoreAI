@@ -1,4 +1,8 @@
 import { focusTaskManagerItem } from './task-manager-open';
+import { isDrawn, waitUntilDrawn } from './drawn';
+import {
+  clearTaskManagerViewFilter, peekTaskManagerItem, taskManagerListHolds, taskManagerPeekOn, taskManagerViewFilterOn, taskManagerViewHides,
+} from '../../plugins/sdk/task-manager-peek';
 import { t } from '../i18n/index.svelte';
 import { revealWish } from '../../plugins/sdk/task-manager-reveal.svelte';
 import { resolvePlacement } from '../../opscenter/widgets/placement-resolve';
@@ -19,19 +23,28 @@ const PROJECT_SELECTOR = '[data-task-manager-cell]';
 
 export type RevealOutcome = 'shown' | 'raised' | 'missing' | 'refused';
 
+export const ROW_WAIT_MS = 1500;
+
 export interface RevealResult {
-  outcome: RevealOutcome;
+  outcome: RevealOutcome | 'hidden';
   reason: string | null;
+  gone?: boolean;
 }
 
-function drawn(el: Element): boolean {
-  return el.isConnected && el.closest('[hidden], [inert]') === null;
+export interface RevealOptions {
+  clearFilter?: boolean;
+}
+
+const ROW_SELECTOR = `${ALL_SELECTOR} [data-task-manager-row], ${PROJECT_SELECTOR} [data-task-manager-row]`;
+
+export function rowIsDrawn(id: number, doc: Document = document): boolean {
+  return [...doc.querySelectorAll<HTMLElement>(ROW_SELECTOR)].some((row) => row.getAttribute('data-task-manager-row') === String(id) && isDrawn(row));
 }
 
 export function mountedWidget(list: string, doc: Document = document): HTMLElement | null {
-  const all = [...doc.querySelectorAll<HTMLElement>(ALL_SELECTOR)].find(drawn);
+  const all = [...doc.querySelectorAll<HTMLElement>(ALL_SELECTOR)].find(isDrawn);
   if (all) return all;
-  return [...doc.querySelectorAll<HTMLElement>(PROJECT_SELECTOR)].find((el) => drawn(el) && el.dataset['taskManagerCell'] === list) ?? null;
+  return [...doc.querySelectorAll<HTMLElement>(PROJECT_SELECTOR)].find((el) => isDrawn(el) && el.dataset['taskManagerCell'] === list) ?? null;
 }
 
 function drawsAllProjects(item: ZoneItem): boolean {
@@ -81,21 +94,37 @@ export async function showTaskManager(): Promise<RevealOutcome> {
   return outcome;
 }
 
-export async function revealInTaskManager(list: string, id: number): Promise<RevealResult> {
+export async function revealInTaskManager(list: string, id: number, options: RevealOptions = {}): Promise<RevealResult> {
+  if (!options.clearFilter && taskManagerViewHides(id) && mountedWidget(list)) return { outcome: 'hidden', reason: null };
   const { outcome, seen } = await bringUp(list);
   if (outcome === 'missing') return { outcome, reason: null };
   revealWish.id = id;
-  const reason = await focusTaskManagerItem(list, id);
-  if (reason !== null) {
+  const refusal = await focusTaskManagerItem(list, id);
+  if (refusal !== null) {
     revealWish.id = null;
-    return { outcome: 'refused', reason };
+    return { outcome: 'refused', reason: refusal.reason, gone: refusal.gone };
   }
-  if (seen) focusWidget(seen);
+  let there = await waitUntilDrawn(() => rowIsDrawn(id), ROW_WAIT_MS);
+  if (!there && options.clearFilter && taskManagerViewFilterOn()) {
+    clearTaskManagerViewFilter();
+    there = await waitUntilDrawn(() => rowIsDrawn(id), ROW_WAIT_MS);
+  }
+  if (!there) {
+    revealWish.id = null;
+    return { outcome: 'hidden', reason: null };
+  }
+  const widget = seen ?? mountedWidget(list);
+  if (widget) focusWidget(widget);
   return { outcome, reason: null };
 }
 
 /* the Task Manager */
 export async function openTaskManagerItem(list: string, id: number): Promise<string | null> {
-  const result = await revealInTaskManager(list, id);
-  return result.outcome === 'missing' ? t('opscenter.cell.task_list.no_tm') : result.reason;
+  const popOver = taskManagerPeekOn();
+  if (!popOver || taskManagerListHolds(id)) {
+    const result = await revealInTaskManager(list, id);
+    if (!popOver) return result.outcome === 'missing' ? t('opscenter.cell.task_list.no_tm') : result.outcome === 'hidden' ? t('cplug.taskmanager.peek.hidden') : result.reason;
+    if (result.outcome !== 'missing' && result.outcome !== 'hidden' && !(result.gone && popOver)) return result.reason;
+  }
+  return peekTaskManagerItem(list, id);
 }

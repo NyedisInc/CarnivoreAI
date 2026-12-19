@@ -157,6 +157,7 @@
     const sheet = new SideSheet(() => root);
     const isMenuPage = $derived(!!root && MENU_PAGES.some((p) => p.containerId === root?.parentElement?.id));
     const drawer = $derived(!inset && !embedded && !viewport.narrow && menuPageState.surface && isMenuPage);
+    // from the first
     const pairDrawers = $derived(pair && !pairPart && frame === 'nav' && !inset && !embedded && !viewport.narrow && menuPageState.surface);
     let pairListW = $state(0);
     $effect(() => {

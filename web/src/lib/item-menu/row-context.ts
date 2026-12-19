@@ -1,3 +1,5 @@
+import { conversationSizeLabel, rotateOfferBytes } from '../rotate-offer/size';
+import { stuckCount } from '../stuck/stuck-count';
 import { pluginItemsFor } from './row-plugins';
 import { swarmRosterAgents } from '../../plugins/sdk/swarm-roster.svelte';
 import { memberOf } from '../swarm-membership/member-face';
@@ -42,6 +44,9 @@ export interface RowMenuCtx {
     agentUpdateInstalled: string;
     updateBusy: boolean;
     updateBusyReason: string;
+    rotateOfferBytes?: number;
+    compactRotateIcon?: boolean;
+    stuckCount?: number;
     menuHidden?: boolean;
     swarmRank?: string;
     shiftHeld?: boolean;
@@ -56,6 +61,7 @@ export const TRIGGER_ATTR = 'data-row-menu';
 export const TRIGGER_CLASS = 'session-row-menu-trigger';
 export const TRIGGER_UPDATE_CLASS = 'session-row-menu-trigger--update';
 export const TRIGGER_MCP_CLASS = 'session-row-menu-trigger--mcp';
+export const TRIGGER_ROTATE_CLASS = 'session-row-menu-trigger--rotate';
 export const TRIGGER_DIM_CLASS = 'session-row-menu-trigger--dim';
 export const ROW_MENU_PANEL_ID = 'session-row-menu-panel';
 export const FORK_REASON = 'cannot fork: carnivore did not create this agent, so it has no recorded conversation to branch from';
@@ -76,6 +82,7 @@ export interface RowContextOptions {
     renameReason?: string;
     band?: string;
     menuHidden?: boolean;
+    compactRotateIcon?: boolean;
 }
 
 const muteOverride = new Map<string, boolean>();
@@ -189,6 +196,9 @@ export function contextFromRow(r: Record<string, unknown> | null | undefined, op
         agentUpdateInstalled: updateReady ? (update!.installed as string) : '',
         updateBusy: busy.length > 0,
         updateBusyReason: busy.length > 0 ? `cannot update and restart: ${busy.join(', ')} - a restart would end it` : '',
+        rotateOfferBytes: rotateOfferBytes(row),
+        compactRotateIcon: !!opts.compactRotateIcon,
+        stuckCount: stuckCount(row),
         menuHidden: !!opts.menuHidden,
         swarmRank: memberOf(row, swarmRosterAgents())?.rank ?? '',
     };
@@ -204,11 +214,17 @@ export function triggerSpec(c: Partial<RowMenuCtx>): RowTriggerSpec {
     const shown = c.label || c.name;
     let title = c.agentUpdateReady ? updateTitle(str(c.agentUpdateRunning), str(c.agentUpdateInstalled), false) : '';
     const mcpShown = !!c.mcpDropped && !c.agentUpdateReady;
+    const rotateShown = !!c.compactRotateIcon && !!c.rotateOfferBytes && !c.agentUpdateReady && !mcpShown;
     if (mcpShown) title = c.mcpTooltip || c.mcpServers || '';
-    const dimmed = !!c.menuHidden && !c.agentUpdateReady && !mcpShown;
+    else if (rotateShown) {
+        const size = conversationSizeLabel(c.rotateOfferBytes!);
+        title = tr('session.menu.rotate.offer', { size }) || `conversation is ${size}, rotate to write a handoff and continue in a fresh conversation`;
+    }
+    const dimmed = !!c.menuHidden && !c.agentUpdateReady && !mcpShown && !rotateShown;
     const attrs: Record<string, string | undefined> = {
         type: 'button',
         class: TRIGGER_CLASS + (c.agentUpdateReady ? ` ${TRIGGER_UPDATE_CLASS}` : '') + (mcpShown ? ` ${TRIGGER_MCP_CLASS}` : '')
+            + (rotateShown ? ` ${TRIGGER_ROTATE_CLASS}` : '')
             + (dimmed ? ` ${TRIGGER_DIM_CLASS}` : ''),
         'data-menu-hidden': dimmed ? '1' : undefined,
         [TRIGGER_ATTR]: str(c.name),
@@ -248,18 +264,22 @@ export function triggerSpec(c: Partial<RowMenuCtx>): RowTriggerSpec {
         'data-row-menu-update-busy': c.updateBusy ? '1' : '0',
         'data-row-menu-update-busy-reason': str(c.updateBusyReason || ''),
         'data-row-menu-swarm-rank': c.swarmRank ? str(c.swarmRank) : undefined,
+        'data-row-menu-rotate-offer': c.rotateOfferBytes ? String(c.rotateOfferBytes) : undefined,
+        'data-row-menu-stuck': c.stuckCount ? String(c.stuckCount) : undefined,
         'data-tooltip': str(title),
         tabindex: '-1',
         'aria-haspopup': 'menu',
         'aria-expanded': 'false',
         'aria-controls': ROW_MENU_PANEL_ID,
-        'aria-label': str(c.agentUpdateReady || mcpShown ? title : `agent actions for ${shown}`),
+        'aria-label': str(c.agentUpdateReady || mcpShown || rotateShown ? title : `agent actions for ${shown}`),
     };
     const icons = g().SessionRowMenuIcons;
     const kebab = g().KebabIcon;
     const svg = c.agentUpdateReady
         ? (icons ? icons.svg('update-restart', 14) : '')
-        : mcpShown ? (icons ? icons.svg('mcp-drop', 14) : '') : (kebab ? kebab.svg(14, 1.4) : '');
+        : mcpShown ? (icons ? icons.svg('mcp-drop', 14) : '')
+            : rotateShown ? (icons ? icons.svg('rotate', 14) : '')
+                : (kebab ? kebab.svg(14, 1.4) : '');
     return { attrs, svg };
 }
 
@@ -315,6 +335,8 @@ export function contextFromTrigger(el: Element | null | undefined): RowMenuCtx |
         updateBusy: flag('data-row-menu-update-busy'),
         updateBusyReason: attr('data-row-menu-update-busy-reason'),
         swarmRank: attr('data-row-menu-swarm-rank'),
+        rotateOfferBytes: Number(attr('data-row-menu-rotate-offer')) || 0,
+        stuckCount: Number(attr('data-row-menu-stuck')) || 0,
     };
 }
 

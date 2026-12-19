@@ -9,8 +9,10 @@ from pydantic import BaseModel, Field
 
 from src.api.error_response import api_error
 from src.api.peer_auth import require_peer_sessions
+from src.core.session_delivery import one_shot as tmux_delivery
+from src.core.session_delivery import port
 from src.core.sessions import guarded_paste
-from src.core.sessions.guarded_paste import GateOptions, PasteFailed, PasteRefused, PasteSessionNotFound
+from src.core.sessions.guarded_paste import GateOptions, PasteRefused
 
 logger = structlog.get_logger()
 router = APIRouter()
@@ -51,11 +53,11 @@ class OneShotResponse(BaseModel):
 
 
 def paste_refusal_to_http(refusal: PasteRefused) -> HTTPException:
-    if isinstance(refusal, PasteSessionNotFound):
-        return HTTPException(status_code=404, detail={"code": refusal.code, "message": refusal.message})
-    if isinstance(refusal, PasteFailed):
-        return api_error(500, "session_paste_failed", refusal.__cause__ or refusal, session_id=refusal.session_id)
-    return HTTPException(status_code=409, detail={"code": refusal.code, "message": refusal.message})
+    refused = tmux_delivery.to_port_refusal(refusal)
+    rule = port.rule_for(refused)
+    if rule.body == port.BODY_API_ERROR:
+        return api_error(rule.status, "session_paste_failed", refusal.__cause__ or refusal, session_id=refused.session_id)
+    return HTTPException(status_code=rule.status, detail={"code": refused.code, "message": refused.message})
 
 
 async def paste_through_gates(request: Any, session_id: str, text: str, **gate_options: Any) -> OneShotResponse:

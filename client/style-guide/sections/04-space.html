@@ -59,6 +59,7 @@ small and square.</p>
                 <tr data-sg-token="--oc-pad-bottom"><td><code>--oc-pad-bottom</code></td><td class="sg-token__value"></td><td>bottom</td><td><span class="sg-space-bar" style="width: var(--oc-pad-bottom)"></span></td></tr>
                 <tr data-sg-token="--oc-pad-left"><td><code>--oc-pad-left</code></td><td class="sg-token__value"></td><td>left</td><td><span class="sg-space-bar" style="width: var(--oc-pad-left)"></span></td></tr>
                 <tr data-sg-token="--oc-terminal-inset"><td><code>--oc-terminal-inset</code></td><td class="sg-token__value"></td><td>left inset of a terminal's first glyph; never above 16 (the scrollbar reserve)</td><td><span class="sg-space-bar" style="width: var(--oc-terminal-inset)"></span></td></tr>
+                <tr data-sg-token="--oc-terminal-embed-h"><td><code>--oc-terminal-embed-h</code></td><td class="sg-token__value"></td><td>height of a live terminal drawn inside a card or a form</td><td><span class="sg-space-bar" style="width: var(--oc-terminal-embed-h)"></span></td></tr>
                 <tr data-sg-token="--oc-stats-h"><td><code>--oc-stats-h</code></td><td class="sg-token__value"></td><td>the stat strip</td><td><span class="sg-space-bar" style="width: var(--oc-stats-h)"></span></td></tr>
                 <tr data-sg-token="--oc-radius-xs"><td><code>--oc-radius-xs</code></td><td class="sg-token__value"></td><td>a hairline corner: half the control corner (a tick, a swatch)</td><td></td></tr>
                 <tr data-sg-token="--oc-radius-tight"><td><code>--oc-radius-tight</code></td><td class="sg-token__value"></td><td>a chip or badge: one and a half control corners</td><td></td></tr>
@@ -118,7 +119,7 @@ small and square.</p>
 <ul class="sg-mistakes">
     <li><strong>Tidying a measured number.</strong> The dialog chassis pads 31px, not 30, because a 2px frame became a
         1px hairline and the pixel moved into the padding to hold both the outer box and the content box still
-        (<code>client/css/styles.css</code>, above <code>.modal-overlay</code>). Re-measure before rounding.</li>
+        (<code>client/css/app-modals.css</code>, above <code>.modal-overlay</code>). Re-measure before rounding.</li>
     <li><strong>A border for a rule.</strong> A 1px border on a title row pushes the body down a pixel and shifts every
         measured position under it. Draw the rule as an inset shadow.</li>
     <li><strong>Horizontal scroll at 390px.</strong> A fixed min-width, an unbroken token or a table without a scroll

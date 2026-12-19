@@ -8,6 +8,7 @@ import structlog
 
 from src.core.agy.identity import info_is_agy
 from src.core.approvals.extract import extract_dialog
+from src.core.attention.login_screen import detect_login_code_screen
 from src.core.attention_reader import AttentionEvidenceReader
 from src.core.session_startup_gate import GATE_READY, startup_screen_kind
 from src.core.session_status import STATUS_QUESTION
@@ -60,7 +61,9 @@ async def dialog_verdict(app_state: Any, session_id: str, *, capture: Optional[C
         return UNREADABLE
     if text is None:
         return UNREADABLE
-    if extract_dialog(text, info.agent_family) is not None or startup_screen_kind(text) is not None or (info_is_agy(info) and agy_screen_open(text)):
+    if (extract_dialog(text, info.agent_family) is not None or startup_screen_kind(text) is not None
+            or detect_login_code_screen(text.splitlines())
+            or (info_is_agy(info) and agy_screen_open(text))):
         logger.info("dialog_gate_open", session_id=session_id, source="fresh_capture")
         return OPEN
     return CLEAR

@@ -21,10 +21,11 @@
     readonly?: boolean;
     busy?: boolean;
     box?: Attachments;
+    past?: boolean;
     onChange: (patch: AskValue) => void;
     onTake: () => void;
   }
-  let { question, number, value, answer, readonly = false, busy = false, box, onChange, onTake }: Props = $props();
+  let { question, number, value, answer, readonly = false, busy = false, box, past = false, onChange, onTake }: Props = $props();
 
   let noting = $state(false);
   let noteInput = $state<HTMLInputElement | null>(null);
@@ -52,7 +53,7 @@
   {#if question.help || question.command}
     <div class="hdq-help">
       {#if question.help}<TaskManagerMarkdown text={question.help} />{/if}
-      {#if question.command}<div class="hdq-command" data-ask-command={question.id}><TaskManagerCommandBox text={question.command.text} lang={question.command.lang ?? ''} /></div>{/if}
+      {#if question.command}<div class="hdq-command" data-ask-command={question.id}><TaskManagerCommandBox text={question.command.text} lang={question.command.lang ?? ''} actions /></div>{/if}
     </div>
   {/if}
   {#if readonly}
@@ -62,7 +63,7 @@
     {#if question.type === 'yes_no'}<AskYesNo {question} {value} {onChange} />
     {:else if question.type === 'single' || question.type === 'multi'}<AskChoice {question} {value} {busy} {onChange} />
     {:else if question.type === 'rank'}<AskRank {question} {value} {onChange} />
-    {:else if question.type === 'datetime'}<AskWhen {question} {value} {onChange} />
+    {:else if question.type === 'datetime'}<AskWhen {question} {value} {past} {onChange} />
     {:else}<AskText {question} {value} {box} {onChange} />{/if}
     <div class="hdq-qfoot">
       {#if hasRecommendation(question) && !done}<Button size="sm" data-ask-take={question.id} onclick={onTake}>{t('cplug.taskmanager.ask.take')}</Button>{/if}

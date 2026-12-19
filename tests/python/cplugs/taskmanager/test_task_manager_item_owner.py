@@ -150,7 +150,7 @@ def test_a_refused_owner_part_leaves_the_list_untold_and_the_default_part_still_
         if session_id == "ses_new":
             raise HTTPException(status_code=409, detail={"code": "paste_shell", "detail": "a shell is in front"})
         sent.append((session_id, text))
-        return SimpleNamespace(pasted_bytes=len(text), submitted=True)
+        return SimpleNamespace(pasted_bytes=len(text), submitted=True, sent_text=text)
 
     patch_paste(monkeypatch, paste)
     mine, theirs = add(client, "owned"), add(client, "plain")

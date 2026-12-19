@@ -58,8 +58,39 @@ def test_get_reports_unset_workspace_rather_than_omitting_it(client, config_path
         "development_root": "",
         "default_shell": "",
         "default_editor": "",
+        "codex_fold_commands": False,
         "env": {},
     }
+
+
+def test_codex_folding_switch_tracks_new_and_resumed_panes(client: TestClient, config_path: Path) -> None:
+    route = "/api/v1/config/settings"
+    field = "codex_fold_commands"
+    original = settings.pane_launch_command("codex")
+    claude = settings.get_agent_command("claude")
+    assert "--no-alt-screen" in original and "collapse_turn_details" not in original
+    assert client.patch(route, json={"workspace": {field: "true"}}).status_code == 422
+    saved = client.patch(route, json={"workspace": {field: True}})
+    assert saved.status_code == 200 and saved.json()["workspace"][field] is True
+    assert _read(config_path)["workspace"][field] is True
+    assert client.patch(route, json={"workspace": {"env": {"KEEP": "1"}}}).json()["workspace"][field] is True
+
+    fresh = settings.pane_launch_command("codex")
+    resume = settings.pane_launch_command("codex", extra_args=["resume", "thread-id"])
+    assert '"bootstrap":{"model":' in fresh
+    assert '"bootstrap":null' in resume and '"tui":["resume","thread-id",' in resume
+    for command in (fresh, resume, settings.get_agent_command("codex")):
+        assert "--no-alt-screen" not in command
+        tui = command.partition('"tui":')[2] if "codex_supervisor.py" in command else command
+        assert "tui.alternate_screen=" in tui
+        assert "tui.fullscreen_transcript=true" in tui
+        assert "tui.collapse_turn_details=true" in tui
+    assert settings.get_agent_command("claude") == claude
+    assert "collapse_turn_details" not in settings.get_agent_command("codex", purpose="headless")
+
+    assert client.patch(route, json={"workspace": {field: False}}).json()["workspace"][field] is False
+    assert settings.pane_launch_command("codex") == original
+    assert _read(config_path)["workspace"]["env"] == {"KEEP": "1"}
 
 
 def test_get_separates_the_bind_preference_from_the_address_in_force(

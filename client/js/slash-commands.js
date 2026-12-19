@@ -10,6 +10,7 @@ class SlashCommandsModal {
         this.commandIndex = new Map();
         this.modal = null;
         this.loaded = false;
+        this.scopeKey = null;
         this.isOpen = false;
         this.onCommandSelect = null;
         this.projectPath = null;
@@ -18,22 +19,41 @@ class SlashCommandsModal {
         this.filter = new window.SlashCommandFilter();
     }
 
-    async init(onCommandSelect, projectPath = null) {
+    async init(onCommandSelect, projectPath = null, agentType = null, scopeKey = null) {
         console.log('[SlashCommands] Initializing (NOT creating modal yet)');
         this.onCommandSelect = onCommandSelect;
         this.projectPath = projectPath || null;
         const token = ++this._initToken;
 
-        const [, groups] = await Promise.all([
+        const [, fetched] = await Promise.all([
             this._loadCommonCommands(),
-            this._fetchGroups(projectPath || null),
+            this._fetchGroups(projectPath || null, agentType || null),
         ]);
-        if (token !== this._initToken) return;
+        if (token !== this._initToken) return { ok: false, committed: false, groups: null, scopeKey: scopeKey };
+        const keep = !fetched.ok && scopeKey !== null && this.scopeKey === scopeKey && this.groups.length > 0;
+        if (!keep) {
+            this._setGroups(fetched.groups);
+            if (this.modal) this._refreshList();
+        }
+
+        // the empty state
+        this.scopeKey = scopeKey;
+        this.loaded = fetched.ok;
+        console.log('[SlashCommands] Initialization complete (modal will be created on demand)');
+        return { ok: fetched.ok, committed: true, groups: fetched.groups, scopeKey: scopeKey };
+    }
+
+    cancelPending() {
+        this._initToken += 1;
+    }
+
+    adoptGroups(groups, projectPath = null, scopeKey = null) {
+        this._initToken += 1;
+        this.projectPath = projectPath || null;
         this._setGroups(groups);
         if (this.modal) this._refreshList();
-
+        this.scopeKey = scopeKey;
         this.loaded = true;
-        console.log('[SlashCommands] Initialization complete (modal will be created on demand)');
     }
 
     async _loadCommonCommands() {
@@ -93,15 +113,16 @@ class SlashCommandsModal {
         });
     }
 
-    async _fetchGroups(projectPath) {
+    /* the fetch failed */
+    async _fetchGroups(projectPath, agentType) {
         try {
-            const response = await window.API.getSlashCommands(projectPath);
+            const response = await window.API.getSlashCommands(projectPath, agentType);
             const groups = Array.isArray(response.groups) ? response.groups : [];
             console.log('[SlashCommands] Fetched', groups.length, 'command groups');
-            return groups;
+            return { groups: groups, ok: true };
         } catch (error) {
             console.error('[SlashCommands] Failed to fetch slash command groups:', error);
-            return [];
+            return { groups: [], ok: false };
         }
     }
 

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.pack.identity.home import ProjectMovedAway
 from src.api.auth import require_auth
 from src.config import settings
@@ -163,7 +164,7 @@ async def resume_conversation(request: Request, session_uuid: str, conversation_
             manager, source=source, label=label, project_name=sanitize_tmux_name(label) or label,
             agent_extra_args=session_fork.fork_arguments(conversation_id), db_path=_db_path(),
             socket=manager.tmux_socket_name(), resumed_conversation=conversation_id)
-    except ProjectMovedAway:
+    except (ProjectMovedAway, ResumePrefixNotApproved):
         raise
     except Exception as exc:  # noqa: BLE001
         raise api_error(500, "session_resume_failed", exc, session_uuid=session_uuid) from exc

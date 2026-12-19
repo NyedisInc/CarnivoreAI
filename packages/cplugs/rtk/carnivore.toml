@@ -1,0 +1,57 @@
+schema = 2
+api_version = 1
+id = "rtk"
+name = "RTK Token Optimizer"
+description = "1-click install of rtk-ai/rtk (Rust Token Killer) and automatic PreToolUse/BeforeTool hook wiring across Claude Code, Codex CLI, Google Antigravity, Gemini CLI, and Carnivore multi-account profiles, with live token savings stats."
+version = "1.0.0"
+kind = "plugin"
+author = "carnivore"
+license = "MIT"
+min_app_version = "1.16.6"
+icon = "zap"
+tier = "catalog"
+default_enabled = false
+trust = "unrestricted"
+data = []
+
+[run]
+cmd = ["python3", "rtk_main.py"]
+mode = "rpc"
+
+[permissions]
+read = []
+write = ["notify"]
+
+[permissions.reasons]
+notify = "notifies you when 1-click RTK installation or harness wiring finishes"
+
+[ui]
+routes = ["status", "install", "wire", "uninstall"]
+topics = ["changed"]
+popout = true
+
+[ui.page]
+menu = "face"
+main = "face"
+
+[[ui.views]]
+name = "face"
+surfaces = ["panel"]
+files = ["index.html", "style.css", "app.js"]
+
+[ui.views.fits]
+sizes = ["medium", "large", "full"]
+min = { w = 4, h = 4 }
+anySize = true
+
+[[mcp.tools]]
+name = "rtk_status"
+description = "Inspect RTK binary version, token savings summary, and hook connection status across Claude Code, Codex CLI, Google Antigravity, Gemini CLI, and Carnivore accounts."
+gate = "read"
+inputSchema = { type = "object", properties = {}, additionalProperties = false }
+
+[[mcp.tools]]
+name = "rtk_setup"
+description = "1-click install of rtk-ai/rtk (if missing) and hook wiring across all detected harnesses (or selected harnesses)."
+gate = "inbox"
+inputSchema = { type = "object", properties = { harnesses = { type = "array", items = { type = "string", enum = ["claude", "codex", "antigravity", "gemini"] } }, upgrade = { type = "boolean" } }, additionalProperties = false }

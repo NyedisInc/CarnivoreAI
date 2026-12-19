@@ -16,6 +16,7 @@ PURGE = "purge"
 SCRUB = "scrub"
 RESTORE = "restore"
 LEDGER = "ledger"
+HELD_NEWER = "held_newer"
 
 
 def current(state_dir: Path, name: str) -> Dict[str, Any]:
@@ -49,3 +50,15 @@ def record_ledger(state_dir: Path, ledger_path: Path, *, readable: bool, now: fl
     prev = prev_path(ledger_path)
     named = (str(ledger_path), str(prev)) if prev.exists() else (str(ledger_path),)
     return record(state_dir, LEDGER, blobs=(), conversations=() if readable else named, now=now)
+
+
+def add_held_newer(state_dir: Path, conversation_id: str, *, now: float) -> bool:
+    held = [str(c) for c in current(Path(state_dir), HELD_NEWER).get("conversations") or []]
+    return record(state_dir, HELD_NEWER, blobs=(), conversations=[*held, conversation_id], now=now)
+
+
+def clear_held_newer(state_dir: Path, conversation_id: str, *, now: float) -> bool:
+    held = [str(c) for c in current(Path(state_dir), HELD_NEWER).get("conversations") or []]
+    if conversation_id not in held:
+        return False
+    return record(state_dir, HELD_NEWER, blobs=(), conversations=[c for c in held if c != conversation_id], now=now)

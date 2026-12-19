@@ -1,4 +1,5 @@
 <script lang="ts">
+  /* a changed ask starts clean */
   import type { Snippet } from 'svelte';
   import { t } from '../i18n/index.svelte';
   import Check from '../../opscenter/ui/Check.svelte';
@@ -6,13 +7,15 @@
   import Tabs, { panelAttrs, type TabDef } from '../../opscenter/ui/Tabs.svelte';
   import { answerAll, approvals, noticeKey } from './approvals.svelte';
   import {
-    answerFor, ASK_TEXT_MAX, emptyDraft, hasOtherRow, hasPreview, hostName, isAnswered, isRemote, isUnsupportedAnswer, itemSessionName, unansweredCount,
+    answerFor, describedAs, ASK_TEXT_MAX, emptyDraft, hasOtherRow, hasPreview, hostName, isAnswered, isRemote, isUnsupportedAnswer, itemSessionName, unansweredCount,
     type ApprovalItem, type AskDraft,
   } from './approvals-model';
 
-  let { item, onJump, registerFoot }: {
+  let { item, onJump, registerFoot, showJump = true, bare = false }: {
     item: ApprovalItem; onJump: (item: ApprovalItem) => void;
     registerFoot?: (foot: Snippet | null) => void;
+    showJump?: boolean;
+    bare?: boolean;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -81,7 +84,7 @@
 
 {#snippet foot()}
   <div class="ak-foot" class:ak-foot--pinned={registerFoot !== undefined}>
-    <Button variant="quiet" size="sm" onclick={() => onJump(item)}>{t('approvals.jump')}</Button>
+    {#if showJump}<Button variant="quiet" size="sm" onclick={() => onJump(item)}>{t('approvals.jump')}</Button>{/if}
     <span class="ak-spacer"></span>
     {#if left > 0 && left < questions.length}<span class="ak-left" data-ask-left>{t('approvals.ask.left_out', { n: left })}</span>{/if}
     {#if questions.length > 1 && !onLast}
@@ -94,33 +97,34 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="ak" data-ask-form data-busy={busy ? 'true' : undefined} onkeydown={onEnter}>
-  <div class="ak-meta">
+<div class="ak" class:ak--bare={bare} data-ask-form data-busy={busy ? 'true' : undefined} onkeydown={onEnter}>
+  {#if !bare}<div class="ak-meta">
     <span class="ak-name">{itemSessionName(item)}</span>
     {#if item.project}<span class="pl-label">{item.project}</span>{/if}
     {#if isRemote(item)}<span class="ak-host" data-approval-host>{hostName(item)}</span>{/if}
     <span class="pl-label" data-approval-kind>{t('approvals.kind.ask_user_question')}</span>
-  </div>
+  </div>{/if}
 
+  {#if bare && questions.length > 1}<span class="pl-label" data-approval-step>{t('approvals.question_of', { n: current + 1, total: questions.length })}</span>{/if}
   {#if questions.length > 1}
     <Tabs tabs={stepTabs} active={String(current)} onSelect={(id) => go(Number(id))} label={t('approvals.ask.questions')} idBase="ak" class="ak-tabs" />
   {/if}
 
   <div class="ak-panel" {...panelAttrs('ak', String(current))} data-ask-panel={current}>
     <p class="ak-question" data-ask-question>{q.question}</p>
-    <p class="pl-label">{q.multi_select ? t('approvals.ask.pick_many') : t('approvals.ask.pick_one')}</p>
+    {#if !bare}<p class="pl-label">{q.multi_select ? t('approvals.ask.pick_many') : t('approvals.ask.pick_one')}</p>{/if}
     <div class="ak-body" class:ak-body--preview={previewText !== ''}>
       <div class="ak-options" role={q.multi_select ? 'group' : 'radiogroup'} aria-label={q.question}>
         {#each q.options as option, i (i)}
           {#if q.multi_select}
-            <Check role="checkbox" label={option.label} hint={option.description ?? ''} checked={draft.picks.includes(i)}
+            <Check role="checkbox" label={option.label} hint={describedAs(option.label, option.description)} checked={draft.picks.includes(i)}
               disabled={busy} data-ask-option={option.label} onToggle={(next) => tick(i, next)} />
           {:else}
             <button type="button" class="oc-choice" data-base-exempt="a radio choice card with a name and a description that previews on focus; the base RadioGroup is a native radio with no preview hook, and this screen's keys and tests ride the button" role="radio" aria-checked={!draft.useOther && draft.choice === i}
               disabled={busy} data-ask-option={option.label} onclick={() => pick(i)}
               onmouseenter={() => (peek = i)} onfocus={() => (peek = i)} onmouseleave={() => (peek = null)}>
               <span class="oc-choice__top"><span class="oc-radio" aria-hidden="true"></span><span class="oc-choice__name">{option.label}</span></span>
-              {#if option.description}<span class="oc-choice__desc">{option.description}</span>{/if}
+              {#if describedAs(option.label, option.description)}<span class="oc-choice__desc">{describedAs(option.label, option.description)}</span>{/if}
             </button>
           {/if}
         {/each}
@@ -153,7 +157,8 @@
 
 <style>
   @layer components {
-    .ak { display: flex; flex-direction: column; gap: var(--oc-space-3); padding: 14px; font-family: var(--font-mono); color: var(--oc-text-primary); }
+    .ak { --_ak-desc: var(--oc-text-primary); --_ak-desc-opacity: 0.8; display: flex; flex-direction: column; gap: var(--oc-space-3); padding: 14px; font-family: var(--font-mono); color: var(--oc-text-primary); }
+    .ak--bare { padding: 0; --_ak-desc: var(--oc-text-muted); --_ak-desc-opacity: 1; }
     .ak[data-busy='true'] { opacity: 0.6; transition: opacity 0.12s ease; }
     .ak-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--oc-space-2); }
     .ak-name { font-size: var(--oc-fs-run-title); color: var(--oc-text-primary); }
@@ -174,7 +179,7 @@
     @media (max-width: 700px) { .ak-body--preview { grid-template-columns: minmax(0, 1fr); } }
     .ak-options { display: flex; flex-direction: column; gap: var(--oc-space-1-5); min-width: 0; }
     .ak :global(.oc-choice__name), .ak :global(.oc-check__label) { font-size: var(--oc-fs-run-title); color: var(--oc-text-primary); white-space: normal; overflow-wrap: anywhere; }
-    .ak :global(.oc-choice__desc), .ak :global(.oc-check__hint) { font-size: var(--oc-fs-body); color: var(--oc-text-primary); opacity: 0.8; white-space: normal; overflow-wrap: anywhere; }
+    .ak :global(.oc-choice__desc), .ak :global(.oc-check__hint) { font-size: var(--oc-fs-body); color: var(--_ak-desc); opacity: var(--_ak-desc-opacity); white-space: normal; overflow-wrap: anywhere; }
     .ak :global(.oc-check) { white-space: normal; padding: var(--oc-space-2) 10px; }
     .ak :global(.oc-choice) { padding: var(--oc-space-2) 10px; }
     .ak-other { display: flex; flex-direction: column; gap: var(--oc-space-1); padding-top: var(--oc-space-1); }

@@ -12,8 +12,8 @@
   import { chartBars, compact, mergeBars, missingSpan, nextUnit, nextWindow, rateIn } from '../stats-feed/rate';
   import type { FeedBody, FeedWindow, RateUnit } from '../stats-feed/types';
   import { followStatsPrefs, readStatsRate, readStatsWindow, writeStatsRate, writeStatsWindow } from './drawer-tabs';
-  import { sectionShown, setSectionShown, sleepingSessions } from '../drawer/section-visibility.svelte';
-  import { setSleepingFolded, sleepingFolded, toggleSleepingFolded } from '../drawer/sleep-fold.svelte';
+  import { sectionShown, sleepingSessions } from '../drawer/section-visibility.svelte';
+  import { sleepingFolded, toggleSleepingFolded } from '../drawer/sleep-fold.svelte';
 
   const WORDS = ['unavailable', 'stats_off', 'plugin_off', 'needs_approval', 'paused'] as const;
   const COUNT_KINDS: readonly CountKind[] = ['active', 'working', 'unread'];
@@ -43,11 +43,6 @@
   const sleepingCount = $derived(sleepingSessions());
 
   function onSleepingClick(): void {
-    if (!sleepingShown) {
-      setSectionShown('sleeping', true);
-      setSleepingFolded(false);
-      return;
-    }
     toggleSleepingFolded();
   }
   const filter = $derived(activeCountFilter());
@@ -146,8 +141,8 @@
           data-kind={kind}
           data-filter={kind !== 'sleeping' && filter === kind ? 'on' : undefined}
           data-hidden={kind === 'sleeping' && !sleepingShown ? 'true' : undefined}
-          data-expanded={kind === 'sleeping' && sleepingShown && !sleepingFold ? 'true' : undefined}
-          aria-pressed={kind === 'sleeping' ? (sleepingShown && !sleepingFold) : filter === kind}
+          data-expanded={kind === 'sleeping' && !sleepingFold ? 'true' : undefined}
+          aria-pressed={kind === 'sleeping' ? !sleepingFold : filter === kind}
           aria-label={kind === 'sleeping' ? t('drawer.stats.sleeping_fold', { count: sleepingCount }) : t(`drawer.stats.${kind}`, { count: counts[kind] })}
           onclick={() => (kind === 'sleeping' ? onSleepingClick() : toggleCountFilter(kind))}
         >

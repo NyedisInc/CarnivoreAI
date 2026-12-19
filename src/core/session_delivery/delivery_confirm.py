@@ -66,7 +66,7 @@ def body_seen_after(path: Optional[Path], offset: int, body: str) -> bool:
             record = json.loads(line)
         except ValueError:
             continue
-        if any(wanted in " ".join(text.split()) for text in _texts(record)):
+        if any(channel_events.opens_channel_tag(text) and wanted in " ".join(text.split()) for text in _texts(record)):
             return True
     return False
 

@@ -10,6 +10,7 @@ import structlog
 
 from src.config.agent_command import claude_cli_path
 from src.config.launch_profiles import LaunchProfile
+from src.core.sessions.codex_update import find_installed_codex
 
 logger = structlog.get_logger()
 
@@ -25,7 +26,7 @@ def harness_binary(harness: str) -> Optional[str]:
         found = claude_cli_path(None)
         return found if shutil.which(found) or os.path.isabs(found) else None
     if harness == "codex":
-        return shutil.which("codex")
+        return find_installed_codex()
     if harness == "shell":
         from src.core.launch_profiles.launch_shell import interactive_shell_path
 
@@ -33,8 +34,13 @@ def harness_binary(harness: str) -> Optional[str]:
     return None
 
 
-def scrubbed_env() -> Dict[str, str]:
+def scrubbed_env(binary: Optional[str] = None) -> Dict[str, str]:
     env = {name: os.environ[name] for name in _ENV_KEEP if name in os.environ}
+    if binary and os.path.isabs(binary):
+        folder = os.path.dirname(binary)
+        parts = env.get("PATH", "").split(os.pathsep) if env.get("PATH") else []
+        if folder and folder not in parts:
+            env["PATH"] = os.pathsep.join([*parts, folder])
     env["TERM"] = "dumb"
     return env
 
@@ -47,7 +53,7 @@ async def run_check(profile: LaunchProfile) -> Dict[str, Any]:
         return {"status": "missing", "binary": None, "output": f"{profile.harness} is not installed", "exit_code": None}
     try:
         proc = await asyncio.create_subprocess_exec(
-            binary, *(("-c", "exit 0") if profile.harness == "shell" else ("--version",)), env=scrubbed_env(), stdin=asyncio.subprocess.DEVNULL,
+            binary, *(("-c", "exit 0") if profile.harness == "shell" else ("--version",)), env=scrubbed_env(binary), stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     except OSError as exc:
         return {"status": "missing", "binary": binary, "output": f"could not start: {exc.strerror or exc}", "exit_code": None}

@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from tests.helpers.app_css import read_app_css
 
 REPO = Path(__file__).resolve().parents[3]
 CLIENT = REPO / "client"
@@ -70,7 +71,7 @@ def test_the_global_reset_is_layered() -> None:
         if unlayered_universal_spacing(p.read_text(encoding="utf-8"))
     ]
     assert not offenders, f"an unlayered `*` reset beats every layered padding and margin: {offenders}"
-    styles = _strip_comments((CLIENT / "css" / "styles.css").read_text(encoding="utf-8"))
+    styles = _strip_comments(read_app_css())
     assert re.search(r"@layer reset\s*\{\s*\*\s*\{[^}]*padding:\s*0", styles), "the reset must sit in @layer reset"
 
 

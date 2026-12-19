@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Awaitable, Callable, Union
@@ -83,7 +84,7 @@ def _start_skill_sweeper(ctx: "BootContext", tasks: _Tasks) -> None:
         except ProjectPathRefused:
             return frozenset()
 
-    skill_sweeper = SkillSweeper(install_roots=ctx.services.install_roots, project_roots=_known_projects)
+    skill_sweeper = SkillSweeper(install_roots=ctx.services.install_roots, project_roots=_known_projects, agy_home=Path.home())
     ctx.app.state.skill_sweeper = skill_sweeper
     tasks.by_name["skill_sweeper"] = asyncio.create_task(skill_sweeper.run())
 

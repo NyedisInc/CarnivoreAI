@@ -57,6 +57,7 @@ def parse_pane_listing(stdout_text: str) -> Tuple[List[Dict[str, Any]], int]:
     from src.core.session_status import resolve_pane_status
 
     seen: set[str] = set()
+    row_of: Dict[str, Dict[str, Any]] = {}
     rows: List[Dict[str, Any]] = []
     refused = 0
     for line in join_pane_continuations(split_listing_rows(stdout_text)):
@@ -75,7 +76,10 @@ def parse_pane_listing(stdout_text: str) -> Tuple[List[Dict[str, Any]], int]:
             refused += 1
             continue
         name, command, folder = tail
-        if is_plumbing_session(name) or name in seen:
+        if is_plumbing_session(name):
+            continue
+        if name in seen:
+            row_of[name]["pane_pids"].append(_int_or_none(parts[1]))
             continue
         seen.add(name)
         pane_dead = parts[0]
@@ -84,11 +88,13 @@ def parse_pane_listing(stdout_text: str) -> Tuple[List[Dict[str, Any]], int]:
             "pane_dead": pane_dead,
             "pane_current_command": command,
             "pid": _int_or_none(parts[1]),
+            "pane_pids": [_int_or_none(parts[1])],
             "status": resolve_pane_status(pane_dead, command),
             "created_at_epoch": _int_or_none(parts[2]),
             "pane_id": parts[3].strip() or None,
             "pane_current_path": unquote_pane_path(folder) or None,
         }
         row.update(parse_screen_stamp(parts[LEADING_FIELDS:GENERATED_FIELDS]))
+        row_of[name] = row
         rows.append(row)
     return rows, refused

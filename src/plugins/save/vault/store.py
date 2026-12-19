@@ -12,12 +12,13 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import structlog
 
 from src.plugins.save.vault import constants as K
-from src.plugins.save.vault import folders, retention, sidedb, units
+from src.plugins.save.vault import agy_ingest, folders, retention, sidedb, units
 from src.plugins.save.vault.guard import CaptureGuard
 from src.plugins.save.vault.chunks import BlobStore
 from src.plugins.save.vault.identity import Identity
 from src.plugins.save.vault.ingest import Pacer, Partial, SliceExpired, SourceError, ingest_file
-from src.plugins.save.vault.manifest import FileEntry, Manifest, ManifestStore, SoleCopyError  # noqa: F401
+from src.plugins.save.vault import agy_digest, agy_keep
+from src.plugins.save.vault.manifest import HOME_AGY, FileEntry, Manifest, ManifestStore, SoleCopyError  # noqa: F401
 from src.plugins.sdk.blob_codec import BlobCorrupt, BlobMissing
 
 logger = structlog.get_logger()
@@ -143,8 +144,14 @@ class Vault:
         main_failed = False
         for planned in plan.files:
             try:
+                prior = prior_files.get((planned.home, planned.rel))
+                if planned.role == K.ROLE_AGY_DB:
+                    entries.append(agy_ingest.ingest_db(self.blobs, planned.path, home=planned.home, rel=planned.rel,
+                                                        staging_root=self.root / ".staging", prior=prior, pace=pace))
+                    continue
                 entries.append(ingest_file(self.blobs, planned.path, role=planned.role, home=planned.home, rel=planned.rel,
-                                           prior=prior_files.get((planned.home, planned.rel)), pace=pace, parked=self.partials))
+                                           prior=prior, pace=pace, parked=self.partials,
+                                           digester=agy_digest.chunk_digest if planned.home == HOME_AGY else None))
             except FileNotFoundError:
                 continue
             except SourceError as exc:
@@ -215,6 +222,8 @@ class Vault:
                 if prior is not None and self._rewritten(prior_files, entries):
                     self.manifests.set_kept(unit, prior.point_id)
                     logger.warning("vault_conversation_rewritten", unit=unit, kept=prior.point_id)
+                if prior is not None and any(agy_ingest.rows_lost(prior_files.get((e.home, e.rel)), e) for e in entries):
+                    agy_keep.keep_prior(self.manifests, unit, prior)
                 supersede = self._supersedes(unit, prior, files, conversation=plan.kind == units.KIND_CONVERSATION)
                 main = next((f for f in files if f.role in K.MAIN_ROLES), None)
                 wd = identity.working_dir or units.peek_working_dir(Path(main.source_path) if main else None)

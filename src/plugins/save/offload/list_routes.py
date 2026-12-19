@@ -47,10 +47,14 @@ class OffloadedOut(BaseModel):
     """A page of the offloaded list."""
 
     enabled: bool = Field(description="the offload setting: false means the offload route refuses; the list and restore work either way")
+    agent_daily: bool = Field(False, description="the daily agent offload setting (#3477, default off): once a day, unnamed agent-made sessions asleep 5+ days are offloaded; needs ``enabled`` too")
     totals: TotalsOut
     rows: List[RowOut]
     next_cursor: Optional[str] = None
     batch: Optional[batch_routes.BatchOut] = Field(None, description="the newest staged bulk offload of this run of the app (running or last run), so the page shows its progress on the same push")
+    idle_daily: bool = Field(False, description="the daily idle offload setting (#3460, default off): once a day, eligible sessions idle 30+ days are offloaded; needs ``enabled`` too")
+    idle_daily_days: int = Field(C.DEFAULT_IDLE_DAYS, description="how many days idle a session must be for the daily idle offload (the server's constant, so the page's copy never hardcodes it)")
+    idle_daily_max: int = Field(C.IDLE_DAILY_MAX_SESSIONS, description="the most sessions the daily idle offload tries in a day (the server's constant)")
     restore_batch: Optional[restore_batch_routes.RestoreBatchOut] = Field(None, description="the newest bulk restore of this run of the app (running or last run), so the page shows its progress on the same push (#2868)")
 
 
@@ -87,7 +91,9 @@ def list_page(state: Optional[str], cursor: Optional[str], limit: int) -> Offloa
         page = list_view.page_of(rows, totals, cursor, limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    return OffloadedOut(enabled=settings.is_enabled(RUNTIME.sources().state_dir), totals=TotalsOut(**vars(page.totals)), rows=[RowOut(**vars(r)) for r in page.rows], next_cursor=page.next_cursor,
+    state_dir = RUNTIME.sources().state_dir
+    return OffloadedOut(enabled=settings.is_enabled(state_dir), agent_daily=settings.agent_daily_enabled(state_dir), idle_daily=settings.idle_daily_enabled(state_dir),
+                       totals=TotalsOut(**vars(page.totals)), rows=[RowOut(**vars(r)) for r in page.rows], next_cursor=page.next_cursor,
                        batch=batch_routes.latest_out(), restore_batch=restore_batch_routes.latest_out())
 
 

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { TerminalProvider } from '../web/src/lib/terminal-provider/provider.ts';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** Read one client JS module's source. Inputs: name (string). Output: string. */
@@ -260,7 +261,7 @@ test('retries are bounded so a broken page cannot spin forever', () => {
 // ---------------------------------------------------------------------------
 
 test('the mono font stack asks for ui-monospace, not bare SF Mono', () => {
-    const css = readClientCss('styles.css');
+    const css = readAppCss();
     const m = css.match(/--font-mono:\s*([^;]+);/);
     assert.ok(m, '--font-mono must be defined');
     assert.ok(/ui-monospace/.test(m[1]), '--font-mono must lead with ui-monospace');
@@ -291,7 +292,7 @@ test('no bundled theme overrides --font-mono back to bare SF Mono', () => {
 });
 
 test('the app shell height uses dvh so the iOS toolbar is tracked', () => {
-    const css = readClientCss('styles.css');
+    const css = readAppCss();
     assert.ok(/height:\s*100dvh/.test(css), 'body must have a 100dvh height');
     assert.ok(/height:\s*100vh/.test(css), 'body must keep the 100vh fallback');
 });

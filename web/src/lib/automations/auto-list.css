@@ -49,6 +49,7 @@
     }
 
     .ap-page .ap-mk-run[data-status='claimed'],
+    .ap-page .ap-mk-run[data-status='waiting_for_place'],
     .ap-page .ap-mk-run[data-status='future'],
     .ap-page .ap-mk-light[data-kind='off'] {
         color: var(--oc-text-dim);

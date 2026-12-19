@@ -12,7 +12,7 @@ import structlog
 
 from src.plugins.save.offload import upkeep as offload_upkeep
 from src.plugins.save.vault import constants as K
-from src.plugins.save.vault import folders, gone_watch, health, retention, units
+from src.plugins.save.vault import agy_ingest, folders, gone_watch, health, retention, units
 from src.plugins.save.vault.stamp_memo import StampMemo
 from src.plugins.save.vault.identity import Identity, ProjectIndex
 from src.plugins.save.vault.location import VaultUnavailable
@@ -58,12 +58,12 @@ def needs_capture(plan: units.UnitPlan, newest: Optional[Manifest], verified: Op
         if entry is None:
             return True
         try:
-            st = os.stat(planned.path)
+            size, mtime_ns = agy_ingest.stat_pair(planned.path, planned.role)
         except OSError:
             continue
-        if verified is not None and verified.get(str(planned.path)) == (st.st_size, st.st_mtime_ns):
+        if verified is not None and verified.get(str(planned.path)) == (size, mtime_ns):
             continue
-        if st.st_size != entry.size_seen or st.st_mtime_ns != entry.mtime_ns or entry.tail_due(st.st_mtime_ns, time.time()):
+        if size != entry.size_seen or mtime_ns != entry.mtime_ns or entry.tail_due(mtime_ns, time.time()):
             return True
     return False
 
@@ -100,6 +100,7 @@ class Engine:
         self._last_uncovered: Optional[int] = None
         self._dirty_since_assess = False
         self._damaged = 0
+        self._db_failed: Set[str] = set()
         self._uncovered_units: Optional[Set[str]] = None
         self._started_at = clock()
 
@@ -140,7 +141,7 @@ class Engine:
             self._verified.revalidate_unit(unit, newest.point_id if newest else None)
             if plan.kind == units.KIND_CONVERSATION:
                 on_disk += 1
-                if newest is None:
+                if newest is None or agy_ingest.lacks_database(any(f.role == K.ROLE_AGY_DB for f in plan.files), newest):
                     uncovered_units.add(unit)
             if needs_capture(plan, newest, self._verified.signatures):
                 main = plan.main_path() or (plan.files[0].path if plan.files else None)
@@ -154,7 +155,7 @@ class Engine:
         self._verified.prune({str(f.path) for plan in plans.values() for f in plan.files})
         self._swept_at = now
         self._index = None
-        self._uncovered_units = uncovered_units
+        self._uncovered_units = uncovered_units | (self._db_failed & set(plans))
         health.update(self._state_dir, swept_at=now, on_disk=on_disk, **self._coverage(now))
         logger.info("vault_sweep", on_disk=on_disk, uncovered=len(uncovered_units), queued=len(todo))
 
@@ -180,6 +181,7 @@ class Engine:
             return False
         if self._index is None:
             self._index = self._load_index(vault)
+        agy_home = self._sources().agy_home
         for row in rows:
             conv = row.get("conversation_id")
             if not conv or row.get("gone_at") or row.get("dataless") or row.get("status") == "gone":
@@ -187,7 +189,17 @@ class Engine:
             signature = (row["size"], row["mtime_ns"])
             if self._index.get(row["path"]) != signature and self._verified.signatures.get(row["path"]) != signature:
                 self._enqueue(conv, row.get("family") or units.FAMILY_CLAUDE)
+            elif row.get("family") == units.FAMILY_AGY and agy_home is not None and self._db_moved(Path(agy_home), conv):
+                self._enqueue(conv, units.FAMILY_AGY)
         return True
+
+    def _db_moved(self, home: Path, conv: str) -> bool:
+        db = home / "conversations" / f"{conv}.db"
+        try:
+            signature = agy_ingest.live_signature(db)
+        except OSError:
+            return False
+        return self._index.get(str(db)) != signature and self._verified.signatures.get(str(db)) != signature
 
     def _identity(self, plan: units.UnitPlan, index: ProjectIndex) -> Identity:
         return index.complete(Identity(working_dir=self._workdirs.get(plan.main_path())))
@@ -232,6 +244,11 @@ class Engine:
             if outcome.status == STATUS_FAILED or outcome.failures:
                 failed += 1
                 self._backoff(unit, now)
+                if agy_ingest.failed_database(unit, outcome.failures):
+                    self._db_failed.add(unit)
+                    if self._uncovered_units is not None:
+                        self._uncovered_units.add(unit)
+                    self._enqueue(unit, family)
                 logger.warning("vault_capture_incomplete", unit=unit, status=outcome.status, failures=list(outcome.failures)[:3])
             else:
                 self._retry.pop(unit, None)
@@ -245,7 +262,9 @@ class Engine:
                 recorded = {f.source_path: (f.size_seen, f.mtime_ns) for f in newest.files}
                 self._verified.add(unit, outcome.point_id, {path: sig for path, sig in outcome.read_signatures.items()
                                                             if recorded.get(path) != sig and sig[1] / 1e9 <= quiet_before})
-            if self._uncovered_units is not None and newest is not None:
+            if not agy_ingest.failed_database(unit, outcome.failures):
+                self._db_failed.discard(unit)
+            if self._uncovered_units is not None and newest is not None and unit not in self._db_failed:
                 self._uncovered_units.discard(unit)
         for unit, family in held:
             self._enqueue(unit, family)

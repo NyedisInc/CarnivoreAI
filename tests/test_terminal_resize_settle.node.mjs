@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
 const CLIENT = path.join(ROOT, 'client');
@@ -125,7 +126,7 @@ await test('the culprit description never throws and never blocks', () => {
 // ---------------------------------------------------------------------
 
 function ruleBody(selector) {
-    const css = fs.readFileSync(path.join(CLIENT, 'css', 'styles.css'), 'utf8');
+    const css = readAppCss();
     const i = css.indexOf(`\n${selector} {`);
     if (i === -1) return '';
     return css.slice(i, css.indexOf('\n}', i));
@@ -165,7 +166,7 @@ await test('.terminal-container still fills the available height with nothing ov
 
 await test('.info has no CSS rule any more, and neither does the token that reserved its height', () => {
     assert.equal(ruleBody('.info'), '', 'the bar was removed; its CSS rule must not linger');
-    const css = fs.readFileSync(path.join(CLIENT, 'css', 'styles.css'), 'utf8');
+    const css = readAppCss();
     assert.doesNotMatch(css, /--terminal-bar-height/,
         'a token reserving space for a deleted bar is dead weight, not a harmless leftover');
 });

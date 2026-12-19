@@ -1,5 +1,6 @@
 
 import { authFetch } from './auth.svelte';
+import { coveredSessions } from './covered-sessions.svelte';
 
 export interface SizeMasterState {
   session_id: string;
@@ -33,7 +34,21 @@ if (typeof window !== 'undefined') {
   });
 }
 
+export class CoveredSizeMasterError extends Error {
+  readonly refused = true;
+
+  constructor(readonly sessionId: string) {
+    super(`size-master-covered:${sessionId}`);
+    this.name = 'CoveredSizeMasterError';
+  }
+}
+
+export function sizeMasterRefused(sessionId: string): boolean {
+  return coveredSessions.has(sessionId);
+}
+
 export async function claimSizeMaster(sessionId: string): Promise<SizeMasterState> {
+  if (sizeMasterRefused(sessionId)) throw new CoveredSizeMasterError(sessionId);
   const id = thisTabId();
   if (!id) throw new Error('size master: no client id');
   const state = await authFetch<SizeMasterState>(
@@ -63,6 +78,7 @@ export function sizeMasterRole(sessionId: string): 'none' | 'master' | 'watcher'
 export async function toggleSizeMaster(sessionId: string): Promise<void> {
   if (!sessionId) return;
   try {
+    if (sizeMasterRole(sessionId) !== 'master' && sizeMasterRefused(sessionId)) return;
     if (sizeMasterRole(sessionId) === 'master') {
       window.dispatchEvent(new CustomEvent(SIZE_MASTER_USER_RELEASE_EVENT, { detail: { sessionId } }));
       await releaseSizeMaster(sessionId);

@@ -9,7 +9,10 @@
   import PlacementBody from '../lib/zone-shell/PlacementBody.svelte';
   import { readKeyMenuMessage } from './key-menu-message';
   import RailKeyMenu from '../lib/widget-menu/RailKeyMenu.svelte';
-  import { createLayoutStore } from '../opscenter/engine/layout.svelte';
+  import { createLayoutStore, terminalLayout } from '../opscenter/engine/layout.svelte';
+  import { selectTab, setGroups } from '../opscenter/engine/tab-groups.svelte';
+  import { widgetTabId } from '../opscenter/engine/widget-tabs';
+  import type { SlotId } from '../opscenter/engine/types';
   import { HEADER_OPTION } from '../opscenter/shell/widget-head';
   import { manifestById } from '../opscenter/widgets/core-manifests';
   import type { HarnessWidget } from './catalog';
@@ -20,7 +23,14 @@
 
   let { widget, zone, size, dock = null }: { widget: HarnessWidget; zone: FitZone; size: StandardSize; dock?: 'side' | 'bottom' | null } = $props();
 
-  const store = createLayoutStore(zone === 'terminal' ? 'terminal' : 'home');
+  const tabHost = zone === 'terminal' && new URLSearchParams(location.search).get('host') === 'tab';
+  const TAB_SLOT = 'terminal:ses_billingapi' as SlotId;
+  const store = tabHost ? terminalLayout : createLayoutStore(zone === 'terminal' ? 'terminal' : 'home');
+  if (tabHost) {
+    terminalLayout.add('terminal', 'ses_billingapi');
+    setGroups(terminalLayout, { [TAB_SLOT]: { tabs: [TAB_SLOT, widgetTabId(widget.manifest)] } });
+    selectTab(terminalLayout, TAB_SLOT, widgetTabId(widget.manifest));
+  }
   if (zone !== 'drawer' && new URLSearchParams(location.search).get('header') === 'off') store.setHeaderShown(widget.slot, false);
   const placed = widget.manifest === PLUGIN_VIEW_ID ? FIXTURE_KIND : widget.manifest;
   const manifest = $derived(manifestById(placed));
@@ -83,7 +93,7 @@
       <div class="oc-cellslot wh-cell" data-harness-cell {style}><CellHost id={widget.slot} {store} /></div>
     </div>
   {:else}
-    <div class="oc-cellslot wh-cell" data-harness-cell {style}><CellHost id={widget.slot} {store} /></div>
+    <div class="oc-cellslot wh-cell" data-harness-cell {style}><CellHost id={tabHost ? TAB_SLOT : widget.slot} {store} /></div>
   {/if}
 </div>
 

@@ -109,6 +109,9 @@ def _byoai_feature_steps() -> list[BootStep]:
         from src.core.argent import summarizer as _argent_summarizer
 
         _argent_summarizer.register_feature()
+        from src.core.approvals import response_questions as _response_questions
+
+        _response_questions.register_feature()
         from src.api.skill_card_art_backfill import queue_missing as _queue_card_art
 
         ctx.app.state.card_art_backfill = asyncio.create_task(_queue_card_art(ctx.app))

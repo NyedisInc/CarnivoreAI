@@ -5,11 +5,12 @@ import asyncio
 import sqlite3
 import time
 from types import SimpleNamespace
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
 import structlog
 from fastapi import HTTPException
 
+from src.core.launch_profiles import resume_refusal
 from src.core.mcp import federated
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError
@@ -86,8 +87,19 @@ async def reopen(app_state: Any, session_id: str) -> Result:
         info = await manager.get_session_info(session_id)
         if info is None or not info.tmux_session:
             return GONE
+        from src.core.agy.identity import info_is_agy  # noqa: PLC0415
+        from src.core.backup_health import offload_autorestore  # noqa: PLC0415
+
+        async def respawn() -> dict:
+            return await respawn_or_http(manager, info.tmux_session, live_restart_confirmed=False)
+
+        async def conversation_of(_first: dict) -> Optional[str]:
+            return getattr(info, "claude_session_uuid", None)
+
         try:
-            answer = await respawn_or_http(manager, info.tmux_session, live_restart_confirmed=False)
+            answer = (await offload_autorestore.respawn_restoring(respawn, conversation_of))[0] if info_is_agy(info) else await respawn()
+        except resume_refusal.ResumePrefixRefused as exc:
+            return 409, {"error": "refused", "reason": f"{resume_refusal.CODE}: {exc.prefix}"[:120]}
         except HTTPException as exc:
             return 409, {"error": "refused", "reason": str(exc.detail)[:120]}
         name = str(info.label or info.tmux_session or "")
@@ -122,7 +134,7 @@ async def _fresh_observations(watcher: Any, session_ids: list) -> None:
         await asyncio.sleep(FRESH_POLL_SECONDS)
 
 
-async def restart_agents(app_state: Any, session_ids: Any) -> Result:
+async def restart_agents(app_state: Any, session_ids: Any, guard: Optional[Callable[[Any], Awaitable[bool]]] = None) -> Result:
     from src.api.session_attach_routes import respawn_or_http  # noqa: PLC0415
     from src.core.attention.evidence import STATE_DONE_IDLE  # noqa: PLC0415
     from src.core.attention.fresh_observation import watcher_of  # noqa: PLC0415
@@ -135,29 +147,35 @@ async def restart_agents(app_state: Any, session_ids: Any) -> Result:
     if watcher is not None:
         await _fresh_observations(watcher, [sid for sid in ids if not is_remote(sid)])
     restarted = skipped = 0
+    restarted_ids = []
     for session_id in ids:
         info = None if is_remote(session_id) else await manager.get_session_info(session_id)
         seen = watcher.observation_for(session_id) if watcher is not None and info is not None else None
         idle = (seen is not None and not seen.stale and seen.verdict.state == STATE_DONE_IDLE
                 and getattr(info, "activity_status", None) in RESTING and bool(info.tmux_session)
                 and observation_update(seen) is not None and not has_background_work(seen.evidence))
-        if not idle:
+        if not idle or (guard is not None and not await guard(info)):
             skipped += 1
             continue
         try:
             answer = await respawn_or_http(manager, info.tmux_session, live_restart_confirmed=True, require_agent_resume=True,
                                            live_restart_reason=LIVE_RESTART_REASON_AGENT_UPDATE)
+        except resume_refusal.ResumePrefixRefused as exc:
+            logger.warning("notify_restart_agents_refused", detail=resume_refusal.CODE, prefix=exc.prefix)
+            skipped += 1
+            continue
         except HTTPException as exc:
             logger.warning("notify_restart_agents_refused", detail=str(exc.detail)[:120])
             skipped += 1
             continue
         if answer.get("ok", True) or answer.get("killed_live_pane"):
             restarted += 1
+            restarted_ids.append(session_id)
         else:
             skipped += 1
     if not restarted:
         return 409, {"error": "refused", "reason": "nothing_restarted"}
-    return 200, {"state": "sent", "agent": "", "working": False, "restarted": restarted, "skipped": skipped}
+    return 200, {"state": "sent", "agent": "", "working": False, "restarted": restarted, "skipped": skipped, "restarted_ids": restarted_ids}
 
 
 async def install_app_update() -> Result:

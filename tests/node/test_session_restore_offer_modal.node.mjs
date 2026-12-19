@@ -36,3 +36,15 @@ test('render takes the modal trap, Escape declines, and closing releases the tra
     trap.escape();
     assert.equal(calls.length, 1, 'with the buttons disabled (a reopen running) Escape does nothing');
 });
+
+test('the panel opens by itself only when the server says the offer is worth opening (#3519)', async () => {
+    const row = { session_uuid: 'a', selectable: false, folder: '/a', wrapper_options: [] };
+    const ask = async (extra, id) => {
+        const { offer, overlays } = load();
+        await offer.check({ call: () => Promise.resolve({ offer: { id, reason: 'sessions_gone' }, sessions: [row], ...extra }) });
+        return overlays.length;
+    };
+    assert.equal(await ask({ worth_opening: false }, 'o1'), 0, 'nothing reopenable and no sign of an agent: no panel');
+    assert.equal(await ask({ worth_opening: true }, 'o2'), 1, 'a lost agent opens it');
+    assert.equal(await ask({}, 'o3'), 1, 'an older server without the field opens as before');
+});

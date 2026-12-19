@@ -58,7 +58,7 @@ export function lifecycleIcon(lifecycle: string, archived: boolean): string {
   return 'clock';
 }
 
-/* could not be read */
+/* the list could not be read */
 export function phoneSummary(nowMs: number = Date.now()): PhoneSummary | null {
   if (recent.status !== 'ok' || !recent.data) return null;
   if (outcome(recent.data) === 'could-not-determine') return null;

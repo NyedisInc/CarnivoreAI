@@ -12,6 +12,8 @@
     headType = 'oc-fs-label',
     showHead = true,
     compact = false,
+    stacked = false,
+    band,
     rowKey,
     rowIdAttr,
     onActivate,
@@ -27,6 +29,8 @@
     headType?: string;
     showHead?: boolean;
     compact?: boolean;
+    stacked?: boolean;
+    band?: (row: Row) => boolean;
     rowKey: (row: Row, index: number) => string;
     rowIdAttr?: string;
     onActivate?: (row: Row, index: number) => void;
@@ -80,7 +84,7 @@
   class="oc-table"
   style={`--oc-table-tracks: ${tracks}; --oc-table-rowheight: ${rowHeight}px; --oc-table-headheight: ${headHeight}px; --oc-table-fs-body: var(--${bodyType}); --oc-table-fs-head: var(--${headType})`}
 >
-  {#if showHead && !compact}
+  {#if showHead && !compact && !stacked}
     <div class="oc-table-head" role="row">
       {#each columns as column (column.key)}
         <span
@@ -95,7 +99,20 @@
   {/if}
   <div class="oc-table-body">
     {#each rows as row, index (rowKey(row, index))}
-      {#if compact}
+      {#if band?.(row)}
+        <div class="oc-table-row oc-table-row-band" data-row={rowKey(row, index)} {...rowIdAttr ? { [rowIdAttr]: rowKey(row, index) } : {}}>
+          <span class="oc-table-cell" data-col={columns[0]?.key}>{#if columns[0]}{@render cell(row, columns[0], index)}{/if}</span>
+        </div>
+      {:else if stacked}
+        <div class="oc-table-row oc-table-row-stacked" data-row={rowKey(row, index)} {...rowIdAttr ? { [rowIdAttr]: rowKey(row, index) } : {}}>
+          {#each columns as column, at (column.key)}
+            <span class="oc-table-cell" class:oc-table-cell-title={at === 0} data-col={column.key}>
+              {#if at > 0 && column.headKey}<span class="oc-table-label">{t(column.headKey)}</span>{/if}
+              <span class="oc-table-value">{@render cell(row, column, index)}</span>
+            </span>
+          {/each}
+        </div>
+      {:else if compact}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         
         <div
@@ -240,6 +257,57 @@
     .oc-table-line-2 {
       font-size: var(--oc-fs-label);
       color: var(--oc-text-secondary);
+    }
+
+    .oc-table-row-band {
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+      min-height: var(--oc-table-rowheight);
+      background: var(--oc-ground-band);
+      color: var(--oc-text-primary);
+    }
+
+    .oc-table-row-band .oc-table-cell {
+      padding-block: var(--oc-space-1-5);
+      box-shadow: none;
+      white-space: normal;
+      overflow: visible;
+    }
+
+    .oc-table-row-stacked {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--oc-space-1) var(--oc-space-3);
+      height: auto;
+      padding: var(--oc-space-1-5) var(--oc-cell-pad-x);
+    }
+
+    .oc-table-row-stacked .oc-table-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--oc-space-0-5);
+      padding: 0;
+      box-shadow: none;
+      white-space: normal;
+      overflow: visible;
+    }
+
+    .oc-table-row-stacked .oc-table-cell-title {
+      grid-column: 1 / -1;
+    }
+
+    .oc-table-label {
+      color: var(--oc-text-muted);
+      font-size: var(--oc-fs-micro);
+      letter-spacing: var(--oc-tracking-label);
+      text-transform: uppercase;
+    }
+
+    .oc-table-value {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--oc-space-1-5);
     }
 
     .oc-table-row-compact .oc-table-cell {

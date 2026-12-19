@@ -55,7 +55,7 @@ def line_events(ctx: ExtractContext, body: bytes, end: int) -> Tuple[List[Timeli
     else:
         try:
             record = json.loads(body)
-        except ValueError:
+        except (ValueError, RecursionError):
             record = None
         serial = serial_of_record(record, body)
     try:
@@ -115,6 +115,25 @@ def read_from(real: str, conv: str, file_key: str, family: Family, start: int, s
     return page
 
 
+MAX_WINDOW_PAGES: int = 400
+
+
+def read_window(real: str, conv: str, file_key: str, family: Family, start: int, end: int) -> Page:
+    ctx = ExtractContext(conv=conv, file_key=file_key, family=family)
+    page = Page(start=start, end=start, size=end)
+    for _ in range(MAX_WINDOW_PAGES):
+        if page.end >= end:
+            break
+        step = read_from(real, conv, file_key, family, page.end, page.last_serial, size=end, limit=MAX_PAGE_EVENTS, ctx=ctx,
+                         max_bytes=max(1, end - page.end), remember=False)
+        if step.end <= page.end:
+            break
+        page.events.extend(step.events)
+        page.end, page.last_serial = step.end, step.last_serial
+    page.at_end = page.end >= end
+    return page
+
+
 def read_forward(real: str, conv: str, file_key: str, after: Optional[cursors.Cursor], *, family: Family = FAMILY_CLAUDE,
                  limit: int = DEFAULT_PAGE_EVENTS) -> Page:
     size = os.stat(real).st_size
@@ -127,10 +146,7 @@ def read_forward(real: str, conv: str, file_key: str, after: Optional[cursors.Cu
 
 
 def read_span(real: str, conv: str, file_key: str, family: Family, start: int, end: int) -> Page:
-    size = min(end, os.stat(real).st_size)
-    return read_from(real, conv, file_key, family, start, None, size=size, limit=MAX_PAGE_EVENTS * 1000,
-                     ctx=ExtractContext(conv=conv, file_key=file_key, family=family), max_bytes=max(1, size - start),
-                     remember=False)
+    return read_window(real, conv, file_key, family, start, min(end, os.stat(real).st_size))
 
 
 def read_tail(real: str, conv: str, file_key: str, family: Family = FAMILY_CLAUDE) -> Page:
@@ -143,9 +159,7 @@ def read_tail(real: str, conv: str, file_key: str, family: Family = FAMILY_CLAUD
         with open(real, "rb") as handle:
             aligned = align_to_record_start(handle, nominal, max_scan=TAIL_WINDOW_BYTES)
         start = aligned if aligned is not None else nominal
-    ctx = ExtractContext(conv=conv, file_key=file_key, family=family)
-    return read_from(real, conv, file_key, family, start, None, size=size, limit=MAX_PAGE_EVENTS * 1000, ctx=ctx,
-                     max_bytes=size - start + 1, remember=False)
+    return read_window(real, conv, file_key, family, start, size)
 
 
 def read_span_tail(real: str, conv: str, file_key: str, family: Family, start: int, end: int,
@@ -162,5 +176,4 @@ def read_span_tail(real: str, conv: str, file_key: str, family: Family, start: i
             if cut < 0:
                 return Page(start=start, end=start, size=size)
             opens = nominal - 1 + cut + 1
-    return read_from(real, conv, file_key, family, opens, None, size=size, limit=MAX_PAGE_EVENTS * 1000,
-                     ctx=ExtractContext(conv=conv, file_key=file_key, family=family), max_bytes=max(1, size - opens), remember=False)
+    return read_window(real, conv, file_key, family, opens, size)

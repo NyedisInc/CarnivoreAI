@@ -16,13 +16,20 @@ export function closeAttachmentLightbox(): boolean {
     return was;
 }
 
+export interface AttachmentLightboxOptions {
+    kind?: 'image' | 'video';
+    detail?: string;
+    poster?: string;
+}
+
 export function openAttachmentLightbox(
-    blob: Blob,
+    source: Blob | string,
     name: string,
     returnFocus?: HTMLElement | null,
+    opts?: AttachmentLightboxOptions,
 ): boolean {
     const doc = hostDocument();
-    if (!doc || !blob) return false;
+    if (!doc || !source) return false;
     closeAttachmentLightbox();
     let host = doc.getElementById(ATTACHMENT_LIGHTBOX_ID);
     if (!host) {
@@ -31,11 +38,14 @@ export function openAttachmentLightbox(
         doc.body.appendChild(host);
     }
     returnFocus?.focus();
-    liveUrl = URL.createObjectURL(blob);
+    const src = typeof source === 'string' ? source : (liveUrl = URL.createObjectURL(source));
     const mounted = mountPanel(ATTACHMENT_LIGHTBOX_ID, MediaLightbox, {
-        src: liveUrl,
+        src,
         alt: name || t('toast.attachment.preview_alt'),
         caption: name || undefined,
+        kind: opts?.kind,
+        poster: opts?.poster,
+        detail: opts?.detail,
         onClose: () => void closeAttachmentLightbox(),
     });
     if (mounted === null) closeAttachmentLightbox();

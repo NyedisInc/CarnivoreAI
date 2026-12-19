@@ -23,7 +23,7 @@ from src.core.timeline.extract import extract_line
 from src.core.timeline.facts_adapter import facts_from_state
 from src.core.timeline.fold import ConvState, fold_record
 from src.core.timeline.model import TimelineEvent
-from src.core.timeline.pairs import PairBook
+from src.core.timeline.pairs import REASON_ERROR, PairBook
 from src.core.transcript_manifest.tail import serial_of_record
 
 logger = structlog.get_logger(__name__)
@@ -161,7 +161,7 @@ class HotDriver:
             chunk = handle.read(size - state.cursor)
         offset = state.cursor
         step = FoldStep(offset, hot.last_serial, offset, hot.last_serial)
-        collect = subscribe.listening()
+        collect = subscribe.wants_events()
         for raw in chunk.splitlines(keepends=True):
             if not raw.endswith(b"\n"):
                 break
@@ -272,6 +272,8 @@ def shadow_read(path: str, key: Tuple[int, int], legacy: TranscriptFacts, *, now
     try:
         _shadow(path, key, legacy, now)
     except _READ_ERRORS as exc:
+        PAIRS.mark_raced(legacy, 0, REASON_ERROR)
         logger.debug("timeline_hot_unreadable", path_tail=os.path.basename(path), error=type(exc).__name__)
     except Exception as exc:  # noqa: BLE001
+        PAIRS.mark_raced(legacy, 0, REASON_ERROR)
         logger.error("timeline_hot_bug", path_tail=os.path.basename(path), error=type(exc).__name__, exc_info=True)

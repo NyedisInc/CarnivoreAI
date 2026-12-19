@@ -10,7 +10,8 @@ from typing import Any, Awaitable, Callable, Optional, Sequence, Tuple
 import structlog
 
 from src.core.approvals import carried_trust, cli_trust, codex_update_prompt, dev_channels, effort_nudge, mcp_multi
-from src.core.approvals.auto_answer import catalog, desk, mcp_installed, pane_cwd
+from src.core.account_switch import copy_owner, copy_prompt
+from src.core.approvals.auto_answer import account_copy, catalog, desk, mcp_installed, pane_cwd
 from src.core.approvals.extract import CHROME_ACCEPT_LABEL, CHROME_DECLINE_LABEL, DEV_CHANNELS_ACCEPT, is_chrome_prompt
 from src.core.session_startup_gate import SCREEN_BYPASS_PERMISSIONS, SCREEN_CODEX_UPDATE, SCREEN_EFFORT_NUDGE, SCREEN_MCP_SERVER, SCREEN_TRUST
 from src.core.swarm.auto_trust import (GATE_AWAITING, is_claude_trust_dialog, is_home_variant, is_plain_imports_dialog, plain_dialog_folder,
@@ -40,6 +41,9 @@ class Seams:
     mcp_installed: Callable[[str, str], bool] = mcp_installed.installed_for
     in_agent_slot: Callable[[str], bool] = lambda _folder: False
     pane_cwd: Callable[[Optional[str], str], Awaitable[Optional[str]]] = pane_cwd.read
+    account_email: Callable[[str], Optional[str]] = copy_prompt.email_of_account
+    launch_running: Callable[[str], bool] = copy_owner.launch_running_normally
+    owner_differs: Callable[[str, str, Optional[str]], Optional[bool]] = copy_owner.owner_differs
 
 
 @dataclass(frozen=True)
@@ -70,6 +74,10 @@ class ScreenRule:
     pick: Optional[Callable[[Any], str]] = None
     slot: str = ""
     slot_always: bool = False
+    after_press: Optional[Callable[[Ctx], Awaitable[None]]] = None
+    before_press: Optional[Callable[[Ctx], Awaitable[None]]] = None
+    undo_press: Optional[Callable[[Ctx], Awaitable[None]]] = None
+    expects: Optional[Callable[[Any], Awaitable[bool]]] = None
 
     def label_for(self, dialog: Any) -> str:
         return self.pick(dialog) if self.pick is not None else self.label
@@ -174,6 +182,8 @@ async def _external_imports_guard(ctx: Ctx) -> Verdict:
 
 
 TRUST_PERMISSIONS_LABELS = frozenset({"No, continue without these permissions", carried_trust.YES_LABEL})
+TRUST_REPOSITORY_YES_LABEL: str = "Yes, I trust this folder and its repository"
+TRUST_REPOSITORY_LABELS = frozenset({"No, exit", TRUST_REPOSITORY_YES_LABEL})
 BYPASS_ACCEPT_LABEL: str = "Yes, I accept"
 BYPASS_LABELS = frozenset({"No, exit", BYPASS_ACCEPT_LABEL})
 MCP_APPROVE_LABEL: str = "Use this MCP server"
@@ -189,6 +199,11 @@ def _row_labels(dialog: Any) -> frozenset:
 def is_trust_permissions_dialog(dialog: Any) -> bool:
     return (dialog is not None and getattr(dialog, "family", None) == "claude" and getattr(dialog, "startup_kind", None) == SCREEN_TRUST
             and _row_labels(dialog) == TRUST_PERMISSIONS_LABELS and len(dialog.rows) == len(TRUST_PERMISSIONS_LABELS))
+
+
+def is_trust_repository_dialog(dialog: Any) -> bool:
+    return (dialog is not None and getattr(dialog, "family", None) == "claude" and getattr(dialog, "startup_kind", None) == SCREEN_TRUST
+            and _row_labels(dialog) == TRUST_REPOSITORY_LABELS and len(dialog.rows) == len(TRUST_REPOSITORY_LABELS))
 
 
 def is_bypass_dialog(dialog: Any) -> bool:
@@ -231,6 +246,17 @@ async def _trust_permissions_guard(ctx: Ctx) -> Verdict:
     if not _variant_shows_folder(ctx.dialog, work):
         return Verdict(DECLINE, "not_this_folder")
     return Verdict(ALLOW, evidence=evidence)
+
+
+async def _trust_repository_guard(ctx: Ctx) -> Verdict:
+    work, folder = await _measured_folder(ctx)
+    if work is None or folder is None:
+        return Verdict(WAIT, "not_measured")
+    if not await asyncio.to_thread(ctx.seams.in_agent_slot, folder):
+        return Verdict(DECLINE, "not_job_folder")
+    if not _variant_shows_folder(ctx.dialog, work):
+        return Verdict(DECLINE, "not_this_folder")
+    return Verdict(ALLOW, evidence="agent_slot")
 
 
 async def _bypass_accept_guard(ctx: Ctx) -> Verdict:
@@ -312,6 +338,8 @@ RULES: Tuple[ScreenRule, ...] = (
     ScreenRule(catalog.info_for(catalog.RULE_CHROME_DECLINE), is_chrome_prompt, CHROME_DECLINE_LABEL, _chrome_decline_guard),
     ScreenRule(catalog.info_for(catalog.RULE_TRUST_PERMISSIONS), is_trust_permissions_dialog, carried_trust.YES_LABEL,
                _trust_permissions_guard, needs_gate=True, slot_always=True),
+    ScreenRule(catalog.info_for(catalog.RULE_TRUST_PERMISSIONS), is_trust_repository_dialog, TRUST_REPOSITORY_YES_LABEL,
+               _trust_repository_guard, needs_gate=True, slot_always=True),
     ScreenRule(catalog.info_for(catalog.RULE_BYPASS_ACCEPT), is_bypass_dialog, BYPASS_ACCEPT_LABEL, _bypass_accept_guard, slot_always=True),
     ScreenRule(catalog.info_for(catalog.RULE_MCP_SERVER), is_mcp_server_dialog, MCP_APPROVE_LABEL, _mcp_server_guard, needs_gate=True),
     ScreenRule(catalog.info_for(catalog.RULE_MCP_SERVER), is_mcp_servers_dialog, mcp_multi.SUBMIT_LABEL, _mcp_servers_guard, needs_gate=True),
@@ -321,6 +349,11 @@ RULES: Tuple[ScreenRule, ...] = (
     ScreenRule(catalog.info_for(catalog.RULE_CLI_TRUST), lambda d: cli_trust.safe_label(d) is not None, "Trust this folder",
                _cli_trust_guard, pick=cli_trust.safe_label),
     ScreenRule(catalog.info_for(catalog.RULE_CODEX_UPDATE_SKIP), is_codex_update_dialog, codex_update_prompt.SKIP_LABEL, _codex_update_skip_guard),
+    ScreenRule(catalog.info_for(catalog.RULE_ACCOUNT_COPY), account_copy.is_belongs_dialog, "Copy to this account and continue", account_copy.guard_first,
+               needs_gate=True, needs_pid=True, pick=account_copy.copy_row_label, before_press=account_copy.before_first, undo_press=account_copy.undo_first,
+               expects=account_copy.expects),
+    ScreenRule(catalog.info_for(catalog.RULE_ACCOUNT_COPY), account_copy.is_confirm_dialog, account_copy.CONTINUE_LABEL, account_copy.guard_second,
+               needs_gate=True, needs_pid=True, slot="confirm", after_press=account_copy.after_second, expects=account_copy.expects),
 )
 
 

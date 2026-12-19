@@ -46,7 +46,12 @@ console.log('[TerminalSizeVote Module] Loading...');
             onSizeMaster(ctl, message);
             return;
         }
-        if (setPaneLimit(ctl, message) && showGrid(ctl)) scheduleRepaint(ctl);
+        var paintFollows = !!(message && message.paint_follows === true);
+        if (paintFollows && ctl && ctl._repaintTimer) {
+            clearTimeout(ctl._repaintTimer);
+            ctl._repaintTimer = null;
+        }
+        if (setPaneLimit(ctl, message) && showGrid(ctl) && !paintFollows) scheduleRepaint(ctl);
         if (!paintsNotice(ctl)) return;
         var host = web();
         if (!host) return;
@@ -173,12 +178,42 @@ console.log('[TerminalSizeVote Module] Loading...');
         }
     }
 
-    function adoptGrid(ctl, doc) {
+    function adoptGrid(ctl, doc, target) {
         if (isHidden(doc) || isFrozen(ctl)) return {};
         if (ctl) {
             var own = voteGrid(ctl);
             return own ? { cols: own.cols, rows: own.rows } : {};
         }
+        return pageGrid(target);
+    }
+
+    var faceCover = null;
+
+    function setFaceCover(probe) {
+        faceCover = typeof probe === 'function' ? probe : null;
+    }
+
+    var faceText = null;
+
+    function setFaceText(sink) {
+        faceText = typeof sink === 'function' ? sink : null;
+    }
+
+    function takeFaceText(text) {
+        return !!(faceText && faceText(String(text)));
+    }
+
+    function faceCovered(target) {
+        return !!(faceCover && faceCover(target));
+    }
+
+    function pageTerminalInert(doc) {
+        var host = doc && doc.getElementById('terminal');
+        return !!(host && host.closest('[inert]'));
+    }
+
+    function pageGrid(target) {
+        if (faceCovered(target == null ? null : target)) return {};
         var metrics = global.TerminalMetrics;
         return metrics && typeof metrics.currentGrid === 'function' ? metrics.currentGrid() : {};
     }
@@ -216,6 +251,12 @@ console.log('[TerminalSizeVote Module] Loading...');
         isFollowing: isFollowing,
         showsPane: showsPane,
         adoptGrid: adoptGrid,
+        pageGrid: pageGrid,
+        faceCovered: faceCovered,
+        pageTerminalInert: pageTerminalInert,
+        setFaceText: setFaceText,
+        takeFaceText: takeFaceText,
+        setFaceCover: setFaceCover,
         setTabHidden: setTabHidden,
         constrainedBy: constrainedBy,
         voteGrid: voteGrid,

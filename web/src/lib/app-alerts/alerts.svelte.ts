@@ -4,9 +4,11 @@ import { subscribe } from '../../opscenter/api/events.svelte';
 import type { EventFrame } from '../../opscenter/api/types';
 import { t } from '../i18n/index.svelte';
 import { ALERT_FRAMES, shouldToast, type AlertCounts, type AlertFrame, type AlertAction, type AlertSourceEntry, type AppAlert } from './alerts-model';
-import { addLocalToast } from '../toast-surface';
+import { addLocalToast, dismissLocalToasts } from '../toast-surface';
 
-export const ALERTS_PATH = '/alerts?state=all&limit=200';
+export const ALERTS_READ_LIMIT = 200;
+
+export const ALERTS_PATH = `/alerts?state=all&limit=${ALERTS_READ_LIMIT}`;
 
 const COALESCE_MS = 250;
 
@@ -29,17 +31,36 @@ let started = false;
 let pending: ReturnType<typeof setTimeout> | null = null;
 const toasted = new Set<number>();
 
+let readsStarted = 0;
+let readsApplied = 0;
+
 export async function refreshAlerts(): Promise<void> {
+  const asked = Date.now();
+  const mine = ++readsStarted;
   try {
     const body = await authFetch<{ alerts: AppAlert[]; counts: AlertCounts; sources?: AlertSourceEntry[] }>(ALERTS_PATH);
+    if (mine < readsApplied) return;
+    readsApplied = mine;
     alertCenter.alerts = body.alerts ?? [];
     alertCenter.counts = body.counts ?? { error: 0, warn: 0, info: 0 };
     alertCenter.sources = body.sources ?? [];
     alertCenter.status = 'ok';
+    retireClosedToasts(alertCenter.alerts, asked);
     armSnoozeWake(alertCenter.alerts);
   } catch {
     alertCenter.status = 'error';
   }
+}
+
+export function retireClosedToasts(alerts: AppAlert[], asked: number): void {
+  const state = new Map(alerts.map((alert) => [alert.id, alert.state]));
+  const everyOpenListed = alerts.length < ALERTS_READ_LIMIT || alerts.some((alert) => alert.state === 'resolved' || alert.state === 'dismissed');
+  dismissLocalToasts((card) => {
+    if (card.kind !== TOAST_KIND || typeof card.alert_id !== 'number') return false;
+    const known = state.get(card.alert_id);
+    if (known !== undefined) return known !== 'active';
+    return everyOpenListed && typeof card.raised_at === 'number' && card.raised_at < asked;
+  });
 }
 
 let snoozeWake: ReturnType<typeof setTimeout> | null = null;
@@ -56,10 +77,15 @@ export function armSnoozeWake(alerts: AppAlert[]): void {
   snoozeWake = setTimeout(() => { snoozeWake = null; scheduleRefresh(); }, wait);
 }
 
+function forgetSharedReads(): void {
+  (globalThis as { BootFetchDedupe?: { clear(): void } }).BootFetchDedupe?.clear();
+}
+
 function scheduleRefresh(): void {
   if (pending) return;
   pending = setTimeout(() => {
     pending = null;
+    forgetSharedReads();
     void refreshAlerts();
   }, COALESCE_MS);
 }
@@ -72,6 +98,8 @@ export function toastFor(alert: AppAlert, open: (() => void) | null = null, now:
     title: t(alert.title_key, alert.params),
     body: alert.detail_key ? t(alert.detail_key, alert.params) : '',
     session_label: t('app_alert.toast.surface'),
+    alert_id: alert.id,
+    raised_at: now,
     alert_severity: alert.severity,
     on_open: open,
     local: true,
@@ -81,10 +109,11 @@ export function toastFor(alert: AppAlert, open: (() => void) | null = null, now:
 export async function onFrame(frame: EventFrame): Promise<void> {
   const alertFrame = frame as unknown as AlertFrame;
   if (shouldToast(alertFrame, toasted)) {
+    forgetSharedReads();
     await refreshAlerts();
     const alert = alertCenter.alerts.find((a) => a.id === alertFrame.id);
     const hidden = alert !== undefined && (globalThis as { NotifyScreen?: { shows(t: { notify_type?: unknown }): boolean } }).NotifyScreen?.shows(alert) === false;
-    if (alert && !hidden) addLocalToast(toastFor(alert, toastOpener));
+    if (alert && alert.state === 'active' && !hidden) addLocalToast(toastFor(alert, toastOpener));
     return;
   }
   scheduleRefresh();
@@ -113,8 +142,10 @@ export async function dismissResolvedAlerts(): Promise<void> {
   await refreshAlerts();
 }
 
-export async function runAlertAction(action: AlertAction): Promise<void> {
+export async function runAlertAction(action: AlertAction): Promise<string | null> {
   const init: RequestInit = { method: (action.method ?? 'GET').toUpperCase() };
   if (action.body !== undefined) init.body = JSON.stringify(action.body);
-  await authFetch(action.route, init);
+  const answer: unknown = await authFetch(action.route, init);
+  if (typeof answer !== 'object' || answer === null || !('outcome' in answer)) return null;
+  return typeof answer.outcome === 'string' ? answer.outcome : null;
 }

@@ -19,7 +19,6 @@
     import SettingsScreenSection from './SettingsScreenSection.svelte';
     import SettingsNav from './SettingsNav.svelte';
     import SettingsSearchResults from './SettingsSearchResults.svelte';
-    import SettingsFooter from './SettingsFooter.svelte';
     import SettingControl from './SettingControl.svelte';
     import { settingsDoc } from './settings-doc.svelte';
     import { registerPageDirty } from '../menu-page/menu-page-dirty';
@@ -109,7 +108,7 @@
     const tab = $derived(settingsView.tabOf(active));
     const group = $derived(!screen && tab ? groupOfSlug(active, tab) : null);
     const tabbed = $derived(slugs.length > 1);
-    const dirtyIds = $derived(settingsDoc.dirtyIds);
+    const dirtyIds = $derived(settingsDoc.unresolvedIds);
     const dirtySections = $derived(dirtySectionsOf(dirtyIds));
     const tabDefs = $derived.by((): TabDef[] => {
         const dirtyTabs = dirtyTabsOf(dirtyIds, active);
@@ -140,7 +139,7 @@
         if (!embedded) writeSettingsFragment(settingsFragment(settingsView.section, settingsView.tabOf(settingsView.section)), 'replace');
     });
 
-    onMount(() => registerPageDirty('settings', () => settingsDoc.dirtyIds.length > 0, () => settingsDoc.discard()));
+    onMount(() => registerPageDirty('settings', () => settingsDoc.unresolvedIds.length > 0, () => settingsDoc.discard()));
 
     export function show(): void {
         const hash = typeof window === 'undefined' ? '' : window.location.hash;
@@ -176,7 +175,11 @@
             void tick().then(() => highlightControl(document, mark));
         }
         if (!embedded && typeof window !== 'undefined' && !mark && !wantedPlugin && !wantedFeature && (contentOpen || !wantsDrawers())) {
-            writeSettingsFragment(settingsFragment(settingsView.section, settingsView.tabOf(settingsView.section)));
+            writeSettingsFragment(
+                activePlugin
+                    ? settingsPluginFragment(activePlugin)
+                    : settingsFragment(settingsView.section, settingsView.tabOf(settingsView.section)),
+            );
         }
         if (open) return;
         const focused = typeof document !== 'undefined' ? document.activeElement : null;
@@ -188,7 +191,6 @@
     export function close(): void {
         if (!open || embedded) return;
         open = false;
-        contentOpen = false;
         query = '';
         if (opener && typeof document !== 'undefined' && document.contains(opener)) opener.focus();
         opener = null;
@@ -334,10 +336,6 @@
     <Tabs tabs={tabDefs} active={tab ?? ''} onSelect={pickTab} label={t('settings.tabs.label')} idBase={`settings-${active}`} />
 {/snippet}
 
-{#snippet saveFoot()}
-    <SettingsFooter {t} />
-{/snippet}
-
 {#snippet loadError()}
     {#if settingsDoc.loadError}
         <State kind="error" title={t('settings.page.load_error')} hint={settingsDoc.loadError} actionLabel={t('manager.error.retry')} onAction={() => void settingsDoc.load()} />
@@ -394,7 +392,7 @@
                                     {@render loadError()}
                                     <div class="st-group" data-group={group}>
                                         <p class="st-tabhint">{t(groupKey(group, 'hint'))}</p>
-                                        <Card title={t(groupKey(group, 'label'))} data-st-frame foot={rows.some((r) => r.saves === 'batch') ? saveFoot : undefined}>
+                                        <Card title={t(groupKey(group, 'label'))} data-st-frame>
                                             <div class="st-rows">
                                                 {#each rows as def (def.id)}
                                                     <SettingControl {def} {t} flash={flashId === def.id} solo={tabbed && rows.length === 1} />

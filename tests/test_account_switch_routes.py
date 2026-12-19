@@ -93,13 +93,12 @@ def test_activating_an_account_points_new_sessions_at_it(client, config):
     assert body["state"]["last_switch"]["reason"] == "manual"
 
 
-def test_a_codex_account_is_refused_and_the_claude_pointer_is_untouched(client, config):
+def test_a_codex_account_activates_without_touching_the_claude_pointer(client, config):
     client.post("/api/v1/provider-ledger/accounts/work/activate")
     response = client.post("/api/v1/provider-ledger/accounts/cx/activate")
-    assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "provider_not_switchable"
+    assert response.status_code == 200
     stored = json.loads(config.read_text())["provider_account_switch"]
-    assert (stored["active_claude"], stored["active_codex"]) == ("work", None)
+    assert (stored["active_claude"], stored["active_codex"]) == ("work", "cx")
 
 
 def test_a_hand_written_profile_is_refused(client, config, tmp_path):

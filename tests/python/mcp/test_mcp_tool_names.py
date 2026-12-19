@@ -14,9 +14,11 @@ VERBS = frozenset({
 VIEW_NOUNS = frozenset({"status", "output", "log", "changes", "guide", "inbox", "thread", "backlog", "ledger", "manifest", "profile",
                         "roster"})
 KEPT = {
+    "session_rotate": "#3476 (Joe (ccsliinc), 2026-12-03): the one-step rotation of a large session; rotate is the owner's own word and a record verb would hide that it clears the conversation",
     "delegate_stats": "#2990 G7: the numbers behind delegate (misses, remote share, load), a computed read named for the feature it measures; _get would hide that it is a report",
     "delegate": "P28 a (the owner, 2026-11-16): the feature's one-word tool name, always loaded",
     "whoami": "a one-word identity read every agent knows",
+    "session_stuck_list": "Joe (ccsliinc), 2026-12-11, stuck monitor: his own word for the read, 'stuck' is the noun of the list, as in session_stuck_list",
     "task_manager_scratch_post": "Joe (ccsliinc)'s #1758 word: a client posts to a scratch board; create would read as always new",
     "task_manager_scratch_clear": "Joe (ccsliinc)'s #1758 word, 'until I clear it'; delete would read as removing the Scratch task too",
     "notify": "the one self-notification verb, no family",
@@ -67,6 +69,9 @@ KEPT = {
     "argent_writeback_review_list": "the argent writeback review queue (docs/argent.md): the list of items awaiting review, review being the queue's own noun",
     "argent_work_item_close": "the argent plan's work item word (docs/argent.md): close is the lifecycle step the owner names; delete would read as removing the record",
     "argent_retag": "the argent plan's contract name (docs/argent.md): move a stretch of cost to another work item, a single verb with no object to name",
+    "attachment_probe": "temporary developer-mode-only probe (card 1892, docs/mcp-server.md): measures file attachment shapes; removed in a later card",
+    "codex_setup_profiles": "#3501 Codex onboarding tool (POST /agents/codex/setup-profiles): verb-object phrase matching the route",
+    "codex_install": "#3501 Codex onboarding tool (POST /agents/codex/install): install is the action verb on the route",
 }
 UNCHECKED_PREFIXES = ("swarm_",)
 _SHAPE = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$")

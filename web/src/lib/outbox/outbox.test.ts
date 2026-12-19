@@ -13,13 +13,13 @@ vi.mock('../../opscenter/api/auth.svelte', () => ({
   },
 }));
 
-import { discard, entries, retryNow, send, startOutbox, stopOutbox } from './outbox';
+import { clearFailed, discard, entries, retryNow, send, startOutbox, stopOutbox } from './outbox';
 import { exportText } from './outbox-export';
 import { OUTBOX_KEY, resetStore } from './outbox-store';
 import type { NewOutboxEntry } from './outbox-model';
 
-function apiError(status: number, code: string | null = null): Error {
-  return Object.assign(new Error(`status ${status}`), { status, code, payload: code ? { detail: { code } } : null });
+function apiError(status: number, code: string | null = null, reason: string | null = null): Error {
+  return Object.assign(new Error(`status ${status}`), { status, code, payload: code ? { detail: { code, ...(reason ? { reason } : {}) } } : null });
 }
 
 function spec(id = 'reply-0001-aaaa', over: Partial<NewOutboxEntry> = {}): NewOutboxEntry {
@@ -163,6 +163,42 @@ describe('the browser outbox', () => {
     startOutbox();
     await vi.advanceTimersByTimeAsync(100);
     expect(calls.filter((c) => c.path.endsWith('/messages'))).toHaveLength(1);
+    expect(entries()).toHaveLength(0);
+  });
+
+  test('a refused answer keeps the server reason: replaced or answered (#3544); an old server sends none', async () => {
+    for (const [id, reason] of [['answer-0001-rrrr', 'replaced'], ['answer-0002-aaaa', 'answered'], ['answer-0003-oooo', null]] as const) {
+      script = () => apiError(409, 'task_manager_answered', reason);
+      await send(spec(id, { kind: 'answer', ageField: null, after: null }));
+    }
+    const byId = (id: string) => entries().find((e) => e.id === id)?.error;
+    expect(byId('answer-0001-rrrr')).toMatchObject({ code: 'task_manager_answered', reason: 'replaced' });
+    expect(byId('answer-0002-aaaa')).toMatchObject({ code: 'task_manager_answered', reason: 'answered' });
+    expect(byId('answer-0003-oooo')?.reason ?? null).toBeNull();
+  });
+
+  test('clear not sent drops every refused entry and leaves the retrying and the sending ones (#3544)', async () => {
+    script = () => apiError(409, 'task_manager_answered', 'replaced');
+    await send(spec('answer-0004-fail', { kind: 'answer', ageField: null, after: null }));
+    await send(spec('answer-0005-fail', { kind: 'answer', ageField: null, after: null }));
+    script = () => apiError(503);
+    await send(spec('reply-0002-wait'));
+    script = () => new Promise(() => {}) as unknown;
+    void send(spec('reply-0003-sndg'));
+    await Promise.resolve();
+    expect(entries().map((e) => e.state).sort()).toEqual(['failed', 'failed', 'pending', 'sending']);
+    expect(clearFailed()).toBe(2);
+    expect(entries().map((e) => e.id).sort()).toEqual(['reply-0002-wait', 'reply-0003-sndg']);
+    expect(JSON.parse(globalThis.localStorage.getItem(OUTBOX_KEY) ?? '[]')).toHaveLength(2);
+    expect(clearFailed()).toBe(0);
+  });
+
+  test('another tab follows a clear through the storage event', async () => {
+    script = () => apiError(409, 'task_manager_answered');
+    await send(spec('answer-0006-fail', { kind: 'answer', ageField: null, after: null }));
+    expect(entries()).toHaveLength(1);
+    globalThis.localStorage.setItem(OUTBOX_KEY, '[]');
+    globalThis.dispatchEvent(new StorageEvent('storage', { key: OUTBOX_KEY }));
     expect(entries()).toHaveLength(0);
   });
 });

@@ -61,13 +61,13 @@
 
   function goSession(): void {
     dismiss();
-    openSession(sessionId, info.tmux_session);
+    openSession(sessionId, info.tmux_session, { gesture: true });
   }
 
   function goLayout(uuid: string): void {
     picking = false;
     dismiss();
-    void openLayout(uuid, false, choice.sessionUuid);
+    void openLayout(uuid, { gesture: true, focusSession: choice.sessionUuid });
   }
 
   function onLayoutButton(): void {

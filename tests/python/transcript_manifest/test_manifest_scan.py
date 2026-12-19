@@ -37,15 +37,18 @@ def test_manifest_classifies_every_change_and_capture_finds_the_real_path(tmp_pa
     assert ensure_db_migrated(state).status == "ok"
     db = db_path_for(state)
     service.configure(db, None)
-    service.raise_alert(K.REMOVED_ALERT_KEY, source=K.ALERT_SOURCE, severity="warn", title_key="app_alert.transcripts.removed.title",
-                        sticky=True, auto_resolve=False)
-    service.raise_alert(K.RETIRED_FRESHNESS_ALERT_KEY, source="archive_freshness", severity="warn",
-                        title_key="app_alert.archive.freshness.check_failed.title", sticky=True, auto_resolve=False)
-    assert len(service.list_view(db, include_closed=False, limit=20)["alerts"]) == 2
-    condition.install(state)
-    assert not [r for r in service.list_view(db, include_closed=False, limit=20)["alerts"]
-                if r["key"] in (K.REMOVED_ALERT_KEY, K.RETIRED_FRESHNESS_ALERT_KEY)]
-    condition.uninstall()
+    try:
+        service.raise_alert(K.REMOVED_ALERT_KEY, source=K.ALERT_SOURCE, severity="warn", title_key="app_alert.transcripts.removed.title",
+                            sticky=True, auto_resolve=False)
+        service.raise_alert(K.RETIRED_FRESHNESS_ALERT_KEY, source="archive_freshness", severity="warn",
+                            title_key="app_alert.archive.freshness.check_failed.title", sticky=True, auto_resolve=False)
+        assert len(service.list_view(db, include_closed=False, limit=20)["alerts"]) == 2
+        condition.install(state)
+        assert not [r for r in service.list_view(db, include_closed=False, limit=20)["alerts"]
+                    if r["key"] in (K.REMOVED_ALERT_KEY, K.RETIRED_FRESHNESS_ALERT_KEY)]
+        condition.uninstall()
+    finally:
+        service.configure(None, None)
     corpus = tmp_path / "projects"
     slug = corpus / "-Users-x-old-name"
     (slug / A / "subagents").mkdir(parents=True)

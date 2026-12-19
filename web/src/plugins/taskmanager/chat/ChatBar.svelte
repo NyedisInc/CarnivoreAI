@@ -99,7 +99,7 @@
     if (store && typeof (store as { add?: unknown }).add === 'function') {
       onNotice(addTerminalCell(store as Parameters<typeof addTerminalCell>[0], sessionId));
     } else if (agent?.tmux_session || row?.tmux_session) {
-      if (await openSession(sessionId, agent?.tmux_session ?? row?.tmux_session ?? '')) onOpenedTerminal?.();
+      if (await openSession(sessionId, agent?.tmux_session ?? row?.tmux_session ?? '', { gesture: true })) onOpenedTerminal?.();
     }
   }
 

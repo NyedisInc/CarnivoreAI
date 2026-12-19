@@ -1,0 +1,32 @@
+{
+"outcome": "direct",
+"steps": [
+{
+"screen": "\n ▐▛███▛█   Claude Code v2.1.341\n▝▜██████▀  rig-model[1m] · API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────\n  Ask · Toppings\n\n  Which toppings do you want?\n  ❯ 1. [ ] Cream\n           The Cream one.\n    2. [ ] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n       Submit\n\n  space to toggle · esc to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n ▐▛███▛█   Claude Code v2.1.341\n▝▜██████▀  rig-model[1m] · API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────\n  Ask · Toppings\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n  ❯ 2. [ ] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n       Submit\n\n  space to toggle · esc to cancel\n"
+},
+{
+"key": " ",
+"screen": "\n ▐▛███▛█   Claude Code v2.1.341\n▝▜██████▀  rig-model[1m] · API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────\n  Ask · Toppings\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n  ❯ 2. [✔] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n       Submit\n\n  space to toggle · esc to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n ▐▛███▛█   Claude Code v2.1.341\n▝▜██████▀  rig-model[1m] · API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────\n  Ask · Toppings\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n    2. [✔] Nuts\n           The Nuts one.\n  ❯ 3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n       Submit\n\n  space to toggle · esc to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n ▐▛███▛█   Claude Code v2.1.341\n▝▜██████▀  rig-model[1m] · API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────\n  Ask · Toppings\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n    2. [✔] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n  ❯ 4. [ ] Type something else\n       Submit\n\n  enter to confirm · ctrl+g to edit in Vim · esc\n  to cancel\n"
+},
+{
+"key": "\u001b[B",
+"screen": "\n ▐▛███▛█   Claude Code v2.1.341\n▝▜██████▀  rig-model[1m] · API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────\n  Ask · Toppings\n\n  Which toppings do you want?\n    1. [ ] Cream\n           The Cream one.\n    2. [✔] Nuts\n           The Nuts one.\n    3. [ ] Honey\n           The Honey one.\n    4. [ ] Type something else\n  ❯    Submit\n\n  enter to confirm · esc to cancel\n"
+},
+{
+"key": "\r",
+"screen": "\n ▐▛███▛█   Claude Code v2.1.341\n▝▜██████▀  rig-model[1m] · API Usage Billing\n ▝▝   ▝▝   /…/scratchpad/work341/work\n\n\n❯ RIG:go now\n\n⏺ Answered Claude's questions:\n  ⎿  · Which toppings do you want? → Nuts\n\n⏺ rig: ok\n\n✻ Baked for 0s · done 4:50 PM\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n────────────────────────────────────────────────────\n❯ \n────────────────────────────────────────────────────\n  ⏸ manual mode on · ? for shortcuts · ← for agen…\n"
+}
+]
+}

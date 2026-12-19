@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  rig-model[1m] · API Usage Billing
+ ▝▝   ▝▝   ~/project
+
+
+❯ RIG:multi go
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────
+  Ask  Delete ✔   Toppings ✔   Fruit   Submit
+
+  Which fruit do you want?
+  ❯ 1. Apple
+       The Apple one.
+    2. Pear
+       The Pear one.
+    3. Type something else
+
+  ←/→ to switch · enter to select · esc to cancel

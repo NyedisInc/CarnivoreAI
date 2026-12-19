@@ -16,7 +16,7 @@ from src.core.db_reuse.kept_read import hot_read
 from src.core.pack.jobs import boot as jobs_boot, host_admit, load_store, metrics as jobs_metrics, miss_count, paths as jobs_paths, place as jobs_place, policy as jobs_policy, runner as jobs_runner
 from src.core.pack.jobs.types import TERMINAL, JobError
 from src.core.pack.load import process_tree
-from src.core.pack.placement import queue as spawn_queue, rule as placement_rule, workload as placement_workload
+from src.core.pack.placement import queue as spawn_queue, rule as placement_rule, workload as placement_workload, zombie_guard
 from src.core.pack.reserve import attached, holds as holds_mod, pressure, session_demote, throttle as throttle_mod
 from src.core.swarm import switch as swarm_switch
 
@@ -175,7 +175,8 @@ class MetricsBeat:
 
 async def run(app_state: Any, wired: Any, throttle: throttle_mod.Throttle, *, tick: float = throttle_mod.TICK_SECONDS,
               extra: Sequence[throttle_mod.Throttle] = (), gauge: Optional[pressure.Gauge] = None,
-              metrics_beat: Optional[MetricsBeat] = None) -> None:
+              metrics_beat: Optional[MetricsBeat] = None,
+              zombie: Optional[zombie_guard.ZombieGuard] = None) -> None:
     for each in (throttle, *extra):
         await asyncio.to_thread(each.boot_clear)
     while True:
@@ -185,6 +186,11 @@ async def run(app_state: Any, wired: Any, throttle: throttle_mod.Throttle, *, ti
                 await asyncio.to_thread(each.tick)
             if gauge is not None:
                 await asyncio.to_thread(gauge.tick)
+            if zombie is not None:
+                try:
+                    await asyncio.to_thread(zombie.tick)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("pack_zombie_guard_failed", error=type(exc).__name__)
             if metrics_beat is not None:
                 try:
                     await asyncio.to_thread(metrics_beat.tick)
@@ -232,5 +238,7 @@ def start(app: Any, wired: Any) -> "asyncio.Task[None]":
     demote = session_demote.build(wired)
     gauge = build_gauge(measure, (throttle, demote))
     wired.runtime.collector.add_extra("pressure", gauge.view)
-    return asyncio.create_task(run(app.state, wired, throttle, extra=(demote,), gauge=gauge, metrics_beat=MetricsBeat(wired, gauge)),
+    return asyncio.create_task(run(app.state, wired, throttle, extra=(demote,), gauge=gauge,
+                                   metrics_beat=MetricsBeat(wired, gauge),
+                                   zombie=zombie_guard.ZombieGuard(wired.open_db, gauge)),
                                name="pack-reserve-maintenance")

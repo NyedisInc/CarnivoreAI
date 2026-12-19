@@ -229,6 +229,10 @@ def _by_name() -> Dict[str, Manifest]:
     return {name: m for m in manifests() for name in m.names}
 
 
+def known_cli_names() -> frozenset:
+    return frozenset(name.lower() for m in manifests() for name in m.names)
+
+
 def cli_name(command: str) -> Optional[str]:
     parts = command.split()
     if not parts:

@@ -8,6 +8,7 @@ from src.core.notifications import catalog_lines
 
 WHICH_SESSION = "which_session"
 HELD = "held"
+BOX_BUSY = "box_busy"
 NOT_RUNNING = "not_running"
 WAKE_REFUSED = "wake_refused"
 NOT_IMESSAGE = "not_imessage"
@@ -15,7 +16,7 @@ RATE_LIMITED = "rate_limited"
 NOBODY_LISTENS = "nobody_listens"
 GAP = "gap"
 TEST = "test"
-ALL = (WHICH_SESSION, HELD, NOT_RUNNING, WAKE_REFUSED, NOT_IMESSAGE, RATE_LIMITED, NOBODY_LISTENS, GAP, TEST)
+ALL = (WHICH_SESSION, HELD, BOX_BUSY, NOT_RUNNING, WAKE_REFUSED, NOT_IMESSAGE, RATE_LIMITED, NOBODY_LISTENS, GAP, TEST)
 
 NOTE_EDITED = "messaging.note.edited"
 NOTE_UNSENT = "messaging.note.unsent"

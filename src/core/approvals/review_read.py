@@ -41,6 +41,37 @@ def review_answers(text: str) -> Optional[Tuple[List[Tuple[str, str]], bool]]:
     return [(q, a) for q, a in pairs], warned
 
 
+_SUBMIT_ROW = re.compile(r"^\s*[❯›>]?\s*1\.\s+Submit answers\s*$")
+
+
+def has_submit_row(text: str) -> bool:
+    return any(_SUBMIT_ROW.match(line) for line in (text or "").splitlines())
+
+
+_STRIP = re.compile(r"^\s*Ask\s{2,}\S")
+_HEADER_PAIR = re.compile(r"^\s*(\S[^:]*?):\s{2,}(\S.*)$")
+NOT_ANSWERED = "Not answered"
+
+
+def review_answers_by_header(text: str) -> Optional[List[Tuple[str, str]]]:
+    lines = (text or "").splitlines()
+    row = next((i for i in range(len(lines) - 1, -1, -1) if _SUBMIT_ROW.match(lines[i])), None)
+    strip = next((i for i in range(row - 1, -1, -1) if _STRIP.match(lines[i])), None) if row is not None else None
+    if row is None or strip is None:
+        return None
+    pairs: List[List[str]] = []
+    for raw in lines[strip + 1:row]:
+        line = raw.strip()
+        match = _HEADER_PAIR.match(raw)
+        if not line or (not pairs and not match):
+            continue
+        if match:
+            pairs.append([match.group(1).strip(), match.group(2).strip()])
+        else:
+            pairs[-1][1] = f"{pairs[-1][1]} {line}"
+    return [(h, a) for h, a in pairs] or None
+
+
 def notes_line(text: str) -> Optional[str]:
     for line in reversed((text or "").splitlines()):
         m = _NOTES.match(line)

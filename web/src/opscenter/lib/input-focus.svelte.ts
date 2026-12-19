@@ -6,6 +6,8 @@ let selectedTerminal = $state<string | null>(null);
 let ownerNow: string | null = null;
 let selectedNow: string | null = null;
 
+const blocked = new Map<string, number>();
+
 const mounts = new Map<string, number>();
 
 const TERMINAL_PREFIX = 'terminal:';
@@ -19,8 +21,8 @@ export const inputFocus = {
 
   claim(id: string): void {
     if (!id) return;
-    ownerNow = owner = id;
     if (id.startsWith(TERMINAL_PREFIX)) selectedNow = selectedTerminal = id;
+    if (!blocked.has(id)) ownerNow = owner = id;
   },
 
   get selected(): string | null {
@@ -49,11 +51,28 @@ export const inputFocus = {
     };
   },
 
+  block(id: string): void {
+    if (!id) return;
+    blocked.set(id, (blocked.get(id) ?? 0) + 1);
+    if (ownerNow === id) ownerNow = owner = null;
+  },
+
+  isBlocked(id: string): boolean {
+    return blocked.has(id);
+  },
+
+  unblock(id: string): void {
+    const left = (blocked.get(id) ?? 0) - 1;
+    if (left > 0) blocked.set(id, left);
+    else blocked.delete(id);
+  },
+
   release(id: string): void {
     if (ownerNow === id) ownerNow = owner = null;
   },
 
   permits(id: string): boolean {
+    if (blocked.has(id)) return false;
     return ownerNow === null || ownerNow === id;
   },
 } as const;

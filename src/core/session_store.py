@@ -165,7 +165,14 @@ def archive_session(
     logger.info(
         "session_archived", session_uuid=session_uuid, archived_at=stamp
     )
+    _publish_listing_changed(session_uuid)
     return True
+
+
+def _publish_listing_changed(session_uuid: str) -> None:
+    from src.plugins.sdk import session_listing_events
+
+    session_listing_events.publish_changed(session_uuid)
 
 
 def unarchive_session(
@@ -195,6 +202,7 @@ def unarchive_session(
     )
     conn.commit()
     logger.info("session_unarchived", session_uuid=session_uuid)
+    _publish_listing_changed(session_uuid)
     return True
 
 
@@ -209,12 +217,14 @@ def notification_policy_rows(
         conn, SESSIONS_TABLE, "notification_policy_generation"
     ):
         return []
-    rows = conn.execute(
+    has_agent_managed = column_exists(conn, SESSIONS_TABLE, "agent_managed")
+    select_cols = (
         "SELECT session_uuid, tmux_socket, tmux_name, tmux_created_epoch, "
-        "notifications_muted, notification_policy_generation "
-        "FROM sessions "
-        "ORDER BY tmux_created_epoch ASC, id ASC"
-    ).fetchall()
+        "notifications_muted, notification_policy_generation"
+        + (", agent_managed " if has_agent_managed else " ")
+        + "FROM sessions ORDER BY tmux_created_epoch ASC, id ASC"
+    )
+    rows = conn.execute(select_cols).fetchall()
     out: List[Dict[str, Any]] = []
     for raw in rows:
         row = dict(raw)
@@ -230,6 +240,7 @@ def notification_policy_rows(
                 "tmux_name": row.get("tmux_name"),
                 "tmux_created_epoch": epoch_value,
                 "muted": bool(row.get("notifications_muted")),
+                "agent_managed": bool(row.get("agent_managed")) if has_agent_managed else False,
                 "generation": int(
                     row.get("notification_policy_generation") or 0
                 ),
@@ -245,15 +256,18 @@ def get_notification_policy(
         raise SessionNotFoundError(session_uuid)
     if not column_exists(conn, SESSIONS_TABLE, "notifications_muted"):
         raise SessionNotFoundError(session_uuid)
+    has_agent_managed = column_exists(conn, SESSIONS_TABLE, "agent_managed")
     row = conn.execute(
-        "SELECT notifications_muted, notification_policy_generation "
-        "FROM sessions WHERE session_uuid = ?",
+        "SELECT notifications_muted, notification_policy_generation"
+        + (", agent_managed " if has_agent_managed else " ")
+        + "FROM sessions WHERE session_uuid = ?",
         (session_uuid,),
     ).fetchone()
     if row is None:
         raise SessionNotFoundError(session_uuid)
     return {
         "muted": bool(row["notifications_muted"]),
+        "agent_managed": bool(row["agent_managed"]) if has_agent_managed else False,
         "generation": int(row["notification_policy_generation"] or 0),
     }
 
@@ -263,6 +277,7 @@ def set_notification_mute(
     session_uuid: str,
     *,
     muted: bool,
+    agent_managed: Optional[bool] = None,
     expected_tmux_name: Optional[str] = None,
     expected_tmux_created_epoch: Optional[int] = None,
     now: Optional[str] = None,
@@ -273,9 +288,12 @@ def set_notification_mute(
         raise SessionNotFoundError(session_uuid)
     if not column_exists(conn, SESSIONS_TABLE, "notifications_muted"):
         raise SessionNotFoundError(session_uuid)
+    has_agent_managed = column_exists(conn, SESSIONS_TABLE, "agent_managed")
     row = conn.execute(
         "SELECT tmux_name, tmux_created_epoch, notifications_muted, "
-        "notification_policy_generation FROM sessions WHERE session_uuid = ?",
+        "notification_policy_generation"
+        + (", agent_managed " if has_agent_managed else " ")
+        + "FROM sessions WHERE session_uuid = ?",
         (session_uuid,),
     ).fetchone()
     if row is None:
@@ -304,8 +322,15 @@ def set_notification_mute(
             raise SessionInstanceMismatchError(session_uuid)
 
     current_muted = bool(row["notifications_muted"])
+    current_agent_managed = bool(row["agent_managed"]) if has_agent_managed else False
     current_generation = int(row["notification_policy_generation"] or 0)
     wanted = bool(muted)
+    if agent_managed is not None:
+        wanted_agent_managed = bool(agent_managed) if has_agent_managed else False
+    elif not wanted and current_agent_managed:
+        wanted_agent_managed = False
+    else:
+        wanted_agent_managed = current_agent_managed
     stored_name = row["tmux_name"]
     try:
         stored_epoch_out = (
@@ -316,9 +341,10 @@ def set_notification_mute(
     except (TypeError, ValueError):
         stored_epoch_out = None
 
-    if current_muted == wanted:
+    if current_muted == wanted and current_agent_managed == wanted_agent_managed:
         return {
             "muted": current_muted,
+            "agent_managed": current_agent_managed,
             "generation": current_generation,
             "changed": False,
             "tmux_name": stored_name,
@@ -327,21 +353,31 @@ def set_notification_mute(
 
     next_generation = current_generation + 1
     stamp = now or utc_now()
-    conn.execute(
-        "UPDATE sessions SET notifications_muted = ?, "
-        "notification_policy_generation = ?, updated_at = ? "
-        "WHERE session_uuid = ?",
-        (1 if wanted else 0, next_generation, stamp, session_uuid),
-    )
+    if has_agent_managed:
+        conn.execute(
+            "UPDATE sessions SET notifications_muted = ?, agent_managed = ?, "
+            "notification_policy_generation = ?, updated_at = ? "
+            "WHERE session_uuid = ?",
+            (1 if wanted else 0, 1 if wanted_agent_managed else 0, next_generation, stamp, session_uuid),
+        )
+    else:
+        conn.execute(
+            "UPDATE sessions SET notifications_muted = ?, "
+            "notification_policy_generation = ?, updated_at = ? "
+            "WHERE session_uuid = ?",
+            (1 if wanted else 0, next_generation, stamp, session_uuid),
+        )
     conn.commit()
     logger.info(
         "session_notification_mute_set",
         session_uuid=session_uuid,
         muted=wanted,
+        agent_managed=wanted_agent_managed,
         policy_generation=next_generation,
     )
     return {
         "muted": wanted,
+        "agent_managed": wanted_agent_managed,
         "generation": next_generation,
         "changed": True,
         "tmux_name": stored_name,

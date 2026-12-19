@@ -7,6 +7,7 @@ import type {
     OverrideFile,
     ProfileGroupRow,
     SkillGroupRow,
+    SkillHarness,
     SkillLocationRow,
 } from './skills-types';
 
@@ -68,8 +69,8 @@ export const CLAUDE_STATE_KEYS: Readonly<Record<string, string>> = {
 
 export interface SkillItem extends ManagerItem {
     readonly group: SkillGroupRow;
-    readonly harnesses: readonly ('claude' | 'codex')[];
-    readonly states: Readonly<Partial<Record<'claude' | 'codex', string>>>;
+    readonly harnesses: readonly SkillHarness[];
+    readonly states: Readonly<Partial<Record<SkillHarness, string>>>;
     readonly tokens: number;
     readonly shadowed: boolean;
     readonly off: boolean;
@@ -154,17 +155,22 @@ function briefFor(locs: readonly SkillLocationRow[]): string {
 export function toItems(inventory: Inventory, context: ContextChoice, t: Translate): SkillItem[] {
     return inventory.skills.map((group) => {
         const locs = group.locations;
-        const harnesses = (['claude', 'codex'] as const).filter((h) => locs.some((l) => l.harness === h));
-        const states: Partial<Record<'claude' | 'codex', string>> = {};
+        const reads = (l: SkillLocationRow, h: SkillHarness): boolean => l.harness === h || (l.shared_with ?? []).includes(h);
+        const harnesses = (['claude', 'codex', 'agy'] as const).filter((h) => locs.some((l) => reads(l, h)));
+        const states: Partial<Record<SkillHarness, string>> = {};
         for (const h of harnesses) {
-            const loc = locs.find((l) => l.harness === h && effective(l)) ?? locs.find((l) => l.harness === h);
-            if (loc) states[h] = loc.state;
+            const loc = locs.find((l) => reads(l, h) && effective(l)) ?? locs.find((l) => reads(l, h));
+            if (loc?.not_loaded === true) continue;
+            if (loc) states[h] = h === 'agy' ? 'on' : loc.state;
         }
-        const tokens = Math.max(...locs.map((l) => l.description_tokens_est));
+        const notLoaded = locs.every((l) => l.not_loaded === true);
+        const notMeasured = notLoaded && locs.every((l) => l.not_measured === true);
+        const tokens = Math.max(0, ...locs.filter((l) => l.not_loaded !== true).map((l) => l.description_tokens_est));
         const switches = locs.filter((l) => switchable(l, context));
         const enabled = switches.length === 0 ? null : switches.some((l) => l.state !== 'off');
         const off = locs.some((l) => effective(l) && l.state === 'off');
         const shadowed = locs.some((l) => l.shadowed_by !== null);
+        const shadowedForStatus = locs.some((l) => l.shadowed_by !== null && l.harness !== 'agy');
         const marks: string[] = harnesses.map((h) => t(`skills.harness.${h}`));
         for (const h of harnesses) {
             const state = states[h];
@@ -172,6 +178,7 @@ export function toItems(inventory: Inventory, context: ContextChoice, t: Transla
         }
         if (shadowed) marks.push(t('skills.mark.shadowed'));
         if (locs.every((l) => l.scope === 'plugin')) marks.push(t('skills.mark.plugin'));
+        if (notLoaded) marks.push(t(notMeasured ? 'skills.mark.not_measured' : 'skills.mark.not_loaded'));
         const managedBy = locs.map((l) => l.managed).find((m) => m !== null) ?? null;
         const isLocal = locs.every((l) => l.managed === null && l.scope !== 'plugin' && l.scope !== 'system');
         const itemId = managedBy?.item_id ?? '';
@@ -184,7 +191,9 @@ export function toItems(inventory: Inventory, context: ContextChoice, t: Transla
             icon: 'skill',
             imagePath: cardImagePath(locs),
             iconSvg: providerMark(harnesses[0] ?? null, 16).svg,
-            status: shadowed
+            status: notLoaded
+                ? { label: t(notMeasured ? 'skills.status.not_measured' : 'skills.status.not_loaded'), tone: 'off' }
+                : shadowedForStatus
                 ? { label: t('skills.status.shadowed'), tone: 'warn' }
                 : off
                   ? { label: t('skills.status.off'), tone: 'off' }

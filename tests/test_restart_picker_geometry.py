@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from tests.helpers.app_css import app_css_files
 
 pytest.importorskip(
     "playwright.sync_api",
@@ -29,7 +30,7 @@ DESKTOP = {"width": 1280, "height": 900}
 EPSILON_PX = 0.5
 
 CSS_FILES = [
-    "css/styles.css",
+    *[f"css/{n}" for n in app_css_files()],
     "css/modal-titlerow.css",
     "css/session-restart-picker.css",
     "dist/app.css",

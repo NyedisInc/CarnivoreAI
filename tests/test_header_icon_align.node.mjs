@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
+import { readAppCss } from './helpers/app-css.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failures = 0;
@@ -45,7 +46,7 @@ function stripCssComments(text) {
     return text.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-const styles = client('css', 'styles.css');
+const styles = readAppCss();
 const homeBar = client('css', 'home-bar.css');
 const html = client('index.html');
 // The screen-entry steps moved out of app.js into app-screen-entry.js.

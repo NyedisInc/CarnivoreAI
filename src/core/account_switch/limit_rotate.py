@@ -16,6 +16,7 @@ from src.core.account_switch import continue_ready, session_pin, store
 from src.core.account_switch.active import effective_active, find_account, pointer_for
 from src.core.account_switch.auto_switch import record_switch
 from src.core.account_switch.decide import rank_candidates
+from src.core.attention.codex_reader import HINT_CODEX_TURN_FAILED
 from src.core.notifications.sources import frames
 from src.core.resource_push import topics as resource_topics
 from src.core.session_delivery import bring_up
@@ -53,14 +54,15 @@ async def pick_target(
     now: datetime,
     launchable: Callable[[Optional[ProviderAccount]], Awaitable[bool]],
     excluded: AbstractSet[str] = frozenset(),
+    provider: str = PROVIDER,
 ) -> Optional[str]:
     ranked = rank_candidates(
-        rows, provider=PROVIDER, active_account_id=capped_id, threshold_percent=threshold, now=now
+        rows, provider=provider, active_account_id=capped_id, threshold_percent=threshold, now=now
     )
     for row in ranked:
         if row.id in excluded:
             continue
-        if await launchable(find_account(accounts, row.id, PROVIDER)):
+        if await launchable(find_account(accounts, row.id, provider)):
             return row.id
     return None
 
@@ -93,30 +95,35 @@ class Rotation:
         return await asyncio.to_thread(session_pin.is_launchable, account)
 
     async def move_pointer(
-        self, accounts: List[ProviderAccount], switch: ProviderAccountSwitchConfig, from_id: str, to_id: str
+        self, accounts: List[ProviderAccount], switch: ProviderAccountSwitchConfig, from_id: str, to_id: str,
+        *, provider: str = PROVIDER,
     ) -> bool:
-        if effective_active(accounts, switch, PROVIDER).account_id != from_id:
+        current_active = effective_active(accounts, switch, provider).account_id
+        if current_active != from_id and not (provider == "codex" and current_active is None and switch.active_for(provider) is None):
             return False
-        target = find_account(accounts, to_id, PROVIDER)
+        target = find_account(accounts, to_id, provider)
         if target is None:
             return False
         try:
             status, _ = await asyncio.to_thread(partial(
-                store.set_active, self._config_path(), PROVIDER, pointer_for(target),
-                expect={pointer_field(PROVIDER): switch.active_for(PROVIDER), "auto_switch": True},
+                store.set_active, self._config_path(), provider, pointer_for(target),
+                expect={pointer_field(provider): switch.active_for(provider), "auto_switch": True},
             ))
         except (FileNotFoundError, ValueError, OSError) as exc:
-            logger.warning("limit_rotation_pointer_write_failed", error=type(exc).__name__)
+            logger.warning("limit_rotation_pointer_write_failed", provider=provider, error=type(exc).__name__)
             return False
         if status != config_writer.COMMITTED:
-            logger.info("limit_rotation_pointer_superseded")
+            logger.info("limit_rotation_pointer_superseded", provider=provider)
             return False
         resource_push.notify(resource_topics.ACCOUNT_SWITCH)
-        logger.info("limit_rotation_pointer_moved", from_account_id=from_id, to_account_id=to_id)
+        logger.info("limit_rotation_pointer_moved", provider=provider, from_account_id=from_id, to_account_id=to_id)
         return True
 
     async def ready_to_continue(self, info: Any) -> bool:
-        if info.startup_gate != GATE_READY or info.activity_hint is not None:
+        hint_ok = info.activity_hint is None or (
+            getattr(info, "agent_family", None) == "codex" and info.activity_hint == HINT_CODEX_TURN_FAILED
+        )
+        if info.startup_gate != GATE_READY or not hint_ok:
             return False
         if info.activity_status in RESTING:
             return True
@@ -145,17 +152,17 @@ class Rotation:
 
     def notify(
         self, outcome: str, *, session: str, from_account_id: str, to_account_id: str, limit_kind: str,
-        moved: bool = False, from_name: str = "", to_name: str = "",
+        moved: bool = False, from_name: str = "", to_name: str = "", provider: str = PROVIDER,
     ) -> None:
         extra: Dict[str, Any] = {"session": session, "limit_kind": limit_kind}
         if outcome == ROTATED and moved:
             record_switch(
-                self._app_state, provider=PROVIDER, from_account_id=from_account_id,
+                self._app_state, provider=provider, from_account_id=from_account_id,
                 to_account_id=to_account_id, reason=outcome, extra=extra, notify=False,
             )
         else:
             session_change_notice.publish(self._app_state, {
-                "type": WSMessageType.PROVIDER_ACCOUNT_SWITCHED, "provider": PROVIDER,
+                "type": WSMessageType.PROVIDER_ACCOUNT_SWITCHED, "provider": provider,
                 "from_account_id": from_account_id, "to_account_id": to_account_id, "reason": outcome,
                 "at": datetime.now().astimezone().isoformat(), **extra,
             })

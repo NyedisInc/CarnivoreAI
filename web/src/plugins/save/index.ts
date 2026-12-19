@@ -1,7 +1,9 @@
 import manifest from '../../../../src/plugins/save/carnivore.toml';
 import type { Component } from 'svelte';
-import type { CplugManifest, CplugWeb, Contribution } from '../sdk';
+import { registerSessionDataTopic, type CplugManifest, type CplugWeb, type Contribution } from '../sdk';
 import SaveSettings from './SaveSettings.svelte';
+
+registerSessionDataTopic('cplug.save.offload');
 
 export const SETTINGS_PANEL_ID = 'save';
 

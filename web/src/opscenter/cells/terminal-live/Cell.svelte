@@ -19,6 +19,7 @@
   import type { ControllerLike } from '../../../lib/terminal-search/search-host';
   import TerminalHead from './TerminalHead.svelte';
   import TerminalFoot from './TerminalFoot.svelte';
+  import TerminalFootTray from '../../../lib/terminal-foot-bar/TerminalFootTray.svelte';
   import { bindTerminalTheme } from './theme';
   import { pendingTheme, setPendingTheme } from './pending-theme.svelte';
   import { followTab } from '../terminal-group/tab-vote';
@@ -32,6 +33,8 @@
   import SkillsDrawer from '../../../lib/session-skills/SkillsDrawer.svelte';
   import WidgetShell from '../../widgets/shell/WidgetShell.svelte';
   import { useWidget } from '../../widgets/shell/define-widget.svelte';
+  import { usePaneFaceCover } from './pane-face-cover.svelte';
+  import PaneFaceLayer from './PaneFaceLayer.svelte';
 
   let { width, height, meta, instance }: CellProps = $props();
 
@@ -133,8 +136,14 @@
   }
 
   const groupSlot = $derived(frameHeader?.gridSlot ?? null);
+
+  const cover = usePaneFaceCover({
+    row: () => row, sessionId: () => sessionId, slot: () => slotKey, client: () => liveClient, body: () => bodyEl,
+    drawn: () => showsPane && !dead, tabActive: () => (tabPane ? tabPane.active : true), zoomCovered: () => layoutZoom.isCovered(groupSlot),
+  });
+
   $effect(() => {
-    if (liveClient) followTab(liveClient, slotKey, tabPane, layoutZoom.isCovered(groupSlot));
+    if (liveClient) followTab(liveClient, slotKey, tabPane, layoutZoom.isCovered(groupSlot) || cover.covers);
   });
 
   const activePane = $derived(row?.tmux_session ?? null);
@@ -156,6 +165,11 @@
   });
 
   $effect(() => {
+    if (!owned || !liveClient) return;
+    legacyGlobal<{ claim?(c: unknown): void }>('TerminalViewerFocus')?.claim?.(liveClient);
+  });
+
+  $effect(() => {
     if (!liveClient || !bodyEl) return;
     return bindTerminalTheme(liveClient, bodyEl, {
       pinnedTheme: themePin,
@@ -164,6 +178,9 @@
 
   function takeFocus(): void {
     inputFocus.claim(instance);
+    if (liveClient) {
+      legacyGlobal<{ claim?(c: unknown): void }>('TerminalViewerFocus')?.claim?.(liveClient);
+    }
   }
 
   let pointedAt = false;
@@ -195,7 +212,7 @@
 <div class="oc-tl" data-foot-area bind:this={tlEl}>
   <TerminalHead {hue} {name} {statusWord} {showsStatusWord} measured={row !== null}
     {sessionId} {width} slot={instance} controller={liveClient}
-    agentFamily={row?.agent_family ?? null} />
+    agentFamily={row?.agent_family ?? null} statusSource={row?.status_source ?? null} />
 
   
   <div class="oc-tl-stage">
@@ -223,10 +240,12 @@
         onfocusoutcapture={dropFocus}
       ></div>
     {/if}
+    {#if !dead && showsPane}<PaneFaceLayer {cover} {sessionId} />{/if}
     {#if visited && !dead}<SkillsDrawer {sessionId} slot={instance} {width} />{/if}
   </div>
 
   {#if visited && sessionId}
+    <TerminalFootTray {sessionId} {width} />
     <TerminalFoot {sessionId} {width} />
   {/if}
 </div>
@@ -250,6 +269,7 @@
 
   .oc-tl-body {
     position: relative;
+    isolation: isolate;
     flex: 1 1 auto;
     min-height: 0;
     min-width: 0;

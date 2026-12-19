@@ -5,6 +5,7 @@ import asyncio
 import os
 import sys
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 
 os.environ.setdefault("DEFAULT_WORKING_DIR", tempfile.mkdtemp(prefix="cc_td_wd_"))
@@ -32,6 +33,7 @@ from src.core.sessions.toast_inbox import ToastInbox
 from src.models.notifications import ToastDetail
 from tests.test_attention_wiring import (  # noqa: F401
     RecordingManager,
+    blocked_pair,
     busy_pair,
     done_pair,
     gathered_file_tiers,
@@ -187,7 +189,7 @@ def test_the_raise_site_stamps_the_detail_from_the_same_observation(no_real_pull
     words = ToastFacts(last_text="the build is green")
 
     async def drive():
-        registry_record, transcript = done_pair()
+        registry_record, transcript = blocked_pair()
         manager = RecordingManager({"ses_a": "cloude_a"}, {"cloude_a": done_pair()})
         watcher = build_attention_watcher(manager, tick_seconds=0.0)
         await watcher.tick_once()
@@ -195,13 +197,17 @@ def test_the_raise_site_stamps_the_detail_from_the_same_observation(no_real_pull
         await watcher.tick_once()
         manager._reads["cloude_a"] = (registry_record, replace(transcript, toast_facts=words))
         await watcher.tick_once()
+        for entry in watcher._ledger._entries.values():
+            if entry.candidate_since is not None:
+                entry.candidate_since -= timedelta(seconds=60)
+        await watcher.tick_once()
         return manager
 
     manager = asyncio.run(drive())
     assert manager.toasts, "no toast was raised, so nothing below would be checked"
     toast = manager.toasts[-1]
-    assert toast.detail == ToastDetail(reason="turn_ended", snippet="the build is green")
-    assert toast.title == "Your turn" and toast.body is None
+    assert toast.detail == ToastDetail(reason="plan_approval", snippet="the build is green")
+    assert toast.title == "needs your permission" and toast.body == "Claude is asking for permission to act."
 
 
 def test_an_edge_with_no_words_still_carries_its_reason(no_real_pulls):
@@ -212,13 +218,17 @@ def test_an_edge_with_no_words_still_carries_its_reason(no_real_pulls):
         await watcher.tick_once()
         manager._reads["cloude_a"] = busy_pair()
         await watcher.tick_once()
-        manager._reads["cloude_a"] = done_pair()
+        manager._reads["cloude_a"] = blocked_pair()
+        await watcher.tick_once()
+        for entry in watcher._ledger._entries.values():
+            if entry.candidate_since is not None:
+                entry.candidate_since -= timedelta(seconds=60)
         await watcher.tick_once()
         return manager
 
     manager = asyncio.run(drive())
     assert manager.toasts
-    assert manager.toasts[-1].detail == ToastDetail(reason="turn_ended")
+    assert manager.toasts[-1].detail == ToastDetail(reason="plan_approval")
 
 
 

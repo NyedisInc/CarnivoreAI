@@ -253,17 +253,9 @@ def codex_rollout_presence(
 def agy_conversation_presence(
     conversation_id: Optional[str], *, agy_home: Optional[str] = None
 ) -> ConversationPresence:
-    from src.core.agy import transcripts as agy_transcripts
+    from src.core.agy import presence
 
-    if not agy_transcripts.valid_id(conversation_id):
-        return ConversationPresence(CONVERSATION_UNCHECKED, detail="no canonical agy conversation id to look for, so agy's store was not searched")
-    home = Path(agy_home) if agy_home else agy_transcripts.AGY_HOME
-    if not os.access(home / "brain", os.R_OK | os.X_OK):
-        return ConversationPresence(CONVERSATION_UNCHECKED, detail=f"agy's store at {home} could not be read, so whether this conversation still exists could not be determined")
-    found = agy_transcripts.transcript_path(str(conversation_id), home)
-    if found is not None:
-        return ConversationPresence(CONVERSATION_PRESENT, path=found)
-    return ConversationPresence(CONVERSATION_ABSENT, detail=f"no transcript for agy conversation {conversation_id} exists under {home}, so it cannot be resumed")
+    return presence.agy_conversation_presence(conversation_id, agy_home=agy_home)
 
 
 def family_conversation_presence(
@@ -283,6 +275,11 @@ def family_conversation_presence(
     if family == "agy" or (family == "custom" and agent_is_agy):
         return agy_conversation_presence(conversation_uuid, agy_home=agy_home)
     if family == "custom":
+        from src.core.agy import presence
+
+        offloaded = presence.offloaded_absence(conversation_uuid, agy_home)
+        if offloaded is not None:
+            return offloaded
         return ConversationPresence(
             CONVERSATION_UNCHECKED, detail="a custom agent's conversation is not in claude's transcript store, so it was not checked")
     return conversation_presence(

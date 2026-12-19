@@ -8,7 +8,7 @@
 </script>
 
 {#if artifactDialog.open}
-  <ModalShell look="titlerow" fill width={WIDTH} height={HEIGHT} title={t('cplug.taskmanager.artifact.dialog', { title: artifactDialog.title })}
+  <ModalShell inBody look="titlerow" fill width={WIDTH} height={HEIGHT} title={t('cplug.taskmanager.artifact.dialog', { title: artifactDialog.title })}
               label={artifactDialog.title} closeLabel={t('cplug.taskmanager.artifact.close')} onCancel={closeArtifact} data-task-manager-artifact-dialog>
     {#snippet headExtra()}
       {#if artifactDialog.url}
