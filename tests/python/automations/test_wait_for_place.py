@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import pytest
 
@@ -24,6 +24,7 @@ class Clock:
 
     def __init__(self, now: float) -> None:
         self.now = now
+        self.pass_over: Optional[asyncio.Event] = None
 
     def __call__(self) -> float:
         return self.now
@@ -36,6 +37,8 @@ def env(tmp_path, monkeypatch):
 
     async def runner(ctx, automation, run):
         ran.append(automation["name"])
+        if clock.pass_over is not None:
+            await clock.pass_over.wait()
         return m.RunOutcome(status=m.SUCCEEDED, report={"ok": True})
 
     for kind in m.TARGET_KINDS:
@@ -63,7 +66,9 @@ def _pass(env, at: float, boot: str = "") -> None:
 
     async def go() -> None:
         env.clock.now = at
+        env.clock.pass_over = asyncio.Event()
         await scheduler.pass_once()
+        env.clock.pass_over.set()
         if scheduler._tasks:
             await asyncio.gather(*list(scheduler._tasks))
 

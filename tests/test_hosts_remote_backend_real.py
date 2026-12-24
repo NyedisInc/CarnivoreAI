@@ -21,6 +21,8 @@ from src.core.hosts.remote_host import RemoteHost, RemoteSyncOnLoopError
 from src.core.hosts.ssh_exec import SshDestination
 from src.core.hosts.ssh_pool import SshMasterPool
 from src.core.hosts.tmux_control import UP, ControlChannelError, TmuxControlChannel
+from src.core.session_name_claim import UnsafeSessionName
+from src.core.tmux_transport.target import exact_session_target
 from src.core.tmux_listing import REASON_HOST_UNREACHABLE, REASON_NO_SERVER, classify_listing_failure
 from src.core.tmux_listing_parse import CONTROL_SESSION_NAME
 from tests.helpers.fake_ssh import FakeSshHost
@@ -219,6 +221,12 @@ async def test_the_stream_follows_a_far_rotation_and_closes_when_unwatched(rig: 
     await backend.stop()
 
 
+async def _rename_past_the_name_rule(backend: TmuxBackend, new_name: str) -> None:
+    rc, _, err = await backend._run_tmux("rename-session", "-t", exact_session_target(backend.tmux_session), new_name, check=False)
+    assert rc == 0, err
+    backend.tmux_session = new_name
+
+
 @pytest.mark.asyncio
 async def test_a_hostile_name_directory_and_rename_never_run_on_the_far_box(rig: Rig) -> None:
     marks = Path(tempfile.mkdtemp(dir="/tmp", prefix="s4pwn"))
@@ -228,7 +236,10 @@ async def test_a_hostile_name_directory_and_rename_never_run_on_the_far_box(rig:
         await backend.start()
         await asyncio.sleep(1.5)
         assert list(marks.iterdir()) == []
-        await backend.rename_session(f"carnivore_#(touch {marks}/rename)")
+        with pytest.raises(UnsafeSessionName):
+            await backend.rename_session(f"carnivore_#(touch {marks}/rename)")
+        assert backend.tmux_session == name and await backend.is_alive_async()
+        await _rename_past_the_name_rule(backend, f"carnivore_#(touch {marks}/rename)")
         await asyncio.sleep(1.5)
         assert list(marks.iterdir()) == []
         names = (await rig.host.command("list-sessions", "-F", "#{session_name}")).text.split("\n")
@@ -245,7 +256,7 @@ async def test_negative_control_without_the_escape_the_far_box_runs_it(rig: Rig,
     try:
         backend = rig.backend("carnivore_s4neg")
         await backend.start()
-        await backend.rename_session(f"carnivore_#(touch {marks}/rename)")
+        await _rename_past_the_name_rule(backend, f"carnivore_#(touch {marks}/rename)")
         await wait_until(lambda: (marks / "rename").exists(), timeout=10,
                          what="the unescaped #() to run")
     finally:

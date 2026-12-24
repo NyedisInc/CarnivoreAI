@@ -17,6 +17,7 @@ class PlaceRequest:
     family: str = "claude"
     needs: List[str] = field(default_factory=list)
     profile_name: Optional[str] = None
+    effort: Optional[str] = None
 
 
 @dataclass(frozen=True)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Pattern
 
+from src.core.approvals.bounds import clip_body
 from src.core.approvals.extract import (
     BODY_MAX_BYTES, FAMILY_CLAUDE, KIND_OTHER, KIND_TRUST, ROLE_OPTION, Dialog, Row, fingerprint_for,
     normalize_body, squash, startup_footer_index,
@@ -78,7 +79,7 @@ def _paragraph(lines: List[str], at: int, below: int) -> tuple:
 
 def decode_startup_choice(lines: List[str]) -> Optional[Dialog]:
     foot = startup_footer_index(lines)
-    if foot is None:
+    if foot is None or not live_dialog.is_lowest_on_screen(lines, foot):
         return None
     lines, foot = live_dialog.join_wrapped_copy_row(lines, foot)
     block = _rows_block(lines, foot)
@@ -105,7 +106,7 @@ def decode_startup_choice(lines: List[str]) -> Optional[Dialog]:
     first = max(0, top - SUBSTANCE_LINES_ABOVE)
     substance = normalize_body([ln for ln in lines[first:start] if not _RULE.match(ln)])
     body_lines = [ln.rstrip() for ln in lines[first:foot] if ln.strip() and not _RULE.match(ln)]
-    body = redact("\n".join(body_lines)).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")
+    body = clip_body(redact("\n".join(body_lines)), BODY_MAX_BYTES)
     kind = KIND_TRUST if screen_kind == SCREEN_TRUST else KIND_OTHER
     return Dialog(
         family=FAMILY_CLAUDE, kind=kind, question=redact(question), body=body, rows=tuple(rows), cursor=cursor,
@@ -116,8 +117,8 @@ def decode_startup_choice(lines: List[str]) -> Optional[Dialog]:
 
 
 def startup_kind_of(lines: List[str]) -> Optional[str]:
-    spans = named_startup_marker_spans("\n".join(lines))
-    return spans[0][0] if spans else None
+    lowest = lowest_named_marker("\n".join(lines))
+    return lowest[0] if lowest is not None else None
 
 
 def answer_needs_owner(dialog: Optional[Dialog]) -> bool:

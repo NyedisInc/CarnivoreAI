@@ -9,11 +9,11 @@ from typing import Any, Dict, List, Optional
 from src.core.pack.carry import land, wip
 from src.core.pack.carry.scan import CarrySet, RepoUnit
 from src.core.pack.migrate.plan import MigrateError, Request, call
-from src.core.pack.transport import blobs, bundles, ladder, tarball
+from src.core.pack.transport import blobs, bundles, hardened, tarball
 
 CHECK_PATH = "/federation/pack/carry/check"
 APPLY_PATH = "/federation/pack/carry/apply"
-_TOO_BIG = ("blob_too_large", "inbox_quota_peer", "inbox_quota_total")
+_TOO_BIG = ("blob_too_large", "inbox_quota_peer", "inbox_quota_total", "inbox_too_many_files", "inbox_disk_full")
 
 
 def _fail(label: str, what: str, code: str) -> MigrateError:
@@ -42,7 +42,7 @@ def _bundle(path: str, dest: str, ref: Optional[str], head: str, commits: bool, 
     args += ["--branches", "--tags"] if commits else []
     args += [ref] if ref else []
     args += [] if commits else [f"^{head}"]
-    done = ladder.run(["git", "-C", path, *args], air_gap=air_gap, timeout=600.0)
+    done = hardened.run(path, *args, air_gap=air_gap, timeout=600.0)
     if done.returncode != 0:
         raise bundles.BundleError("bundle_failed", "git could not make the bundle")
 

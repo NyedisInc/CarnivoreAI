@@ -180,6 +180,10 @@
       {#if focused}
         
         <span class="oc-visually-hidden">{t('opscenter.frame.input_focus')}</span>
+        {#if !terminal}
+          
+          <span class="oc-frame-focusring" aria-hidden="true"></span>
+        {/if}
       {/if}
       {#if meta.chrome === 'card' && cellHeader.strip}
         
@@ -328,12 +332,7 @@
       overflow: visible;
     }
 
-    .oc-frame[data-oc-focus]:not(.oc-frame-terminal) {
-      animation: amb-join-terminal-ring var(--oc-amb-join-dur);
-    }
-
-    .oc-frame[data-oc-focus]:not(.oc-frame-terminal)::before {
-      content: '';
+    .oc-frame-focusring {
       position: absolute;
       inset: 0;
       z-index: var(--oc-z-page);
@@ -344,14 +343,11 @@
       box-shadow: inset 0 0 9px -4px var(--oc-focus-glow);
       opacity: var(--amb-focus-op);
       will-change: opacity;
+      animation: amb-join-terminal-ring var(--oc-amb-join-dur);
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .oc-frame[data-oc-focus]:not(.oc-frame-terminal) {
-        animation: none;
-      }
-
-      .oc-frame[data-oc-focus]:not(.oc-frame-terminal)::before {
+      .oc-frame-focusring {
         animation: none;
         opacity: 0.85;
         will-change: auto;
@@ -459,7 +455,7 @@
 
 
   @layer components {
-    :global(:root[data-motion="off"]) .oc-frame[data-oc-focus]:not(.oc-frame-terminal)::before {
+    :global(:root[data-motion="off"]) .oc-frame-focusring {
       opacity: 0.85;
       will-change: auto;
     }

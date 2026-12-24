@@ -6,6 +6,7 @@ from src.plugins.taskmanager.rules import JOE
 from src.plugins.taskmanager.store import TaskManagerStore
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_sections import store
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def flagged(s: TaskManagerStore) -> set:
@@ -30,7 +31,7 @@ def test_membership_keeps_status_and_section_and_counts_in_the_summary(manager):
     ok, plain = call(manager, "task_manager_add", {"list": "all", "text": "plain"})
     ok, asked = call(manager, "task_manager_add", {"list": "all", "text": "ask", "kind": "question"})
     ok, done = call(manager, "task_manager_add", {"list": "all", "text": "built"})
-    call(manager, "task_manager_update", {"item": done["id"], "state": "review"})
+    call(manager, "task_manager_update", {"item": done["id"], "state": "review", **REVIEW_TEXT})
     ok, look = call(manager, "task_manager_add", {"list": "all", "text": "look at me"})
     call(manager, "task_manager_update", {"item": look["id"], "state": "working"})
     old_look(s, look["id"], "see this", "tick")
@@ -61,7 +62,7 @@ def test_the_flag_drops_on_answer_read_tick_and_delete(manager):
     ok, asked = call(manager, "task_manager_add", {"list": "all", "text": "ask", "kind": "question"})
     ok, look = call(manager, "task_manager_add", {"list": "all", "text": "look", "kind": "question"})
     ok, review = call(manager, "task_manager_add", {"list": "all", "text": "built"})
-    call(manager, "task_manager_update", {"item": review["id"], "state": "review"})
+    call(manager, "task_manager_update", {"item": review["id"], "state": "review", **REVIEW_TEXT})
     ok, gone = call(manager, "task_manager_add", {"list": "all", "text": "doomed", "kind": "question"})
     s.post(look["id"], "answer", actor=JOE)
     old_look(s, look["id"], "see this", "tick")

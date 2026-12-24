@@ -15,6 +15,7 @@ const t = (key: string, params?: Record<string, unknown> | null) => i18n.t(key, 
 
 let panel: Record<string, unknown> | null = null;
 
+/** Let promises and effects run, under fake timers. */
 async function settle(): Promise<void> {
     for (let i = 0; i < 8; i += 1) {
         await Promise.resolve();

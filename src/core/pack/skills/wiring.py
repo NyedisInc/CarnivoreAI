@@ -15,7 +15,7 @@ from src.core.federation import peer_links
 from src.core.federation.peer_link import CONNECTED
 from src.core.pack.machines import runtime as machines_runtime
 from src.core.pack.machines.config_state import ConfigState
-from src.core.pack.skills import alerts
+from src.core.pack.skills import alerts, scan_cache
 from src.core.pack.skills.doc import Choices
 from src.core.pack.skills.runtime import PeerView, SkillsSync
 from src.core.pack.skills.watch import SkillsWatcher
@@ -82,6 +82,7 @@ def start(links_getter: Callable[[], Optional[peer_links.PeerLinks]], services: 
         client = links.client(peer_id) if links is not None else None
         return blobs.request_via(client) if client is not None else None
 
+    scan_cache.configure(receiving.state_dir() / "pack")
     home = Path.home()
     roots = {"claude": home / ".claude" / "skills", "codex": home / ".agents" / "skills"}
     sync = SkillsSync(

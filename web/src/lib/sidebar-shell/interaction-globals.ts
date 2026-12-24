@@ -53,7 +53,7 @@ export interface HeadingApi {
     sleepSession(uuid: string): Promise<{ status?: string; detail?: string } | null>;
     destroySession(id: string): Promise<unknown>;
     destroyExternalSession(name: string): Promise<unknown>;
-    deleteSessionRecord(uuid: string): Promise<unknown>;
+    deleteSessionRecord(uuid: string, leadChoice?: string): Promise<unknown>;
 }
 
 export interface DrawerController {

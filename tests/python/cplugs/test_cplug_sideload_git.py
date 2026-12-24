@@ -68,7 +68,7 @@ def test_the_route_is_off_with_the_switch_and_fenced_from_api_keys(world):
     r = w.client.post(GIT_URL, json={"url": "https://github.com/me/clock.git"}, headers=w.owner)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "sideload_off"
     r = w.client.post(GIT_URL, json={"url": "https://github.com/me/clock.git"}, headers=w.key)
-    assert r.status_code == 403 and r.json()["detail"] == {"reason": "api_key_forbidden"}
+    assert r.status_code == 403 and r.json()["detail"]["reason"] == "api_key_forbidden"
 
 
 def _git(*args, cwd=None) -> str:

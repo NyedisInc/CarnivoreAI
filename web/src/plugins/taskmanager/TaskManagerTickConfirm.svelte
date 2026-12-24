@@ -17,7 +17,7 @@
   let opener: HTMLElement | null = null;
   let surfaceAtOpen: Element | null = null;
   onDestroy(() => dropTickConfirmOf(place));
-  const stem = $derived(tickConfirm.mode === 'delete' ? 'cplug.taskmanager.delete_confirm' : tickConfirm.mode === 'checks' ? 'cplug.taskmanager.checks_confirm' : 'cplug.taskmanager.tick_confirm');
+  const stem = $derived(tickConfirm.mode === 'delete' ? 'cplug.taskmanager.delete_confirm' : tickConfirm.mode === 'checks' ? 'cplug.taskmanager.checks_confirm' : tickConfirm.mode === 'questions' ? 'cplug.taskmanager.questions_confirm' : 'cplug.taskmanager.tick_confirm');
   let confirmBtn = $state<HTMLElement | null>(null);
 
   let hold: CardHold = NO_HOLD;
@@ -101,7 +101,7 @@
     <div class="htc-titlerow"><span class="htc-label">{t(`${stem}.title`)}</span></div>
     <div class="htc-body">
       <p class="htc-item">{rowTitle(item)}</p>
-      <p class="htc-ask" data-task-manager-checks-ask={tickConfirm.mode === 'checks' ? '' : undefined}>{t(`${stem}.ask`, { count: uncheckedCount(item) })}</p>
+      <p class="htc-ask" data-task-manager-checks-ask={tickConfirm.mode === 'checks' ? '' : undefined} data-task-manager-questions-ask={tickConfirm.mode === 'questions' ? '' : undefined}>{t(`${stem}.ask`, { count: tickConfirm.mode === 'questions' ? tickConfirm.questions : uncheckedCount(item) })}</p>
     </div>
     <footer class="htc-foot">
       <button type="button" class="modal-btn modal-btn-secondary" data-task-manager-tick-cancel onclick={closeTickConfirm}>{t('cplug.taskmanager.row.note_cancel')}</button>

@@ -137,3 +137,22 @@ test('a spanning-style seam lights every piece with the same row and index, on h
   window.dispatchEvent(new Event('pointerup'));
   expect([col, twin].map((el) => el.getAttribute('data-lit'))).toEqual([null, null]);
 });
+
+test('mounted slots receive computed multi-column pixel bounds synchronously before animation frames', async () => {
+  const store = createLayoutStore('warroom');
+  store.state.layout = page();
+  const host = document.body.appendChild(document.createElement('div'));
+  mounted.push(mount(AbsSurfaceHost, { target: host, props: { store, dropId: 'warroom' } }));
+  flushSync();
+  const surface = host.querySelector<HTMLElement>('.oc-surface')!;
+  boxes.set(surface, { width: 1200, height: 800 });
+  for (const cb of callbacks) cb([{ target: surface, contentRect: { width: 1200, height: 800 } }]);
+  flushSync();
+  const wrapA = host.querySelector<HTMLElement>(`[data-abs-slot="${A}"]`)!;
+  const bodyA = wrapA.querySelector<HTMLElement>('.abs-body')!;
+  expect(parseFloat(wrapA.style.width)).toBeGreaterThan(0);
+  expect(parseFloat(wrapA.style.width)).toBeLessThan(700);
+  expect(parseFloat(bodyA.style.width)).toBeGreaterThan(0);
+  expect(parseFloat(bodyA.style.width)).toBeLessThan(700);
+  expect(parseFloat(bodyA.style.height)).toBeGreaterThan(0);
+});

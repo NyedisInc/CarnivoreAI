@@ -26,17 +26,24 @@ RESTART_EXACT_FILES: frozenset[str] = frozenset(
         "setup_auth.py",
         "nuke.sh",
         "scripts/session_journal.py",
+        "scripts/resolve-port.sh",
+        "scripts/upgrade_lib/upgrade_rollback_common.sh",
     }
 )
 
 HOT_SYNC_PREFIXES: tuple[str, ...] = (
     "client/",
+    "features/",
     "docs/",
     "scripts/",
     "tests/",
     ".claude/",
     ".github/",
     "design/",
+    "web/",
+    "hosted/",
+    "ios/",
+    "relay/",
 )
 
 HOT_SYNC_EXACT_FILES: frozenset[str] = frozenset(
@@ -45,6 +52,7 @@ HOT_SYNC_EXACT_FILES: frozenset[str] = frozenset(
         "AGENTS.md",
         "TODO.md",
         "troubleshooting.md",
+        "FEATURES.md",
     }
 )
 

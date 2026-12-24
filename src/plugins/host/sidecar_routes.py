@@ -159,7 +159,7 @@ async def _target(request: Request, cplug_id: str, route: Optional[str]) -> Tupl
         try:
             proc = await live.supervisor.ensure(cplug_id)
         except sandbox.SandboxUnavailable as exc:
-            raise _error(503, "sandbox_unavailable", "the plugin sandbox is not usable on this computer") from exc
+            raise _error(503, "sandbox_unavailable", f"the plugin sandbox is not usable on this computer: {exc}") from exc
         if live.supervisor.state(cplug_id) not in _LIVE_STATES:
             raise held_off(host, d, live)
         if proc is None or bool(getattr(proc, "ended", None)):

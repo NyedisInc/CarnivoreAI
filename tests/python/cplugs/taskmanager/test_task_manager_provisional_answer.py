@@ -6,6 +6,7 @@ from contextlib import closing
 from src.plugins.taskmanager import service, sends
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_rich_ask import ANSWERS, FORM, _ask, client  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def _plain_ask(manager, monkeypatch, item=None):
@@ -100,7 +101,7 @@ def test_the_provisional_answer_moves_the_item_to_working_for_the_asker(manager,
 
 def test_a_reply_that_reopens_a_review_item_still_ends_in_working(manager, monkeypatch):
     store, item, _ = _ask(manager, monkeypatch)
-    store.update(item, actor="joe", state="review")
+    store.update(item, actor="joe", state="review", review_fields=REVIEW_TEXT)
     store.post(item, "yellow", actor="joe", kind="reply")
     assert _claim(store, item)[0] == 1
 

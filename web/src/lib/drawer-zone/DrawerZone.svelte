@@ -270,6 +270,10 @@
       border-top-right-radius: 0;
     }
 
+    .dz-cell:has(~ .dz-cell) :global(.ldp[data-zone-card]) {
+      border-bottom: var(--oc-border) solid var(--oc-line-panel);
+    }
+
     .dz-pending {
       border-color: var(--oc-orange);
       color: var(--oc-orange);

@@ -275,7 +275,11 @@ def rebind_instance(
 
 def resume_arguments(claude_session_uuid: str, *, family: Optional[str] = None) -> list:
     from src.core.attention.evidence import FAMILY_CODEX
+    from src.core.launch_profiles.agent_resume import valid_resume_id
 
+    if not valid_resume_id(claude_session_uuid):
+        logger.warning("resume_id_refused_not_a_plain_token")
+        return []
     if family == FAMILY_CODEX:
         return ["resume", claude_session_uuid]
     return ["--resume", claude_session_uuid]

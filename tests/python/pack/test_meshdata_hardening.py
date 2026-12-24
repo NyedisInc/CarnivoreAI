@@ -344,7 +344,8 @@ def test_put_own_with_a_list_writes_no_panel_record_for_a_computer_without_the_y
 def _route_client(monkeypatch, store: Any, lst: Any, caller: str, service_on: bool = True) -> TestClient:
     monkeypatch.setattr(caps, "MESH_BUILD_ON", True)
     monkeypatch.setattr(exchange, "RUNTIME", SimpleNamespace(held_list=lambda: lst))
-    monkeypatch.setattr(gossip, "ACTIVE", SimpleNamespace(store=store) if service_on else None)
+    service = gossip.Gossip(store, links_getter=lambda: None, signing=None, held_list=lambda: lst, label=lambda: "a", app_version="1", own_iid="iid-a", members=lambda _lst: [])
+    monkeypatch.setattr(gossip, "ACTIVE", service if service_on else None)
     app = FastAPI()
     app.include_router(routes.router, prefix="/api/v1")
     app.dependency_overrides[routes._require_machine] = lambda: Principal("peer", SimpleNamespace(peer_install_id=caller))

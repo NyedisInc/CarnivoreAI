@@ -82,6 +82,7 @@ from src.core.session_agent_evidence import (
 )
 from src.core.session_theme_resolution import resolve_theme
 from src.core import listing_gather
+from src.core.listing_push import pass_timing
 from src.core.auto_sleep.pane_ports import PORT_WATCH
 from src.core.db_reuse.core_read import lend_for_state_dir, lend_pooled_or_raise
 from src.core.sessions.listing_connection import lend_name_read_connection
@@ -1968,6 +1969,9 @@ class SessionManager:
             parent_session_id=(
                 row_identity["parent_session_id"] if row_identity else None
             ),
+            fork_kind=(
+                row_identity.get("fork_kind") if row_identity else None
+            ),
             claude_session_uuid=(
                 row_identity.get("claude_session_uuid") if row_identity else None
             ),
@@ -2121,25 +2125,21 @@ class SessionManager:
         await startup_tail_prefetch.prefetch(self, status_map, [sid], capture_pane_tail)
         return self._session_info_for(sid, status_map=status_map)
 
+    @pass_timing.recorded("live")
     async def list_session_infos(self) -> list[SessionInfo]:
         snapshot = self._listing_snapshot()
-        registrations = session_ghost_reap.snapshot_registrations(
-            self._registry.backends
-        )
-        gathered = await asyncio.to_thread(
-            listing_gather.gather_listing_inputs,
-            self._listing_readers(),
-            snapshot,
-        )
+        registrations = session_ghost_reap.snapshot_registrations(self._registry.backends)
+        gathered = await asyncio.to_thread(listing_gather.gather_listing_inputs, self._listing_readers(), snapshot)
         listing_gather.log_gather(gathered, snapshot.decorated_names)
-        await session_ghost_reap.reap_after_listing(
-            self, registrations, gathered.status_map
-        )
+        await session_ghost_reap.reap_after_listing(self, registrations, gathered.status_map)
         await remote_sessions.reap_remote(self, snapshot.remote_targets, gathered.remote)
+        pass_timing.lap("reap")
         out: list[SessionInfo] = []
         owned_db = await asyncio.to_thread(self._owned.instances_from_db)
         ids = self._registry.listable_ids()
+        pass_timing.lap("ownership")
         await startup_tail_prefetch.prefetch(self, gathered.status_map, ids, capture_pane_tail)
+        pass_timing.lap("startup_screens")
         for sid in ids:
             info = self._session_info_for(
                 sid,
@@ -2152,6 +2152,7 @@ class SessionManager:
             if info is not None:
                 out.append(info)
         self._agent_resweep.maybe_schedule(self, out)
+        pass_timing.lap("rows")
         return out
 
     def _listing_snapshot(self) -> "listing_gather.ListingSnapshot":
@@ -3576,7 +3577,7 @@ class SessionManager:
             spawn_env = await launch_env.respawn_pane_env(
                 spawn_env or {}, claude_account=account_plan.account_id, family=resume_family,
                 pane=(socket_name, name), conversation_uuid=resume_target.claude_session_uuid)
-            if resume_family == "codex" and account_plan.account_id and resume_target.claude_session_uuid:
+            if resume_family == "codex" and resume_target.claude_session_uuid:
                 from src.core.account_switch import codex_migrate
                 from src.core.attention.codex_gather import DEFAULT_CODEX_HOME
                 from src.core.attention.codex_pane_home import codex_home_for_row
@@ -3585,7 +3586,7 @@ class SessionManager:
                 source_codex_home = await asyncio.to_thread(
                     codex_home_for_row, "codex", socket_name, name, thread_uuid=resume_target.claude_session_uuid,
                 )
-                if os.path.realpath(os.path.expanduser(source_codex_home)) != os.path.realpath(os.path.expanduser(target_codex_home)):
+                if source_codex_home and os.path.realpath(os.path.expanduser(source_codex_home)) != os.path.realpath(os.path.expanduser(target_codex_home)):
                     migrated = await asyncio.to_thread(
                         codex_migrate.migrate_rollout, source_codex_home, target_codex_home, resume_target.claude_session_uuid,
                     )

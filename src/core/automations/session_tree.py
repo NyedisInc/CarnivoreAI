@@ -119,7 +119,8 @@ def read_inputs() -> Dict[str, List[Dict[str, Any]]]:
         return {"projects": [], "sessions": []}
     with closing(connect(path, create=False)) as conn:
         projects = [{"id": p["id"], "name": p.get("display_name") or p.get("name") or ""} for p in list_projects_ordered(conn)]
-        rows = session_store.list_sessions(conn, include_automated=False)
+        rows = session_store.list_sessions(conn, include_automated=False,
+                                           columns=("session_uuid", "tmux_name", "project_id", "archived_at"))
     sessions = [{"session_uuid": r.get("session_uuid"), "tmux_name": r.get("tmux_name"), "name": None, "project_id": r.get("project_id"),
                  "archived_at": r.get("archived_at")} for r in rows]
     return {"projects": projects, "sessions": sessions}

@@ -5,6 +5,8 @@ import re
 from typing import List, Optional, Pattern
 
 from src.core.attention.key_hints import hint_regex
+from src.core.approvals.bounds import clip_body
+from src.core.approvals.live_dialog import is_lowest_on_screen
 from src.core.approvals.extract import (
     BODY_MAX_BYTES, FAMILY_CLAUDE, KIND_OTHER, ROLE_OPTION, ROLE_SUBMIT, Dialog, Row, fingerprint_for, normalize_body, squash)
 from src.core.session_startup_gate import SCREEN_MCP_SERVER
@@ -48,12 +50,12 @@ def decode(lines: List[str]) -> Optional[Dialog]:
         else:
             rows.append(Row(SUBMIT_LABEL, ROLE_SUBMIT, None, squash(SUBMIT_LABEL)))
     servers = [r for r in rows if r.role == ROLE_OPTION]
-    if end is None or cursor is None or len(servers) < 2 or rows[-1].role != ROLE_SUBMIT or len({r.key for r in servers}) != len(servers):
+    if end is None or not is_lowest_on_screen(lines, end) or cursor is None or len(servers) < 2 or rows[-1].role != ROLE_SUBMIT or len({r.key for r in servers}) != len(servers):
         return None
     if int(_TITLE.match(lines[title_at]).group(1)) != len(servers):
         return None
     question = lines[title_at].strip()
-    body = redact("\n".join(ln.rstrip() for ln in lines[title_at:end + 1] if ln.strip())).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")
+    body = clip_body(redact("\n".join(ln.rstrip() for ln in lines[title_at:end + 1] if ln.strip())), BODY_MAX_BYTES)
     return Dialog(
         family=FAMILY_CLAUDE, kind=KIND_OTHER, question=redact(question), body=body, rows=tuple(rows), cursor=cursor, multi_select=True,
         fingerprint=fingerprint_for(FAMILY_CLAUDE, KIND_OTHER, squash(question), [r.key for r in rows], normalize_body([question])),

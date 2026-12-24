@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Pattern, Tuple
 
+from src.core.approvals.bounds import clip_body
 from src.core.approvals.extract import (
     BODY_MAX_BYTES, FAMILY_CLAUDE, KIND_OTHER, ROLE_OPTION, Dialog, Row, fingerprint_for, normalize_body, squash)
 from src.core.screens.catalog import FAMILY_CLAUDE, FEED_INBOX, READER_DIALOG_EXTRACT, register as register_screen
@@ -102,7 +103,7 @@ def decode(lines: List[str]) -> Optional[Dialog]:
         return None
     rows = [Row(label, ROLE_OPTION, None, squash(label)) for label in (first, second)]
     above = [ln.rstrip() for ln in lines[max(0, deny - BODY_LINES):deny] if ln.strip()]
-    body = redact("\n".join(above + [first, second])).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")
+    body = clip_body(redact("\n".join(above + [first, second])), BODY_MAX_BYTES)
     return Dialog(
         family=FAMILY_CLAUDE, kind=KIND_OTHER, question=QUESTION, body=body, rows=tuple(rows), cursor=0 if f_glyph else 1,
         multi_select=False,

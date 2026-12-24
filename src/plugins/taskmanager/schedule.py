@@ -8,8 +8,9 @@ from typing import Any, Callable, List, Optional
 
 import structlog
 
-from src.plugins.taskmanager import fire, inbox, inbox_delivery, service, triggers
+from src.plugins.taskmanager import agent_armed, fire, inbox, inbox_delivery, service, triggers
 from src.plugins.taskmanager.roles import port as roles_port
+from src.plugins.taskmanager.retell import RetellRunner
 from src.plugins.taskmanager.wait_runner import WaitRunner
 from src.plugins.taskmanager.inbox_store import InboxStore
 from src.plugins.taskmanager.rules import TaskManagerInvalid
@@ -31,6 +32,7 @@ class Scheduler:
         self._wake = asyncio.Event()
         self._deliveries: set = set()
         self._waits = WaitRunner(ctx, clock)
+        self._retell = RetellRunner(ctx, clock)
         self._check_task: Optional["asyncio.Task[int]"] = None
         self._wrote = True
 
@@ -66,6 +68,15 @@ class Scheduler:
             await asyncio.gather(*(self._deliver(store, item) for item in items))
         return len(items)
 
+    async def claims_due(self) -> int:
+        ended = await asyncio.to_thread(service.store(self._ctx).expire_idle_claims)
+        if ended:
+            logger.info("task_manager_idle_claims_expired", count=len(ended), item_ids=ended)
+        return len(ended)
+
+    async def retell_due(self) -> int:
+        return await self._retell.run_pass()
+
     async def inbox_due(self) -> int:
         store = InboxStore(service.store(self._ctx))
         if not await asyncio.to_thread(store.has_open):
@@ -83,6 +94,8 @@ class Scheduler:
     async def run_now(self, item_id: int) -> dict:
         store = service.store(self._ctx)
         item = await asyncio.to_thread(store.claim_now, item_id)
+        if agent_armed.acting_armer():
+            item["armed_by"] = agent_armed.acting_armer()
         await self._deliver(store, item)
         return await asyncio.to_thread(store.item, item_id)
 
@@ -93,6 +106,12 @@ class Scheduler:
         waiting = self._waits.next_due(include_checks=not self._checks_running())
         if waiting is not None:
             due = waiting if due is None else min(due, waiting)
+        expiring = service.store(self._ctx).next_claim_expiry()
+        if expiring is not None:
+            due = expiring if due is None else min(due, expiring)
+        telling = self._retell.next_due()
+        if telling is not None:
+            due = telling if due is None else min(due, telling)
         if due is None:
             return None
         return min(max(due - self._clock(), MIN_SLEEP_S), MAX_SLEEP_S)
@@ -109,6 +128,8 @@ class Scheduler:
                 await self.fire_due()
                 await self.inbox_due()
                 await self.waits_due()
+                await self.retell_due()
+                await self.claims_due()
                 timeout = await asyncio.to_thread(self._timeout)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("task_manager_schedule_pass_failed", error_type=type(exc).__name__, error=str(exc)[:200])

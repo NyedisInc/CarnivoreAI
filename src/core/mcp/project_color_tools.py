@@ -83,9 +83,9 @@ async def project_color_set(manager: Any, caller: AgentCaller, args: dict) -> di
         return _ok({"projects": done})
 
     shown = ", ".join(f"{json.dumps(names[pid])} {color or 'no color'}" for pid, color in list(plan.items())[:12])
-    more = f" and {len(plan) - 12} more" if len(plan) > 12 else ""
+    more = f"({len(plan) - 12} more not shown) " if len(plan) > 12 else ""
     verb = "remove the color of" if all(c == "" for c in plan.values()) else "set the color of"
-    summary = f"{verb} {len(plan)} project{'s' if len(plan) != 1 else ''}: {shown}{more}"
+    summary = f"{verb} {len(plan)} project{'s' if len(plan) != 1 else ''}: {more}{shown}"
     return await park(manager, caller, "", "", "project_color_set", summary, {"colors": {str(p): c for p, c in plan.items()}},
                       run, dedupe_key="project_color_set:" + json.dumps(sorted(plan.items())))
 

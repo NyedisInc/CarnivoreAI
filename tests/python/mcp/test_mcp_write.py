@@ -15,6 +15,7 @@ from src.config.mcp import McpConfig
 from src.core.db import connect, db_path_for
 from src.core.db_migration import ensure_db_migrated
 from src.core.crosstalk import store as crosstalk_store
+from src.core.approvals import dialog_gate
 from src.core.mcp import pending, protocol, write_tools
 from src.core.mcp.caller import AgentCaller
 from src.main import app
@@ -103,6 +104,11 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(pending, "MAX_WAIT_SECONDS", 0.05)
     monkeypatch.setattr(write_tools, "_created", {})
     slept: list = []
+
+    async def clear_screen(_manager, _tmux_name):
+        return "ready"
+
+    monkeypatch.setattr(dialog_gate, "_default_capture", clear_screen)
 
     async def fake_sleep(state, session_uuid, **_):
         slept.append(session_uuid)

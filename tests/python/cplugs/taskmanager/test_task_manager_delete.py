@@ -6,6 +6,7 @@ from src.core.mcp import tools
 from src.plugins.taskmanager import blockers, files, lineage
 from src.plugins.taskmanager.rules import STATE_REQUEST_TOOL
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def _live_ids(manager, list_key="12"):
@@ -41,7 +42,7 @@ def test_joes_delete_is_hard_thread_history_blockers_and_folder_go_and_a_tombsto
     item = store.add("12", "to remove", actor="joe")
     store.post(item["id"], "a note", actor="joe")
     store.post(item["id"], "noted", actor="claude", kind="answer", quote_text="a note")
-    store.update(item["id"], actor="claude", state="review")
+    store.update(item["id"], actor="claude", state="review", review_fields=REVIEW_TEXT)
     store.fork(item["id"], actor="claude", parent_waits=True)
     folder = files.item_dir(store._storage, item["id"])
     folder.mkdir(parents=True)

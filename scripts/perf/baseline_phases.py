@@ -14,13 +14,23 @@ T = TypeVar("T")
 
 TOAST_COUNT_JS = "() => document.querySelectorAll('#toast-container .toast').length"
 TOAST_VISIBLE_JS = "() => { const b = window.__visibleBox && window.__visibleBox('#toast-container .toast'); return !!(b && b.visible); }"
-TOAST_DISMISS_JS = "() => document.querySelectorAll('#toast-container .toast button').forEach(b => b.click())"
+TOAST_DISMISS_JS = "() => document.querySelectorAll('#toast-container .toast__dismiss').forEach(b => b.click())"
 
 SIDEBAR_SCOPE = "#session-sidebar-panel"
 SIDEBAR_OPEN_SELECTOR = "#session-sidebar-panel.session-sidebar-panel--open"
 COLD_LOGIN_ATTEMPTS = 3
+SETTINGS_SELECTOR = ".settings-page input"
+SETTINGS_BUTTON = '.sbr-rail__btn[aria-label="settings"]'
 PANEL_SETTLE_MS = 150
 ROW_WAIT_MS = 15000
+_FETCHED_JS = """() => {
+  const all = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')];
+  const files = all.filter((e) => !new URL(e.name).pathname.startsWith('/api/'));
+  const sum = (k) => files.reduce((n, e) => n + e[k], 0);
+  return { files: files.length, file_wire_bytes: sum('transferSize'), file_bytes: sum('decodedBodySize'),
+           api_calls: all.length - files.length };
+}"""
+FIRST_LOAD_QUIET_S, FIRST_LOAD_CAP_S = 1.5, 15.0
 _ROW_IN_DOM_JS = "(sid) => !!document.querySelector('[data-session-id=\"' + sid + '\"]')"
 
 
@@ -51,13 +61,31 @@ def safe_step(label: str, fn: Callable[[], T], default: T) -> T:
         return default
 
 
+def _samples(run: BaselineRun, label: str, once: Callable[[], float]) -> list:
+    samples = [safe_step(label, once, None) for _ in range(quick_reps(run.quick, 6, 2))]
+    return [ms for ms in samples if ms is not None]
+
+
 def _row_in_dom(page: Any, session_id: str) -> None:
     page.wait_for_function(_ROW_IN_DOM_JS, arg=session_id, timeout=ROW_WAIT_MS)
+
+
+def _first_load(page: Any) -> dict:
+    cap = time.monotonic() + FIRST_LOAD_CAP_S
+    seen, quiet_since = page.evaluate(_FETCHED_JS), time.monotonic()
+    while time.monotonic() < cap and time.monotonic() - quiet_since < FIRST_LOAD_QUIET_S:
+        time.sleep(0.1)
+        now = page.evaluate(_FETCHED_JS)
+        if now["files"] != seen["files"]:
+            quiet_since = time.monotonic()
+        seen = now
+    return seen
 
 
 def phase_startup_cold(run: BaselineRun) -> None:
     last_login_error = None
     for attempt in range(COLD_LOGIN_ATTEMPTS):
+        run.client.wait_for_unused_code()
         try:
             run.result["startup_cold_ms"] = run.pb.login_via_ui(
                 run.page, run.server.base_url, run.server.totp_secret
@@ -69,6 +97,7 @@ def phase_startup_cold(run: BaselineRun) -> None:
             print(f"cold login attempt {attempt + 1} failed: {exc}", file=sys.stderr)
     if last_login_error is not None:
         raise last_login_error
+    run.result["first_load"] = {**_first_load(run.page), "login_attempts": attempt + 1}
 
 
 def phase_entry_session(run: BaselineRun) -> None:
@@ -89,13 +118,16 @@ def phase_typing(run: BaselineRun) -> None:
 
 
 def phase_entry_cold(run: BaselineRun) -> None:
-    entry_page = run.context.new_page()
-    run.pb.inject_authenticated_session(entry_page, run.server.base_url, run.client.token)
-    _row_in_dom(entry_page, run.entry_session["id"])
-    run.result["entry_cold_ms"] = safe_step(
-        "entry_cold", lambda: run.pb.open_session_row(entry_page, run.entry_session["id"]), None
-    )
-    entry_page.close()
+    def enter() -> float:
+        entry_page = run.context.new_page()
+        try:
+            run.pb.inject_authenticated_session(entry_page, run.server.base_url, run.client.token)
+            _row_in_dom(entry_page, run.entry_session["id"])
+            return run.pb.open_session_row(entry_page, run.entry_session["id"])
+        finally:
+            entry_page.close()
+
+    run.result["entry_cold_ms"] = _samples(run, "entry_cold", enter)
 
 
 def _open_row_via_sidebar(run: BaselineRun, session_id: str, wait_for_paint: bool) -> Any:
@@ -116,10 +148,11 @@ def phase_switch(run: BaselineRun) -> None:
         lambda: run.pb.open_session_row(run.page, launch_id, scope=SIDEBAR_SCOPE, wait_for_paint=True),
         None,
     )
-    safe_step("session_switch_warm_setup", lambda: _open_row_via_sidebar(run, entry_id, False), None)
-    run.result["session_switch_warm_ms"] = safe_step(
-        "session_switch_warm", lambda: _open_row_via_sidebar(run, launch_id, True), None
-    )
+    def there_and_back() -> float:
+        _open_row_via_sidebar(run, entry_id, False)
+        return _open_row_via_sidebar(run, launch_id, True)
+
+    run.result["session_switch_warm_ms"] = _samples(run, "session_switch_warm", there_and_back)
 
 
 def phase_launch_warm(run: BaselineRun) -> None:
@@ -134,58 +167,28 @@ def phase_launch_warm(run: BaselineRun) -> None:
 
 
 def phase_menu(run: BaselineRun) -> None:
-    def open_menu() -> None:
-        run.pb.open_sidebar_control(run.page)
+    def reopen() -> float:
+        run.pb.ensure_sidebar_open(run.page)
+        run.page.click("#session-sidebar-collapse")
+        run.page.wait_for_selector(SIDEBAR_OPEN_SELECTOR, state="detached", timeout=5000)
+        run.page.wait_for_timeout(PANEL_SETTLE_MS)
+        return run.pb.measure_visible_box(run.page, SIDEBAR_OPEN_SELECTOR, lambda: run.pb.open_sidebar_control(run.page))
 
-    def measure(label: str) -> None:
-        run.result[f"menu_open_{label}_ms"] = safe_step(
-            f"menu_open_{label}",
-            lambda: run.pb.measure_visible_box(run.page, SIDEBAR_OPEN_SELECTOR, open_menu),
-            None,
-        )
-
-    measure("cold")
-    run.page.keyboard.press("Escape")
-    run.page.wait_for_timeout(PANEL_SETTLE_MS)
-    measure("warm")
-    run.page.keyboard.press("Escape")
-    run.page.wait_for_timeout(PANEL_SETTLE_MS)
-
-
-def _open_header_overflow(run: BaselineRun, attempts: int = 5) -> None:
-    page = run.page
-    for _ in range(attempts):
-        if page.is_visible("#settingsBtn"):
-            return
-        run.pb.click_tolerant(page, "#header-menu-toggle")
-        try:
-            page.wait_for_selector("#settingsBtn", state="visible", timeout=1000)
-            return
-        except run.pb.PlaywrightTimeoutError:
-            page.wait_for_timeout(PANEL_SETTLE_MS)
-
-
-def _close_settings(run: BaselineRun) -> None:
-    run.page.keyboard.press("Escape")
-    try:
-        run.page.wait_for_selector(".settings-page .st-main", state="hidden", timeout=3000)
-    except run.pb.PlaywrightTimeoutError:
-        pass
+    run.result["menu_open_cold_ms"] = safe_step("menu_open_cold", reopen, None)
+    run.result["menu_open_warm_ms"] = _samples(run, "menu_open_warm", reopen)
 
 
 def phase_settings(run: BaselineRun) -> None:
-    def open_settings() -> None:
-        run.pb.click_tolerant(run.page, "#settingsBtn")
-
-    for label in ("cold", "warm"):
-        _open_header_overflow(run)
-        run.result[f"settings_open_{label}_ms"] = safe_step(
-            f"settings_open_{label}",
-            lambda: run.pb.measure_visible_box(run.page, ".settings-page .st-main", open_settings),
-            None,
-        )
-        _close_settings(run)
+    def open_once() -> float:
+        run.pb.ensure_sidebar_open(run.page)
+        ms = run.pb.measure_visible_box(run.page, SETTINGS_SELECTOR, lambda: run.page.click(SETTINGS_BUTTON))
+        run.page.keyboard.press("Escape")
+        run.page.wait_for_selector(SETTINGS_SELECTOR, state="hidden", timeout=5000)
         run.page.wait_for_timeout(PANEL_SETTLE_MS)
+        return ms
+
+    run.result["settings_open_cold_ms"] = safe_step("settings_open_cold", open_once, None)
+    run.result["settings_open_warm_ms"] = _samples(run, "settings_open_warm", open_once)
 
 
 def _wait_no_toast(page: Any, seconds: float) -> bool:
@@ -197,7 +200,7 @@ def _wait_no_toast(page: Any, seconds: float) -> bool:
 
 def _one_toast_sample(run: BaselineRun, index: int) -> float | None:
     t0 = time.perf_counter()
-    run.client.create_toast(run.launch_session["id"], "Notification", "perf check", f"toast-{index}")
+    run.client.create_toast(run.entry_session["id"], "Notification", "perf check", f"toast-{index}")
     deadline = time.perf_counter() + 3.0
     while time.perf_counter() < deadline:
         if run.page.evaluate(TOAST_VISIBLE_JS):
@@ -230,7 +233,7 @@ def phase_scroll_proxy(run: BaselineRun) -> None:
         try:
             run.pb.inject_authenticated_session(list_page, run.server.base_url, run.client.token)
             list_page.wait_for_timeout(300)
-            return run.pb.measure_scroll_frame_times(list_page, "#launchpad-screen .launchpad-scroll")
+            return run.pb.measure_scroll_frame_times(list_page, "#launchpad-screen .oc-content")
         finally:
             list_page.close()
 
@@ -238,16 +241,16 @@ def phase_scroll_proxy(run: BaselineRun) -> None:
 
 
 def phase_startup_warm(run: BaselineRun) -> None:
-    def reload_timed() -> float:
+    def open_home() -> float:
         t0 = time.perf_counter()
-        run.page.reload(wait_until="domcontentloaded")
+        run.page.goto(run.server.base_url, wait_until="domcontentloaded")
         run.page.wait_for_function(
             "() => { const b = window.__visibleBox && window.__visibleBox('#launchpad-screen.active'); return !!(b && b.visible); }",
             timeout=15000,
         )
         return (time.perf_counter() - t0) * 1000.0
 
-    run.result["startup_warm_ms"] = safe_step("startup_warm", reload_timed, None)
+    run.result["startup_warm_ms"] = _samples(run, "startup_warm", open_home)
 
 
 PHASES: tuple[Callable[[BaselineRun], None], ...] = (

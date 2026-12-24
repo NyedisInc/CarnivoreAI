@@ -89,7 +89,7 @@ test('a deep link opens the named tab with only that group, and an invalid draft
     expect(root.querySelector('.st-footer')).toBeNull();
 });
 
-test('appearance has six tabs and no header shortcuts; a one-group section has no strip', async () => {
+test('appearance has seven tabs and no header shortcuts; a one-group section has no strip', async () => {
     const root = mountPage();
     await settle();
     root.querySelector<HTMLButtonElement>('.st-nav button[data-section="appearance"]')!.click();
@@ -97,6 +97,7 @@ test('appearance has six tabs and no header shortcuts; a one-group section has n
     expect([...root.querySelectorAll('.oc-ptab')].map((el) => (el as HTMLElement).dataset.tab)).toEqual([
         'colors',
         'sidebar',
+        'bell',
         'rail',
         'status_bar',
         'control_center',

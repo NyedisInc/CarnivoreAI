@@ -29,7 +29,7 @@ XCODE_SELECT_ARGV: List[str] = ["/usr/bin/xcode-select", "-p"]
 SYSTEM_PROFILER_ARGV: List[str] = ["/usr/sbin/system_profiler", "SPDisplaysDataType", "-json"]
 _NVIDIA_FLAGS = ["--query-gpu=name,memory.total", "--format=csv,noheader,nounits"]
 NVIDIA_SMI_ARGVS: Tuple[Tuple[str, ...], ...] = tuple(
-    (path, *_NVIDIA_FLAGS) for path in ("/usr/bin/nvidia-smi", "/usr/local/bin/nvidia-smi", "C:\\Windows\\System32\\nvidia-smi.exe"))
+    (path, *_NVIDIA_FLAGS) for path in ("/usr/bin/nvidia-smi", "/usr/local/bin/nvidia-smi", "/usr/lib/wsl/lib/nvidia-smi", "C:\\Windows\\System32\\nvidia-smi.exe"))
 FIXED_ARGV: Tuple[Tuple[str, ...], ...] = (tuple(XCODE_SELECT_ARGV), tuple(SYSTEM_PROFILER_ARGV), *NVIDIA_SMI_ARGVS)
 COMMAND_TIMEOUT_S = 5.0
 PROFILER_TIMEOUT_S = 10.0

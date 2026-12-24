@@ -12,6 +12,7 @@ from src.core.account_switch.shared_mcp import mcp_config_args
 from src.core.agent_families import DEFAULT_FAMILY
 from src.core.agent_wrappers import WRAPPER_SCRIPT_MODE, wrapper_scripts_dir
 from src.core.session_titles import remote_control_launch
+from src.core.shared_helpers import launch_file
 from src.core.byoai.contracts import Connection
 from src.core.launch_profiles.plan import Purpose
 from src.core.launch_profiles.resolve import LaunchRequest, pick_profile, resolve_launch
@@ -70,6 +71,7 @@ def agent_command(
     extra_args: Optional[List[str]] = None,
     carnivore_mcp_url: Optional[str] = None,
     carnivore_mcp_channel: bool = False,
+    shared_helpers: Sequence[str] = (),
     profiles: Optional[Sequence[LaunchProfile]] = None,
     connections: Sequence[Connection] = (),
     explicit: bool = False,
@@ -99,7 +101,10 @@ def agent_command(
             app_args = remote_control_launch.add_to_args(
                 app_args, profile_flags=profile.flags, profile_env={r.name: r.value for r in profile.env},
                 project_dir=working_dir)
-        app_args = mcp_config_args() + app_args
+        servers_file = mcp_config_args()
+        if carnivore_mcp_url:
+            servers_file = launch_file.launch_args(servers_file, shared_helpers, resolve_state_dir)
+        app_args = servers_file + app_args
         if launch_line:
             from src.core.pack.jobs.launch_line import add_to_args
             app_args = add_to_args(app_args, launch_line)

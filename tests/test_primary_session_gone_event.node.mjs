@@ -27,10 +27,10 @@ test('the compiled tree exports the literal', () => {
     assert.match(src, /export const PRIMARY_SESSION_GONE_EVENT = 'cloude:primary-session-gone';/);
 });
 
-test('terminal.js dispatches the same literal from the page-owner 4404 path', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'client/js/terminal.js'), 'utf8');
+test('terminal-page-owner.js dispatches the same literal from declareGone', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'client/js/terminal-page-owner.js'), 'utf8');
     assert.ok(src.includes(`new CustomEvent('${EVENT}', { detail: { tmuxName } })`),
-        'terminal.js must dispatch the literal with the gone tmux name as detail');
+        'terminal-page-owner.js must dispatch the literal with the gone tmux name as detail');
 });
 
 test('row-menu-sleep.ts dispatches the same literal from releaseThisTab', () => {

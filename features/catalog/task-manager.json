@@ -68,6 +68,7 @@
     "The task manager has its own switch in Settings, features, apart from the swarm switch: turning the swarm off leaves the task manager on, and a restart never turns the swarm on. Its agent tools (task_manager_*) and bundled skill have their own checkbox in Settings, Sessions & Agents, MCP Server (task manager tools for agents, off by default). Agents always ask you in the terminal and may also post a card, and an answer from either place counts, so you never have to open the task manager for an agent to move.",
     "Open the menu tab and choose swarm: the plugins page opens on the swarm plugin's side pane, at its settings (link: #plugins/huddle/settings). The show tab switch (on by default) keeps the swarm tab in the strip with no close key; switch it off to hide the tab, on any browser. The swarm look and page fields are in the same section, below the switches.",
     "Pick a list at the top: all projects or one project.",
+    "Right click a task and choose open in the large view, or press the expand key in the task pop-over's head: the left sidebar becomes the task list and the whole middle shows the task, its facts and eight tabs. Close the slide-out to get the session list back.",
     "A question an agent asks in its terminal (a choice, a permission or a plan approval) also shows as one card on its project list while the swarm is on, and closes by itself when you answer it in the terminal or anywhere. Reply on the card with an option number or label to answer a choice question; any other reply is sent to the agent as a message.",
     "Type in the box at the bottom and press add to give claude an item.",
     "Drag a row by its dotted grip to change its priority, or focus the grip and press the up and down arrows.",
@@ -151,6 +152,7 @@
     "The left sidebar's tab strip: the swarm tab (the task manager), a chat bubble icon, beside questions.",
     "The menu tab: the swarm row.",
     "The task manager tab's title row: tell carnivore and pop out.",
+    "The left sidebar's tab strip: the large view tab (an expand icon), which turns the sidebar into the task list and fills the middle with one task.",
     "The list bar, beside the view and density switches: the status filter, one funnel key at the right end, which opens a small card of icon keys, one per status the list shows.",
     "The swarm panel: click an agent and its chat slides out as a drawer from under the Swarm drawer toward the right, with chat and tasks viewer tabs.",
     "The Task Manager pop-over: opened from a row's right-click menu (open in a larger view), the expand key in an opened task's tab strip, and the open keys of the chat, the questions list and the bell."

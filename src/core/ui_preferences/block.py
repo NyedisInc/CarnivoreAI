@@ -151,6 +151,7 @@ def apply_changes(
     block = read_block(config)
     values = dict(block["values"])
     moved: Dict[str, Any] = {}
+    changes = _with_helpers_flag_reset(changes, values)
 
     for name, value in changes.items():
         if name == KEYMAP_FIELD and value is not None:
@@ -176,6 +177,16 @@ def apply_changes(
     new_config = dict(config)
     new_config[UI_PREFERENCES_KEY] = new_block
     return new_config, new_block, moved
+
+
+_GHOST_BOOLEAN_FIELD = "mute_agent_spawned_sessions"
+_GHOST_HELPERS_FIELD = "quiet_agent_helpers_only"
+
+
+def _with_helpers_flag_reset(changes: Dict[str, Any], stored: Dict[str, Any]) -> Dict[str, Any]:
+    if _GHOST_BOOLEAN_FIELD in changes and _GHOST_HELPERS_FIELD not in changes and _GHOST_HELPERS_FIELD in stored:
+        return {**changes, _GHOST_HELPERS_FIELD: None}
+    return changes
 
 
 def _carry_absent(stored: Any, name: str, incoming: Any) -> Any:

@@ -166,6 +166,20 @@ the archive or the publish gates:
 | `url_userinfo_password` | the password in `scheme://user:PASSWORD@host` (a user-only `ssh://git@host` is not a match) |
 | `assigned_credential` | `NAME=value` with no spaces where NAME ends in `secret`, `token`, `password`, `passwd`, `api_key`, `apikey`, `private_key`, `access_key` or `credential(s)`, value 6 or more characters; covers `?api_key=`, `&access_token=`, `password=` and `API_TOKEN=`. A placeholder (`${X}`, `op://`, `your_..._here`) is kept. `max_tokens=100` is not a match |
 | `webhook_url` | the path of a Slack (`hooks.slack.com/services/...`) or Discord (`/api/webhooks/id/token`) incoming-webhook URL |
+| `provider_api_key` | `sk-or-v1-`, `xai-`, `gsk_`, `pplx-`, `nvapi-` keys, DigitalOcean tokens (`dop_v1_`, `doo_v1_`, `dor_v1_`), age secret keys (`AGE-SECRET-KEY-1`), and `rt_` refresh tokens with a capital and a digit |
+| `telegram_bot_token` | the secret after `<bot id>:`, bare, in an API URL or in JSON |
+| `google_oauth_token` | `ya29.` access and `1//0` refresh tokens |
+| `password_field` | the value of `password:`, `passwd:`, `passphrase:` or a quoted JSON `"password": "..."`; type names, attribute chains and placeholders are kept |
+| `basic_auth` | the value of `Authorization: Basic` |
+| `cookie_header` | the `name=value` pairs of a `Cookie` or `Set-Cookie` header, the first name left readable; an unquoted value takes spaces only when a `;` closes them within 256 characters |
+| `command_password` | `curl -u user:PASSWORD`, `mysql -pPASSWORD`, a netrc entry's password, `--password X` (and `--db-password X`, `-pass X`), `sshpass -p X`, `SSHPASS=X`, `REDISCLI_AUTH=X`, `MYSQL_PWD=X`, `redis-cli -a X`, `docker login -p X` (podman, registry and oras too) and `aws configure set aws_secret_access_key X`, with options before or after the name. A variable (`$PW`), a `<placeholder>`, the next word of a sentence or help text, and a port mapping (`docker run -p 8080:80`) are kept |
+
+These shape patterns live in `src/core/secret_scanning/redaction_only.py`. Every one runs in linear time.
+Not covered: `password = "x"` with spaces, JSON escaped inside a string (`\"password\":\"x\"`), netrc `default` and
+`account` entries, a netrc password from its first quote or backslash, `curl -u $'user:X'`, `curl -b`, `http -a`, a password that is an ordinary English word
+after `--password` (it reads as a sentence).
+The deep search index redacts as it indexes, so text indexed before a shape was added keeps it until the
+index is rebuilt.
 
 Two of these are **contextual** rather than prefix-matched, because the
 credential itself carries no marker. An AWS secret access key is 40
@@ -320,6 +334,11 @@ fire and the placeholder, reference and indirection samples that must
 not. The parametrised tests pick it up automatically, and
 `test_every_declared_detector_has_a_case_or_is_the_generic_one` fails if
 you skip that step.
+
+A shape that starts with a vendor marker also goes in `VENDOR_MARKER_RE` and
+`SPAN_MARKER_RE` (`src/core/message_model_secret_redaction.py`) and in
+`_MARKED` of `tests/python/secret_scan/test_redaction_holes.py`. Without it a
+share viewer sees the second row of a hard wrapped key.
 
 
 ## Full docs-index description (moved from CLAUDE.md catalog table)

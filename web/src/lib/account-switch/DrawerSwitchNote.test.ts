@@ -35,15 +35,12 @@ describe('DrawerSwitchNote', () => {
     expect(noteText('other')).toBe('');
   });
 
-  test('a success says new sessions moved and counts the running ones on the old login', () => {
+  test('a successful switch renders nothing in the Agents drawer even when sessions remain on the old login', () => {
     Object.assign(switchActivity, {
       target: 'work',
       switched: 'work',
       running: [{ session_id: 's1', tmux_session: 't1', label: 'one', provider: 'claude', account_id: 'old', active_account_id: 'work', status: 'idle' }],
     });
-    const text = noteText('work');
-    expect(text).toContain('new sessions now start on');
-    expect(text).toContain('still on the old login: 1');
-    expect(text).toContain('restart them');
+    expect(noteText('work')).toBe('');
   });
 });

@@ -38,7 +38,7 @@ function standUp(o: { failClose?: string; sleepRefuse?: string; deleteFails?: bo
     win.API = {
         destroySession: async (id: string) => { calls.push(['destroySession', id]); reject(id === 'ses_a' ? 'c_a' : id); },
         destroyExternalSession: async (name: string) => { calls.push(['destroyExternal', name]); reject(name); },
-        deleteSessionRecord: async (uuid: string) => { calls.push(['deleteRecord', uuid]); },
+        deleteSessionRecord: async (uuid: string, leadChoice?: string) => { calls.push(['deleteRecord', uuid]); if (leadChoice) calls.push(['leadChoice', leadChoice]); },
         archiveProject: async (name: string) => { calls.push(['archive', name]); return {}; },
         sleepSession: async (uuid: string) => {
             calls.push(['sleep', uuid]);
@@ -53,7 +53,7 @@ function standUp(o: { failClose?: string; sleepRefuse?: string; deleteFails?: bo
     };
 }
 
-const writes = () => calls.filter((c) => c[0] !== 'refresh' && c[0] !== 'release' && c[0] !== 'repaint');
+const writes = () => calls.filter((c) => c[0] !== 'refresh' && c[0] !== 'release' && c[0] !== 'repaint' && c[0] !== 'leadChoice');
 
 beforeEach(() => {
     calls = [];
@@ -131,6 +131,12 @@ describe('project and group bulk actions', () => {
         expect(await archiveProject('p:3')).toBe(true);
         expect(writes()).toEqual([['destroySession', 'ses_a'], ['destroyExternal', 'c_b'], ['deleteRecord', 'uz'], ['archive', 'Api']]);
         expect(reported).toEqual([]);
+    });
+
+    it('archiving a project never stops to ask about its last lead session: the owner already chose (#3597)', async () => {
+        standUp();
+        expect(await archiveProject('p:3')).toBe(true);
+        expect(calls).toContainEqual(['leadChoice', 'archive_anyway']);
     });
 
     it('one failed close keeps the project and says which session', async () => {

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from src.core.mcp import route_adapters as ra
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.common import ToolError
 
 _MACHINE = {"machine": {"type": "string", "maxLength": 64,
@@ -60,7 +61,7 @@ def _restrictions_set(call: ra.Call) -> Any:
 
 
 def _summary(verb: str):
-    return lambda args, _target: f"{verb} ({', '.join(f'{k}={v}' for k, v in args.items() if k != 'huddle_item')[:200]})"
+    return lambda args, _target: f"{verb} ({cut(', '.join(f'{k}={v}' for k, v in args.items() if k != 'huddle_item'), 200)})"
 
 
 SPECS = (

@@ -170,14 +170,20 @@ private struct SecuritySettingsSheet: View {
         NavigationStack {
             List {
                 Section("App Lock & Privacy") {
-                    Toggle(isOn: $lockManager.isEnabled) {
+                    Toggle(isOn: Binding(
+                        get: { lockManager.isEnabled },
+                        set: { on in Task { await lockManager.setEnabled(on) } }
+                    )) {
                         Label(Strings.fill(Strings.appRequireLockWith, ["label": lockManager.biometricLabel]), systemImage: lockManager.biometricIcon)
                             .font(.system(size: 14, design: .monospaced))
                     }
                     .tint(p.accent)
 
                     if lockManager.isEnabled {
-                        Picker(Strings.appAutoLock, selection: $lockManager.timeout) {
+                        Picker(Strings.appAutoLock, selection: Binding(
+                            get: { lockManager.timeout },
+                            set: { delay in Task { await lockManager.setTimeout(delay) } }
+                        )) {
                             ForEach(AppLockTimeout.allCases) { option in
                                 Text(option.label)
                                     .font(.system(size: 14, design: .monospaced))
@@ -194,6 +200,12 @@ private struct SecuritySettingsSheet: View {
                                 .font(.system(size: 14, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(p.accent)
                         }
+                    }
+
+                    if let note = lockManager.lastError {
+                        Text(note)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(p.danger)
                     }
                 }
 

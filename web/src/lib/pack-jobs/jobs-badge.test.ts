@@ -58,8 +58,8 @@ describe('the jobs badge', () => {
     expect(store.caller).toBe('u1');
   });
 
-  it('is the last kind of the slot, registered with a cap of one', () => {
-    expect(BADGE_ORDER[BADGE_ORDER.length - 1]).toBe('jobs');
+  it('is the last kind of the slot before the plugin badges, registered with a cap of one', () => {
+    expect(BADGE_ORDER.slice(-2)).toEqual(['jobs', 'plugin']);
     expect(badgeSlotPlan({ session_uuid: 'nobody' })?.items.filter((i) => i.kind === 'jobs') ?? []).toEqual([]);
   });
 });

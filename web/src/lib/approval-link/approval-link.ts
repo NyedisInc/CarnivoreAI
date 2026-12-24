@@ -1,4 +1,5 @@
 import { authFetch } from '../../opscenter/api/auth.svelte';
+import type { ApprovalDisplay } from '../approvals/approvals-model';
 
 export const LINK_PREFIX = '#approval-link/';
 
@@ -14,6 +15,10 @@ export interface LinkView {
   approval_id: string;
   kind: string | null;
   agent: string | null;
+  target?: string | null;
+  body?: string;
+  cut?: boolean;
+  display?: ApprovalDisplay | null;
   project: string | null;
   question: string | null;
   choices: LinkChoice[];

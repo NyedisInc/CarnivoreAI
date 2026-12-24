@@ -16,7 +16,8 @@ from src.core.crosstalk import native_mirror
 from src.core.crosstalk import store
 from src.core.crosstalk.delivery.dispatcher import Dispatcher
 from src.core.crosstalk.delivery import claude_native
-from src.core.crosstalk.delivery.codex_appserver import _open_dialog, socket_path
+from src.core.crosstalk.codex_socket import socket_path
+from src.core.crosstalk.delivery.codex_appserver import _open_dialog
 from src.core.crosstalk.delivery.identity import conversation_id
 from src.core.launch_profiles.resolve import LaunchRequest, resolve_launch
 from src.core.launch_record import launch_record_json

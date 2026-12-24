@@ -32,7 +32,7 @@ storage = true
 plugins = ["session-card-action", "settings-panel"]
 topics = ["list", "delta", "cards", "focus", "held", "sendq", "told", "progress", "prefs"]
 widgets = ["huddle.chat"]
-tabs = ["huddle"]
+tabs = ["huddle", "taskmanager-large"]
 menu_links = []
 popout = { enabled = true, multi = true }
 
@@ -74,6 +74,7 @@ styles = [
   "ask/ask-form.css",
   "swarm/characters/characters.css",
   "mk2/mk2-design.css",
+  "large/large-layout.css",
 ]
 tests = ["tests/python/cplugs/taskmanager/"]
 style_guide = [

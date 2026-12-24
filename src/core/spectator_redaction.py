@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import codecs
-from typing import Any, Callable, Optional, Protocol, TypeVar
+from typing import Any, Callable, List, Optional, Protocol, Tuple, TypeVar
 
 import structlog
 
@@ -37,7 +37,7 @@ class Redactor(Protocol):
     def feed(self, chunk: str) -> str:
         ...
 
-    def flush(self) -> str:
+    def flush(self, *, end: bool = False) -> str:
         ...
 
     @property
@@ -87,27 +87,59 @@ class SpectatorScrubber:
         self._pending = False
         self._findings_logged = 0
         self.idle_flush_seconds = idle_flush_seconds
+        self._fed = 0
+        self._released = 0
+        self._hidden: List[Tuple[int, int]] = []
+
+    def _feed(self, text: str) -> str:
+        self._fed += len(text)
+        return self._redactor.feed(text)
+
+    def _visible(self, released: str) -> str:
+        start = self._released
+        end = self._released = start + len(released)
+        if not self._hidden:
+            return released
+        kept: List[str] = []
+        at = start
+        for low, high in self._hidden:
+            if low >= end:
+                break
+            if low > at:
+                kept.append(released[at - start:low - start])
+            at = max(at, high)
+        if at < end:
+            kept.append(released[at - start:])
+        self._hidden = [span for span in self._hidden if span[1] > end]
+        return "".join(kept)
 
     @property
     def pending(self) -> bool:
         return self._pending
 
-    def scrub(self, data: bytes) -> Scrubbed:
-        released = self._redactor.feed(self._decoder.decode(data))
+    def scrub(self, data: bytes, *, hidden: bytes = b"", repaint: bool = False) -> Scrubbed:
+        if repaint:
+            self._visible(self._redactor.flush(end=True))
+        released = ""
+        if hidden:
+            before = self._decoder.decode(hidden)
+            self._hidden.append((self._fed, self._fed + len(before)))
+            released = self._feed(before)
+        released += self._feed(self._decoder.decode(data))
         self._pending = True
         self._note_findings()
-        return _encode(released)
+        return _encode(self._visible(released))
 
     def flush(self, *, final: bool = False) -> Scrubbed:
         text = self._decoder.decode(b"", final=True) if final else ""
-        released = self._redactor.feed(text) if text else ""
+        released = self._feed(text) if text else ""
         released += self._redactor.flush()
         self._pending = False
         self._note_findings()
-        return _encode(released)
+        return _encode(self._visible(released))
 
-    async def scrub_off_loop(self, data: bytes) -> Scrubbed:
-        return await _off_loop(self.scrub, data)
+    async def scrub_off_loop(self, data: bytes, *, hidden: bytes = b"", repaint: bool = False) -> Scrubbed:
+        return await _off_loop(self.scrub, data, hidden=hidden, repaint=repaint)
 
     async def flush_off_loop(self, *, final: bool = False) -> Scrubbed:
         return await _off_loop(self.flush, final=final)

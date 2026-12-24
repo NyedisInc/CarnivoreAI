@@ -113,6 +113,8 @@ function makeController(existing) {
         ws: existing,
         isReconnecting: false,
         _currentSession: { id: 'ses_test' },
+        sessionActive: true,
+        _connGen: 1,
         term: { cols: 80, rows: 24 },
         fitAddon: { fit() {} },
         statuses: [],
@@ -138,6 +140,47 @@ test('NEGATIVE CONTROL: with no existing socket, one is opened', async () => {
         + 'that does nothing');
     assert.equal(self.ws, opened[0], 'and it must be the one held');
     assert.equal(self.handlersInstalled, 1, 'with its handlers installed');
+});
+
+async function connectAfterSwitch() {
+    const { self, opened, sandbox } = makeController(null);
+    const P = sandbox.window.__TerminalClass.prototype;
+    const recoveries = [];
+    Object.assign(self, {
+        _intentionalClose: true,
+        setupWebSocketHandlers: P.setupWebSocketHandlers,
+        _currentTmuxName: () => 'carnivore_test',
+        _showStatusPill() {},
+        _scheduleRecovery(code) { recoveries.push(code); },
+    });
+    await self.connectWebSocket();
+    return { self, sock: opened[0], recoveries, window: sandbox.window };
+}
+
+test('a switch whose new socket never opens is retried, not taken for a leave', async () => {
+    const { self, sock, recoveries } = await connectAfterSwitch();
+    sock.onclose({ code: 1006 });
+    assert.deepEqual(recoveries, [1006],
+        'the mark belonged to the PREVIOUS socket: read here, one failed handshake left the clicked agent empty for good');
+    assert.equal(self.ws, null, 'the dead socket is let go');
+});
+
+test('a socket that never opened still owes the old lines, one that opened does not', async () => {
+    for (const opened of [false, true]) {
+        const { self, sock, window } = await connectAfterSwitch();
+        const held = [];
+        window.TerminalHistoryGate = { release: (c) => held.push(c._historyGate.unpainted) };
+        Object.assign(self, { _historyGate: { on: true, unpainted: false }, _socketEverOpened: opened });
+        sock.onclose({ code: 1006 });
+        assert.deepEqual(held, [!opened], 'the follow-up reads this mark: without it the late old lines are thrown away');
+    }
+});
+
+test('a socket left on purpose after it was made is still not retried', async () => {
+    const { self, sock, recoveries } = await connectAfterSwitch();
+    self._intentionalClose = true;
+    sock.onclose({ code: 1005 });
+    assert.deepEqual(recoveries, [], 'a sleep or a gone session marks the LIVE socket, and that mark still counts');
 });
 
 test('an OPEN socket is left alone and no second socket is opened', async () => {
@@ -254,6 +297,45 @@ test('disposing while xterm loads cannot construct a new emulator afterward', as
     release();
     await initializing;
     assert.equal(made, 0);
+});
+
+test('two quick clicks: the connect still measuring opens no socket', async () => {
+    const { self, opened, sandbox } = makeController(null);
+    const waits = [];
+    sandbox.window.TerminalReadiness = { measure: () => new Promise((resolve) => waits.push(resolve)) };
+    const first = self.connectWebSocket();
+    await new Promise((resolve) => setImmediate(resolve));
+    self._connGen = 2;
+    self._currentSession = { id: 'ses_next' };
+    const second = self.connectWebSocket();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(waits.length, 2, 'both connects are inside the box wait');
+    waits.forEach((done) => done({ fitted: true }));
+    await Promise.all([first, second]);
+    assert.equal(opened.length, 1, 'a second live socket would keep the pane size');
+});
+
+test('a session found gone before its socket exists opens none', async () => {
+    const { self, opened, sandbox } = makeController(null);
+    const gone = [];
+    Object.assign(sandbox, {
+        CloudeTr: (key) => key, dispatchEvent: (ev) => gone.push(ev.type),
+        CustomEvent: class { constructor(type) { this.type = type; } },
+    });
+    sandbox.window.dispatchEvent = sandbox.dispatchEvent;
+    for (const m of ['terminal-page-owner.js', 'terminal-history-gate.js']) {
+        vm.runInContext(fs.readFileSync(path.join(ROOT, 'client/js', m), 'utf8'), sandbox, { filename: m });
+    }
+    Object.assign(self, { _role: { pageOwner: true }, _currentTmuxName: () => 'carnivore_a', stopReconnecting() {} });
+    let measured;
+    sandbox.window.TerminalReadiness = { measure: () => new Promise((resolve) => { measured = resolve; }) };
+    const connecting = self.connectWebSocket();
+    sandbox.window.TerminalHistoryGate.begin(self, Promise.resolve({ gone: new Error('No active session') }));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(gone, ['cloude:primary-session-gone'], 'declared gone while the connect waits');
+    measured({ fitted: true });
+    await connecting;
+    assert.equal(opened.length, 0);
 });
 
 // ----------------------------------------------------------------- run

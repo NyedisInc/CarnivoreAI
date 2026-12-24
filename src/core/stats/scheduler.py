@@ -10,6 +10,7 @@ from typing import Any
 
 import structlog
 
+from src.core.boot import quiet_gate
 from src.core.db import db_path_for
 from src.core.session_change_notice import publish
 from . import activity, changes, config, events, observations, pack_scope, rules, tripwires
@@ -153,7 +154,7 @@ class StatsScheduler:
             return {'state': 'stopping'}
         if time.monotonic() - self._last_projects >= 900:
             self._refresh_projects()
-        if self._last_account_backfill == 0.0 or time.monotonic() - self._last_account_backfill >= 1800:
+        if quiet_gate.is_open() and (self._last_account_backfill == 0.0 or time.monotonic() - self._last_account_backfill >= 1800):
             try:
                 backfill_unattributed_accounts(self.store, self._account_resolver)
                 backfill_subagent_parents(self.store, self._project_resolver)

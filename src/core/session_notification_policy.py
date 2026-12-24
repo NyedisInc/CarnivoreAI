@@ -21,6 +21,13 @@ ALL_POLICY_VERDICTS: Tuple[str, ...] = (
     POLICY_UNKNOWN,
 )
 
+QUIET_HELPER_TYPES = frozenset({
+    "session.permission", "session.question", "session.plan_approval", "session.attention",
+    "approval.agent_action", "approval.folder_trust", "agent.message", "agent.review",
+    "swarm.alert", "swarm.flash",
+})
+
+
 @dataclass(frozen=True)
 class PolicyVerdict:
 
@@ -33,9 +40,20 @@ class PolicyVerdict:
     def suppresses(self) -> bool:
         return self.verdict != POLICY_UNMUTED
 
+    def suppresses_type(self, type_id: Optional[str], *, needs_you: bool = False) -> bool:
+        return suppresses_type(self, type_id, needs_you=needs_you)
+
     @property
     def muted(self) -> bool:
         return self.verdict == POLICY_MUTED
+
+
+def suppresses_type(policy: Any, type_id: Optional[str], *, needs_you: bool = False) -> bool:
+    if policy.suppresses:
+        return True
+    if getattr(policy, "agent_managed", False) and not needs_you:
+        return type_id not in QUIET_HELPER_TYPES
+    return False
 
 
 UNKNOWN_VERDICT = PolicyVerdict(verdict=POLICY_UNKNOWN)

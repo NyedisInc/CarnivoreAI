@@ -60,7 +60,7 @@ def test_the_table_constants_are_the_tables_w1_creates() -> None:
     conn = sqlite3.connect(":memory:")
     copy.create_empty(conn)
     made = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
-    assert made == {tables.at_w1(name) for name in tables.STORED} and len(tables.ALL) == 25
+    assert made == {tables.at_w1(name) for name in tables.STORED if name not in tables.LADDER_ONLY} and len(tables.ALL) == 25
 
 
 def test_the_work_ledger_pins_every_rung() -> None:

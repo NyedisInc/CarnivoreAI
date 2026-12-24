@@ -10,7 +10,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.plugins.taskmanager import blockers, waits, from_project, inbox, item_owner, nudges, rules, service, store as store_module, store_reads, wire
+from src.plugins.taskmanager import blockers, waits, wait_links, from_project, inbox, item_owner, lifecycle, nudges, rules, service, store as store_module, store_reads, wire
 from src.plugins.taskmanager.cards import policy, projection, reads
 from src.plugins.taskmanager.cards.columns import CARD_COLS
 from src.plugins.taskmanager.store import TaskManagerStore
@@ -29,7 +29,7 @@ TASKS = [
     ("13", "thirteen", "open", 0, "todo"), ("agent:3", "agent card", "open", 0, "todo"),
 ]
 OLD_LANE = "CASE WHEN pack_ref != '' OR created_key IN ('pack', 'swarm') OR list_key LIKE 'agent:%' THEN 'swarm' ELSE 'task_manager' END"
-OLD_ITEM_COLS = wire.ITEM_COLS.replace(", review_checks,", ", NULL AS review_checks,").replace(", review_summary", ", NULL AS review_summary").replace(", github_issue", ", NULL AS github_issue").replace(", source_item_id", ", NULL AS source_item_id").replace(", " + item_owner.COLUMN, ", CASE WHEN claude_working = 1 THEN claude_working_by ELSE '' END AS " + item_owner.COLUMN).replace(", " + nudges.SELECT_COLS, "").replace(", " + inbox.SELECT_COLS, "").replace(", " + CARD_COLS, "").replace(", " + projection.WAITS_ON_COL, "").replace(from_project.SELECT_COLS, "NULL AS from_project_id, NULL AS from_project_name").replace("swarm_ref", "pack_ref AS swarm_ref").replace(", lane,", ", " + OLD_LANE + " AS lane,").replace(", perceived_ask,", ", NULL AS perceived_ask,").replace(", " + blockers.SELECT_COL, "").replace(", " + waits.SELECT_COL, "").replace(", " + item_owner.TAG_COLUMN, ", '' AS " + item_owner.TAG_COLUMN)
+OLD_ITEM_COLS = wire.ITEM_COLS.replace(", review_checks,", ", NULL AS review_checks,").replace(", review_summary", ", NULL AS review_summary").replace(", github_issue", ", NULL AS github_issue").replace(", source_item_id", ", NULL AS source_item_id").replace(", " + item_owner.COLUMN, ", CASE WHEN claude_working = 1 THEN claude_working_by ELSE '' END AS " + item_owner.COLUMN).replace(", " + nudges.SELECT_COLS, "").replace(", " + inbox.SELECT_COLS, "").replace(", " + CARD_COLS, "").replace(", " + projection.WAITS_ON_COL, "").replace(from_project.SELECT_COLS, "NULL AS from_project_id, NULL AS from_project_name").replace("swarm_ref", "pack_ref AS swarm_ref").replace(", lane,", ", " + OLD_LANE + " AS lane,").replace(", perceived_ask,", ", NULL AS perceived_ask,").replace(", " + blockers.SELECT_COL, "").replace(", " + waits.SELECT_COL, "").replace(", " + wait_links.SELECT_COL, "").replace(", " + item_owner.TAG_COLUMN, ", '' AS " + item_owner.TAG_COLUMN)
 OLD_MSG_COLS = wire.MSG_COLS[: -len(", category")]
 
 
@@ -127,7 +127,9 @@ def test_the_walk_backs_up_first_converts_in_place_and_changes_nothing_a_reader_
     for module in (store_module, store_reads):
         monkeypatch.setattr(module, "ITEM_COLS", OLD_ITEM_COLS)
         monkeypatch.setattr(module, "MSG_COLS", OLD_MSG_COLS)
+    monkeypatch.setattr(store_reads, "SKIM_COLS", OLD_ITEM_COLS)
     monkeypatch.setattr(store_reads.inbox_store, "open_entries_in", lambda conn, list_key: [])
+    monkeypatch.setattr(lifecycle, "OPEN_QUESTION_COUNTS_SQL", "i.state NOT IN (" + ", ".join(repr(s) for s in sorted(rules.APPROVED_STATES)) + ")")
     before = lists_of(TaskManagerStore(_V22Renamed(copy_of(fixture_dir, "old")), notify=lambda key: None))
     monkeypatch.undo()
     assert before["all"]["items"] and before["12"]["groups"]

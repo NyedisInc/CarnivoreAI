@@ -4,7 +4,7 @@ export function countByDisplayKind(items: readonly { kind?: string | null }[], k
     return Object.fromEntries(kinds.map((kind) => [kind, items.filter((item) => displayKind(item.kind) === kind).length]));
 }
 
-const INDEX_KIND_CPLUG = 'cplug';
+export const INDEX_KIND_CPLUG = 'cplug';
 const DISPLAY_KIND: Readonly<Record<string, string>> = { [INDEX_KIND_CPLUG]: 'plugin' };
 
 export function displayKind(kind: string | null | undefined): string | null {

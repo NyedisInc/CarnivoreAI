@@ -9,7 +9,7 @@ from typing import List, Optional, Sequence
 
 import structlog
 
-from src.core.pack.transport import ladder
+from src.core.pack.transport import hardened, ladder, repo_guard
 from src.core.trail_entry import utc_now
 
 logger = structlog.get_logger()
@@ -25,8 +25,21 @@ class BundleError(Exception):
         self.code, self.detail = code, detail
 
 
-def _git(repo: str, *args: str, air_gap: bool, timeout: float = 300.0):
-    return ladder.run(["git", "-C", repo, *args], air_gap=air_gap, timeout=timeout)
+def _git(repo: str, *args: str, air_gap: bool, timeout: float = 300.0, keep_lfs: bool = False, network: bool = False):
+    return hardened.run(repo, *args, air_gap=air_gap, timeout=timeout, keep_lfs=keep_lfs, network=network)
+
+
+def deletes_a_checkout(repo: str, old: str, new: str, *, air_gap: bool) -> bool:
+    done = _git(repo, "diff-tree", "-r", "-z", "--no-renames", "--end-of-options", old, new, air_gap=air_gap)
+    top = _git(repo, "rev-parse", "--show-toplevel", air_gap=air_gap)
+    if done.returncode != 0 or top.returncode != 0:
+        return True
+    root, fields = os.fsdecode(top.stdout.rstrip(b"\n")), done.stdout.split(b"\0")
+    for meta, path in zip(fields[::2], fields[1::2]):
+        if meta.split()[1] != b"160000" and os.path.lexists(os.path.join(root, os.fsdecode(path), ".git")):
+            logger.info("pack_submodule_checkout_kept", hint="deinit the submodule here or move its folder aside, then send again")
+            return True
+    return False
 
 
 def ref_tips(repo: str, *, air_gap: bool) -> List[str]:
@@ -37,7 +50,7 @@ def ref_tips(repo: str, *, air_gap: bool) -> List[str]:
 
 
 def is_repo(path: str) -> bool:
-    done = ladder.run(["git", "-C", path, "rev-parse", "--show-toplevel"], air_gap=False, timeout=30.0)
+    done = _git(path, "rev-parse", "--show-toplevel", air_gap=False, timeout=30.0)
     return done.returncode == 0 and os.path.realpath(done.stdout.decode().strip()) == os.path.realpath(path)
 
 
@@ -78,8 +91,8 @@ def carry_branch(repo: str) -> str:
     named = current_branch(repo)
     if named:
         return named
-    at_head = ladder.run(["git", "-C", repo, "for-each-ref", "--points-at", "HEAD", "--format=%(refname:short)", "refs/heads"],
-                         air_gap=False, timeout=30.0).stdout.decode().split()
+    at_head = _git(repo, "for-each-ref", "--points-at", "HEAD", "--format=%(refname:short)", "refs/heads",
+                   air_gap=False, timeout=30.0).stdout.decode().split()
     if at_head:
         return sorted(at_head, key=lambda b: (b not in ("main", "master"), b))[0]
     done = ladder.run(["git", "-C", repo, "symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD"], air_gap=False, timeout=30.0)
@@ -135,7 +148,8 @@ def apply_bundle(repo: str, bundle: str, sender_install_id: str, *, air_gap: boo
                 f"+refs/heads/*:{ns}/heads/*", f"+refs/tags/*:{ns}/tags/*", air_gap=air_gap, timeout=600.0)
     if done.returncode != 0:
         logger.warning("pack_bundle_apply_failed", status=done.returncode, stderr_bytes=len(done.stderr))
-        raise BundleError("bundle_apply_failed", "git could not fetch the bundle")
+        raise BundleError("bundle_apply_failed", done.stderr.decode("utf-8", "replace") if done.returncode == hardened.UNREADABLE_RC
+                          else "git could not fetch the bundle")
     listed = _git(repo, "for-each-ref", "--format=%(refname)", ns, air_gap=air_gap)
     return len([ln for ln in listed.stdout.decode().splitlines() if ln.strip()])
 

@@ -8,9 +8,18 @@ import structlog
 
 from src.config import settings
 from src.core.agy import identity, install, profile
+from src.core.claude_config.accounts_folder_cache import accounts_root
 from src.core.launch_profiles.store import AlreadyPresent, LaunchProfileError, LaunchProfileStore
 
 logger = structlog.get_logger(__name__)
+
+SIGN_IN_FOLDER = "antigravity-sign-in"
+
+
+def sign_in_folder() -> Path:
+    folder = accounts_root() / SIGN_IN_FOLDER
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return folder
 
 
 def prepare(config_path: Path, state_dir: Path) -> Optional[str]:

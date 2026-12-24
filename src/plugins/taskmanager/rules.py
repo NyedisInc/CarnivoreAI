@@ -16,6 +16,8 @@ OWNER_KEY = "owner"
 SWARM_KEY = "swarm"
 NUDGE_KEY = "nudge"
 CARNIVORE_KEY = "carnivore"
+SYSTEM_KEY = "system"
+SYSTEM_AUTHOR_KEYS = (CARNIVORE_KEY, SWARM_KEY, NUDGE_KEY, SYSTEM_KEY)
 
 NOT_A_CARD_REFS = ("", "chat")
 
@@ -58,6 +60,12 @@ class TaskManagerInvalid(TaskManagerError):
 
     code = "task_manager_invalid"
     status = 400
+    rule: Optional[str] = None
+
+    def __init__(self, message: str = "", rule: Optional[str] = None) -> None:
+        super().__init__(message)
+        if rule is not None:
+            self.rule = rule
 
 
 class TaskManagerAnswerInvalid(TaskManagerInvalid):
@@ -65,6 +73,17 @@ class TaskManagerAnswerInvalid(TaskManagerInvalid):
     def __init__(self, message: str, question_id: str, rule: str = "invalid") -> None:
         super().__init__(message)
         self.question: Dict[str, Any] = {"id": question_id, "rule": rule}
+
+
+class TaskManagerOpenQuestions(TaskManagerError):
+
+    code = "open_questions"
+    status = 409
+
+    def __init__(self, count: int) -> None:
+        noun = "question" if count == 1 else "questions"
+        super().__init__(f"{count} open {noun}: send confirm_open_questions true to close anyway; the {noun} stays in your needs-you until answered")
+        self.count = count
 
 
 class TaskManagerForbidden(TaskManagerError):

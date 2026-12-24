@@ -9,6 +9,7 @@
   import TaskManagerAsk from '../../plugins/taskmanager/TaskManagerAsk.svelte';
   import TaskManagerAskForm from '../../plugins/taskmanager/ask/TaskManagerAskForm.svelte';
   import TaskManagerMarkdown from '../../plugins/taskmanager/TaskManagerMarkdown.svelte';
+  import { linkNamesOf } from '../../plugins/taskmanager/task-manager-link-names';
   import HuddleReply from '../../plugins/taskmanager/HuddleReply.svelte';
   import { latestMessage } from '../../plugins/taskmanager/huddle-density';
   import { isFormAsk } from '../../plugins/taskmanager/task-manager-posts';
@@ -36,7 +37,7 @@
   {:else}
     {#if message}
       <div class="hl-open__words" data-task-manager-list-words>
-        {#if row.status === 'question'}<TaskManagerAsk {message} />{:else}<TaskManagerMarkdown text={message.text} />{/if}
+        {#if row.status === 'question'}<TaskManagerAsk {message} />{:else}<TaskManagerMarkdown text={message.text} names={linkNamesOf(message)} />{/if}
       </div>
     {/if}
     {#if replies}<div class="hl-open__reply"><HuddleReply item={row.item} onRow iconSend /></div>{/if}

@@ -12,6 +12,7 @@ export interface TerminalHandle {
   cellSize(): { width: number; height: number } | undefined;
   scrollBarWidth(): number;
   mouseEventsActive(): boolean;
+  mouseEncoding(): string | null;
   mouseService(): Record<string, unknown> | undefined;
   syncInputTextarea(): void;
   clearRenderer(): void;
@@ -37,6 +38,7 @@ function build(term: Xterm): TerminalHandle {
     cellSize: () => core()?._renderService?.dimensions?.css?.cell,
     scrollBarWidth: () => { const c = term!._core; return c.viewport ? c.viewport.scrollBarWidth : 0; },
     mouseEventsActive: () => !!(core()?.coreMouseService?.areMouseEventsActive),
+    mouseEncoding: () => core()?.coreMouseService?.activeEncoding ?? null,
     mouseService: () => core()?._mouseService,
     syncInputTextarea: () => { const c = core(); if (c && typeof c._syncTextArea === 'function') c._syncTextArea(); },
     clearRenderer: () => { const r = core()?._renderService; if (r && typeof r.clear === 'function') r.clear(); },

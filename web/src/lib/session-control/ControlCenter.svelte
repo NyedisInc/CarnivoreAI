@@ -2,7 +2,9 @@
   import Button from '../base/Button.svelte';
   import Segmented from '../base/Segmented.svelte';
   import './control-center.css';
-  import { sessions } from '../../opscenter/api';
+  import { openSession, sessions } from '../../opscenter/api';
+  import type { SessionInfo } from '../../opscenter/api/types';
+  import StatusLed from '../StatusLed.svelte';
   import Tabs, { type TabDef } from '../../opscenter/ui/Tabs.svelte';
   import { rowFor } from '../../opscenter/cells/terminal-viewer/meta';
   import { elapsed } from '../../opscenter/lib/format';
@@ -35,6 +37,7 @@
     type ControlSection,
   } from './control-center';
   import { isRemoteRow, openPort, portLines } from './ports';
+  import { spawnedChildrenOf, spawnedStatusKey, type SpawnedAgentRow } from './spawned-agents';
 
   let {
     sessionId,
@@ -65,6 +68,7 @@
 
   const listingRow = $derived(rowFor(sessions.data, sessionId) as Record<string, unknown> | null);
   const key = $derived(refreshKey(listingRow));
+  const spawned = $derived(spawnedChildrenOf(sessions.data, listingRow as SessionInfo | null));
   const ports = $derived(portLines(listingRow));
   const portsRemote = $derived(isRemoteRow(listingRow));
   const timerLines = $derived(splitTimers(timers?.timers ?? [], nowMs));
@@ -74,10 +78,11 @@
   const processes = $derived(work?.state === 'ok' ? work.processes : []);
   const leftovers = $derived(leftoverRows(processes));
   const counts = $derived(workCounts(agentRows, work));
+  const agentsBadge = $derived(spawned.length > 0 ? (counts.agents ?? 0) + spawned.length : counts.agents);
   const sectionTabs = $derived<TabDef[]>(CONTROL_SECTIONS.map((section) => ({
     id: section,
     label: t(`control_center.section.${section}`),
-    badge: section === 'timers' ? (timers ? liveTimers : null) : section === 'agents' ? counts.agents
+    badge: section === 'timers' ? (timers ? liveTimers : null) : section === 'agents' ? agentsBadge
       : section === 'ports' ? ports.length : counts.shells,
   })));
   const processesNote = $derived(work ? processesEmpty(work) : null);
@@ -213,6 +218,25 @@
 {/snippet}
 
 
+{#snippet spawnedCells(row: SpawnedAgentRow)}
+  <span class="scc-type scc-spawned-status" data-spawned-state={row.inProgress ? 'active' : 'idle'}>
+    <StatusLed status={row.status} size="8px" />
+    <span>{t(spawnedStatusKey(row.status))}</span>
+  </span>
+  <span class="scc-text scc-spawned-main">
+    <Button
+      variant="quiet"
+      size="bare"
+      data-scc-spawned-open={row.sessionId}
+      title={t('control_center.spawned.open_title', { name: row.name })}
+      onclick={() => openSession(row.sessionId, row.tmuxSession, { gesture: true })}
+    >{row.name}</Button>
+    {#if row.model}<span class="scc-spawned-model">{row.model}</span>{/if}
+  </span>
+  <span class="scc-num">{age(row.createdAt)}</span>
+{/snippet}
+
+
 {#snippet agentCells(row: SubagentRow, own: BackgroundProcess[], quietWhenNone: boolean)}
   <span class="scc-type">{row.agent_type ?? t('subagents.list.type_unknown')}</span>
   <span class="scc-text">{row.description ?? t('subagents.list.no_description')}</span>
@@ -265,8 +289,8 @@
 
 {#snippet ownerList()}
   {@const chipCount = (kind: 'all' | 'agents' | 'shells' | 'timers') =>
-    kind === 'all' ? (agents?.length ?? 0) + processes.length + liveTimers
-      : kind === 'agents' ? (agents?.length ?? 0)
+    kind === 'all' ? spawned.length + (agents?.length ?? 0) + processes.length + liveTimers
+      : kind === 'agents' ? spawned.length + (agents?.length ?? 0)
       : kind === 'shells' ? processes.length
       : liveTimers}
   <div class="scc-owner-toolbar">
@@ -302,6 +326,14 @@
       {/each}
     {/if}
     {#if ownerFilter === 'all' || ownerFilter === 'agents' || ownerFilter === 'shells'}
+      {#if ownerFilter !== 'shells'}
+        {#each spawned as row (row.sessionId)}
+          <li class="scc-row" data-scc-kind="agents" data-scc-spawned={row.sessionId} data-spawned-state={row.inProgress ? 'active' : 'idle'}>
+            <span class="scc-owner-kind">{t('control_center.owner.kind.spawned')}</span>
+            {@render spawnedCells(row)}
+          </li>
+        {/each}
+      {/if}
       {#each agents ?? [] as row (row.id)}
         {@const own = processesOf(work, row.id)}
         {#if ownerFilter !== 'shells'}
@@ -329,7 +361,7 @@
         {/each}
       {/if}
     {/if}
-    {#if (agents ?? []).length === 0 && unownedProcesses.length === 0 && timerLines.live.length === 0}
+    {#if spawned.length === 0 && (agents ?? []).length === 0 && unownedProcesses.length === 0 && timerLines.live.length === 0}
       <li class="scc-note" data-scc-empty="owner-list">{t('control_center.owner.empty')}</li>
     {/if}
   </ul>
@@ -423,20 +455,33 @@
 
   <div class="scc-section" data-scc-section="agents" data-focused={focus === 'agents' ? 'true' : 'false'}
     data-open={sectionOpen('agents') ? 'true' : 'false'}>
-    {#if headerVisible('agents')}{@render head('agents', counts.agents,
+    {#if headerVisible('agents')}{@render head('agents', agentsBadge,
       agents && agents.some((a) => a.status === 'running') ? t('control_center.agents.all') : null, 'all:agents')}{/if}
     {#if sectionOpen('agents')}
     {#if armed === 'all:agents'}
       {@render confirm(t('control_center.agents.all_ask'), t('control_center.agents.all_yes'), () => void interrupt())}
     {/if}
     {#if notice.agents}<p class="scc-note scc-notice" role="status">{notice.agents}</p>{/if}
+    {#if spawned.length > 0}
+      <div class="scc-subhead" data-scc-spawned-heading>{t('control_center.spawned.heading')}</div>
+      <ul class="scc-list" data-scc-spawned-list>
+        {#each spawned as row (row.sessionId)}
+          <li class="scc-row" data-scc-spawned={row.sessionId} data-spawned-state={row.inProgress ? 'active' : 'idle'}>
+            {@render spawnedCells(row)}
+          </li>
+        {/each}
+      </ul>
+      {#if agents && agents.length > 0}
+        <div class="scc-subhead">{t('control_center.spawned.subagents_heading')}</div>
+      {/if}
+    {/if}
     {#if failed.agents}
       <p class="scc-note" role="status">{failed.agents}</p>
-    {:else if agents === null}
+    {:else if agents === null && spawned.length === 0}
       <p class="scc-note" role="status">{t('subagents.list.loading')}</p>
-    {:else if agents.length === 0}
+    {:else if agents !== null && agents.length === 0 && spawned.length === 0}
       <p class="scc-note" data-scc-empty="agents">{t('background_work.list.no_agents')}</p>
-    {:else}
+    {:else if agents && agents.length > 0}
       <ul class="scc-list">
         {#each agents as row (row.id)}
           {@const own = processesOf(work, row.id)}

@@ -6,6 +6,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Generic, Iterable, Optional, TypeVar
 
+from src.core.listing_push import pass_timing
+
 T = TypeVar("T")
 
 PANE_LISTING_TTL_SECONDS = 1.0
@@ -63,7 +65,9 @@ class PaneListingCache(Generic[T]):
                     if not fresh:
                         self._flights[key] = mine
             if waiting_on is not None:
+                asked = time.perf_counter()
                 waiting_on.done.wait()
+                pass_timing.waited("lock", time.perf_counter() - asked)
                 if waiting_on.error is None:
                     return waiting_on.value  # type: ignore[return-value]
                 continue

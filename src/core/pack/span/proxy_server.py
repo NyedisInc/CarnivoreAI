@@ -47,6 +47,14 @@ def _names_remote(value: Any) -> bool:
     return False
 
 
+def _names_path(value: Any) -> bool:
+    if isinstance(value, dict):
+        return any(k in ("file_path", "file_paths") or _names_path(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(_names_path(v) for v in value)
+    return False
+
+
 def bind(conn: sqlite3.Connection, peer_install_id: str, body_session_uuid: str, home_agent_id: int) -> Dict[str, Any]:
     from src.core.federation import peer_hosts, shadow_rows
 
@@ -79,6 +87,8 @@ async def run(app: Any, peer_install_id: str, call: ProxyCall) -> Dict[str, Any]
         raise refused("tool_not_proxied", 409)
     if _names_remote(call.args):
         raise refused("not_local", 409)
+    if _names_path(call.args):
+        raise refused("file_path_not_local_send_the_content_inline", 409)
 
     def read() -> Dict[str, Any]:
         with closing(db.connect(db.db_path_for(app_settings.get_state_dir()), create=False)) as conn:

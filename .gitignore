@@ -102,6 +102,7 @@ scripts/codemirror-vendor/package-lock.json
 .update-check.json
 
 macOS/dist
+macOS/dist-win/
 macOS/dist.nosync/
 macOS/node_modules
 macOS/node_modules.nosync/

@@ -97,20 +97,36 @@ class LogMonitor:
         active = self._active_pattern_names()
         if not active:
             return []
+        lowered = content.lower()
         if all(name in _PORT_PATTERN_NAMES for name in active):
-            lowered = content.lower()
             if not any(tok in lowered for tok in _PORT_INDICATORS):
                 return []
+        literals_map = self.pattern_detector.PATTERN_LITERALS
+        chunk_active = [
+            name for name in active
+            if (name not in literals_map) or any(tok in lowered for tok in literals_map[name])
+        ]
+        if not chunk_active:
+            return []
+        all_prefiltered = all(name in literals_map for name in chunk_active)
+        if all_prefiltered:
+            gate_tokens = tuple(dict.fromkeys(
+                tok for name in chunk_active for tok in literals_map[name]
+            ))
+        else:
+            gate_tokens = ()
         found = []
-        for i, line in enumerate(content.split("\n")):
-            if line.strip():
-                matches = self.pattern_detector.scan_patterns(line, i, only_names=active)
-                for match in matches:
-                    logger.debug(
-                        "pattern_detected_in_output",
-                        pattern=match.pattern_name,
-                        length=len(match.matched_text),
-                    )
+        lines = content.split("\n")
+        low_lines = lowered.split("\n")
+        for i, (line, low_line) in enumerate(zip(lines, low_lines)):
+            if not line or not line.strip():
+                continue
+            if all_prefiltered and not any(tok in low_line for tok in gate_tokens):
+                continue
+            matches = self.pattern_detector.scan_patterns(
+                line, i, only_names=chunk_active, lowered_text=low_line
+            )
+            if matches:
                 found.extend(matches)
         return found
 

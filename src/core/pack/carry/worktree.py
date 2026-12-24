@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import os
 import shutil
+from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from src.core import project_worktree
 from src.core.pack.carry import land, wip as wip_mod
 from src.core.pack.migrate.receive import MigrateRefused
-from src.core.pack.transport import tarball
+from src.core.pack.transport import hardened, repo_guard, tarball
 
 CLOUD_NAMES = frozenset({"dropbox", "onedrive", "icloud drive", "google drive", "googledrive", "box", "box sync", "mobile documents", "cloudstorage", "mega", "sync"})
 
@@ -41,14 +42,19 @@ def _links_on_the_way(anchor: str, path: str) -> bool:
     return False
 
 
+def _startup_folder(rel: str) -> bool:
+    parts = repo_guard.norm_path(rel).split("/")
+    return parts[0] in ("bin", "library") or any(p.startswith(".") for p in Path(rel).parts)
+
+
 def _candidates(root: str, unit: Mapping[str, Any], repo: str, worktree_root: str) -> List[str]:
     out: List[str] = []
     home, rel = home_dir(), unit.get("home_rel")
     if rel and not os.path.isabs(rel) and not tarball.unsafe_member(rel):
         path = os.path.normpath(os.path.join(home, rel))
         real_root = os.path.realpath(root) + os.sep
-        if path.startswith(home + os.sep) and not in_cloud_sync(rel) and not _links_on_the_way(home, path) and not (path + os.sep).startswith(real_root) \
-                and not real_root.startswith(path + os.sep):
+        if (os.path.lexists(path) or not _startup_folder(rel)) and path.startswith(home + os.sep) and not in_cloud_sync(rel) \
+                and not _links_on_the_way(home, path) and not (path + os.sep).startswith(real_root) and not real_root.startswith(path + os.sep):
             out.append(path)
     try:
         base = str(project_worktree.resolve_root(worktree_root))
@@ -64,6 +70,17 @@ def _candidates(root: str, unit: Mapping[str, Any], repo: str, worktree_root: st
 def _registered(repo: str, path: str, air_gap: bool) -> bool:
     listed = wip_mod._out(land._git(repo, "worktree", "list", "--porcelain", air_gap=air_gap))
     return any(os.path.realpath(ln[len("worktree "):]) == os.path.realpath(path) for ln in listed.splitlines() if ln.startswith("worktree "))
+
+
+def _holder(repo: str, branch: Optional[str], air_gap: bool) -> Optional[str]:
+    if not branch:
+        return None
+    listed = wip_mod._out(land._git(repo, "worktree", "list", "--porcelain", air_gap=air_gap))
+    for lines in (block.splitlines() for block in listed.split("\n\n")):
+        if f"branch refs/heads/{branch}" in lines:
+            path = lines[0].removeprefix("worktree ")
+            return path if os.path.isdir(path) and os.path.realpath(path) != os.path.realpath(repo) else None
+    return None
 
 
 def _already_here(repo: str, path: str, unit: Mapping[str, Any], air_gap: bool) -> bool:
@@ -101,7 +118,8 @@ def apply_worktree(root: str, unit: Mapping[str, Any], blob: Optional[str], wip_
 
 def _land(root: str, repo: str, unit: Mapping[str, Any], blob: Optional[str], worktree_root: str, air: bool) -> Dict[str, Any]:
     landed = None
-    for path in _candidates(root, unit, repo, worktree_root):
+    held = _holder(repo, unit.get("branch"), air)
+    for path in [*([held] if held else []), *_candidates(root, unit, repo, worktree_root)]:
         if os.path.lexists(path):
             if _already_here(repo, path, unit, air):
                 return {"kind": "worktree", "head": unit["head"], "restored": bool(unit.get("wip")), "path": path, "paths": {unit["src"]: path}}
@@ -110,6 +128,13 @@ def _land(root: str, repo: str, unit: Mapping[str, Any], blob: Optional[str], wo
         break
     if landed is None:
         raise MigrateRefused(land.OWN, "no free place for the worktree here: the folders it could take already hold something else")
+    why = repo_guard.completes_bare(landed) or repo_guard.tree_refusal(repo, unit["head"], air_gap=air, dest=landed)
+    if why:
+        raise MigrateRefused("bare_repo_layout", why, 422)
+    encrypts = MigrateRefused("carry_failed", f"{unit['rel']} here encrypts files with its own git settings, and Carnivore does not run a folder's own "
+                              "programs, so its worktree was not made. make it in a terminal with git worktree add", 409)
+    if hardened.lands_encrypted(repo, "", unit["head"], air_gap=air):
+        raise encrypts
     parents = _missing_parents(landed)
     land._room(os.path.dirname(parents[0] if parents else landed),
                land._tree_bytes(repo, unit["head"], air) + (os.path.getsize(blob) if blob else 0))
@@ -127,6 +152,10 @@ def _land(root: str, repo: str, unit: Mapping[str, Any], blob: Optional[str], wo
     try:
         if land._git(repo, "worktree", "add", "-q", *args, air_gap=air).returncode != 0:
             raise MigrateRefused("carry_failed", f"git could not make the worktree for {unit['rel']} here (its branch may be checked out already)", 409)
+        if land._git(landed, *hardened.FILL_WORKTREE, air_gap=air).returncode != 0:
+            if hardened.lands_encrypted(landed, "", "HEAD", air_gap=air):
+                raise encrypts
+            raise MigrateRefused("carry_failed", f"git could not write the files of the worktree for {unit['rel']} here", 409)
         if unit.get("wip"):
             try:
                 wip_mod.restore(landed, unit["head"], unit["wip"], unit["index"], air_gap=air)

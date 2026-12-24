@@ -8,6 +8,7 @@ from src.plugins.taskmanager import lifecycle
 from src.plugins.taskmanager.rules import CLAUDE, JOE
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
 from src.core.mcp.caller import AgentCaller
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def status(manager, item_id):
@@ -22,7 +23,7 @@ def tell(manager, *lists):
 def test_claude_item_is_open_then_review_when_done(manager):
     ok, item = call(manager, "task_manager_add", {"list": "all", "text": "a thing"})
     assert ok and item["status"] == "open"
-    ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "review"})
+    ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "review", **REVIEW_TEXT})
     assert item["status"] == "review"
 
 
@@ -131,7 +132,7 @@ def test_update_working_explicitly_and_done_clears_it(manager):
     ok, item = call(manager, "task_manager_add", {"list": "all", "text": "mine"})
     ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "working"})
     assert ok and item["status"] == "working" and item["state"] == "open"
-    ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "review"})
+    ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "review", **REVIEW_TEXT})
     assert item["status"] == "review"
     ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "working"})
     assert item["state"] == "open" and item["status"] == "working"
@@ -171,8 +172,9 @@ def test_status_rungs_are_ordered():
     assert lifecycle.status({**base, "state": "waiting"}, False) == "waiting"
     assert lifecycle.status({**base, "state": "waiting", "joe_seq": 4}, False) == "waiting_to_send"
     assert lifecycle.status({**base, "state": "waiting", "claude_working": 1}, False) == "waiting"
-    assert lifecycle.status({**base, "state": "done", "joe_seq": 9}, True) == "waiting_to_send"
-    assert lifecycle.status({**base, "state": "done", "joe_seq": 9, "claude_read_seq": 9}, True) == "done"
+    assert lifecycle.status({**base, "state": "done", "joe_seq": 9}, False) == "waiting_to_send"
+    assert lifecycle.status({**base, "state": "done", "joe_seq": 9}, True) == "question"
+    assert lifecycle.status({**base, "state": "done", "joe_seq": 9, "claude_read_seq": 9}, False) == "done"
 
 
 def test_rung_six_counts_old_items_read_up_to_the_newest_session_cursor(tmp_path):
@@ -205,7 +207,7 @@ def test_a_tick_and_an_untick_each_add_a_tell_until_claude_reads_them(manager):
 def _in_review(manager):
     ok, item = call(manager, "task_manager_add", {"list": "all", "text": "ship it"})
     ok, item = call(manager, "task_manager_update", {
-        "item": item["id"], "state": "review", "review_description": "check the thing"})
+        "item": item["id"], "state": "review", **{**REVIEW_TEXT, "review_description": "check the thing"}})
     assert ok and item["status"] == "review"
     return item["id"]
 
@@ -258,7 +260,7 @@ def test_waiting_install_round_trips_over_mcp_then_review_and_an_owner_reply_reo
     assert item["section"] == "waiting"
     ok, listed = call(manager, "task_manager_tasks_list", {"list": "all"})
     assert [i["status"] for i in listed["items"] if i["id"] == item["id"]] == ["waiting"]
-    ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "review"})
+    ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "review", **REVIEW_TEXT})
     assert item["status"] == "review"
     ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "waiting", "waiting_on": "Joe runs the staging restart", "wait_kind": "install"})
     reopened = huddle_store(manager).post(item["id"], "still broken", actor=JOE, kind="reply")["item"]
@@ -285,7 +287,7 @@ def test_a_state_change_after_an_info_files_the_item_by_its_state_never_in_info(
     assert now() == ("working", "working", 1)
     call(manager, "task_manager_update", {"item": item["id"], "state": "waiting", "waiting_on": "the staging restart", "wait_kind": "install"})
     assert now() == ("waiting", "waiting", 1)
-    call(manager, "task_manager_update", {"item": item["id"], "state": "review"})
+    call(manager, "task_manager_update", {"item": item["id"], "state": "review", **REVIEW_TEXT})
     assert now() == ("review", "review", 1)
     store.post(item["id"], "one more fyi", actor=CLAUDE, kind="info")
     assert now() == ("review", "review", 2)

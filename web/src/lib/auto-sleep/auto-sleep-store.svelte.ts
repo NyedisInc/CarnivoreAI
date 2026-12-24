@@ -34,7 +34,7 @@ function demoState(): AutoSleepState {
     max_idle_minutes: 10080,
     unread_blocks_sleep: false,
     unread_idle_minutes: 60,
-    leads_sleep: false,
+    leads_sleep: true,
     keep_awake: [],
     keep_awake_session_uuids: [],
     mac_awake: false,

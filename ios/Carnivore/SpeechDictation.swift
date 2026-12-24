@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Speech
 import UIKit
 
@@ -47,7 +48,7 @@ struct DictationTranscript: Equatable, Sendable {
     }
 }
 
-private final class RequestBox: @unchecked Sendable {
+final class RequestBox: @unchecked Sendable {
     private let lock = NSLock()
     private var request: SFSpeechAudioBufferRecognitionRequest?
 
@@ -88,12 +89,18 @@ final class SpeechDictation: ObservableObject {
     private var quickFailures = 0
     private static let maxQuickFailures = 5
     private var watches: [NSObjectProtocol] = []
+    private let lock: AppLockManager
+    private var lockWatch: AnyCancellable?
     private let keepAwake: (Bool) -> Void
+    private var tapInstalled = false
+    private var audioSessionActive = false
 
     init(taskStarter: TaskStarter? = nil,
+         lock: AppLockManager = .shared,
          keepAwake: @escaping (Bool) -> Void = { UIApplication.shared.isIdleTimerDisabled = $0 },
          report: @escaping ([String: String]) -> Void = { _ in }) {
         self.report = report
+        self.lock = lock
         self.injectedStarter = taskStarter
         self.keepAwake = keepAwake
         let center = NotificationCenter.default
@@ -109,6 +116,9 @@ final class SpeechDictation: ObservableObject {
         watches.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.interrupted() }
         })
+        lockWatch = lock.$isLocked.sink { [weak self] locked in
+            if locked { self?.interrupted() }
+        }
     }
 
     deinit {
@@ -121,12 +131,13 @@ final class SpeechDictation: ObservableObject {
 
     func start() {
         cancel()
+        guard !lock.isLocked else { return fail("failed") }
         generation += 1
         let mine = generation
         errorReason = nil
         liveText = ""
         report(["type": "speech", "kind": "ready"])
-        SFSpeechRecognizer.requestAuthorization { [weak self] status in
+        Self.requestSpeechAuth { [weak self] status in
             Task { @MainActor in
                 guard let self, mine == self.generation else { return }
                 switch status {
@@ -140,7 +151,7 @@ final class SpeechDictation: ObservableObject {
     }
 
     private func requestMic(_ mine: Int) {
-        AVAudioApplication.requestRecordPermission { [weak self] granted in
+        Self.requestMicPermission { [weak self] granted in
             Task { @MainActor in
                 guard let self, mine == self.generation else { return }
                 if granted { self.listen() } else { self.fail("denied") }
@@ -163,7 +174,6 @@ final class SpeechDictation: ObservableObject {
         stopping = false
         quickFailures = 0
         tasksStarted = 0
-        beginTask()
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(
@@ -172,22 +182,54 @@ final class SpeechDictation: ObservableObject {
                 options: [.defaultToSpeaker, .allowBluetooth, .duckOthers]
             )
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+            audioSessionActive = true
             let input = engine.inputNode
-            input.removeTap(onBus: 0)
+            if tapInstalled {
+                input.removeTap(onBus: 0)
+                tapInstalled = false
+            }
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
                 fail("failed")
                 return
             }
-            let box = self.box
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-                box.append(buffer)
-            }
+            let tapBlock = Self.makeTapBlock(box: self.box)
+            input.installTap(onBus: 0, bufferSize: 1024, format: nil, block: tapBlock)
+            tapInstalled = true
             engine.prepare()
             try engine.start()
+            beginTask()
             isListening = true
         } catch {
             fail("failed")
+        }
+    }
+
+    nonisolated private static func requestSpeechAuth(
+        _ handler: @escaping @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void
+    ) {
+        SFSpeechRecognizer.requestAuthorization(handler)
+    }
+
+    nonisolated private static func requestMicPermission(
+        _ handler: @escaping @Sendable (Bool) -> Void
+    ) {
+        AVAudioApplication.requestRecordPermission(completionHandler: handler)
+    }
+
+    nonisolated static func makeTapBlock(box: RequestBox) -> AVAudioNodeTapBlock {
+        { buffer, _ in
+            box.append(buffer)
+        }
+    }
+
+    nonisolated private static func startRecognitionTask(
+        recognizer: SFSpeechRecognizer,
+        request: SFSpeechAudioBufferRecognitionRequest,
+        handler: @escaping @Sendable (Heard?, Error?) -> Void
+    ) -> SFSpeechRecognitionTask {
+        recognizer.recognitionTask(with: request) { result, error in
+            handler(result.map(Self.heard), error)
         }
     }
 
@@ -195,9 +237,7 @@ final class SpeechDictation: ObservableObject {
                             _ handler: @escaping @Sendable (Heard?, Error?) -> Void) -> SFSpeechRecognitionTask? {
         guard let recognizer else { return nil }
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition || !allowCloudFallback
-        return recognizer.recognitionTask(with: request) { result, error in
-            handler(result.map(Self.heard), error)
-        }
+        return Self.startRecognitionTask(recognizer: recognizer, request: request, handler: handler)
     }
 
     private nonisolated static func heard(_ result: SFSpeechRecognitionResult) -> Heard {
@@ -308,9 +348,15 @@ final class SpeechDictation: ObservableObject {
 
     private func stopEngine() {
         box.set(nil)
+        if tapInstalled {
+            engine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
+        }
         if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if audioSessionActive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            audioSessionActive = false
+        }
     }
 
     private func teardown() {

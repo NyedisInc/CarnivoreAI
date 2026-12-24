@@ -82,6 +82,8 @@ async def _decide(action_id: str, approve: bool, typed: Optional[str] = None) ->
         raise api_error(422, "typed_confirmation_mismatch", exc, action=action_id) from exc
     except KeyError:
         raise HTTPException(status_code=404, detail="no such pending agent action")
+    except pending.CardReplacedError as exc:
+        raise api_error(409, "agent_action_replaced", exc, action=action_id) from exc
     except ValueError as exc:
         raise api_error(409, "agent_action_not_pending", exc, action=action_id) from exc
     logger.info("agent_action_decided", id=action_id, action=item.action, status=item.status)

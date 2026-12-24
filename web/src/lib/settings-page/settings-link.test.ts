@@ -29,8 +29,8 @@ afterEach(() => {
 
 test('openSettingsLink while settings is open lands on the tab and flashes the real control', async () => {
     expect(openSettingsSection('byoai')).toBe(true);
+    await vi.waitFor(() => expect(settingsView.section).toBe('byoai'), { timeout: 20000 });
     flushSync();
-    expect(settingsView.section).toBe('byoai');
     expect(openSettingsLink('#settings/log_processor/cplugs?highlight=log_processor.cplugs.example')).toBe(true);
     await tick();
     expect(settingsView.section).toBe('log_processor');
@@ -46,6 +46,7 @@ test('openSettingsLink while settings is open lands on the tab and flashes the r
 
 test('an old link to the removed ai-for-summaries tab lands on the log processor\'s one real tab', async () => {
     expect(openSettingsSection('byoai')).toBe(true);
+    await vi.waitFor(() => expect(settingsView.section).toBe('byoai'), { timeout: 20000 });
     flushSync();
     expect(openSettingsLink('#settings/log_processor/ai?highlight=log_processor.ai.override')).toBe(true);
     await tick();

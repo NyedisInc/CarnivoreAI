@@ -43,9 +43,6 @@ _TYPE_SEVERITY: Dict[str, str] = {
 _PLACEHOLDER = re.compile(r"\{(session|project|computer|from_account|to_account|limit|version)\}")
 _OPTIONAL = re.compile(r"\[([^\[\]]*)\]")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f  ​-‏‪-‮⁦-⁩﻿]")
-_URL = re.compile(r"(?i)\b(?:(?:https?|ftp)://|www\.)[^\s<>\"']+")
-_BARE_DOT = re.compile(r"(?<=\w)(?:\.(?=[^\W\d_]{2})|[\u3002\uff0e\uff61](?=[A-Za-z]{2}))")
-_IPV4 = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
 RAW_CAP = 2048
 
 _lock = threading.Lock()
@@ -105,20 +102,8 @@ def cap_text(value: str, cap: int) -> str:
     return value[: max(cap - len(_ELLIPSIS), 0)].rstrip() + _ELLIPSIS
 
 
-def defang_urls(value: str) -> str:
-    def one(match: "re.Match[str]") -> str:
-        url = match.group(0)
-        url = re.sub(r"(?i)^(h)tt(ps?)://", lambda m: f"{m.group(1)}xx{m.group(2)}://", url)
-        url = re.sub(r"(?i)^ftp://", "fxp://", url)
-        return url.replace(".", "[.]")
-
-    spaced = _IPV4.sub(lambda m: m.group(0).replace(".", "[.]"), _URL.sub(one, value))
-    return _BARE_DOT.sub("[.]", spaced)
-
-
 def scrub_details(text: str) -> Optional[str]:
-    cleaned = defang_urls(redact(text[:RAW_CAP]))
-    cleaned = clean_text(cleaned, DETAILS_CAP)
+    cleaned = clean_text(redact(text[:RAW_CAP]), DETAILS_CAP)
     return cleaned or None
 
 
@@ -153,7 +138,7 @@ def effective_severity(event: NotifyEvent) -> str:
 
 def render(event: NotifyEvent, kind: KindSpec, *, details_on: bool) -> Rendered:
     def name(raw: str) -> str:
-        return clean_text(defang_urls((raw or "")[:RAW_CAP]), NAME_CAP)
+        return clean_text((raw or "")[:RAW_CAP], NAME_CAP)
 
     session = name(event.session_ref) or "a session"
     project, computer = name(event.project), name(event.computer)

@@ -274,6 +274,7 @@ class _Conn:
     sha: str
     relayed: bool = False
     announced: bool = False
+    back_path: str = ""
 
 
 def _member_hello(hello: Dict[str, Any]) -> tuple:
@@ -361,6 +362,16 @@ class LinkListener:
                 closed += 1
         return closed
 
+    async def drop_link(self, iid: str, *, back_path: Optional[str] = None) -> bool:
+        conn = self._conns.get(iid)
+        if conn is None:
+            return False
+        if back_path is not None and conn.back_path != back_path:
+            return False
+        log.info("link_dropped_on_peer_loss", peer=iid[:8])
+        await conn.session.close(f.GO_NORMAL)
+        return True
+
     async def drop_links(self) -> None:
         for conn in list(self._conns.values()):
             await conn.session.close(f.GO_NORMAL)
@@ -412,7 +423,7 @@ class LinkListener:
         local = LocalSocket(session, back_path, refuse=(lambda: not self._app_streams_ok()) if relayed else None)
         await local.start()
         extras = self._extras(member.peer_install_id)
-        conn = _Conn(member, session, sha, relayed, announced="relay_id" in extras)
+        conn = _Conn(member, session, sha, relayed, announced="relay_id" in extras, back_path=back_path)
         outcome = NO_HELLO
         try:
             await session.start({"v": f.PROTOCOL_VERSION, "back_path": back_path,

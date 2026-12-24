@@ -193,12 +193,12 @@ def test_pairing_an_authenticator_again_clears_the_tombstone(tmp_path, monkeypat
     tomb.write_text("")
     monkeypatch.setattr(auth_routes, "_totp_paired_sentinel_path", lambda: sentinel)
     auth_routes._totp_seen_cache.clear()
-    async def accept(_code):
+    async def accept(_code, **_):
         return None
 
     monkeypatch.setattr(auth_routes, "check_totp_code", accept)
     monkeypatch.setattr(auth_routes, "create_access_token", lambda **_: ("a", 60))
     monkeypatch.setattr(auth_routes, "create_refresh_token", lambda: ("r", "jti", 0))
-    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()), scope={}, client=None)
     asyncio.run(auth_routes.redeem_totp_code(request, "123456"))
     assert sentinel.exists() and not tomb.exists()

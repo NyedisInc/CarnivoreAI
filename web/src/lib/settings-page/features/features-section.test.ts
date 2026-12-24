@@ -18,7 +18,6 @@ import type { CplugRow } from '../../plugins-page/cplugs-adapter';
 setLocale('en');
 
 const WORDS: Record<string, string> = {
-    'cplug.publicboard.name': 'public review links',
     'cplug.reviewboard.name': 'review board',
     'cplug.timemachine.name': 'time machine check',
     'cplug.acme.name': 'acme clock',
@@ -30,7 +29,7 @@ const t: Translate = (key, params) => WORDS[key] ?? realT(key, params);
 const row = (id: string, extra: Partial<CplugRow> = {}): CplugRow => ({
     id, name_key: `cplug.${id}.name`, version: '1.0.0', tier: 'builtin', enabled: true, state: 'active', revision: 1, permissions: { app: [] }, ...extra,
 });
-const PUBLICBOARD = row('publicboard', { enabled: false, state: 'disabled' });
+const CRATE = row('crate', { enabled: false, state: 'disabled' });
 const REVIEWBOARD = row('reviewboard');
 const DEV = row('tmdevtools', { tier: 'dev' });
 const STORE = row('acme', { tier: 'catalog', runtime: 'sidecar', name: 'acme clock', publisher: 'acme' });
@@ -80,7 +79,7 @@ const cardNames = (screen: HTMLElement): string[] =>
     [...screen.querySelectorAll('.catalog-card__title, .mgr-card__name')].map((el) => el.textContent?.trim() ?? '');
 
 beforeEach(() => {
-    listing = [PUBLICBOARD, REVIEWBOARD, STORE];
+    listing = [CRATE, REVIEWBOARD, STORE];
     developerMode = false;
     puts = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => answer(String(input), init)));
@@ -104,15 +103,15 @@ describe('settings > features', () => {
         expect(root.querySelector('.st-nav button[data-section="features"] .st-nav__label')?.textContent).toBe('all features');
     });
 
-    test('an off compiled-in item (public review links) is listed with a switch that turns it on', async () => {
+    test('an off compiled-in item (crates) is listed with a switch that turns it on', async () => {
         const screen = await openFeatures(await mountPage());
-        expect(cardNames(screen)).toEqual(['public review links', 'review board']);
+        expect(cardNames(screen)).toEqual(['crates', 'review board']);
         const off = [...screen.querySelectorAll<HTMLElement>('[role="switch"]')];
         expect(off.map((el) => el.getAttribute('aria-checked'))).toEqual(['false', 'true']);
         off[0]!.click();
         await settle();
         expect(puts).toHaveLength(1);
-        expect(puts[0]!.url).toMatch(/\/cplugs\/publicboard$/);
+        expect(puts[0]!.url).toMatch(/\/cplugs\/crate$/);
         expect(puts[0]!.body.enabled).toBe(true);
         expect(screen.querySelectorAll<HTMLElement>('[role="switch"]')[0]!.getAttribute('aria-checked')).toBe('true');
     });
@@ -123,16 +122,16 @@ describe('settings > features', () => {
     });
 
     test('the dev tier is listed only while developer mode is on', async () => {
-        listing = [PUBLICBOARD, DEV];
+        listing = [CRATE, DEV];
         const off = await openFeatures(await mountPage());
-        expect(cardNames(off)).toEqual(['public review links']);
+        expect(cardNames(off)).toEqual(['crates']);
         unmount(handle!);
         handle = null;
         document.body.innerHTML = '';
         settingsDoc.discard();
         developerMode = true;
         const on = await openFeatures(await mountPage());
-        expect(cardNames(on)).toEqual(['public review links', 'task-manager-dev-tools']);
+        expect(cardNames(on)).toEqual(['crates', 'task-manager-dev-tools']);
     });
 
     const withSettings = (id: string, extra: Partial<CplugRow> = {}): CplugRow =>
@@ -152,14 +151,14 @@ describe('settings > features', () => {
     });
 
     test('an enabled feature with settings has a features entry, a disabled one none, and a store plugin appears only under plugins', async () => {
-        listing = [withSettings('reviewboard'), withSettings('publicboard', { enabled: false, state: 'disabled' }), withSettings('notes', { tier: 'catalog', runtime: 'sidecar', name: 'notes' }), row('flow')];
+        listing = [withSettings('reviewboard'), withSettings('crate', { enabled: false, state: 'disabled' }), withSettings('notes', { tier: 'catalog', runtime: 'sidecar', name: 'notes' }), row('flow')];
         const root = await mountPage();
         expect(featureIdsIn(root)).toEqual(['reviewboard']);
         expect(pluginIdsIn(root)).toEqual(['notes']);
     });
 
     test('the features heading always shows; the plugins heading only when a store plugin has settings', async () => {
-        listing = [PUBLICBOARD, STORE];
+        listing = [CRATE, STORE];
         const root = await mountPage();
         expect(root.querySelector('[data-st-features-heading]')).not.toBeNull();
         expect(root.querySelector('[data-st-plugins-heading]')).toBeNull();
@@ -185,17 +184,17 @@ describe('settings > features', () => {
     });
 
     test('its address round-trips and opens the item with its switch in the pane', async () => {
-        window.location.hash = '#settings/features/publicboard';
+        window.location.hash = '#settings/features/crate';
         const root = await mountPage(false);
         const screen = root.querySelector<HTMLElement>('[data-screen="features"]')!;
         expect(screen).not.toBeNull();
-        expect(screen.querySelector('[data-plugin-pane-switch="publicboard"]')).not.toBeNull();
+        expect(screen.querySelector('[data-plugin-pane-switch="crate"]')).not.toBeNull();
     });
 
     test('the bare section address closes the open pane', async () => {
-        window.location.hash = '#settings/features/publicboard';
+        window.location.hash = '#settings/features/crate';
         const root = await mountPage(false);
-        expect(root.querySelector('[data-plugin-pane-switch="publicboard"]')).not.toBeNull();
+        expect(root.querySelector('[data-plugin-pane-switch="crate"]')).not.toBeNull();
         window.location.hash = '#settings/features';
         (handle as unknown as { show(): void }).show();
         await settle();

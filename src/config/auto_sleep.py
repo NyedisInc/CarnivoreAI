@@ -12,7 +12,7 @@ DEFAULT_IDLE_MINUTES = 60
 
 DEFAULT_UNREAD_BLOCKS_SLEEP = False
 
-DEFAULT_LEADS_SLEEP = False
+DEFAULT_LEADS_SLEEP = True
 DEFAULT_UNREAD_IDLE_MINUTES = DEFAULT_IDLE_MINUTES
 
 MIN_IDLE_MINUTES = 5
@@ -42,8 +42,8 @@ class AutoSleepConfig(BaseModel):
             ``unread_idle_minutes`` (default 60); the mark stays on the asleep row.
         unread_idle_minutes: the idle limit for an unread session, used
             only when ``unread_blocks_sleep`` is False.
-        leads_sleep: True lets a project lead sleep by the normal idle rules.
-            False (the default) keeps every lead awake. A keep-awake (coffee)
+        leads_sleep: True (the default) lets a project lead sleep by the normal
+            idle rules. False keeps every lead awake. A keep-awake (coffee)
             session never sleeps either way.
         keep_awake: ``session_uuid`` values of the sessions never put to
             sleep automatically.

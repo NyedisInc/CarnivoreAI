@@ -1,6 +1,11 @@
 import { isListedSession, type BucketRow } from './bucketing';
+import { hostOffline } from '../led';
 
-export const RULE_FLAGS = ['running', 'sleeping', 'coffee', 'sharing', 'pinned', 'remote', 'swarm', 'unread', 'waiting'] as const;
+export const STATUS_RULE_FLAGS = ['active', 'waiting', 'error', 'unread', 'idle', 'running', 'sleeping'] as const;
+
+export const ATTR_RULE_FLAGS = ['coffee', 'sharing', 'pinned', 'remote', 'swarm'] as const;
+
+export const RULE_FLAGS = [...STATUS_RULE_FLAGS, ...ATTR_RULE_FLAGS] as const;
 export type RuleFlag = (typeof RULE_FLAGS)[number];
 
 export interface GroupRule {
@@ -26,18 +31,58 @@ export function ruleOf(raw: unknown): GroupRule | null {
     return flags.length || prefix || suffix ? { flags, prefix, suffix } : null;
 }
 
+function hasSignal(v: unknown): boolean {
+    return v != null && typeof v === 'object';
+}
+
+function hasErrorState(row: Record<string, unknown>): boolean {
+    if (row.asleep === true || row.closed === true || row.status === 'asleep') return false;
+    return (
+        row.status === 'dead'
+        || row.status === 'stopped'
+        || hasSignal(row.usage_limit)
+        || hasSignal(row.login_expired)
+        || hostOffline(row) !== null
+        || (Array.isArray(row.stuck) && row.stuck.length > 0)
+    );
+}
+
 function has(flag: RuleFlag, row: Record<string, unknown>, ctx: RuleContext): boolean {
     const name = String(row.name ?? '');
+    const asleep = row.asleep === true || row.status === 'asleep';
+    const closed = row.closed === true;
+    const dead = row.status === 'dead' || row.status === 'stopped';
     switch (flag) {
-        case 'running': return row.asleep !== true && row.closed !== true && row.status !== 'dead';
-        case 'sleeping': return row.asleep === true;
-        case 'coffee': return ctx.keptAwake(name);
-        case 'sharing': return row.spectator_expires_at != null && row.spectator_expires_at !== '';
-        case 'pinned': return ctx.isPinned(name) || row.is_pinned === true;
-        case 'remote': return typeof row.host_key === 'string' && row.host_key !== '' && row.host_key !== 'local';
-        case 'swarm': return ctx.isSwarm(row);
-        case 'unread': return row.unread === true;
-        case 'waiting': return row.status === 'question';
+        case 'active':
+            return !asleep && !closed && (row.status === 'working' || row.status === 'working_subagent' || row.status === 'running');
+        case 'waiting':
+            return !asleep && !closed && !dead && (
+                row.status === 'question'
+                || row.status === 'notice'
+                || row.startup_gate === 'awaiting_startup_prompt'
+            );
+        case 'error':
+            return hasErrorState(row);
+        case 'unread':
+            return row.unread === true;
+        case 'idle':
+            return !asleep && !closed && !dead && !hasErrorState(row)
+                && (row.status === 'idle' || row.status === 'finished_unread')
+                && row.startup_gate !== 'awaiting_startup_prompt';
+        case 'running':
+            return row.asleep !== true && row.closed !== true && row.status !== 'dead';
+        case 'sleeping':
+            return row.asleep === true;
+        case 'coffee':
+            return ctx.keptAwake(name);
+        case 'sharing':
+            return row.spectator_expires_at != null && row.spectator_expires_at !== '';
+        case 'pinned':
+            return ctx.isPinned(name) || row.is_pinned === true;
+        case 'remote':
+            return typeof row.host_key === 'string' && row.host_key !== '' && row.host_key !== 'local';
+        case 'swarm':
+            return ctx.isSwarm(row);
     }
 }
 

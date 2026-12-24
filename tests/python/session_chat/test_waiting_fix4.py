@@ -13,6 +13,7 @@ from src.core.session_chat.ports import Target
 from src.core.session_delivery import input_lock, port
 from src.core.session_one_shot_gate import OneShotRefused
 from src.core.sessions import guarded_paste
+from tests.helpers.one_shot_fakes import clear_screen  # noqa: F401
 from tests.python.session_chat.chat_helpers import SESSION
 from tests.python.session_chat.test_waiting import HOUR, World, world  # noqa: F401
 from tests.python.session_delivery.test_gate_to_paste_wiring import SESSION_ID, WRAPPERS, GatedPane, _info, _state
@@ -43,7 +44,7 @@ def test_no_other_caller_passes_a_last_check() -> None:
 
 
 @pytest.mark.parametrize("passes", [False, True])
-def test_a_the_real_gate_runs_the_last_check_inside_the_pane_lock_after_the_wait(passes: bool) -> None:
+def test_a_the_real_gate_runs_the_last_check_inside_the_pane_lock_after_the_wait(passes: bool, clear_screen: None) -> None:  # noqa: F811
     pane = GatedPane()
     seen: List[bool] = []
 

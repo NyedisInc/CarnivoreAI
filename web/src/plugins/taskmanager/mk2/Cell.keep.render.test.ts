@@ -40,7 +40,6 @@ import Mark2 from './Cell.svelte';
 import Mk2Host from './fixtures/Mk2Host.svelte';
 import { cplugEnablement } from '../../host/enablement.svelte';
 import { huddle } from '../huddle.svelte';
-import { HOLD_LEAVE_MS } from '../task-manager-view-hold.svelte';
 import { clearViewFilter } from '../task-manager-view-filter.svelte';
 
 cplugEnablement.enabled = { taskmanager: true };
@@ -104,15 +103,8 @@ function scrollTo(host: HTMLElement, to: number): void {
   scroller(host).scrollTop = to;
   scroller(host).dispatchEvent(new Event('scroll'));
 }
-async function letGo(host: HTMLElement): Promise<void> {
-  scroller(host).dispatchEvent(new PointerEvent('pointerleave'));
-  await new Promise((resolve) => setTimeout(resolve, HOLD_LEAVE_MS + 50));
-  await settle();
-}
-/** Push a live read into the store the way another agent's change does. Inputs: items. Output: void. */
 function push(items: unknown[]): void {
   huddle.body = { ...(huddle.body as object), items } as typeof huddle.body;
-  // a pinned widget reads its project out of the aggregate (#1710 round 7)
   huddle.groups = (huddle.groups ?? []).map((g) => (g.list === '7' ? { ...g, items } : g)) as typeof huddle.groups;
 }
 
@@ -120,7 +112,7 @@ describe('TM Mark II keeps the first visible row in place', () => {
   test('a task that leaves above the reading place does not move the row he reads', async () => {
     const host = await draw();
     scrollTo(host, 130);
-    await letGo(host);
+    await settle();
     const before = firstVisible(host);
     expect(before.id).not.toBe('');
     push(ITEMS('7').filter((i) => i.id !== 1 && i.id !== 2));
@@ -132,7 +124,7 @@ describe('TM Mark II keeps the first visible row in place', () => {
   test('a new task inserted above does not move the row he reads', async () => {
     const host = await draw();
     scrollTo(host, 130);
-    await letGo(host);
+    await settle();
     const before = firstVisible(host);
     push([mk(99, '7', { section: 'open', status: 'open', position: 0 }), ...ITEMS('7')]);
     await settle();
@@ -142,7 +134,7 @@ describe('TM Mark II keeps the first visible row in place', () => {
   test('a row above that grows (a fold opening, text wrapping) does not move the row he reads', async () => {
     const host = await draw();
     scrollTo(host, 130);
-    await letGo(host);
+    await settle();
     const before = firstVisible(host);
     host.querySelector('[data-huddle-item="1"]')?.setAttribute('data-grow', '55');
     resizeCallbacks.forEach((cb) => cb());
@@ -150,18 +142,21 @@ describe('TM Mark II keeps the first visible row in place', () => {
     expect(firstVisible(host)).toEqual(before);
   });
 
-  test('a push held while he looked lands without moving the row he reads', async () => {
+  test('#3587: with the pointer and focus on the list, an update that adds rows above applies at once, shows no updates button and keeps the row he reads put', async () => {
     const host = await draw();
     scrollTo(host, 130);
-    scroller(host).dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+    const box = scroller(host);
+    box.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+    box.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     await settle();
     const before = firstVisible(host);
-    push(ITEMS('7').filter((i) => i.id !== 1 && i.id !== 2));
+    expect(before.id).not.toBe('');
+    push([mk(98, '7', { section: 'open', status: 'open', position: 0 }), mk(99, '7', { section: 'open', status: 'open', position: 0 }), ...ITEMS('7')]);
     await settle();
-    scroller(host).dispatchEvent(new PointerEvent('pointerleave'));
-    await new Promise((resolve) => setTimeout(resolve, HOLD_LEAVE_MS + 50));
-    await settle();
+    expect(host.querySelector('[data-huddle-item="99"]')).not.toBeNull();
+    expect(host.querySelector('[data-task-manager-updates]')).toBeNull();
     expect(firstVisible(host)).toEqual(before);
+    expect(box.scrollTop).toBe(130 + 2 * ROW_PX);
   });
 
   test('at the top of the list a new task shows there', async () => {
@@ -170,19 +165,5 @@ describe('TM Mark II keeps the first visible row in place', () => {
     await settle();
     expect(scroller(host).scrollTop).toBe(0);
     expect(host.querySelector('[data-huddle-item]')?.getAttribute('data-huddle-item')).toBe('99');
-  });
-
-  test("the keeper's own correction is not the owner looking: it never arms the hold, so the next push lands at once (round 7 part 4)", async () => {
-    const host = await draw();
-    scrollTo(host, 130);
-    await letGo(host);
-    push(ITEMS('7').filter((i) => i.id !== 1 && i.id !== 2));
-    await settle();
-    expect(scroller(host).scrollTop).toBe(130 - 2 * ROW_PX);
-    scroller(host).dispatchEvent(new Event('scroll'));
-    await settle();
-    push(ITEMS('7').filter((i) => i.id !== 1 && i.id !== 2 && i.id !== 10));
-    await settle();
-    expect(host.querySelector('[data-huddle-item="10"]')).toBeNull();
   });
 });

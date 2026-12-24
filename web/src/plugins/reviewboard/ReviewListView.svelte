@@ -1,6 +1,6 @@
 <script lang="ts">
   import { openModal, openPages, t } from '../sdk';
-  import { Button, FoldChevron, Icon, Segmented, Tag, type SegmentedOption } from '../sdk/ui';
+  import { Button, FoldChevron, Icon, Segmented, type SegmentedOption } from '../sdk/ui';
   import type { BoardListRow } from './board-model';
   import { openBoardSlugs } from './board-groups';
   import {
@@ -45,6 +45,7 @@
 
   const activeCount = $derived(boardsSplit.active.length + dropsSplit.pending.length);
   const doneCount = $derived(boardsSplit.closed.length + dropsSplit.reviewed.length);
+  const hasBothActiveKinds = $derived(dropsSplit.pending.length > 0 && boardsSplit.active.length > 0);
 
   $effect(() => {
     for (const drop of dropsSplit.pending) {
@@ -108,10 +109,12 @@
       {/if}
 
       {#if dropsSplit.pending.length > 0}
-        <div class="rb-w-section" data-review-section="drops">
-          <span>{t('cplug.reviewboard.widget.section_drops')}</span>
-          <span>{dropsSplit.pending.length}</span>
-        </div>
+        {#if hasBothActiveKinds}
+          <div class="rb-w-section" data-review-section="drops">
+            <span>{t('cplug.reviewboard.widget.section_drops')}</span>
+            <span>{dropsSplit.pending.length}</span>
+          </div>
+        {/if}
         <div class="rb-w-entries">
           {#each dropsSplit.pending as drop (drop.id)}
             <ReviewDropCard
@@ -125,10 +128,12 @@
       {/if}
 
       {#if boardsSplit.active.length > 0}
-        <div class="rb-w-section" data-review-section="boards">
-          <span>{t('cplug.reviewboard.widget.section_boards')}</span>
-          <span>{boardsSplit.active.length}</span>
-        </div>
+        {#if hasBothActiveKinds}
+          <div class="rb-w-section" data-review-section="boards">
+            <span>{t('cplug.reviewboard.widget.section_boards')}</span>
+            <span>{boardsSplit.active.length}</span>
+          </div>
+        {/if}
         <div class="rb-w-entries">
           {#each boardsSplit.active as board (board.slug)}
             <ReviewBoardCard
@@ -156,14 +161,13 @@
                 <Button variant="row" aria-label={t('cplug.reviewboard.widget.open_drop', { title: label })} onclick={() => void handleOpenDrop(drop)}>
                   <span class="rb-w-row-inner">
                     <span class="rb-w-thumb" aria-hidden="true">
-                      <Icon name={iconForDrop(drop.id)} size={16} />
+                      <Icon name={iconForDrop(drop.id)} size={15} />
                     </span>
                     <span class="rb-w-row-copy">
                       <span class="rb-w-row-title">{label}</span>
-                      <span class="rb-w-row-meta">
-                        <Tag tone="neutral">{t('cplug.reviewboard.widget.state_reviewed')}</Tag>
-                        {#if mode === 'all' && drop.agentLabel}<span>{drop.agentLabel}</span>{/if}
-                      </span>
+                      {#if mode === 'all' && drop.agentLabel}
+                        <span class="rb-w-row-meta">{drop.agentLabel}</span>
+                      {/if}
                     </span>
                   </span>
                 </Button>
@@ -177,13 +181,10 @@
                 <Button variant="row" aria-label={t('cplug.reviewboard.closed.open_label', { title })} onclick={() => handleOpenBoard(board)}>
                   <span class="rb-w-row-inner">
                     <span class="rb-w-thumb" aria-hidden="true">
-                      <Icon name="eye" size={16} />
+                      <Icon name="eye" size={15} />
                     </span>
                     <span class="rb-w-row-copy">
                       <span class="rb-w-row-title">{title}</span>
-                      <span class="rb-w-row-meta">
-                        <Tag tone="neutral">{t('cplug.reviewboard.state.closed')}</Tag>
-                      </span>
                     </span>
                   </span>
                 </Button>

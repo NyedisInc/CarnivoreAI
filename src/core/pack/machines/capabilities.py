@@ -22,6 +22,7 @@ CAP_MESH = "pack.mesh_v1"
 CAP_ROSTER_V2 = "pack.roster_v2"
 CAP_CREDENTIALS_MESH = "pack.credentials.mesh_v1"
 CAP_JOBS_MESH = "pack.jobs.mesh_v1"
+CAP_MESH_SYNC = "pack.mesh_sync_v2"
 
 _registered: Set[str] = set()
 
@@ -35,7 +36,7 @@ def mesh_on() -> bool:
 
 
 def names() -> List[str]:
-    return sorted(_registered | ({CAP_MESH, CAP_ROSTER_V2, CAP_CREDENTIALS_MESH, CAP_JOBS_MESH} if mesh_on() else set()))
+    return sorted(_registered | ({CAP_MESH, CAP_ROSTER_V2, CAP_CREDENTIALS_MESH, CAP_JOBS_MESH, CAP_MESH_SYNC} if mesh_on() else set()))
 
 
 def has(peer_capabilities, name: str) -> bool:

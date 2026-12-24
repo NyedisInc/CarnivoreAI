@@ -88,6 +88,14 @@ def is_peer_token(token: str) -> bool:
         return False
 
 
+def signed_here(token: str) -> bool:
+    try:
+        jwt.decode(token, _SIGNING_KEY, algorithms=["HS256"], options={"verify_exp": False})
+    except jwt.InvalidTokenError:
+        return False
+    return True
+
+
 def decode(token: str, issuer_install_id: str) -> Dict[str, object]:
     try:
         claims = jwt.decode(token, _SIGNING_KEY, algorithms=["HS256"])

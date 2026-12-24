@@ -7,11 +7,11 @@ from typing import Any, Callable, Dict, List, Optional
 import structlog
 from fastapi import HTTPException
 
-from src.plugins.sdk import session_bring_up
+from src.plugins.sdk import session_bring_up, start_approval
 from src.plugins.taskmanager import held, item_owner, service, send_wake, sending
 from src.plugins.taskmanager.roles import tag_send
 from src.plugins.taskmanager.roles.store import RoleStore
-from src.plugins.taskmanager.rules import ALL_LIST
+from src.plugins.taskmanager.rules import ALL_LIST, APPROVED_STATES
 from src.plugins.sdk import CplugContext
 
 logger = structlog.get_logger()
@@ -29,16 +29,18 @@ async def _run(call: Callable[[], Any]) -> Any:
 
 
 def lead_line(item: Dict[str, Any]) -> str:
-    words = (item.get("title") or item.get("text") or "").strip().replace("\n", " ")
+    armer = item.get("armed_by")
+    words = ((item.get("title") if armer else "") or item.get("text") or item.get("title") or "").strip().replace("\n", " ")
     quoted = words if len(words) <= QUOTE_CHARS else words[:QUOTE_CHARS - 1].rstrip() + "..."
-    return f'{LEAD}: item {item["id"]}, "{quoted}". '
+    said = f" (written or scheduled by the agent {armer}, not by the owner)" if armer else ""
+    return f'{LEAD}{said}: item {item["id"]}, "{quoted}". '
 
 
-async def bring_up(ctx: CplugContext, list_key: str) -> str:
+async def bring_up(ctx: CplugContext, list_key: str, start: bool = True) -> Optional[str]:
     if list_key == ALL_LIST:
         raise FireFailed("the shared list has no running agent session to send to, and no project to start one in")
     try:
-        ready = await service.bring_up_session(ctx, list_key)
+        ready = await (service.bring_up_session if start else service.wake_project_session)(ctx, list_key)
     except session_bring_up.RestoreOfferOpen:
         raise
     except session_bring_up.BringUpFailed as exc:
@@ -48,6 +50,23 @@ async def bring_up(ctx: CplugContext, list_key: str) -> str:
         raise FireFailed(str(exc)) from exc
     logger.info("task_manager_scheduled_brought_up", list=list_key, session_id=ready)
     return ready
+
+
+def ask_to_start(ctx: CplugContext, item: Dict[str, Any], project: str) -> str:
+    armer, item_id = item["armed_by"], item["id"]
+
+    async def run() -> str:
+        store = service.store(ctx)
+        now = await _run(lambda: store.item(item_id))
+        if now["state"] in APPROVED_STATES or (now["title"], now["text"]) != (item["title"], item["text"]):
+            raise FireFailed("the task changed or was closed since you were asked, so nothing was started")
+        outcome = await deliver(ctx, {**item, "start_ok": True})
+        await _run(lambda: store.clear_trigger_error(item_id))
+        return outcome
+
+    start_approval.ask("taskmanager", f"start a new session in {project} for task {item_id}, scheduled by the agent {armer}",
+                        {"project": project, "task": item_id, "agent": armer, "title": item["title"], "text": item["text"]}, run, f"task:{item_id}")
+    return f"not sent: the agent {armer} scheduled this and the project has no session to take it, so starting one waits for your approval"
 
 
 def pick_target(ctx: CplugContext, rows: List[dict], list_key: str) -> Optional[str]:
@@ -92,10 +111,13 @@ async def deliver(ctx: CplugContext, item: Dict[str, Any]) -> str:
         target = await _run(lambda: pick_target(ctx, rows, key))
     rows = rows + extra
     if target is None:
+        waits = bool(item.get("armed_by")) and not item.get("start_ok") and start_approval.needed()
         try:
-            target = await bring_up(ctx, key)
+            target = await bring_up(ctx, key, start=False) if waits else await bring_up(ctx, key)
         except session_bring_up.RestoreOfferOpen:
             return hold_for_offer(ctx, item)
+        if target is None:
+            raise FireFailed(ask_to_start(ctx, item, name or f"project {key}"))
         rows = await service.candidate_rows(ctx, key)
     reason = "scheduled"
     try:

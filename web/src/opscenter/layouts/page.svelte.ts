@@ -7,7 +7,8 @@ import { focusTab } from '../engine/tab-drag';
 import { keyboardMayLand } from '../../lib/session-faces/focus-claim';
 import { inputFocus } from '../lib/input-focus.svelte';
 import { announceKeyboardRequest, arriveAtPane } from '../../lib/session-faces/pane-face.svelte';
-import { endArrivalHold } from '../../lib/session-faces/arrival-hold';
+import { endArrivalHold, landArrivalHold } from '../../lib/session-faces/arrival-hold';
+import { terminalContext } from '../cells/terminal-live/actions';
 import { PRIMARY_SLOT } from '../engine/model';
 import { currentNav, beginNav, type NavToken } from '../../lib/launchpad/nav-generation';
 import { t } from '../../lib/i18n/index.svelte';
@@ -24,6 +25,7 @@ import { PENDING_KEY, clearLayoutMode, layoutActive, layoutKeyOf, layoutMode, me
 import { currentShape, dropPending, flushShape, flushShapeFinal, noteSaved, savePending, startSaveTarget, whileApplying } from './save-target.svelte';
 import { abortNaming, abortNamingIfMoved, isNaming, namingSurvives, refusalLine, setSavedHandler } from './transition.svelte';
 import { displayName, liveMemberRowFor, liveRowFor, urlSlug } from './names';
+import { reportPanes } from './pane-timing';
 import { rememberLastView } from '../../lib/drawer/last-view';
 import { layoutByUuid } from '../../lib/layouts-bridge/api.svelte';
 import { withScrollback } from '../cells/terminal-live/client';
@@ -221,14 +223,15 @@ function takeKeyboard(tab: string, row: SessionInfo | null): void {
   const inPane = (): boolean => document.activeElement?.closest<HTMLElement>('[data-tab-pane]')?.dataset['tabPane'] === tab;
   let tries = 0;
   let heldUntil = 0;
+  const land = (onChat: boolean): void => landArrivalHold([row?.session.id, row?.tmux_session], terminalContext(tab)?.controller, onChat);
   const attempt = (): void => {
     if (currentNav() !== nav) { endArrivalHold(); return; }
-    if (arriveAtPane(row)) { endArrivalHold(); return; }
+    if (arriveAtPane(row)) { land(true); return; }
     if (heldUntil > 0 && Date.now() >= heldUntil) { endArrivalHold(); return; }
     const fell = document.activeElement === null || document.activeElement === document.body || document.activeElement === document.documentElement;
     if (!inPane() && (heldUntil === 0 ? keyboardMayLand() : fell)) focusTab(tab);
     else if (!inPane()) { endArrivalHold(); return; }
-    if (heldUntil === 0 && inPane()) { heldUntil = Date.now() + SETTLE_MS; endArrivalHold(); }
+    if (heldUntil === 0 && inPane()) { heldUntil = Date.now() + SETTLE_MS; land(false); }
     if (heldUntil === 0 && ++tries >= MAX_TRIES) { endArrivalHold(); return; }
     setTimeout(attempt, RETRY_MS);
   };
@@ -299,6 +302,7 @@ export async function openLayout(uuid: string, options: OpenLayoutOptions): Prom
   const push = !fromUrl;
   const inPlace = anchor.sessionId === primarySessionId() && onTerminalScreen();
   applyLayout(saved, anchor.member.session_row_id, anchor.sessionId, anchor.tmux, push);
+  reportPanes(nav, inPlace);
   if (found.held) void followRemote();
   if (focusSession) focusMember(focusSession, keyboard);
   if (inPlace) {
@@ -423,9 +427,10 @@ export function noteSurface(which: 'grid' | 'phone', up: boolean): void {
 }
 
 function enterSaved(layout: SavedLayout, anchorSessionId: string, anchorRowId: number): void {
-  beginNav('layout:' + layout.layout_uuid, { gesture: true });
+  const nav = beginNav('layout:' + layout.layout_uuid, { gesture: true });
   whileApplying(() => cloneTabs(PENDING_KEY, layoutKeyOf(layout.layout_uuid)));
   applyLayout(layout, anchorRowId, anchorSessionId, primaryTmuxName(), true);
+  reportPanes(nav, true);
 }
 
 function watchAnchorRow(): void {

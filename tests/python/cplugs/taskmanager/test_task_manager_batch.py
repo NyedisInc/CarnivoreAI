@@ -7,6 +7,7 @@ from src.core.mcp import write_tools
 from src.plugins.taskmanager import batch, service
 from src.core.mcp.caller import AgentCaller
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import CALLER, call, huddle_store, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def _items(manager, n=3, list_key="12"):
@@ -16,7 +17,7 @@ def _items(manager, n=3, list_key="12"):
 
 def test_mixed_ops_apply_and_answer_lean(manager):
     a, b, c = _items(manager)
-    ops = [{"op": "update", "item_id": a, "state": "review", "review_description": "check it"},
+    ops = [{"op": "update", "item_id": a, "state": "review", **{**REVIEW_TEXT, "review_description": "check it"}},
            {"op": "reply", "item_id": b, "text": "found it", "kind": "info"},
            {"op": "mark_answered", "item_id": c},
            {"op": "move", "item_id": c, "list": "all"}]
@@ -34,7 +35,7 @@ def test_mixed_ops_apply_and_answer_lean(manager):
 
 def test_a_failing_op_keeps_earlier_ops_and_later_ops_still_run(manager):
     a, b, c = _items(manager)
-    ops = [{"op": "update", "item_id": a, "state": "review"},
+    ops = [{"op": "update", "item_id": a, "state": "review", **REVIEW_TEXT},
            {"op": "update", "item_id": b, "state": "done"},
            {"op": "update", "item_id": c, "state": "working"}]
     ok, body = call(manager, "task_manager_batch_run", {"list_id": "12", "ops": ops})
@@ -47,7 +48,7 @@ def test_a_failing_op_keeps_earlier_ops_and_later_ops_still_run(manager):
 
 def test_stop_on_error_skips_the_rest(manager):
     a, b, c = _items(manager)
-    ops = [{"op": "update", "item_id": a, "state": "bogus"}, {"op": "update", "item_id": b, "state": "review"}]
+    ops = [{"op": "update", "item_id": a, "state": "bogus"}, {"op": "update", "item_id": b, "state": "review", **REVIEW_TEXT}]
     ok, body = call(manager, "task_manager_batch_run", {"list_id": "12", "ops": ops, "stop_on_error": True})
     assert ok and [r["ok"] for r in body["results"]] == [False, False]
     assert "skipped" in body["results"][1]["error"]
@@ -57,7 +58,7 @@ def test_stop_on_error_skips_the_rest(manager):
 def test_item_outside_the_list_and_bad_ops_are_refused_per_op(manager):
     (a,) = _items(manager, 1)
     (other,) = _items(manager, 1, "all")
-    ops = [{"op": "update", "item_id": other, "state": "review"}, {"op": "nope", "item_id": a},
+    ops = [{"op": "update", "item_id": other, "state": "review", **REVIEW_TEXT}, {"op": "nope", "item_id": a},
            {"op": "update", "item_id": "x"}, "junk"]
     ok, body = call(manager, "task_manager_batch_run", {"list_id": "12", "ops": ops})
     assert ok and body["failed"] == 4
@@ -83,7 +84,7 @@ def test_one_batch_is_one_approval_for_an_external_token(manager, monkeypatch):
     monkeypatch.setattr(write_tools, "park", park)
     a, b, c = _items(manager)
     external = AgentCaller("mcp-token:t", "mcp-token:t", "mcp-token:t", "tok", "write")
-    ops = [{"op": "update", "item_id": i, "state": "review"} for i in (a, b, c)]
+    ops = [{"op": "update", "item_id": i, "state": "review", **REVIEW_TEXT} for i in (a, b, c)]
     ok, body = call(manager, "task_manager_batch_run", {"list_id": "12", "ops": ops}, caller=external)
     assert ok and body["status"] == "pending" and parked == ["task_manager_batch_run"]
     assert huddle_store(manager).item(a)["state"] == "open"
@@ -100,7 +101,7 @@ def test_single_write_tools_answer_lean_by_default_and_full_on_lean_false(manage
     assert ok and set(lean) == lean_keys | {"message_id"}
     ok, full = call(manager, "task_manager_reply", {"item": a, "text": "again", "kind": "info", "lean": False}, raw=True)
     assert ok and "thread" in full["item"]
-    ok, lean = call(manager, "task_manager_update", {"item": a, "state": "review"}, raw=True)
+    ok, lean = call(manager, "task_manager_update", {"item": a, "state": "review", **REVIEW_TEXT}, raw=True)
     assert ok and set(lean) == lean_keys and lean["state"] == "review"
     ok, full = call(manager, "task_manager_update", {"item": a, "state": "open", "lean": False}, raw=True)
     assert ok and "thread" in full and "text" in full

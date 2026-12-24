@@ -25,6 +25,7 @@ from src.api.account_gates import AccountRequired, account_required_handler
 from src.api import mesh_dark, resume_prefix_card
 from src.api.peer_route_guard import PeerForwarded, peer_route_guard
 from src.api.request_log import RequestLogMiddleware
+from src.api.body_limit import BodyLimitMiddleware
 from src.api.host_guard import HostGuardMiddleware
 from src.api.joined_lockdown import JoinedLockdownMiddleware
 from src.api.json_gzip import JsonGzipMiddleware
@@ -41,6 +42,7 @@ from src.core.setup_state import current_exposure, record_bound_host
 from src.core.early_listen.ws_deflate import ws_deflate_for
 from src.api.setup_routes import router as setup_router, page_router as setup_page_router
 from src.api.mcp_routes import router as mcp_router
+from src.api.shared_helper_routes import router as shared_helper_router
 from src.api.version_routes import router as version_router
 from src.api.routes import router as api_router
 from src.api.websocket import router as ws_router
@@ -110,6 +112,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     import asyncio as _asyncio
     from src.core.perf_hooks import executors as _executors
 
+    thread_qos.shorten_thread_turns()
     _executors.configure_default_executor(_asyncio.get_running_loop())
     thread_qos.request_user_interactive("event_loop")
     boot_ctx = BootContext(app=app)
@@ -231,6 +234,8 @@ app.add_middleware(JoinedLockdownMiddleware)
 
 app.add_middleware(JsonGzipMiddleware)
 
+app.add_middleware(BodyLimitMiddleware)
+
 app.add_middleware(RequestLogMiddleware)
 
 app.include_router(auth_router, prefix="/api/v1")
@@ -251,6 +256,7 @@ app.include_router(restart_router, prefix="/api/v1")
 app.include_router(setup_router, prefix="/api/v1")
 app.include_router(setup_page_router)
 app.include_router(mcp_router)
+app.include_router(shared_helper_router)
 app.include_router(ws_router)
 app.include_router(events_ws_router)
 app.include_router(browser_ws_router)
@@ -310,6 +316,7 @@ if __name__ == "__main__":
             reload=settings.dev_reload,
             log_level="info",
             log_config=None,
+            access_log=False,
             ws_per_message_deflate=ws_deflate_for(exposure.bind_host),
             timeout_keep_alive=PEER_KEEP_ALIVE_SECONDS,
             timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
@@ -323,6 +330,7 @@ if __name__ == "__main__":
             port=settings.port,
             log_level="info",
             log_config=None,
+            access_log=False,
             ws_per_message_deflate=ws_deflate_for(exposure.bind_host),
             timeout_keep_alive=PEER_KEEP_ALIVE_SECONDS,
             timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,

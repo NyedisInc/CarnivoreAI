@@ -20,7 +20,7 @@ APPROVALS_PATH = "/api/v1/approvals"
 TOPIC = "approvals"
 POLL_SECONDS = 30.0
 APPROVABLE_KINDS = ("permission", "codex_approval", "folder_trust")
-YES_LABELS = ("yes", "yes, proceed", "yes, i trust this folder")
+YES_LABELS = ("yes", "yes, proceed", "yes, i trust this folder", "yes, i trust this repository")
 _NAV_ACTIONS = ("cursor_down", "cursor_up", "top", "bottom")
 
 

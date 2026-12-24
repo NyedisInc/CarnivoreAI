@@ -31,7 +31,7 @@ afterEach(() => {
 const slot = (): HTMLElement => document.getElementById('session-sidebar-bar-slot')!;
 
 describe('the account chip', () => {
-    test('the spiral turns smoothly on the 24 fps shared clock inside a still full-bleed mask, and rests under reduced motion', () => {
+    test('the spiral turns on the shared ambient clock inside a still full-bleed mask, and rests under reduced motion', () => {
         const css = readFileSync(resolve(__dirname, '../../../../client/css/session-sidebar-account-chip.css'), 'utf8');
         expect(css).toMatch(/\.spiral-turn\s*\{[^}]*animation: amb-join-avatar-spiral 1ms/);
         expect(css).toMatch(/\.spiral-turn\s*\{[^}]*transform: rotate\(var\(--amb-spiral-deg, 0deg\)\)/);

@@ -88,7 +88,7 @@ test('a right-click on the rail itself opens the menu and swallows the browser m
   expect(rightClick(shell()), 'the browser menu is prevented').toBe(false);
   expect(document.querySelector('.acm-menu')).not.toBeNull();
   expect(menuItems().length).toBeGreaterThanOrEqual(1);
-  expect(labels()).toContain('pin rail');
+  expect(labels()).toContain('unpin rail');
 });
 
 test('a right-click on a rail key opens the same menu', async () => {

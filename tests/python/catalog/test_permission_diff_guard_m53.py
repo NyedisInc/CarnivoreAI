@@ -374,7 +374,7 @@ async def test_auto_update_skips_permission_escalation_and_commit_sha_mismatch(t
     row = SimpleNamespace(
         install_id="inst-1",
         item_id="harbor/rugtest",
-        kind="plugin",
+        kind="skill",
         version="1.0.0",
         digest="0" * 64,
         scope="global",
@@ -412,7 +412,7 @@ async def test_auto_update_skips_permission_escalation_and_commit_sha_mismatch(t
 
     snap1 = SimpleNamespace(
         verified=SimpleNamespace(
-            items=(SimpleNamespace(id="harbor/rugtest", kind="plugin", publisher="harbor", deprecated=None, latest="1.1.0", versions=[ver]),),
+            items=(SimpleNamespace(id="harbor/rugtest", kind="skill", publisher="harbor", deprecated=None, latest="1.1.0", versions=[ver]),),
             untrusted_items=(),
         )
     )
@@ -430,7 +430,7 @@ async def test_auto_update_skips_permission_escalation_and_commit_sha_mismatch(t
     )
     snap2 = SimpleNamespace(
         verified=SimpleNamespace(
-            items=(SimpleNamespace(id="harbor/rugtest", kind="plugin", publisher="harbor", deprecated=None, latest="1.0.1", versions=[ver_sha]),),
+            items=(SimpleNamespace(id="harbor/rugtest", kind="skill", publisher="harbor", deprecated=None, latest="1.0.1", versions=[ver_sha]),),
             untrusted_items=(),
         )
     )

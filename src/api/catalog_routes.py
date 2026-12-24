@@ -1,6 +1,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
 
@@ -11,6 +13,7 @@ from src.api.catalog_views import (
     item_view,
     item_views,
     ledger_rows_by_item,
+    revocation_lookup,
 )
 from src.core import resource_push
 from src.core.catalog.fetch_stream import FetchRefusal
@@ -70,21 +73,21 @@ async def list_catalog_items(request: Request) -> CatalogListResponse:
     snapshot = services.catalog.index_cache.snapshot()
     refuse_empty(snapshot)
 
-    with services.catalog.ledger() as ledger:
-        rows = ledger_rows_by_item(ledger.list())
+    def _build() -> CatalogListResponse:
+        with services.catalog.ledger() as ledger:
+            rows = ledger_rows_by_item(ledger.list())
+        cache = services.catalog.index_cache
+        lookup = revocation_lookup(snapshot, cache)
+        verified = snapshot.verified
+        items = () if verified is None else verified.items
+        untrusted = () if verified is None else verified.untrusted_items
+        return CatalogListResponse(
+            index=index_status(snapshot),
+            items=item_views(items, rows=rows, snapshot=snapshot, untrusted=False, cache=cache, lookup=lookup),
+            untrusted=item_views(untrusted, rows=rows, snapshot=snapshot, untrusted=True, cache=cache, lookup=lookup),
+        )
 
-    verified = snapshot.verified
-    items = () if verified is None else verified.items
-    untrusted = () if verified is None else verified.untrusted_items
-    return CatalogListResponse(
-        index=index_status(snapshot),
-        items=item_views(
-            items, rows=rows, snapshot=snapshot, untrusted=False, cache=services.catalog.index_cache
-        ),
-        untrusted=item_views(
-            untrusted, rows=rows, snapshot=snapshot, untrusted=True, cache=services.catalog.index_cache
-        ),
-    )
+    return await asyncio.to_thread(_build)
 
 
 @router.get(
@@ -115,19 +118,21 @@ async def get_catalog_item(request: Request, item_id: str) -> CatalogItemRespons
             status_code=404, detail=f"no catalog item {item_id!r}"
         )
 
-    with services.catalog.ledger() as ledger:
-        rows = ledger_rows_by_item(ledger.list())
+    def _build() -> CatalogItemResponse:
+        with services.catalog.ledger() as ledger:
+            rows = ledger_rows_by_item(ledger.list())
+        return CatalogItemResponse(
+            index=index_status(snapshot),
+            item=item_view(
+                item,
+                installed=rows.get(item.id),
+                snapshot=snapshot,
+                untrusted=untrusted,
+                cache=services.catalog.index_cache,
+            ),
+        )
 
-    return CatalogItemResponse(
-        index=index_status(snapshot),
-        item=item_view(
-            item,
-            installed=rows.get(item.id),
-            snapshot=snapshot,
-            untrusted=untrusted,
-            cache=services.catalog.index_cache,
-        ),
-    )
+    return await asyncio.to_thread(_build)
 
 
 @router.get(
@@ -213,8 +218,6 @@ async def refresh_catalog_index(request: Request) -> IndexStatus:
 )
 async def refresh_catalog_revocations(request: Request) -> RevocationsRefreshResponse:
     """Force an immediate index/revocation sync and stop any revoked sidecar plugins."""
-    import asyncio
-
     catalog = request.app.state.services.catalog
     snapshot, refreshed = await catalog.index_cache.refresh_now()
     refresher = getattr(request.app.state, "catalog_index_refresher", None) or getattr(catalog, "index_refresher", None)

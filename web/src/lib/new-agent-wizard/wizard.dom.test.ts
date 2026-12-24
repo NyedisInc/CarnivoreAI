@@ -48,7 +48,7 @@ function fakeBoot(overrides: Partial<WizardBootstrap> = {}): WizardBootstrap {
 
 function fakeApi(overrides: Partial<WizardApi> = {}): WizardApi {
     return {
-        loadBootstrap: vi.fn(async () => fakeBoot()),
+        loadBootstrap: vi.fn(async (apply) => apply(fakeBoot())),
         browseFolder: vi.fn(async (p?: string) => ({
             path: p || '/Users/demo/dev',
             parent: '/Users/demo',
@@ -212,6 +212,39 @@ describe('NewAgentWizardModal wired entry points (#3403)', () => {
         });
     });
 
+    test('a selected skip_all profile shows the one-line note, an asking one does not (issue #3604)', async () => {
+        const skip = { ...mkProfile('claude-skip-prompts', 'claude (no prompts)', 'claude'), permissions: 'skip_all' } as unknown as ProfileRow;
+        const ask = { ...mkProfile('claude', 'claude', 'claude'), permissions: 'ask' } as unknown as ProfileRow;
+        const initialProject: WizardProject = {
+            id: 0, name: 'carnivore', path: '/Users/demo/dev/carnivore', root: '/Users/demo/dev/carnivore',
+            defaultLaunchProfile: null, companyId: null, color: null,
+        };
+        const root = mountWizard({
+            entryContext: 'project_launch', initialProject, initialAgentName: 'carnivore 2',
+            api: fakeApi({ loadBootstrap: vi.fn(async (apply) => apply(fakeBoot({ profiles: [ask, skip] }))) }), t, close: vi.fn(),
+        });
+        await settle();
+        expect(root.textContent).not.toContain('newagent.skip_all_note');
+        root.querySelector<HTMLButtonElement>('[data-profile-id="claude-skip-prompts"]')!.click();
+        await settle();
+        expect(root.querySelector('[data-naw="skip-all-note"]')?.textContent).toContain('newagent.skip_all_note');
+        expect(t('newagent.skip_all_note')).not.toContain('claude');
+    });
+
+    test('a skip_all codex profile shows the same note (issue #3604)', async () => {
+        const codexSkip = { ...mkProfile('codex-yolo', 'codex yolo', 'codex'), permissions: 'skip_all' } as unknown as ProfileRow;
+        const initialProject: WizardProject = {
+            id: 0, name: 'carnivore', path: '/Users/demo/dev/carnivore', root: '/Users/demo/dev/carnivore',
+            defaultLaunchProfile: null, companyId: null, color: null,
+        };
+        const root = mountWizard({
+            entryContext: 'project_launch', initialProject, initialAgentName: 'carnivore 2',
+            api: fakeApi({ loadBootstrap: vi.fn(async (apply) => apply(fakeBoot({ profiles: [codexSkip] }))) }), t, close: vi.fn(),
+        });
+        await settle();
+        expect(root.querySelector('[data-naw="skip-all-note"]')).not.toBeNull();
+    });
+
     test('project_launch opens directly on existing_launch, hydrates project default profile, and hides back button', async () => {
         const api = fakeApi();
         const close = vi.fn();
@@ -265,4 +298,102 @@ describe('NewAgentWizardModal wired entry points (#3403)', () => {
         expect(root.textContent).not.toContain('newagent.back');
         expect(root.textContent).toContain('carnivore');
     });
+});
+
+describe('NewAgentWizardModal fills in as reads answer (#3636)', () => {
+    const button = (root: HTMLElement, text: string) =>
+        [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes(text))!;
+    const pressed = (root: HTMLElement, id: string) =>
+        root.querySelector(`[data-profile-id="${id}"]`)?.getAttribute('aria-pressed');
+
+    test('projects and profiles alone make it usable, and a late answer keeps the clicked profile', async () => {
+        let apply!: (part: Partial<WizardBootstrap>) => void;
+        const api = fakeApi({ loadBootstrap: vi.fn((fn) => { apply = fn; return new Promise<void>(() => {}); }) });
+        const root = mountWizard({ entryContext: 'existing_project_pick', api, t, close: vi.fn() });
+        await settle();
+        const boot = fakeBoot();
+        apply({ projects: boot.projects, profiles: boot.profiles });
+        await settle();
+        button(root, 'carnivore').click();
+        await settle();
+        expect(pressed(root, 'codex-yolo')).toBe('true');
+        expect(button(root, 'newagent.launch_btn').disabled).toBe(false);
+        button(root, 'Claude').click();
+        apply({ projects: boot.projects, profiles: boot.profiles });
+        await settle();
+        expect(pressed(root, 'claude-default')).toBe('true');
+    });
+
+    test('a late project default does not move the profile under an account already chosen', async () => {
+        let apply!: (part: Partial<WizardBootstrap>) => void;
+        const api = fakeApi({ loadBootstrap: vi.fn((fn) => { apply = fn; return new Promise<void>(() => {}); }) });
+        const root = mountWizard({ entryContext: 'existing_project_pick', api, t, close: vi.fn() });
+        await settle();
+        const boot = fakeBoot();
+        const remembered = boot.projects.map((p) => ({ ...p, defaultLaunchProfile: 'claude-default' }));
+        apply({ projects: remembered, profiles: boot.profiles, accounts: [{ id: 'acc1', name: 'work login', provider: 'claude' }] });
+        await settle();
+        button(root, 'carnivore').click();
+        await settle();
+        button(root, 'newagent.more_options').click();
+        flushSync();
+        button(root, 'work login').click();
+        apply({ projects: boot.projects });
+        await settle();
+        expect(pressed(root, 'claude-default')).toBe('true');
+        expect(button(root, 'work login').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    test('a new project cannot be launched into a folder nobody has named yet', async () => {
+        let apply!: (part: Partial<WizardBootstrap>) => void;
+        const api = fakeApi({ loadBootstrap: vi.fn((fn) => { apply = fn; return new Promise<void>(() => {}); }) });
+        const root = mountWizard({ entryContext: 'top_plus', api, t, close: vi.fn() });
+        await settle();
+        const boot = fakeBoot();
+        apply({ projects: [], profiles: boot.profiles });
+        await settle();
+        button(root, 'newagent.branch_new').click();
+        flushSync();
+        const name = root.querySelector<HTMLInputElement>('input')!;
+        name.value = 'demo';
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+        flushSync();
+        button(root, 'newagent.continue_btn').click();
+        await settle();
+        expect(button(root, 'newagent.create_and_launch_btn').disabled).toBe(true);
+        apply({ defaultDir: '/Users/demo/dev', homeDir: '/Users/demo' });
+        await settle();
+        expect(button(root, 'newagent.create_and_launch_btn').disabled).toBe(false);
+        expect(root.textContent).toContain('~/dev/demo');
+        let made!: () => void;
+        vi.mocked(api.createFolder).mockImplementation(() => new Promise((done) => { made = () => done({} as never); }));
+        button(root, 'newagent.create_and_launch_btn').click();
+        await settle();
+        apply({ defaultDir: '/Users/demo/elsewhere', homeDir: '/Users/demo' });
+        made();
+        await vi.waitFor(() => expect(api.createSession).toHaveBeenCalled());
+        expect(api.createFolder).toHaveBeenCalledWith('/Users/demo/dev/demo');
+        expect(vi.mocked(api.createSession).mock.calls[0]![0].working_dir).toBe('/Users/demo/dev/demo');
+    });
+
+    test.each(['project_launch', 'existing_project_pick'] as const)(
+        'a project default removed since the last open does not come back from memory (%s)',
+        async (entryContext) => {
+            let apply!: (part: Partial<WizardBootstrap>) => void;
+            const api = fakeApi({
+                cachedBootstrap: () => fakeBoot(),
+                loadBootstrap: vi.fn((fn) => { apply = fn; return new Promise<void>(() => {}); }),
+            });
+            const now = { ...fakeBoot().projects[0]!, defaultLaunchProfile: null };
+            const fromRow = entryContext === 'project_launch';
+            const root = mountWizard({ entryContext, initialProject: fromRow ? now : null, api, t, close: vi.fn() });
+            await settle();
+            if (!fromRow) button(root, 'carnivore').click();
+            await settle();
+            expect(pressed(root, 'codex-yolo')).toBe('true');
+            apply({ projects: [now], profiles: fakeBoot().profiles });
+            await settle();
+            expect(pressed(root, 'claude-default')).toBe('true');
+        },
+    );
 });

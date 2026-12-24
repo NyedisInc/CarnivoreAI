@@ -9,6 +9,7 @@ import pytest
 from src.plugins.taskmanager.rules import TaskManagerInvalid
 from src.plugins.taskmanager.store import TaskManagerStore
 from src.core.work.storage import WorkStorage
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture
@@ -107,7 +108,7 @@ def test_opening_acknowledges_nothing_but_mark_read_does(store):
 
 def test_changing_state_reads_nothing_and_a_tick_acknowledges(store):
     item, _shown = _item_with_attention(store)
-    store.update(item, actor="joe", state="review")
+    store.update(item, actor="joe", state="review", review_fields=REVIEW_TEXT)
     after = store.item(item)
     assert after["unread"] is True and _unread(after) == ["drawn by the client"]
     store.update(item, actor="joe", state="done")
@@ -120,7 +121,7 @@ def test_an_unread_answer_to_his_message_keeps_needing_him_until_acknowledged(st
     asked = store.post(item, "ship friday?", actor="joe")["message"]["id"]
     store.post(item, "yes", actor="claude", kind="answer", quote=asked)
     assert store.item(item)["needs_you"] is True
-    store.update(item, actor="joe", state="review")
+    store.update(item, actor="joe", state="review", review_fields=REVIEW_TEXT)
     assert store.item(item)["needs_you"] is True
     answer = [m for m in store.item(item)["thread"] if m["kind"] == "answer"][0]["id"]
     assert store.mark_seen(item, through=answer)["needs_you"] is False

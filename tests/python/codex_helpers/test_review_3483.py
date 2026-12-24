@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -258,8 +259,9 @@ def test_the_alert_does_not_claim_the_original_is_back_when_the_restore_failed()
 
 def test_a_brew_timeout_sends_sigterm_before_sigkill(tmp_path, monkeypatch):
     marker, ready = tmp_path / "termed", tmp_path / "ready"
-    script = tmp_path / "slow"
-    script.write_text(f"#!{sys.executable}\nimport signal, sys, time\n"
+    script, body = tmp_path / "slow", tmp_path / "slow.py"
+    script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(body))}\n")
+    body.write_text(f"import signal, sys, time\n"
                       f"def term(*a):\n    open({str(marker)!r}, 'w').write('x')\n    sys.exit(0)\n"
                       f"signal.signal(signal.SIGTERM, term)\nopen({str(ready)!r}, 'w').write('x')\ntime.sleep(600)\n")
     script.chmod(0o755)

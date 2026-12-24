@@ -167,6 +167,9 @@ def _import(conn: sqlite3.Connection, legacy: Path) -> copy.CopyResult:
     return result
 
 
+_THREAD_INDEX = "CREATE INDEX IF NOT EXISTS work_messages_item_author ON work_messages (item_id, author_key, seq)"
+
+
 def _prepare(db_path: Path, folder: Path, state_dir: Optional[Path]) -> None:
     assert_test_write_allowed(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -195,6 +198,7 @@ def _prepare(db_path: Path, folder: Path, state_dir: Optional[Path]) -> None:
                 logger.info("work_import_done", source=str(legacy), backup=backup.name, counts=result.counts)
             record = _record(conn)
         _walk(conn)
+        conn.execute(_THREAD_INDEX)
     if record is not None and record[1] == "import":
         try:
             _mark_leftover(folder, record)

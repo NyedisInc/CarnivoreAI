@@ -5,7 +5,6 @@ from typing import Any, Optional, Set
 
 import structlog
 
-from src.core.mcp.beast_mode import beast_enabled
 from src.core.notifications.sources import frames
 from src.core.session_delivery import bring_up
 from src.core.session_startup_gate import GATE_READY
@@ -14,7 +13,7 @@ from src.core.sessions.guarded_paste import GateOptions, PasteRefused
 
 logger = structlog.get_logger(__name__)
 
-RESUME_WORD = "resume"
+RESUME_WORD = "continue"
 SETTLE_S = 5.0
 READY_TIMEOUT_S = 600.0
 READY_STEP_S = 2.0
@@ -37,8 +36,6 @@ def schedule_text(app_state: Any, tmux_name: str, text: str) -> None:
 
 
 def schedule(app_state: Any, tmux_name: str) -> bool:
-    if not beast_enabled():
-        return False
     schedule_text(app_state, tmux_name, RESUME_WORD)
     return True
 

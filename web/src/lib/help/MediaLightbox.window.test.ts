@@ -87,3 +87,48 @@ test('geometry clamps a stale or oversized rectangle and survives blocked storag
   expect(loadRect()).toBeNull();
   vi.restoreAllMocks();
 });
+
+test('phone viewports ignore stale tiny saved rects and open full screen with back and video fullscreen controls', () => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ x: 0, y: 0, w: 240, h: 160 }));
+  Object.assign(window, { innerWidth: 390, innerHeight: 844 });
+  const enterNative = vi.fn();
+  comp = mount(MediaLightbox, {
+    target: document.body,
+    props: {
+      src: '/api/v1/notifications/media/stream/test',
+      alt: 'clip.mp4',
+      caption: 'VIDEO · GAME · NOSTROMO',
+      kind: 'video',
+      detail: 'Old walk on the left, new walk on the right. Full description stays scrollable.',
+      shareUrl: 'https://agents.example.com/?notify_media=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&notify_fullscreen=1',
+      onClose: vi.fn(),
+    },
+  });
+  flushSync();
+  const body = document.querySelector('.sidebar-help__lightbox-body') as HTMLElement;
+  expect(body.dataset.fullscreen).toBe('true');
+  expect(body.classList.contains('sidebar-help__lightbox-body--full')).toBe(true);
+  expect(body.style.width).toBe('');
+  expect(body.querySelector('.sidebar-help__lightbox-grip')).toBeNull();
+  expect(body.querySelector('[data-help-lightbox-close]')?.textContent?.trim().toLowerCase()).toBe('back');
+  expect(body.querySelector('[data-help-lightbox-copy]')).not.toBeNull();
+  const video = body.querySelector('video') as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+  video.webkitEnterFullscreen = enterNative;
+  (body.querySelector('[data-help-lightbox-native-fs]') as HTMLButtonElement).click();
+  expect(enterNative).toHaveBeenCalledTimes(1);
+});
+
+test('desktop lightbox toggles cleanly between floating window and full screen', () => {
+  const body = open();
+  expect(body.dataset.fullscreen).toBeUndefined();
+  const fsBtn = body.querySelector('[data-help-lightbox-fullscreen]') as HTMLButtonElement;
+  expect(fsBtn).not.toBeNull();
+  fsBtn.click();
+  flushSync();
+  expect(body.dataset.fullscreen).toBe('true');
+  expect(body.querySelector('.sidebar-help__lightbox-grip')).toBeNull();
+  fsBtn.click();
+  flushSync();
+  expect(body.dataset.fullscreen).toBeUndefined();
+  expect(body.querySelector('.sidebar-help__lightbox-grip')).not.toBeNull();
+});

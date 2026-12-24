@@ -70,6 +70,11 @@ def test_a_log_stamped_in_the_future_never_excuses_a_hang() -> None:
     assert kinds(future) == [C.KIND_LONG_SHELL]
 
 
+def test_a_log_written_while_the_pass_reads_is_a_busy_program() -> None:
+    busy = replaced(SAMPLER, log_age=-timedelta(seconds=1))
+    assert busy is not None and busy[0].output_at == NOW and kinds(busy) == []
+
+
 def test_an_icloud_path_is_never_touched_and_never_counts() -> None:
     touched: List[str] = []
     path = "/Users/alex/Library/Mobile Documents/com~apple~CloudDocs/p/x.log"

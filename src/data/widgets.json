@@ -310,6 +310,20 @@
       }
     },
     {
+      "id": "core.cpu-monitor",
+      "instancing": "singleton",
+      "fits": {
+        "sizes": [
+          "tall",
+          "medium",
+          "large",
+          "full"
+        ],
+        "anySize": true,
+        "max_per_surface": 1
+      }
+    },
+    {
       "id": "core.changes",
       "instancing": "singleton",
       "fits": {

@@ -152,7 +152,7 @@ def test_the_act_route_refuses_an_api_key_and_the_token_is_keyed_by_the_install_
     body = {"cplug_id": NAME, "route": "fire", "session_ref": "ses_one", "body": {"why": "click"}}
     _row, secret = key_store.create("script")
     r = client.post("/api/v1/cplug-owner/act", json=body, headers=bearer(secret))
-    assert r.status_code == 403 and r.json()["detail"] == {"reason": "api_key_forbidden"}
+    assert r.status_code == 403 and r.json()["detail"]["reason"] == "api_key_forbidden"
     assert world.proc.calls == []
 
     r = client.post("/api/v1/cplug-owner/act", json=body, headers=bearer(owner_jwt))

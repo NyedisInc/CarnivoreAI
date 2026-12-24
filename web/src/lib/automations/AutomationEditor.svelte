@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import * as api from './api';
+  import { unattendedAgent } from './agent-defaults';
   import { t } from '../i18n/index.svelte';
   import Button from '../base/Button.svelte';
   import Card from '../base/Card.svelte';
@@ -108,7 +109,8 @@
       notify_on: (['none', 'default'].includes(delivery) ? null : delivery) as api.Delivery['notify_on'],
     };
     try {
-      const phrase = target.kind === 'agent' && target.permission === 'unattended' ? { acknowledge_unattended: String(target.acknowledge_unattended ?? '') } : {};
+      const agent = unattendedAgent(target);
+      const phrase = agent ? { acknowledge_unattended: String(agent.acknowledge_unattended ?? '') } : {};
       const body = {
         name: name.trim(),
         cron: cron.trim(),

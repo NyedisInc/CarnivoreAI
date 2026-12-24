@@ -8,6 +8,8 @@ from typing import List, Optional, Tuple
 
 from src.core.pack.jobs import load_store
 from src.core.pack.jobs.precheck_hook import EXEMPT, HEAVY_ARGS, HEAVY_PROGRAMS, _programs
+from src.core.pack.jobs.types import JobRequest
+from src.core.pack.placement import workload
 
 HEAVY_SECONDS = 60.0
 MIN_RUNS_FOR_WALL = 2
@@ -22,6 +24,11 @@ MAX_GIVEWAYS = 500
 _SAFE_WORD = re.compile(r"^[A-Za-z0-9_.@:/-]{1,60}$")
 _INTERPRETERS = frozenset({"python", "python3", "python3.12", "python3.11", "node", "bun", "deno", "ruby", "perl", "bash", "sh", "zsh"})
 _INLINE_FLAGS = frozenset({"-c", "-e", "--eval"})
+_SCRIPT_ENDS = (".sh", ".py", ".mjs", ".js", ".ts")
+_HELPERS = frozenset({"curl", "uptime", "nc", "ping", "nl", "diff", "comm", "column", "du", "df", "vm_stat", "source"})
+_RANK_HEAVY, _RANK_SCRIPT, _RANK_INTERPRETER, _RANK_OTHER, _RANK_HELPER = 40, 30, 20, 10, 5
+WILD_RATIO = 5.0
+CAP_SHARE = 0.25
 
 
 @dataclass(frozen=True)
@@ -32,6 +39,7 @@ class ShapeProfile:
     p50_wall_s: float
     p75_cpu_cores: Optional[float]
     p75_ram_gb: Optional[float]
+    max_wall_s: float = 0.0
 
 
 def _is_generic_inline(name: str, args: List[str]) -> bool:
@@ -39,26 +47,37 @@ def _is_generic_inline(name: str, args: List[str]) -> bool:
         return False
     if not args:
         return True
-    first = args[0]
-    if first == "-" or first in _INLINE_FLAGS:
-        return True
-    if first == "-m" and len(args) >= 2:
-        return False
+    for arg in args:
+        if arg == "-" or arg in _INLINE_FLAGS:
+            return True
+        if arg == "-m" or not arg.startswith("-"):
+            break
     return False
 
 
+def _module(args: List[str]) -> str:
+    for i, arg in enumerate(args[:-1]):
+        if arg == "-m":
+            return args[i + 1]
+        if not arg.startswith("-"):
+            break
+    return ""
+
+
 def _segment_priority(name: str, args: List[str]) -> int:
-    if name in HEAVY_PROGRAMS or (name in HEAVY_ARGS and HEAVY_ARGS[name] & set(args)):
-        return 40
+    module = _module(args) if name in _INTERPRETERS else ""
+    if name in HEAVY_PROGRAMS or (name in HEAVY_ARGS and HEAVY_ARGS[name] & set(args)) or module in HEAVY_PROGRAMS:
+        return _RANK_HEAVY
     if name in ("node", "bun") and any("build" in a for a in args):
-        return 40
-    if name in _INTERPRETERS and args and args[0] == "-m" and len(args) >= 2 and args[1] in HEAVY_PROGRAMS:
-        return 40
-    if name.endswith((".sh", ".py", ".mjs", ".js", ".ts")) or "/" in name:
-        return 30
+        return _RANK_HEAVY
+    if name in _HELPERS or module == "json.tool":
+        return _RANK_HELPER
+    script = next((a for a in args if not a.startswith("-")), "") if name in _INTERPRETERS else name
+    if script.endswith(_SCRIPT_ENDS) or "/" in name:
+        return _RANK_SCRIPT
     if name in _INTERPRETERS:
-        return 20
-    return 10
+        return _RANK_INTERPRETER
+    return _RANK_OTHER
 
 
 def _format_shape(name: str, args: List[str]) -> str:
@@ -82,17 +101,39 @@ def shape(command: str) -> Optional[str]:
     except ValueError:
         return None
     candidates: List[Tuple[int, int, str, List[str]]] = []
+    unread = False
     for idx, (name, args) in enumerate(parts):
-        if name == "cd" or name in EXEMPT:
+        if name in EXEMPT:
             continue
-        if _is_generic_inline(name, args):
+        if name.startswith("$") or _is_generic_inline(name, args):
+            unread = True
             continue
         candidates.append((_segment_priority(name, args), -idx, name, args))
     if not candidates:
         return None
-    candidates.sort(reverse=True)
-    _, _, best_name, best_args = candidates[0]
+    rank, _, best_name, best_args = max(candidates)
+    if unread and rank <= _RANK_HELPER:
+        return None
     return _format_shape(best_name, best_args)
+
+
+def _known_heavy(command: str) -> bool:
+    try:
+        return any(_segment_priority(name, args) == _RANK_HEAVY for name, args in _programs(command))
+    except ValueError:
+        return False
+
+
+def guess_runtime_s(command: str, prof: Optional[ShapeProfile], kind: str, time_cap_s: Optional[int] = None) -> float:
+    said = workload.est_runtime_s(kind)
+    if time_cap_s and time_cap_s != JobRequest.time_cap_s:
+        said = min(float(time_cap_s), max(said, time_cap_s * CAP_SHARE))
+    if prof is None:
+        return said
+    wild = prof.max_wall_s >= max(HEAVY_SECONDS, WILD_RATIO * prof.p50_wall_s)
+    if prof.p50_wall_s >= HEAVY_SECONDS or _known_heavy(command) or (prof.runs >= MIN_RUNS_FOR_WALL and not wild):
+        return prof.p50_wall_s
+    return max(said, prof.p50_wall_s)
 
 
 def _percentile(values: List[float], frac: float) -> float:
@@ -175,6 +216,7 @@ def profile(store, project_uid: str, command_shape: Optional[str], now: Optional
         p50_wall_s=round(_percentile(walls, 0.5), 1),
         p75_cpu_cores=round(_percentile(cores, 0.75), 2) if len(cores) >= 2 else None,
         p75_ram_gb=round(_percentile(rams, 0.75), 2) if len(rams) >= 2 else None,
+        max_wall_s=round(max(walls), 1),
     )
 
 

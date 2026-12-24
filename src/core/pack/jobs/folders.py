@@ -12,6 +12,7 @@ import structlog
 from src.core.pack.jobs import gitio, guards, paths
 from src.core.pack.jobs.store import JobStore
 from src.core.pack.jobs.types import JobError
+from src.core.pack.transport import hardened
 
 log = structlog.get_logger(__name__)
 
@@ -54,6 +55,7 @@ def acquire(store: JobStore, *, jobs_root: Path, project_uid: str, project_name:
             _remove_slot(repo_root, path)
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             gitio.run(["-C", repo_root, "worktree", "add", "--detach", path, commit])
+            gitio.run(["-C", path, *hardened.FILL_WORKTREE])
         else:
             memo = next((r["memo"] for r in store.slot_rows(project_uid) if r["path"] == path), {})
             gitio.run(["-C", path, "checkout", "--detach", "-f", commit])

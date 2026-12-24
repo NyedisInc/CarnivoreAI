@@ -12,6 +12,7 @@
     "Open settings, pick appearance, then the motion tab. While the animations switch is on, a list of fifteen switches appears under it, one per kind of motion.",
     "Uncheck a kind to stop it at once, no reload; check it again to resume. Everything is checked by default.",
     "The choice is kept in this browser only (local storage), so a test in one window never changes your phone or other windows.",
+    "Decoration (shimmering names, effort marks, sparks and steam, the avatar spiral, dialog and widget glows) moves only while an agent at work is on screen, and rests otherwise. An attention comet and a notice light keep moving on their own. Lights and shimmers step 12 times a second.",
     "Kinds: status lights, avatar spiral, selected terminal ring, dialog glow, effort badges, drawer bands, sparks and steam, busy pulses, attention cues, swarm characters, pop-ins, transitions, layout moves, theme background effect, terminal cursor blink."
   ],
   "id": "animation-type-switches",

@@ -44,7 +44,41 @@ def _sysctl(name: str) -> Optional[str]:
     return out.strip() if out else None
 
 
+def _linux_specs() -> tuple[Optional[str], Optional[str], Optional[float]]:
+    model: Optional[str] = None
+    chip: Optional[str] = None
+    mem_gb: Optional[float] = None
+    try:
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.lower().startswith("model name") and ":" in line:
+                chip = line.split(":", 1)[1].strip() or None
+                break
+    except OSError:
+        pass
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8", errors="ignore").splitlines():
+            if line.startswith("MemTotal:"):
+                kb = int(line.split()[1])
+                mem_gb = round((kb * 1024) / _GB, 1)
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        raw_model = Path("/sys/devices/virtual/dmi/id/product_name").read_text(encoding="utf-8", errors="ignore").strip()
+        if raw_model:
+            model = raw_model
+    except OSError:
+        if "microsoft" in platform.release().lower():
+            model = "WSL2"
+    return model, chip, mem_gb
+
+
 def read_specs() -> Dict[str, Any]:
+    if platform.system() == "Linux":
+        model, chip, mem_gb = _linux_specs()
+        return {"model": model, "chip": chip, "cores": os.cpu_count(),
+                "mem_total_gb": mem_gb,
+                "os": f"{platform.system()} {platform.release()}", "arch": platform.machine()}
     memsize = _sysctl("hw.memsize")
     return {"model": _sysctl("hw.model"), "chip": _sysctl("machdep.cpu.brand_string"), "cores": os.cpu_count(),
             "mem_total_gb": round(int(memsize) / _GB, 1) if memsize and memsize.isdigit() else None,

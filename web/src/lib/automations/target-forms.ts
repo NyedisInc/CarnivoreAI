@@ -1,6 +1,6 @@
 import type { Component } from 'svelte';
 import type { AutomationTarget, Targets } from './api';
-import { agentReady, blankAgent } from './agent-defaults';
+import { agentReady, blankAgent, sequenceReady } from './agent-defaults';
 import AgentBuilder from './AgentBuilder.svelte';
 import TargetBlueprint from './TargetBlueprint.svelte';
 import TargetCard from './TargetCard.svelte';
@@ -67,7 +67,7 @@ export const TARGET_FORMS: Record<string, TargetForm> = {
   recipe: { component: TargetRecipe, blank: blankRecipe },
   session_message: { component: TargetSession, blank: blankSession },
   command: { component: TargetCommand, blank: blankCommand, ready: commandReady },
-  sequence: { component: TargetSequence, blank: blankSequence },
+  sequence: { component: TargetSequence, blank: blankSequence, ready: sequenceReady },
   swarm_card: { component: TargetCard, blank: blankCard, ready: cardReady },
   agent: { component: AgentBuilder, blank: blankAgent, ready: agentReady },
 };

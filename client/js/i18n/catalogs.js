@@ -3,10 +3,15 @@ import { pseudoCatalog, PSEUDO_LOCALE } from './pseudo.js';
 
 export const DEFAULT_LOCALE = 'en';
 
+let pseudoMessages = null;
+
 export const CATALOGS = {
     en: { messages: en, intl: enIntlLocale },
     [PSEUDO_LOCALE]: {
-        messages: pseudoCatalog(en),
+        get messages() {
+            pseudoMessages = pseudoMessages || pseudoCatalog(en);
+            return pseudoMessages;
+        },
         intl: enIntlLocale,
     },
 };
@@ -15,6 +20,7 @@ export function availableLocales() {
     return Object.keys(CATALOGS);
 }
 
+/* the plugin's own */
 export function registerFragment(pluginId, messages) {
     const prefix = 'cplug.' + pluginId + '.';
     const base = CATALOGS[DEFAULT_LOCALE].messages;
@@ -32,6 +38,6 @@ export function registerFragment(pluginId, messages) {
         fresh[key] = messages[key];
     }
     Object.assign(base, fresh);
-    Object.assign(CATALOGS[PSEUDO_LOCALE].messages, pseudoCatalog(fresh));
+    if (pseudoMessages) Object.assign(pseudoMessages, pseudoCatalog(fresh));
     return Object.keys(fresh).length;
 }

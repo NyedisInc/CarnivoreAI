@@ -95,7 +95,7 @@ def resume_extra_args(target: Optional[ResumeTarget]) -> Optional[List[str]]:
     if not target.claude_session_uuid:
         return None
     args = resume_arguments(target.claude_session_uuid, family=target.family)
-    return args + _name_args_for_resume(target)
+    return args + _name_args_for_resume(target) if args else None
 
 
 def _name_args_for_resume(target: ResumeTarget) -> List[str]:

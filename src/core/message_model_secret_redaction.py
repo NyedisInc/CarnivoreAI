@@ -80,11 +80,11 @@ OPENAI_API_KEY = re.compile(
 )
 
 BEARER_TOKEN = re.compile(
-    r"(?i:bearer)[ \t]+(?P<value>[A-Za-z0-9._~+/\-]{20,%d}=*)" % (512 + BODY_MARGIN)
+    r"(?i:bearer)[ \t]+(?P<value>[A-Za-z0-9._~+/\-]{20,}=*)"
 )
 
 API_KEY_HEADER = re.compile(
-    r"(?i:x-api-key)[ \t]*:[ \t]*(?P<value>[A-Za-z0-9._~+/\-]{20,%d}=*)" % (512 + BODY_MARGIN)
+    r"(?i:x-api-key|x-argent-upstream-key)[ \t]*:[ \t]*(?P<value>[A-Za-z0-9._~+/\-]{20,}=*)"
 )
 
 _JWT_CHAR = r"[A-Za-z0-9_\-]"
@@ -108,6 +108,9 @@ VENDOR_MARKER_RE = re.compile(
     r"ops_|gh[pousr]_|github_"
     r"|AKIA|ASIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|AROA"
     r"|AIza|xox[abprs]-|sk-|-----BEGIN|minisign|eyJ|(?i:bearer)|cak_|cmcp_"
+    r"|xai-|gsk_|pplx-|nvapi-|do[opr]_v1_|AGE-SECRET-KEY-|(?<![A-Za-z0-9_])rt_|ya29\.|1//0"
+    r"|(?<![A-Za-z0-9_])(?:hf_|npm_|SG\.|glpat-|[rs]k_(?:live|test)_|xapp-|cbt_)"
+    r"|(?<![0-9])[0-9]{6,12}:[A-Za-z0-9_\-]"
     r"|(?i:aws|cloudflare|cf)[A-Za-z0-9_.\-]{0,64}(?i:secret|access|token|key)"
 )
 
@@ -116,6 +119,8 @@ SPAN_MARKER_RE = re.compile(
     r"|AKIA|ASIA|ABIA|ACCA|AGPA|AIDA|AIPA|ANPA|ANVA|AROA"
     r"|AIza|xox[abprs]-|sk-ant-(?:api|admin|oat|ort)[0-9]{2}-"
     r"|sk-(?:proj|svcacct|admin)-|cak_|cmcp_"
+    r"|sk-or-v1-|xai-|gsk_|pplx-|nvapi-|do[opr]_v1_|AGE-SECRET-KEY-(?:PQ-)?1|rt_|ya29\.|1//0"
+    r"|hf_|npm_|glpat-|[rs]k_(?:live|test)_|xapp-|cbt_|SG\."
 )
 
 STAND_IN_BODY: str = "Q7W2E9R4T6Y1U8I3O5P0ZXCVBNMLKJHGFDSA"

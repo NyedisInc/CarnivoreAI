@@ -62,3 +62,20 @@ def test_a_paired_blob_is_not_consumed_after_a_failed_fetch_but_a_download_is(ri
     with pytest.raises(JobError):
         _land(rig, "iid-b")
     assert seen["consumed"] == 0
+
+
+@pytest.mark.parametrize("marked", ["before", "while the result came over"])
+def test_a_paired_computer_marked_one_way_lands_nothing(rig, monkeypatch, marked) -> None:
+    seen = _wire(rig, monkeypatch, "iid-b")
+    state = {"one_way": marked == "before"}
+    monkeypatch.setattr(engine_run.direction, "contained", lambda _peer: state["one_way"])
+    fetch = rig.target.fetch_result
+
+    async def fetch_then_mark(*args: Any) -> str:
+        state["one_way"] = True
+        return await fetch(*args)
+
+    rig.target.fetch_result = fetch_then_mark
+    with pytest.raises(JobError) as refused:
+        _land(rig, "iid-b")
+    assert refused.value.code == "peer_left" and "skip" not in seen

@@ -1,5 +1,6 @@
 import { openModal } from '../modal';
 import { beginNav } from '../launchpad/nav-generation';
+import { switchTiming } from '../switch-timing';
 import type { CreateHost, CreatedSession } from '../launchpad/create-host';
 import { t as appT } from '../i18n/index.svelte';
 import type { Translate } from '../sessions/types';
@@ -24,6 +25,7 @@ export async function openNewAgentWizard(
     options: OpenNewAgentWizardOptions = {},
     t: Translate = appT,
 ): Promise<CreatedSession | null> {
+    switchTiming()?.from('other');
     const nav = beginNav('create', { gesture: true });
     const result = await openModal<WizardOutcome, Record<string, unknown>>(
         NewAgentWizardModal as never,

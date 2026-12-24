@@ -50,6 +50,11 @@ describe('a jobs row', () => {
     expect((found.querySelector('[data-jobs="open-worker"]') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it('names the harness files a finished job held back', () => {
+    const host = draw({ job: job({ state: 'done', dropped: ['.claude/TODO.md'] }) });
+    expect(host.querySelector('[data-fact="held"]')?.textContent).toBe('.claude/TODO.md');
+  });
+
   it('draws text from a job as text, never as markup', () => {
     const host = draw({ job: job({ command: '<img src=x onerror=alert(1)>', output_tail: '<b>tail</b>', state: 'failed', exit_code: 1, ended_at: 1100 }) });
     expect(host.querySelector('img')).toBeNull();

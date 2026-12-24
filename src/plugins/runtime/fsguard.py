@@ -50,6 +50,8 @@ def open_contained(root: Path, relative: str, flags: int, mode: int = 0o600) -> 
 
 
 def tree_usage(root: Path) -> Tuple[int, int]:
+    if root.is_symlink():
+        return os.lstat(root).st_size, 1
     total = count = 0
     stack = [str(root)]
     while stack:

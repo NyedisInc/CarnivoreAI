@@ -67,6 +67,8 @@ TIMER_START_SLACK: timedelta = timedelta(minutes=2)
 TIMER_MAX_COVER: timedelta = timedelta(hours=24)
 OWN_LOG_SKIP_ROOTS: Tuple[str, ...] = ("/Volumes", "/Network", "/net", "/mnt", "/media", "/run/media")
 
+OWN_LOG_CLOCK_SLACK: timedelta = timedelta(minutes=2)
+
 SHELL_PROGRAM_NAMES: FrozenSet[str] = frozenset({"sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "tcsh", "csh"})
 OWN_LOG_MAX_DESCRIPTORS: int = 32
 OWN_LOG_MAX_PEERS: int = 64

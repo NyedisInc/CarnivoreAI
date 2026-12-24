@@ -15,7 +15,7 @@ from starlette.routing import Match
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
 
 from src.api.catalog_views import item_revocation_status
-from src.core.api_keys import fence as api_key_fence, store as api_key_store
+from src.core.api_keys import gate as api_key_gate, store as api_key_store
 from src.plugins.host import (activity_log, consent as consent_mod, dependencies, destination_check, dev_routes, gate, github_install_routes, identity, inspector_routes, inspector_telemetry, net_routes, owner_switch, plugin_channels, secret_store, sideload, sideload_git, sideload_git_routes, sideload_routes, purge_guard, purge_kept, registry_routes, purge_owned, purge_removed,
                              risk, runtime, state as owner_state, system_lifecycle, ui_slots, update_consent)
 from src.plugins.host import absent_surfaces, unloaded_installs, renamed, renamed_entry, sidecar_routes, sidecar_task_manager_routes, sidecar_ui, sidecar_view, webhook_routes
@@ -470,10 +470,10 @@ def _is_api_key_request(request: Request) -> bool:
 @host_router.put("/{cplug_id}")
 async def put_cplug(cplug_id: str, body: UpdateBody, request: Request) -> Dict[str, Any]:
     """Change a plugin's owner state (compare-and-set on ``revision``); a retired id acts on the plugin that absorbed it. Output: its row."""
-    if (body.activate_runtime is not None or body.consent is not None) and _is_api_key_request(request):
-        raise HTTPException(status_code=403, detail={"reason": api_key_fence.REASON})
-    host = runtime.host_for(request.app)
     cplug_id, body = _folded(cplug_id, body)
+    if (body.activate_runtime, body.consent, body.settings, body.secrets) != (None, None, None, None) and _is_api_key_request(request):
+        raise api_key_gate.forbidden()
+    host = runtime.host_for(request.app)
     d = _shipped(cplug_id)
     async with dev_routes.reload_lock(host.state_dir, d.manifest.id):
         d = _shipped(cplug_id)

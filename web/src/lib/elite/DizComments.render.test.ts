@@ -89,7 +89,7 @@ describe('Elite Access comment prompt', () => {
         await openBoard(post as never);
         const first = selected(elite);
         expect(first).toBe('alex/deploy');
-        expect(rowsOf(elite)).toHaveLength(2);
+        await vi.waitFor(() => expect(rowsOf(elite)).toHaveLength(2), { timeout: 20000 });
         expect(elite.querySelector('.dz-cn')!.textContent).toBe('(2)');
 
         press('KeyM', 'M', { shiftKey: true });

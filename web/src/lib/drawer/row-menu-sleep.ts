@@ -5,6 +5,8 @@ import { say, tr } from '../item-menu/run/run-env';
 import { nonEmptyErrorMessageOr } from '../errors/failure-reason';
 import { liveRowAfterNotAsleep } from '../../opscenter/api/wake-answer';
 import { CANCELLED, isOffloadedAnswer, promptRestore, runWithOffloadRestore } from '../offload-prompt/offload-prompt';
+import { openSession } from '../../opscenter/api/host';
+import { previousLiveSession, type ViewedSession } from './recent-sessions';
 import { restartNotice } from '../../../../client/js/labels/recent-session.js';
 
 export interface SleepCtx {
@@ -34,7 +36,7 @@ interface SleepGlobals {
         open?(name: string, label: string, a: null, uuid: string): Promise<PickerChoice | null>;
         lastError?(): string | null;
     };
-    SessionSidebar?: SidebarPick<'forceRefresh' | 'activeTmuxName'>;
+    SessionSidebar?: SidebarPick<'forceRefresh' | 'activeTmuxName' | 'rows'>;
     TerminalController?: {
         sessionActive?: boolean;
         stopReconnecting?(): void;
@@ -63,10 +65,10 @@ function reasonOf(err: unknown): string {
     return nonEmptyErrorMessageOr(err, tr('error.server_unreachable'));
 }
 
-export function releaseThisTab(ctx: { name: string }): void {
+export function releaseThisTab(ctx: { name: string }, next: ViewedSession | null = null): boolean {
     const tc = g().TerminalController;
     const bar = g().SessionSidebar;
-    if (!tc || !bar || bar.activeTmuxName() !== ctx.name) return;
+    if (!tc || !bar || bar.activeTmuxName() !== ctx.name) return false;
     tc.sessionActive = false;
     if (typeof tc.stopReconnecting === 'function') tc.stopReconnecting();
     if (tc.ws) {
@@ -74,20 +76,35 @@ export function releaseThisTab(ctx: { name: string }): void {
         tc.ws.close();
         tc.ws = null;
     }
+    if (next && openSession(next.sessionId, next.tmuxName, { gesture: false })) return true;
     window.dispatchEvent(new CustomEvent('cloude:primary-session-gone', { detail: { tmuxName: ctx.name } }));
+    return true;
+}
+
+export function armQuietLeave(ctx: { name: string }): { next: ViewedSession | null; disarm: () => void } {
+    const tc = g().TerminalController;
+    const bar = g().SessionSidebar;
+    if (!tc || !bar || bar.activeTmuxName() !== ctx.name) return { next: null, disarm: () => {} };
+    tc._intentionalClose = true;
+    const rows = typeof bar.rows === 'function' ? bar.rows<{ name?: string; session_id?: string | null; asleep?: boolean; status?: string }>() : [];
+    const next = previousLiveSession(ctx.name, rows);
+    return { next, disarm: () => { tc._intentionalClose = false; } };
 }
 
 export async function runSleep(ctx: SleepCtx): Promise<void> {
     const name = ctx.label || ctx.name;
     if (!ctx.sessionUuid) { say(ctx, tr('session.sleep.no_uuid')); return; }
+    const leave = armQuietLeave(ctx);
     try {
         const res = await g().API!.sleepSession(ctx.sessionUuid);
         if (!res || res.status !== 'asleep') {
+            leave.disarm();
             say(ctx, tr('session.sleep.failed', { name, reason: (res && res.detail) || '' }));
         } else {
-            releaseThisTab(ctx);
+            releaseThisTab(ctx, leave.next);
         }
     } catch (err) {
+        leave.disarm();
         console.error('[SessionRowMenuSleep] sleep failed:', err);
         say(ctx, tr('session.sleep.failed', { name, reason: reasonOf(err) }));
     }
@@ -186,8 +203,10 @@ export async function runKillAsleep(ctx: SleepCtx): Promise<boolean> {
         await g().API!.killAsleepSession(ctx.sessionUuid);
         done = true;
     } catch (err) {
-        console.error('[SessionRowMenuSleep] kill asleep failed:', err);
-        say(ctx, tr('session.kill_asleep.failed', { name, reason: reasonOf(err) }));
+        if ((err as { cancelled?: boolean }).cancelled !== true) {
+            console.error('[SessionRowMenuSleep] kill asleep failed:', err);
+            say(ctx, tr('session.kill_asleep.failed', { name, reason: reasonOf(err) }));
+        }
     }
     await refresh();
     return done;
@@ -222,8 +241,10 @@ export async function runArchive(ctx: SleepCtx): Promise<boolean> {
         await g().API!.deleteSessionRecord(ctx.sessionUuid);
         done = true;
     } catch (err) {
-        console.error('[SessionRowMenuSleep] archive failed:', err);
-        say(ctx, tr('session.archive.failed', { reason: reasonOf(err) }));
+        if ((err as { cancelled?: boolean }).cancelled !== true) {
+            console.error('[SessionRowMenuSleep] archive failed:', err);
+            say(ctx, tr('session.archive.failed', { reason: reasonOf(err) }));
+        }
     }
     await refresh();
     return done;

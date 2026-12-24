@@ -5,7 +5,7 @@ import type { RowHost } from './row-host';
 import { buildRowPlan, type SessionRowPlan } from './row-plan';
 import SessionRow from './SessionRow.svelte';
 
-const BLOCKED = 'macos blocked codex 0.170 helpers: approve them in system settings > privacy & security';
+const BLOCKED = "macos is asking to open codex 0.170 programs: press open on the mac's own screen, once for each";
 const FAILED = 'codex 0.170 helpers are not answering: codex tool calls will time out';
 
 function row(over: Record<string, unknown> = {}): Record<string, unknown> {

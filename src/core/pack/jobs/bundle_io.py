@@ -12,7 +12,7 @@ from src.core.pack.transport import blobs, bundles
 
 
 def make_bundle(git_dir: str, ref: str, not_commits: Sequence[str], out_path: str) -> int:
-    known = [s for s in not_commits if gitio.run(["cat-file", "-e", f"{s}^{{commit}}"], git_dir=git_dir, check=False).returncode == 0]
+    known = known_commits(git_dir, not_commits)
     cp = gitio.run(["bundle", "create", out_path, ref, *[f"^{s}" for s in known]], git_dir=git_dir, check=False)
     if cp.returncode != 0:
         if os.path.exists(out_path):
@@ -21,6 +21,17 @@ def make_bundle(git_dir: str, ref: str, not_commits: Sequence[str], out_path: st
             raise JobError("nothing_to_send", "the other computer already holds this commit")
         raise JobError("bundle_failed", "git could not make the bundle")
     return os.path.getsize(out_path)
+
+
+def known_commits(git_dir: str, shas: Sequence[str]) -> List[str]:
+    asked = [s for s in shas if s and "\n" not in s and "\0" not in s]
+    if not asked:
+        return []
+    lines = "".join(f"{s}^{{commit}}\n" for s in asked).encode("utf-8", "surrogatepass")
+    cp = gitio.run(["cat-file", "--batch-check=%(objecttype)"], git_dir=git_dir, input=lines, check=False)
+    if cp.returncode != 0:
+        return []
+    return [s for s, kind in zip(asked, cp.stdout.split(b"\n")) if kind == b"commit"]
 
 
 def verify(git_dir: str, bundle_path: str) -> bool:

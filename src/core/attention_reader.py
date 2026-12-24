@@ -13,6 +13,11 @@ import structlog
 
 from src.core.agent_family_display import resolve_family_for_display
 from src.core.attention.shell_only import FAMILY_SHELL, ShellSettle, pane_runs_only_shell, panes_run_no_agent
+from src.core.attention.agent_prompt import (
+    last_prompt_from_agent_agy,
+    last_prompt_from_agent_claude,
+    last_prompt_from_agent_codex,
+)
 from src.core.attention.agy_conversation import agy_pid_under, conversation_for_pane
 from src.core.copilot.conversation import conversation_for_pane as copilot_conversation_for_pane
 from src.core.attention.codex_gather import gather_codex_evidence, rollout_path_in_sessions
@@ -312,13 +317,16 @@ class AttentionEvidenceReader:
         background_process = None
         leftovers = None
         skill_source = None
+        last_prompt_from_agent: Optional[bool] = None
         if family_name == FAMILY_CODEX and uuid:
             skill_source = rollout_path_in_sessions(codex_home, uuid)
+            last_prompt_from_agent = last_prompt_from_agent_codex(skill_source)
         if family_name == FAMILY_CODEX:
             self._remember_codex_rollout(target.session_id, skill_source)
         if family_name in (None, FAMILY_CLAUDE):
             transcript_path = self._subagents.transcript_path(uuid, str(cwd) if cwd else None)
             skill_source = transcript_path
+            last_prompt_from_agent = last_prompt_from_agent_claude(transcript_path)
             conversation_bytes = self._sizes.size(transcript_path)
             self._remember_paths(target.session_id, registry, transcript_path)
             claude_pid = registry.pid if started is not None else None
@@ -366,6 +374,7 @@ class AttentionEvidenceReader:
             parked_work=parked, background_open=background_open, conversation_bytes=conversation_bytes,
             background_process=background_process, background_leftovers=leftovers,
             process_floor_at=evidence_process_floor(epoch, restarted_at), shell_only=shell_only, no_agent=no_agent,
+            last_prompt_from_agent=last_prompt_from_agent,
         )
         seen: list = []
         if liveness == LIVENESS_LIVE and family_name not in (None, FAMILY_CLAUDE, FAMILY_CODEX):
@@ -385,7 +394,9 @@ class AttentionEvidenceReader:
 
                 agy_cid = agent_bind_uuid or uuid
                 agy_path = agy_transcripts.transcript_path(agy_cid) if agy_cid else None
-                self._remember_agy_transcript(target.session_id, str(agy_path) if agy_path is not None else None)
+                agy_path_str = str(agy_path) if agy_path is not None else None
+                self._remember_agy_transcript(target.session_id, agy_path_str)
+                last_prompt_from_agent = last_prompt_from_agent_agy(agy_path_str)
                 agy_pid = agy_pid_under(pane_row.get("pid"), snapshot.parents, snapshot.commands)
                 if agy_pid is not None:
                     agy_bg_process = measure_background(
@@ -398,6 +409,7 @@ class AttentionEvidenceReader:
                 evidence, manifest=manifest,
                 background_process=agy_bg_process, background_open=agy_bg_open,
                 dialog=cli_trust.decode(seen[-1]) if seen and seen[-1] else None,
+                last_prompt_from_agent=last_prompt_from_agent,
             )
         if liveness != LIVENESS_LIVE or family_name not in (None, FAMILY_CLAUDE, FAMILY_CODEX):
             out = replace(evidence, startup_screen=self._startup_screen(

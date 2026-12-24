@@ -487,6 +487,7 @@
         "Open settings, pick appearance, then the motion tab. While the animations switch is on, a list of fifteen switches appears under it, one per kind of motion.",
         "Uncheck a kind to stop it at once, no reload; check it again to resume. Everything is checked by default.",
         "The choice is kept in this browser only (local storage), so a test in one window never changes your phone or other windows.",
+        "Decoration (shimmering names, effort marks, sparks and steam, the avatar spiral, dialog and widget glows) moves only while an agent at work is on screen, and rests otherwise. An attention comet and a notice light keep moving on their own. Lights and shimmers step 12 times a second.",
         "Kinds: status lights, avatar spiral, selected terminal ring, dialog glow, effort badges, drawer bands, sparks and steam, busy pulses, attention cues, swarm characters, pop-ins, transitions, layout moves, theme background effect, terminal cursor blink."
       ],
       "id": "animation-type-switches",
@@ -592,7 +593,7 @@
       "examples": [
         "Make a key named crate sync on the mini, copy it into 1Password, and run the crate cli with --token-op pointing at that item: export and restore run headless with no sign in.",
         "Revoke a key from the list behind a warning: the script using it gets 401 on its next request.",
-        "A leaked key cannot make another key, revoke yours, mint an mcp token or sign in."
+        "A leaked key cannot make another key, sign in, approve for you, switch off a guard or add a computer or a login. It can start and drive sessions until you revoke it."
       ],
       "how_to": [
         "Open settings, remote and security, api keys.",
@@ -602,7 +603,8 @@
       ],
       "id": "api-keys",
       "issues": [
-        1066
+        1066,
+        3616
       ],
       "keywords": [
         "api key",
@@ -619,9 +621,9 @@
       "name": "API keys for scripts",
       "since": "2026-10-20",
       "status": "beta",
-      "summary": "long-lived api keys for your own scripts: made and revoked in settings, stored only as a hash, valid on every api route except key management, sign in and mcp token minting.",
+      "summary": "long-lived api keys for your own scripts: made and revoked in settings, stored only as a hash, refused on the routes that approve for you, switch off a guard, or add a computer or a login. a key can start and drive sessions, so a leaked one is as strong as your login until revoked.",
       "surfaces": [],
-      "updated": "2026-10-29",
+      "updated": "2026-12-22",
       "where": [
         "Settings, remote and security, api keys."
       ]
@@ -1109,6 +1111,7 @@
         "In settings, sessions section, turn on auto-sleep and pick how long a session may sit idle before it sleeps.",
         "To exempt one session, open it and click the coffee cup in its terminal bar. The cup lights up with steam, and the same cup appears on its drawer row, always visible in every density.",
         "Click the cup again to let it sleep on schedule again.",
+        "A project lead sleeps like any other session once it has been idle that long. Click its coffee cup to keep it awake for good, or turn off \"also sleep project leads\" to keep every lead awake.",
         "A session with a live timer, a running subagent or an open background shell is never slept, even with the cup off. With the cup off, hover the cup to see why (for example, 2 live timers and when the next fires).",
         "A session is kept awake only by a dev server it started: the agent's own listening port does not count, and the hover names the process that does."
       ],
@@ -1158,7 +1161,7 @@
         "web/src/lib/settings-page/SettingControl.svelte",
         "web/src/lib/auto-sleep/KeepAwakeIcon.svelte"
       ],
-      "updated": "2026-11-21",
+      "updated": "2026-12-22",
       "where": [
         "Keep awake: the coffee cup at the right end of a claude or codex session's terminal bar.",
         "Auto sleep: settings (gear at the bottom of the drawer), sessions section, the auto-sleep group.",
@@ -1717,7 +1720,8 @@
         "src/api/crosstalk_routes.py",
         "src/api/mcp_routes.py",
         "src/api/descriptions_routes.py",
-        "src/api/mcp_usage_routes.py"
+        "src/api/mcp_usage_routes.py",
+        "src/api/shared_helper_routes.py"
       ],
       "area": "sessions",
       "docs": [
@@ -1756,7 +1760,8 @@
         2918,
         3465,
         3468,
-        3470
+        3470,
+        3660
       ],
       "keywords": [
         "mcp",
@@ -1771,7 +1776,7 @@
       "status": "beta",
       "summary": "claude and codex sessions use carnivore tools to inspect sessions, act with owner approval, and exchange durable crosstalk messages.",
       "surfaces": [],
-      "updated": "2026-12-02",
+      "updated": "2026-12-23",
       "where": [
         "Inside any claude or codex pane: the agent lists a server named carnivore."
       ]
@@ -3500,40 +3505,44 @@
       "area": "sessions",
       "docs": [],
       "examples": [
-        "A group named sleepy with the sleeping icon lit lists every agent that is asleep, with no dragging.",
+        "A group with waiting on you lit collects every agent stopped on a question, permission, startup prompt, or notice.",
+        "A group with active lit shows only agents actively working right now; error state gathers dead, over-limit, login-expired, offline-host, or stuck agents.",
         "A group with the coffee icon lit and the prefix api- collects every kept-awake agent whose name starts with api-."
       ],
       "how_to": [
-        "Open a group's heading menu (the three dots) and choose rule.",
-        "Click an icon to require that attribute (lit means required): running, sleeping, coffee, sharing, pinned, another computer, swarm, unread, waiting on you.",
-        "Type a prefix and or a suffix to match the agent's name; the count shows how many agents match right now.",
+        "Open a group's heading menu (the three dots) and choose customize, then filter.",
+        "Toggle status filters (active, waiting on you, error state, unread, idle, awake, sleeping) or attribute filters (kept awake, sharing, pinned, remote computer, in the swarm).",
+        "Click the key button to open the inline icon legend explaining every filter.",
+        "Type a prefix and or a suffix to match the agent's name; the footer shows the active filters, live match count, and a clear button.",
         "A session joins the group when it matches every lit criterion. Agents you added by hand stay in the group either way."
       ],
       "id": "dynamic-groups",
       "issues": [
-        2690
+        2690,
+        3624
       ],
       "keywords": [
         "groups",
         "rule",
         "dynamic",
         "filter",
-        "sidebar"
+        "sidebar",
+        "status"
       ],
       "media_exempt": "new in this change; recapture runs before the next version bump (docs/DECISIONS.md, pre-bump pipeline)",
       "name": "Dynamic groups",
       "since": "2026-10-28",
       "status": "stable",
-      "summary": "a group can carry a rule of attributes, and agents that match all of it fill the group by themselves.",
+      "summary": "a group can carry a rule of status and attribute filters, with an inline icon key, and agents that match all of it fill the group by themselves.",
       "surfaces": [
         "web/src/lib/drawer/GroupRulePanel.svelte",
         "web/src/lib/drawer/group-rule.ts",
         "web/src/lib/drawer/group-rule-popup.ts",
         "src/core/session_groups/session_group_rule.py"
       ],
-      "updated": "2026-10-28",
+      "updated": "2026-12-22",
       "where": [
-        "The agents drawer: a group's heading menu, rule."
+        "The agents drawer: a group's heading menu, customize -> filter."
       ]
     },
     {
@@ -3998,11 +4007,13 @@
         "Pick relay link, local network or https url, type the address and save.",
         "Tap the computer to open it; links to other sites open in Safari.",
         "To pair, tap scan and point the camera at the qr code on your computer; the pairing page then asks for the authenticator code. A computer on your own custom name pairs through its relay link address automatically, so push works; only a code without that link asks you to confirm adding the address it shows. No camera? tap enter the code instead and type the computer's address.",
-        "Settings, notifications, alerts on this phone: allow notifications when the phone asks. Remove a phone from the same list."
+        "Settings, notifications, alerts on this phone: allow notifications when the phone asks. Remove a phone from the same list.",
+        "Lock: the face id button at the top right opens security. The app locks when you leave it, or after the delay you pick there; switching the lock off or picking a longer delay asks for Face ID or the passcode of the phone first."
       ],
       "id": "ios-app",
       "issues": [
-        158
+        158,
+        3653
       ],
       "keywords": [
         "iphone",
@@ -4019,7 +4030,7 @@
       "surfaces": [
         "ios/"
       ],
-      "updated": "2026-11-08",
+      "updated": "2026-12-23",
       "where": [
         "The Carnivore app on an iPhone (the App Store)."
       ]
@@ -5909,7 +5920,8 @@
       "issues": [
         1519,
         1618,
-        2990
+        2990,
+        3605
       ],
       "keywords": [
         "pack",
@@ -5928,12 +5940,12 @@
       "name": "Pack placement",
       "since": "2026-10-10",
       "status": "beta",
-      "summary": "a new agent goes to the computer with room left after the share its owner keeps free; light work stays on its project's home, battery blocks heavy work, a full Pack queues the request, and a computer over its line puts its own agents in the background priority; placement now reads what each computer really has (tools, Xcode, GPU, labels) and skips one that is pegged, and a job can ask for requirement words.",
+      "summary": "a new agent goes to the computer with room left after the share its owner keeps free; light work stays on its project's home, battery blocks heavy work, a full Pack queues the request, and a computer over its line slows only the heaviest work its agents started, never their light commands; placement now reads what each computer really has (tools, Xcode, GPU, labels) and skips one that is pegged, and a job can ask for requirement words.",
       "surfaces": [
         "src/api/pack_placement_routes.py",
         "src/core/mcp/pack_placement_tools.py"
       ],
-      "updated": "2026-11-16",
+      "updated": "2026-12-22",
       "where": [
         "Agent tools (placement_explain, pack_queue_items_list, pack_queue_cancel) and the Pack API; the pack placement feature in byoai routing."
       ]
@@ -11423,6 +11435,7 @@
         "The task manager has its own switch in Settings, features, apart from the swarm switch: turning the swarm off leaves the task manager on, and a restart never turns the swarm on. Its agent tools (task_manager_*) and bundled skill have their own checkbox in Settings, Sessions & Agents, MCP Server (task manager tools for agents, off by default). Agents always ask you in the terminal and may also post a card, and an answer from either place counts, so you never have to open the task manager for an agent to move.",
         "Open the menu tab and choose swarm: the plugins page opens on the swarm plugin's side pane, at its settings (link: #plugins/huddle/settings). The show tab switch (on by default) keeps the swarm tab in the strip with no close key; switch it off to hide the tab, on any browser. The swarm look and page fields are in the same section, below the switches.",
         "Pick a list at the top: all projects or one project.",
+        "Right click a task and choose open in the large view, or press the expand key in the task pop-over's head: the left sidebar becomes the task list and the whole middle shows the task, its facts and eight tabs. Close the slide-out to get the session list back.",
         "A question an agent asks in its terminal (a choice, a permission or a plan approval) also shows as one card on its project list while the swarm is on, and closes by itself when you answer it in the terminal or anywhere. Reply on the card with an option number or label to answer a choice question; any other reply is sent to the agent as a message.",
         "Type in the box at the bottom and press add to give claude an item.",
         "Drag a row by its dotted grip to change its priority, or focus the grip and press the up and down arrows.",
@@ -11506,6 +11519,7 @@
         "The left sidebar's tab strip: the swarm tab (the task manager), a chat bubble icon, beside questions.",
         "The menu tab: the swarm row.",
         "The task manager tab's title row: tell carnivore and pop out.",
+        "The left sidebar's tab strip: the large view tab (an expand icon), which turns the sidebar into the task list and fills the middle with one task.",
         "The list bar, beside the view and density switches: the status filter, one funnel key at the right end, which opens a small card of icon keys, one per status the list shows.",
         "The swarm panel: click an agent and its chat slides out as a drawer from under the Swarm drawer toward the right, with chat and tasks viewer tabs.",
         "The Task Manager pop-over: opened from a row's right-click menu (open in a larger view), the expand key in an opened task's tab strip, and the open keys of the chat, the questions list and the bell."
@@ -11710,7 +11724,7 @@
         "docs/streaming-and-events-history.md"
       ],
       "examples": [
-        "Click a long-running session and type before its history finishes loading."
+        "Click a long-running session and start typing at once: what you type reaches it, even the letters typed before its terminal is on screen."
       ],
       "how_to": [
         "Open or switch to a session: output is live right away and the scrollback fills in behind it, in order.",
@@ -11718,7 +11732,9 @@
       ],
       "id": "terminal-fast-open",
       "issues": [
-        2354
+        2354,
+        3641,
+        3645
       ],
       "keywords": [
         "speed",
@@ -11735,9 +11751,10 @@
       "summary": "A terminal opens at once instead of waiting for its scrollback: the live connection starts immediately while history loads beside it, and the first screen's data is fetched once instead of several times.",
       "surfaces": [
         "client/js/terminal-history-load.js",
-        "client/js/api.js"
+        "client/js/api.js",
+        "web/src/lib/session-faces/arrival-hold.ts"
       ],
-      "updated": "2026-10-23",
+      "updated": "2026-12-23",
       "where": [
         "Every terminal, in the browser and in the desktop app, when you open or switch to a session."
       ]
@@ -12468,7 +12485,8 @@
         "Old archive databases, recovered transcripts and the retired save store come in through POST /api/v1/cplugs/save/imports/preview (counts and a fingerprint, writes nothing) and POST /imports/apply (add only; undo with POST /imports/{run_id}/undo); an imported point shows an imported chip and its labels in the restore points table, and a junk, trash or review labeled import stays out of deep search until the once-over records a keep verdict.",
         "Offload (off by default): in the plugin's settings pane, the offloaded list has an offload switch (the setting offloadEnabled, changed through PUT /api/v1/cplugs/save). While it is off, POST /api/v1/cplugs/save/offload/sessions/{session_uuid} refuses with the code offload_disabled and nothing is moved. The list below the switch, GET /api/v1/cplugs/save/offload, shows one row per offloaded session (name, project, conversations, size, day, state, and the reason for a conflict or failed row) with a restore button on every row; it and restore work whether the switch is on or off. Waking, reopening or restarting a session whose conversation is offloaded restores that conversation first and then opens it (no button needed); if the restore cannot finish, the wake still refuses with the code offloaded and the reason, and never starts fresh. The list updates by push, and the MCP tools save_offload_list and save_offload_restore (the restore waits for your approval) do the same. Bulk offload (slice 6): POST /api/v1/cplugs/save/offload/batch with max_sessions and idle_days offloads the oldest idle closed sessions one at a time, in stages of 10, then 50, then the rest, and stops at the first failure; GET /offload/batch/{id} shows progress and POST /offload/batch/{id}/stop ends it (the offloaded list shows the same with a stop button). Held files are deleted after 7 days and only after the vault copy is read back whole; if it is not, the files stay and a backup health alert names the chunks and scripts/vault/repair-chunks-from-restic.sh. A weekly scrub re-reads every chunk behind an offloaded conversation.",
         "Daily agent offload (off by default): under the offload switch, a second switch (the setting offloadAgentDaily, also changed through PUT /api/v1/cplugs/save; the list answer and save_offload_list report it as agent_daily) turns on one run a day that offloads sessions an agent created (a session_create or agent_spawn caller is recorded as its creator), that nobody has renamed (a title other than the one given at create keeps a session out; an external-token spawn is the owner's), asleep and idle for 5 days or more. It needs the offload switch on too, runs the same batch path with every other offload check, moves nothing while the install is not ready, and shows as the newest bulk offload in the list.",
-        "Daily idle offload (off by default): beside the agent switch, a third switch (the setting offloadIdleDaily, also changed through PUT /api/v1/cplugs/save; the list answer and save_offload_list report it as idle_daily) turns on one run a day, with no click, that offloads every eligible session idle for 30 days or more, up to 100 a day. It needs the offload switch on too, runs the same batch path as an approved batch with every offload check (not open, not current, quiet, vault covers it, no wake scheduled), the agent-made run goes first in the same pass, and it shows as the newest bulk offload in the list. Switching it off mid-run stops the run at the next session."
+        "Daily idle offload (off by default): beside the agent switch, a third switch (the setting offloadIdleDaily, also changed through PUT /api/v1/cplugs/save; the list answer and save_offload_list report it as idle_daily) turns on one run a day, with no click, that offloads every eligible session idle for 30 days or more, up to 100 a day. It needs the offload switch on too, runs the same batch path as an approved batch with every offload check (not open, not current, quiet, vault covers it, no wake scheduled), the agent-made run goes first in the same pass, and it shows as the newest bulk offload in the list. Switching it off mid-run stops the run at the next session.",
+        "A working session that has not written to its conversation file for 15 minutes, or a failed test write in the conversation folder from the session server, raises the backup health alert 'a session stopped saving its conversation' (or 'sessions cannot write their conversations to disk'); it offers re-check and open privacy settings and clears itself when sessions write again."
       ],
       "id": "time-machine",
       "issues": [
@@ -12950,7 +12968,7 @@
         "POST /v1/submissions/{id}/revocation-published"
       ],
       "area": "skills-catalog",
-      "description": "Admins signed in with a passkey review submissions by status. Opening a row shows the stored gate report, code files and sizes, two-sentence AI summary and findings with scan coverage, GitHub provenance, and the diff against the published version. Clean and Flagged plugins auto-publish immediately while Blocked submissions require an explicit maintainer override quoting the report digest. Reject and an AI-only override ask for a written reason; override covers skills, themes and both plugin runtimes. Missing scans and integrity failures cannot be overridden. The publish worker signs and publishes approved submissions; 1-click revoke takes a submission or all active versions of an item back immediately.",
+      "description": "Admins signed in with a passkey review submissions by status. Opening a row shows the stored gate report, code files and sizes, two-sentence AI summary and findings with scan coverage, GitHub provenance, and the diff against the published version. Every submission that passes waits for an admin's approval (it publishes without one only if the operator set AUTO_PUBLISH to exactly 1 and the AI review read every file), and Blocked submissions require an explicit maintainer override quoting the report digest. Reject and an AI-only override ask for a written reason; override covers skills, themes and both plugin runtimes. Missing scans and integrity failures cannot be overridden. The publish worker signs and publishes approved submissions; 1-click revoke takes a submission or all active versions of an item back immediately.",
       "docs": [
         "docs/catalog.md",
         "docs/warez/02-submission-pipeline.md"
@@ -21202,7 +21220,7 @@
         "crosstalk"
       ],
       "issue": 1269,
-      "landed_at": "2026-10-03T06:39:22Z",
+      "landed_at": "2026-10-03T08:56:11Z",
       "pr": 1269,
       "release": "v1.13.0",
       "summary": "Acknowledge Claude messages absorbed during active turns after native queue consumption",
@@ -25536,7 +25554,7 @@
         "session-changes-rail"
       ],
       "issue": 148,
-      "landed_at": "2026-10-07T08:21:12Z",
+      "landed_at": "2026-10-07T10:38:11Z",
       "pr": 148,
       "release": "v1.15.0",
       "summary": "changes rail and git diff styles use the spacing and type tokens and sit in the components layer",
@@ -25548,7 +25566,7 @@
         "session-changes-rail"
       ],
       "issue": 148,
-      "landed_at": "2026-10-07T08:21:12Z",
+      "landed_at": "2026-10-07T08:34:35Z",
       "pr": 148,
       "release": "v1.15.0",
       "summary": "changes rail diff edge cases: truncation flag, unborn edits, safe file open, watch survives a bad tick",
@@ -26334,7 +26352,7 @@
         "session-changes-rail"
       ],
       "issue": 148,
-      "landed_at": "2026-10-07T08:21:12Z",
+      "landed_at": "2026-10-07T08:47:24Z",
       "pr": 148,
       "release": "v1.15.0",
       "summary": "the changes rail shows dotfile names such as .env.local with the leading dot first",
@@ -26368,7 +26386,7 @@
         "ios-app"
       ],
       "issue": 158,
-      "landed_at": "2026-10-07T15:45:53Z",
+      "landed_at": "2026-10-07T16:54:27Z",
       "pr": 158,
       "release": "v1.15.0",
       "summary": "the iphone app now has an app icon and is iphone only, so testflight accepts the upload",
@@ -26511,7 +26529,7 @@
         "session-changes-rail"
       ],
       "issue": 148,
-      "landed_at": "2026-10-07T08:21:12Z",
+      "landed_at": "2026-10-07T10:16:15Z",
       "pr": 148,
       "release": "v1.15.0",
       "summary": "the style guide registry now lists the terminal cell's split layout class",
@@ -28344,7 +28362,7 @@
       "date": "2026-10-10",
       "features": [],
       "issue": 1530,
-      "landed_at": "2026-10-11T02:21:01Z",
+      "landed_at": "2026-10-11T02:33:25Z",
       "pr": 1530,
       "release": "v1.16.0",
       "summary": "computer links table and store for joined computers (schema v85)",
@@ -39547,7 +39565,7 @@
         "theme-system"
       ],
       "issue": 2033,
-      "release": "v1.16.12",
+      "release": "Unreleased",
       "summary": "design base slice 3: the shared shells (the .oc-btn and .modal-btn families) now draw from one button recipe in the base, and the shells opt into the base (data-oc-base) so their classless controls take the house look. A bare .modal-btn with no variant class wears the quiet outline secondary instead of the browser's white block. The style guide gains a live review of the shells. The raw-values baseline was regenerated on the merge because master gained raw values in the same files",
       "type": "fixed"
     },
@@ -44413,7 +44431,7 @@
       "features": [
         "desktop-engine-service"
       ],
-      "landed_at": "2026-10-26T22:19:45Z",
+      "landed_at": "2026-10-26T22:56:56Z",
       "release": "v1.16.6",
       "summary": "quit and stop engine no longer says the engine is already stopped when it could not look: a failed port lookup counts as running, and the health check follows a moved port",
       "type": "fixed"
@@ -44757,7 +44775,7 @@
         "task-manager"
       ],
       "issue": 2568,
-      "landed_at": "2026-10-27T21:54:37Z",
+      "landed_at": "2026-10-27T22:27:30Z",
       "pr": 2568,
       "release": "v1.16.6",
       "summary": "a scheduled wake-up goes to the task's own session first",
@@ -45149,7 +45167,7 @@
         "task-manager"
       ],
       "issue": 2568,
-      "landed_at": "2026-10-27T21:54:37Z",
+      "landed_at": "2026-10-27T22:35:43Z",
       "pr": 2568,
       "release": "v1.16.6",
       "summary": "unstick hands a task's wake-ups to the session that takes it over",
@@ -47043,7 +47061,7 @@
     {
       "date": "2026-10-29",
       "features": [],
-      "landed_at": "2026-10-29T16:54:57Z",
+      "landed_at": "2026-10-29T16:57:26Z",
       "release": "v1.16.6",
       "summary": "public-release scrub: private names, handles, hosts and ids in web test files, goldens and demo data are replaced with synthetic values (bucket 6)",
       "type": "internal"
@@ -56442,7 +56460,7 @@
       ],
       "issue": 3380,
       "pr": 3380,
-      "release": "v1.16.12",
+      "release": "Unreleased",
       "summary": "the built-in handoffs feature is removed: handoffs are now a personal plugin on the owner's own computer, and the Task Manager names no handoff anywhere",
       "type": "removed"
     },
@@ -59404,6 +59422,18 @@
     {
       "date": "2026-12-17",
       "features": [
+        "notification-toasts",
+        "agents-sidebar"
+      ],
+      "issue": 3581,
+      "landed_at": "2026-12-19T18:39:22Z",
+      "release": "Unreleased",
+      "summary": "ghost mode now has a third choice, quiet helpers only: only an agent's own helpers (delegate, agent_spawn, swarm_spawn, or a session_create marked helper) go quiet, with no finished alerts, unread dots or comets, while a question, permission prompt or startup screen from one still alerts you and shows as a normal row outside the ghost agents line",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-17",
+      "features": [
         "carnivore-housekeeping"
       ],
       "issue": 3567,
@@ -59438,6 +59468,28 @@
     {
       "date": "2026-12-18",
       "features": [
+        "task-manager"
+      ],
+      "issue": 3586,
+      "landed_at": "2026-12-19T20:28:35Z",
+      "release": "Unreleased",
+      "summary": "a Task Manager row now shows two icons beside the note button, one for review boards and one for files and pages, lit with a count while something on the task has not been opened and quiet once it has; opening a board revision, a file or a page marks it opened (a new board revision lights the icon again), the owner's own uploads never count as new, and a click opens the task on its boards and files",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-18",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3586,
+      "landed_at": "2026-12-19T20:28:35Z",
+      "release": "Unreleased",
+      "summary": "added the Task Manager large view: one task in the whole middle with the left sidebar as its task list, a facts strip, eight tabs and the whole thread with no fold, opened from the row menu or the pop-over head, plus a read of every wait and blocker a task had",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-18",
+      "features": [
         "reviewboard",
         "notification-toasts"
       ],
@@ -59446,6 +59498,30 @@
       "release": "v1.16.12",
       "summary": "added the unified Review Board widget (reviewboard.review) with This agent / All agents toggle combining Review Boards and review_send (agent.review) deliverables, a review item detail modal with media/link/file previews and Mark reviewed ack, and a desktop+mobile terminal tray bar right above the terminal status bar showing review item thumbnails and per-session staged terminal attachment chips",
       "type": "added"
+    },
+    {
+      "date": "2026-12-18",
+      "features": [
+        "task-manager",
+        "notification-toasts"
+      ],
+      "issue": 3586,
+      "landed_at": "2026-12-19T20:28:35Z",
+      "release": "Unreleased",
+      "summary": "clicking a task manager question toast while the task manager is on screen now focuses that task: it opens the group, highlights the row, and scrolls to and pulses the question, clearing a hiding search or filter with a one-line notice; with no task manager on screen the click opens the session as before",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-18",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3584,
+      "landed_at": "2026-12-19T19:15:25Z",
+      "pr": 3584,
+      "release": "Unreleased",
+      "summary": "closing a task that still has an open question now asks first (the chat card approve too), the question stays in needs you only if you close anyway, an agent can no longer set review with no summary or description or change an item before replying to your last message, and the server now tells the agent about your answers, reminds it on a backoff, and nudges it once when a wait passes its expected time, and a question an agent asks on a task you already ticked done now shows up in needs you instead of sitting out of sight",
+      "type": "fixed"
     },
     {
       "date": "2026-12-18",
@@ -59508,6 +59584,17 @@
     {
       "date": "2026-12-18",
       "features": [
+        "task-manager"
+      ],
+      "issue": 3587,
+      "landed_at": "2026-12-19T19:15:25Z",
+      "release": "Unreleased",
+      "summary": "the Task Manager list applies updates live and keeps the row you are reading in the same place on screen (no updates button), a reply draft survives updates and remounts of its task, the one-card next message shows after a dismiss, links to boards and files read as their names, and a review board in Details opens directly",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-18",
+      "features": [
         "session-rotate"
       ],
       "issue": 3591,
@@ -59515,6 +59602,1226 @@
       "release": "v1.16.12",
       "summary": "updated the session kebab menu's rotate item to use a red square rotate/recycle icon and a concise 'rotate conversation' label with the conversation size and handoff details in its hover tooltip, and in sidebar compact mode replaced the inline rotate-offer text line under the row with the red square rotate icon on the kebab trigger",
       "type": "changed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T20:26:13Z",
+      "release": "Unreleased",
+      "summary": "a \"pick a new lead\" task now goes away with its project: once the project is archived or deleted, its open question is withdrawn and the task removed",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T19:43:44Z",
+      "release": "Unreleased",
+      "summary": "a back-burner task with a one-time timer now reads scheduled, with the alarm clock icon on the left and its time on the row, since that timer takes it off the back burner when it fires; a repeating one stays back burner",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T20:11:49Z",
+      "release": "Unreleased",
+      "summary": "a plugin can publish the records it keeps for tasks (the handoffs plugin's runs, for one) through the new taskmanager.item_records slot, and the app reads each task its own records without touching the plugin's files",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "landed_at": "2026-12-19T19:15:25Z",
+      "release": "Unreleased",
+      "summary": "a reply you send in the Task Manager leaves every reply box of that task (the row's and the pop-over's), so the sent words no longer come back into the box",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "landed_at": "2026-12-19T23:06:21Z",
+      "release": "Unreleased",
+      "summary": "a tab strip shows its fade at the hidden end when its tabs grow past it after it opened (a count arriving, a font loading), not only when the strip itself resizes",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T19:48:18Z",
+      "release": "Unreleased",
+      "summary": "a task now holds a wait or a one-time timer, never both: an agent that tries to add the second is refused and told which one to use; a repeating schedule may still sit behind a wait",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T19:42:12Z",
+      "release": "Unreleased",
+      "summary": "a task's working claim now ends when a timer is set on it, so a parked task reads scheduled instead of green working, and a claim with no write or post from its holder for six hours drops itself with a line on the thread",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T19:53:06Z",
+      "release": "Unreleased",
+      "summary": "a wait on another agent's work must now name what it watches, and a task waiting on another task carries that task's name and state while the watched task lists who waits on it, so both rows can link to each other; a timed check also carries its next run",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T20:12:49Z",
+      "release": "Unreleased",
+      "summary": "a waiting task's line now says what happens next: the task it waits on (a link, until which state), its next check time, or when it goes back to its agent; the watched task shows which tasks wait on it",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3597,
+      "landed_at": "2026-12-19T20:58:49Z",
+      "release": "Unreleased",
+      "summary": "archiving a project's lead session passes the lead seat to its most recently used other session at once; a project's only session asks first (archive the project too, sleep it instead, or archive anyway); an agent starting a session in another project is recorded on its task",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "time-machine"
+      ],
+      "issue": 2926,
+      "landed_at": "2026-12-19T18:34:56Z",
+      "release": "Unreleased",
+      "summary": "backup health now raises an alert when a session that has been working for 15 minutes has not written to its conversation file, or when a process under the session server cannot write in the conversation folder (the Mac's file-access permission being reset), so a silent loss of conversation saving is noticed",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "desktop-engine-service"
+      ],
+      "issue": 3598,
+      "landed_at": "2026-12-19T21:15:31Z",
+      "release": "Unreleased",
+      "summary": "carnivore now supports windows with a wsl2-backed systemd engine host (wsl-systemd), windows port-trust and door-socket local login, and a native win32 electron desktop shell and nsis/unpacked build",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "landed_at": "2026-12-19T19:15:25Z",
+      "release": "Unreleased",
+      "summary": "dismissing the last message of a task in the Task Manager hides it at once, like every other dismiss, and brings it back only if the server refuses",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T20:13:47Z",
+      "release": "Unreleased",
+      "summary": "hide completed no longer hides a closed task that still has an open question, so the needs you count and the list agree",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T20:23:44Z",
+      "release": "Unreleased",
+      "summary": "no more false \"the session working on this task is gone\" questions: the app's own key never becomes a task's owner, and a tagged session whose row still stands (stopped, not archived) is not called gone",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "session-sleep",
+        "agents-sidebar"
+      ],
+      "issue": 2954,
+      "landed_at": "2026-12-19T20:08:36Z",
+      "release": "Unreleased",
+      "summary": "putting the session on screen to sleep from the sidebar row menu or the terminal toolbar's sleep button now switches to the session viewed just before it, and the pane ending no longer paints the disconnected banner or the red lost light; sleeping a session that is not on screen changes nothing on screen",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T21:46:39Z",
+      "release": "Unreleased",
+      "summary": "the large task view has a crosstalk tab: every agent-to-agent message about the task, with its count on the tab; all nine tabs fit at the compact size and the tab bodies read at the body text size",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T21:23:15Z",
+      "release": "Unreleased",
+      "summary": "the large task view shows what happens next (a wait's next check, or when a scheduled task runs), which tasks wait on this one, and plugin records under links",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 3596,
+      "landed_at": "2026-12-19T21:42:39Z",
+      "release": "Unreleased",
+      "summary": "the large task view's header and tabs stay on screen however far a long task is scrolled",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-19",
+      "features": [
+        "agents-sidebar"
+      ],
+      "issue": 2957,
+      "landed_at": "2026-12-20T04:15:39Z",
+      "release": "Unreleased",
+      "summary": "the new agent dialog now warns when a stopped session with the same title already sits in the chosen folder, and offers to reopen it through the existing reopen path or start new anyway",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-20",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 2967,
+      "landed_at": "2026-12-20T14:03:50Z",
+      "release": "Unreleased",
+      "summary": "an open task in the tabbed Task Manager no longer draws its handoffs list and the waited-on-by line under the reply box; both now sit in the details tab",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-20",
+      "features": [
+        "drawer-widget-area",
+        "drawer-dynamic-tabs"
+      ],
+      "landed_at": "2026-12-20T18:33:04Z",
+      "release": "Unreleased",
+      "summary": "redesigned the Review Board widget into an action-first layout without redundant IMAGE/FILE/BOARD pills or dead filenames, compacted the bottom terminal review strip into a tight row of theme-accent-bordered thumbnails with no text clutter, added Carnivore's terminal Open-in menu (Carnivore / browser / Finder) for original local file paths on review drops, and added direct Carnivore-streamed media download tickets (zero S3) for desktop and remote mobile",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-20",
+      "features": [
+        "stats-collection",
+        "provider-ledger",
+        "account-auto-switch"
+      ],
+      "landed_at": "2026-12-20T10:03:13Z",
+      "release": "Unreleased",
+      "summary": "stopped Tokens Per Agent external name resolution from falling back to raw Antigravity preview or Codex threads.title prompt text (preferring workspace folder names when unnamed and rejecting prompt-like titles), and removed the switched / old-login running-count / confirm-restart block from DrawerSwitchNote in the Agents drawer while keeping inline switch error messages",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-20",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 2974,
+      "landed_at": "2026-12-20T17:22:40Z",
+      "release": "Unreleased",
+      "summary": "the Task Manager large view's sidebar remembers which folds you shut on this device, so they stay shut after a reload or when the view opens again",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-20",
+      "features": [
+        "task-manager"
+      ],
+      "issue": 2967,
+      "landed_at": "2026-12-20T14:51:16Z",
+      "release": "Unreleased",
+      "summary": "the boards and files icons with their counts are back next to the title of every Task Manager row, lit while anything is unseen, on the one-line rows too and not only on an opened row",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-20",
+      "features": [
+        "provider-ledger"
+      ],
+      "landed_at": "2026-12-21T01:22:42Z",
+      "release": "Unreleased",
+      "summary": "the sign-in terminal in the add account panel keeps the keyboard: it was rebuilt every 3 seconds, so typing (such as /logout for antigravity) landed in the app's search box",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "launch-profiles-page"
+      ],
+      "issue": 3604,
+      "landed_at": "2026-12-21T21:01:41Z",
+      "release": "Unreleased",
+      "summary": "a brand new install now launches claude asking before it acts (permission mode manual) and seeds a second profile, claude (no prompts); sessions that start on their own (lower-rank swarm agents, automation and spawned agents) use the skipping one, while sessions a person starts keep asking; existing installs keep their profiles and defaults unchanged",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "terminal-foot-bar",
+        "terminal-background-work"
+      ],
+      "landed_at": "2026-12-21T18:07:54Z",
+      "release": "Unreleased",
+      "summary": "added an in-progress spawned child agents indicator (bot icon, live status LED beneath it, and active count) to the terminal foot bar that hides automatically when all spawned agents are idle, and listed all spawned child agents with live statuses and click-to-open links in the expanded session control bar",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "machine-stats-widget",
+        "pack-machine-view"
+      ],
+      "landed_at": "2026-12-21T21:49:57Z",
+      "release": "Unreleased",
+      "summary": "added the Pack-wide CPU Monitor widget (core.cpu-monitor) showing live per-computer tabs, multi-line CPU charts, per-agent CPU/RAM bars, secret-safe inline and expandable child process breakdowns, and non-agent system processes over a viewer-gated GET /api/v1/pack/cpu route pushed on pack_cpu",
+      "type": "added"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "session-status-lights"
+      ],
+      "issue": 3603,
+      "landed_at": "2026-12-21T20:11:50Z",
+      "release": "Unreleased",
+      "summary": "antigravity's folder trust question and its sign-in screens are now recognized: the session's light shows it is waiting on you, and the \"screen the app does not recognize\" notice no longer appears for them",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "agents-sidebar",
+        "sidebar-show"
+      ],
+      "landed_at": "2026-12-22T05:05:06Z",
+      "release": "Unreleased",
+      "summary": "fixed agents drawer dropping live running and pinned Swarm leader sessions everywhere (project band, pinned section, and drawer search) when Show Leaders or Swarm is off: inactive/ghost leaders still stay hidden without leader marks while live running, pinned, and searched leader sessions remain visible",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "terminal-cells-and-tabs",
+        "terminal-size-notice"
+      ],
+      "landed_at": "2026-12-21T18:48:00Z",
+      "release": "Unreleased",
+      "summary": "fixed blurry fonts, dead bottom empty space, spontaneous scroll-to-top flicker, and missed WebGL refreshes on Antigravity and tabbed terminals: cleared stale measured pane limits when voting clients resize so CSS scale() never blurs local panes, kept enforceWidthFit from shrinking under an active scale, preserved bottom pinning and scheduled a clean tmux repaint when normal-screen rows grow, gated scroll-to-top history fetches on real user scroll gestures, and invalidated cached WebGL painted state on in-page tab reveals",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "reviewboard",
+        "phone-link"
+      ],
+      "landed_at": "2026-12-22T04:52:26Z",
+      "release": "Unreleased",
+      "summary": "fixed mobile review media lightbox opening in a tiny clipped floating box: phones (<= 767px) now open images and videos full-screen with safe-area padding, scrollable descriptions, native iOS video fullscreen, and a clear back button; desktop gains a full-screen toggle; reviews and the lightbox expose authenticated remote mobile links over Phone Link",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "provider-ledger"
+      ],
+      "issue": 3602,
+      "landed_at": "2026-12-21T13:59:39Z",
+      "release": "Unreleased",
+      "summary": "signing in to antigravity no longer leaves an empty ses_* folder and a project of the same name behind: every sign-in runs in one folder of its own that is never made a project",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "session-widget-rail"
+      ],
+      "issue": 3601,
+      "landed_at": "2026-12-21T13:58:49Z",
+      "release": "Unreleased",
+      "summary": "taking a widget off the right or bottom bar (its close x, its menu, a drag off the bar, or delete in edit layout) now shows a card with an undo that puts it back exactly where it was",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-21",
+      "features": [
+        "questions-widget",
+        "approvals-widget"
+      ],
+      "landed_at": "2026-12-22T00:34:15Z",
+      "release": "Unreleased",
+      "summary": "tightened JEV conversational response-question detection: raised MIN_CONFIDENCE from 0.65 to 0.80 (0.88 for manual_action) and explicitly excluded post-completion usage instructions and optional follow-ups from raising false question badges",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-placement"
+      ],
+      "issue": 3605,
+      "landed_at": "2026-12-22T17:13:46Z",
+      "release": "Unreleased",
+      "summary": "a busy computer no longer starves its own agents' commands: over the reserve line only child processes that burn CPU are slowed, heaviest first and only as many as it takes, and each is released as soon as it stops; MCP bridges, hooks, shells and quick commands keep their full speed",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [],
+      "issue": 3619,
+      "landed_at": "2026-12-22T20:32:15Z",
+      "release": "Unreleased",
+      "summary": "a landing that touches only web/, features/, hosted/, ios/, relay/ or FEATURES.md is copied into the running app with no restart, and a change to the two shell scripts nuke.sh loads now does restart, so it reaches the installed copy",
+      "type": "internal"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "turn-checkpoints",
+        "session-fork",
+        "pack-migrate"
+      ],
+      "issue": 3623,
+      "landed_at": "2026-12-23T06:27:19Z",
+      "release": "Unreleased",
+      "summary": "a project folder's own git settings, filters and submodules can no longer run anything when Carnivore reads that folder, and a session name or conversation id from another computer is checked before it is stored or reaches a command line; the git badge now marks a submodule only when its commit moves, not for uncommitted edits inside it, receiving a session or project from another computer no longer runs the folder's git hooks, and incoming work that would delete a checked-out submodule is not applied",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "approval-inbox",
+        "task-manager",
+        "pack-span"
+      ],
+      "issue": 3611,
+      "landed_at": "2026-12-23T06:25:15Z",
+      "release": "Unreleased",
+      "summary": "a question or dialog on a session's screen is now yours to answer: keys an agent sends into one wait for your approval, and messages are never typed over one. a Task Manager schedule set by an agent still wakes a session, says which agent set it, and asks you before starting a new one. a paired computer can no longer name a file on this one in a proxied call",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "server-controls"
+      ],
+      "issue": 3615,
+      "landed_at": "2026-12-22T18:44:47Z",
+      "release": "Unreleased",
+      "summary": "a terminal that keeps printing an address no longer floods the computer with port lookups: one lookup per port at a time, none when nothing listens there, and a port no session owns is left alone for 30 seconds",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "dynamic-groups"
+      ],
+      "issue": 3624,
+      "landed_at": "2026-12-22T22:50:09Z",
+      "release": "Unreleased",
+      "summary": "add status filters (active, waiting, error, idle) and a clickable icon key legend to the dynamic group filter editor",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "server-controls"
+      ],
+      "issue": 3622,
+      "landed_at": "2026-12-22T20:32:16Z",
+      "release": "Unreleased",
+      "summary": "after a restart the open windows keep their live connection when the first list of sessions is ready, and ask for it again within a third of a second instead of up to four; a slow list now writes one log line saying which step was slow",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-auto-delegate",
+        "crosstalk"
+      ],
+      "issue": 3606,
+      "landed_at": "2026-12-22T17:46:53Z",
+      "release": "Unreleased",
+      "summary": "agents can start claude at effort xhigh and max here, in a fork and on a paired computer; an effort no longer keeps an auto-placed agent on this computer; a refused spawn tells the agent the real reason; and a delegate job no longer stalls on claude's new \"Trust this repository?\" screen when the project's trust was carried to that computer",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "session-token-usage"
+      ],
+      "landed_at": "2026-12-22T20:06:56Z",
+      "release": "Unreleased",
+      "summary": "aligned AGY status bar context window and used token counts with agy's active auto-compaction ceiling (e.g. 512k on Gemini Neon or AGY_CLI_AUTO_COMPACT_OVERRIDE) instead of raw 1 MiB model capacity.",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "api-keys"
+      ],
+      "issue": 3616,
+      "landed_at": "2026-12-23T06:25:15Z",
+      "release": "Unreleased",
+      "summary": "an api key can no longer approve for the owner, switch off a guard, pair or join computers, add a login or other lasting access, or write to the task manager beyond adding an item: sign in to carnivore for those. a key still runs crate export and import, reads, and starts and drives sessions, so revoke one you no longer trust",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "approval-inbox",
+        "pack-auto-delegate"
+      ],
+      "issue": 3628,
+      "landed_at": "2026-12-23T15:11:08Z",
+      "release": "Unreleased",
+      "summary": "an approval card now shows what runs: a changed request is a new card and the old one closes, the one-time link page shows who asks and the full request and marks cut text, a long command is shown from its first line to its last, and a job that installs dependencies first says so with the steps",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "auto-sleep-and-keep-awake"
+      ],
+      "issue": 3621,
+      "landed_at": "2026-12-22T20:32:16Z",
+      "release": "Unreleased",
+      "summary": "an idle project lead now goes to sleep after the normal idle limit, like every other session. the coffee cup keeps a session awake for good, a session an automation started included, and settings, sessions, auto-sleep has the switch to keep every lead awake",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "warez-admin-portal",
+        "spectator-links"
+      ],
+      "issue": 3632,
+      "landed_at": "2026-12-23T06:27:33Z",
+      "release": "Unreleased",
+      "summary": "catalog submissions now wait for an admin's approval before they are published, the AI review keeps submitted text apart from its own instructions, and every share link keeps room for viewers even when the relay is busy, with a limit per viewer address",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "computers"
+      ],
+      "landed_at": "2026-12-22T22:00:54Z",
+      "release": "Unreleased",
+      "summary": "fixed a TLS Pack link deadlock where losing upper-layer PeerLink heartbeats left the member parked in settle() and main's dialer holding the zombie mux session open forever; added TlsInitiatorTransport.reset() and back-path-scoped LinkListener.drop_link() on acceptor heartbeat loss so both sides tear down the stale mux session and redial automatically.",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-auto-delegate",
+        "pack-machines"
+      ],
+      "issue": 3627,
+      "landed_at": "2026-12-23T06:27:25Z",
+      "release": "Unreleased",
+      "summary": "fixed gaps in what a job from another computer may change here: a result now changes files inside the project only and is kept for you to merge by hand when it cannot be written safely, agent and remote results bring back no harness files (held ones are named and kept on a ref), preparing a job no longer runs the project's venv python, and a computer that takes no work now refuses a new agent that an agent on another computer asks for, while your own new session there still works",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-global-sync",
+        "pack-machines"
+      ],
+      "issue": 3607,
+      "landed_at": "2026-12-22T17:46:58Z",
+      "release": "Unreleased",
+      "summary": "fixed the background sync between paired computers never settling and eating the server: a sync now asks which parts differ and sends only those (one request when nothing changed, two for one change), and a computer on an older version is let in for a full sweep about once a minute instead of every few seconds",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "account-auto-switch"
+      ],
+      "landed_at": "2026-12-22T19:48:33Z",
+      "release": "Unreleased",
+      "summary": "fixed three usage-limit auto-restart bugs that left Claude sessions stuck on a capped account with gate=no_target or quiet_window: stopped auto_restart._pass from attributing an old transcript limit stop to the post-restart account when started > stop.timestamp (which poisoned limit_rotation.json _caps with the old account's reset time), added live-ledger cap reconciliation to automatically clear cross-account mismatched caps whose reset cycle contradicts the account's own eligible ledger window, and cached first-seen timestamps for live pane-footer stops so repainting countdown/subagent rows do not trap sessions in quiet_window forever.",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-auto-delegate"
+      ],
+      "issue": 3613,
+      "landed_at": "2026-12-22T18:40:14Z",
+      "release": "Unreleased",
+      "summary": "fixed two things that kept heavy work on a busy computer: long commands were guessed to take seconds because shell syntax and tiny helpers were read as the program, and an agent job on another computer that got stuck now says what it was waiting for, for how long, and what was on its screen (#3614)",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-code-transport"
+      ],
+      "issue": 3617,
+      "landed_at": "2026-12-22T20:32:16Z",
+      "release": "Unreleased",
+      "summary": "handing a job to another computer starts it right away in a repository with thousands of branches: one git call finds out what the other computer already has, where it used to be one per branch",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "carnivore-mcp-server",
+        "computers",
+        "macos-menu-bar-app",
+        "phone-link"
+      ],
+      "issue": 3610,
+      "landed_at": "2026-12-23T06:27:25Z",
+      "release": "Unreleased",
+      "summary": "hardened the front door: wrong sign-in codes from the network now share one growing pause and raise an alert (sign-in on the computer itself and signed-in devices are never affected), a forwarded address is believed only from a proxy you trust, request bodies have size limits, mcp events and the add-a-computer preview need a write token, sign-in links and query strings stay out of the logs, and uninstall removes the argent sign-in from the keychain",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-machines",
+        "pack-code-transport",
+        "stats-collection"
+      ],
+      "issue": 3608,
+      "landed_at": "2026-12-22T18:40:14Z",
+      "release": "Unreleased",
+      "summary": "linked computers no longer slow your own clicks: identical requests from them share one answer, only a few of their costly requests run at once, a slow computer is not asked again while its earlier question is open, and sending a project checks all commits with one git call",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-placement"
+      ],
+      "issue": 3612,
+      "landed_at": "2026-12-22T18:40:14Z",
+      "release": "Unreleased",
+      "summary": "on a computer that stays over its reserve line, a slowed process is no longer held there for good: it is slowed for about 30 seconds, then runs at full speed for at least as long, while other heavy ones take their turn",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "account-auto-switch"
+      ],
+      "issue": 3626,
+      "landed_at": "2026-12-23T01:40:17Z",
+      "release": "Unreleased",
+      "summary": "pack computers follow the owner's account switch and the providers page restarts pack agents too",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "pack-migrate",
+        "pack-session-move",
+        "crate"
+      ],
+      "issue": 3609,
+      "landed_at": "2026-12-23T06:25:15Z",
+      "release": "Unreleased",
+      "summary": "project moves between paired computers and crate imports now write only inside the project they were allowed to bring: the receiving computer refuses git control files and folders laid out as bare repositories, agent files land only in their own folders, and a computer that does not host agents no longer runs a moved project's dependency install",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "account-auto-switch"
+      ],
+      "issue": 3625,
+      "landed_at": "2026-12-22T23:54:12Z",
+      "release": "Unreleased",
+      "summary": "providers restart and reset all type continue once the agent is back, beast mode on or off",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "phone-link"
+      ],
+      "issue": 3630,
+      "landed_at": "2026-12-23T06:27:31Z",
+      "release": "Unreleased",
+      "summary": "removing a paired phone or signing out now ends that access for good: the whole sign-in stops working at once, open terminals included, and every other sign-in stays as it is. a phone paired before this update is covered from its next sign-in refresh",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "spectator-links",
+        "carnivore-mcp-server"
+      ],
+      "issue": 3631,
+      "landed_at": "2026-12-23T15:05:47Z",
+      "release": "Unreleased",
+      "summary": "secrets are now starred in shared output however long, wrapped or scrolled they are, more provider keys, tokens, passwords and cookies are recognised, and a share link on an outside tmux session shows only the session it was made for",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "run-terminals"
+      ],
+      "landed_at": "2026-12-22T19:13:23Z",
+      "release": "Unreleased",
+      "summary": "stopped Antigravity (AGY) sessions from triggering layout-switch SIGWINCH history-dump storms and wedging the Python event loop: AbsSurface now stamps computed multi-column slot bounds synchronously on mount and snaps on saved-layout switches so unparked terminals never measure 100% surface width before layout settles; TerminalFoot and provisionalUsage reserve AGY's foot bar on frame 1 to eliminate the delayed 2-row pop-in resize; PatternDetector and LogMonitor pre-filter lines by per-pattern literals (~80x faster on 5 MB bursts); and TmuxBackend._tail_once/_drain_to_eof cooperatively yield every 4 chunks (256 KiB) so multi-megabyte bursts never starve HTTP routes or viewer WebSocket writers.",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "server-controls"
+      ],
+      "issue": 3618,
+      "landed_at": "2026-12-22T20:32:16Z",
+      "release": "Unreleased",
+      "summary": "the app times how long opening and switching agents, layouts and windows takes: numbers and fixed words only, in the server log, read with scripts/perf/switch_times.py",
+      "type": "internal"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [],
+      "issue": 3620,
+      "landed_at": "2026-12-22T20:32:15Z",
+      "release": "Unreleased",
+      "summary": "the feature index built at every landing follows renames only: 4.6 CPU seconds instead of 73.8, and a note made by copying another is dated by its own commit",
+      "type": "internal"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "plugins-page",
+        "theme-system",
+        "skills-catalog-install"
+      ],
+      "issue": 3629,
+      "landed_at": "2026-12-23T06:27:26Z",
+      "release": "Unreleased",
+      "summary": "tightened what plugins and themes may do: files inside a theme folder never run as a page of the app, a plugin cannot look at other programs running on your computer or at files outside its own, a plugin changes only when you click update, and on linux plugins now need bubblewrap (the app says so and how to install it)",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-22",
+      "features": [
+        "attention-comet",
+        "crosstalk"
+      ],
+      "landed_at": "2026-12-22T05:47:19Z",
+      "release": "Unreleased",
+      "summary": "turns triggered by another agent via crosstalk or Swarm now settle directly to idle without setting auto-unread, spinning the unread comet, or running conversational response-question detection across Claude, Codex, and Antigravity sessions; blocking permission/question dialogs and follow-up owner turns continue alerting normally",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "terminal-fast-open"
+      ],
+      "issue": 3641,
+      "landed_at": "2026-12-23T23:19:18Z",
+      "release": "Unreleased",
+      "summary": "a clicked agent is on screen as soon as its first bytes arrive: old lines load in behind the live screen instead of holding a blank pane, and after the first connect the terminal no longer waits a quarter second to check its own size",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "pack-machines"
+      ],
+      "issue": 3646,
+      "landed_at": "2026-12-24T01:28:47Z",
+      "release": "Unreleased",
+      "summary": "a computer that only stands in while the alpha is away can no longer change the Pack's computer list, its keys, or who may receive your logins, and it cannot name another alpha: every computer now checks who signed a list before taking it. a computer you once confirmed as alpha also loses that confirm when it gives the role up. the alpha coming back by itself, a hand-over you make yourself and adding or removing computers work as before",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "pack-auto-delegate"
+      ],
+      "landed_at": "2026-12-24T05:44:43Z",
+      "release": "Unreleased",
+      "summary": "a file that was only touched, with nothing in it changed, no longer counts as uncommitted when auto picks the computer for a session or an agent",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "desktop-native-windows",
+        "skills-manager"
+      ],
+      "issue": 3644,
+      "landed_at": "2026-12-23T23:54:17Z",
+      "release": "Unreleased",
+      "summary": "a further window opens faster: its program files come from the browser cache instead of a question to the server for each of them, answers of the server are no longer written to the browser's disk cache, that cache is held to 200 mb in the desktop app and cleared once per version, and the skills page draws small pictures",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "third-party-plugins-switch"
+      ],
+      "issue": 3652,
+      "landed_at": "2026-12-23T22:04:24Z",
+      "release": "Unreleased",
+      "summary": "a third-party plugin now always stays inside its own files folder: every start checks it, and a plugin whose folder is not its own is stopped with an alert and nothing outside it is touched",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "third-party-plugins-switch",
+        "devwidgetlab",
+        "carnivore-mcp-server"
+      ],
+      "issue": 3652,
+      "landed_at": "2026-12-23T22:35:28Z",
+      "release": "Unreleased",
+      "summary": "a third-party plugin now always stays inside its own files folder: every start checks it, and a plugin whose folder is not its own is stopped with an alert and nothing outside it is touched. building a widget draft runs in the plugin sandbox, with no network and no access to your files or keys. what a read-only token reads through mcp has every credential starred, task manager text and run commands included; an agent in a session still reads its own tasks in full",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "widget-bars-settings",
+        "drawer-widget-area"
+      ],
+      "issue": 3568,
+      "landed_at": "2026-12-23T17:01:11Z",
+      "release": "Unreleased",
+      "summary": "a widget placed in a bar or the sidebar draws again instead of staying blank, bar indicators load on the first try, and the line under the accounts panel is back",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "agents-sidebar",
+        "pack-skill-sync"
+      ],
+      "issue": 3640,
+      "landed_at": "2026-12-23T18:56:13Z",
+      "release": "Unreleased",
+      "summary": "after a restart the background jobs wait until the list of agents is on screen and then run one at a time, and unchanged skills are no longer checked for secrets again on every start",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "agents-sidebar",
+        "session-sleep"
+      ],
+      "issue": 3635,
+      "landed_at": "2026-12-23T16:55:55Z",
+      "release": "Unreleased",
+      "summary": "after a restart the list of agents no longer queues behind one slow database read, and sleeping sessions are sent to the page once instead of twice",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "automations"
+      ],
+      "issue": 3651,
+      "landed_at": "2026-12-23T22:32:29Z",
+      "release": "Unreleased",
+      "summary": "an agent that runs with no permission prompts now needs your typed words wherever it sits in an automation, a step of a sequence included, and only your own sign-in can give them (an agent or a script key is refused). an automation with such a step saved before this update is kept, but its run stops and asks you to open it, type the words and save it once; the same goes for one you import from a crate",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "carnivore-mcp-server"
+      ],
+      "issue": 3651,
+      "landed_at": "2026-12-23T22:32:38Z",
+      "release": "Unreleased",
+      "summary": "an open permission or question screen of amp, copilot, cursor, droid, gemini, kilo and opencode now holds an agent's keys and messages the moment it opens, as claude's and codex's already did in a session started as one. it also holds when any of them, claude and codex included, was typed into a plain shell or into a session started as something else. a program at rest or at work takes keys as before",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "automations",
+        "carnivore-mcp-server"
+      ],
+      "issue": 3651,
+      "landed_at": "2026-12-23T22:32:38Z",
+      "release": "Unreleased",
+      "summary": "approval cards say what they approve: running an automation names it and what it runs, a change to the commands a schedule may run names what is added and removed, an automation's card also names an agent's extra tools and added instructions, every other setting that is not the usual one, and a session by its id and not only by the name the agent gave, a new session names its launch profile and whether it asks for permissions, and any shortened text says first how much is not shown. a yes no longer covers an automation or a command list that changed while the card waited",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "agents-sidebar"
+      ],
+      "issue": 3634,
+      "landed_at": "2026-12-23T18:48:29Z",
+      "release": "Unreleased",
+      "summary": "clicking an agent opens it from what the page already holds instead of asking the server for the same details first, and fetches only the 5,000 lines of history the terminal keeps",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "terminal-reconnect",
+        "terminal-fast-open"
+      ],
+      "issue": 3661,
+      "landed_at": "2026-12-24T07:12:11Z",
+      "release": "Unreleased",
+      "summary": "clicking another agent no longer ends on an empty terminal when its first connection fails: the page now tries again by itself, as it does for any other lost connection",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "session-sleep"
+      ],
+      "issue": 3647,
+      "landed_at": "2026-12-23T22:16:14Z",
+      "release": "Unreleased",
+      "summary": "finding a conversation file no longer checks every project folder each time, so the agent list waits less after a start and while the computer is busy",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "carnivore-mcp-server",
+        "pack-credential-relay",
+        "argent"
+      ],
+      "issue": 3643,
+      "landed_at": "2026-12-23T21:34:37Z",
+      "release": "Unreleased",
+      "summary": "fixed two protections that did not reach paired computers: a permission, trust or question screen on a linked computer now waits for you before an agent's keys or interrupt reach it, and only the alpha or the computer that gave a copied argent login can change its certificate or tenant",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "pack-code-transport",
+        "pack-session-send",
+        "pack-session-move",
+        "pack-auto-delegate",
+        "project-pack",
+        "session-worktree-cleanup",
+        "session-worktree-launch"
+      ],
+      "issue": 3633,
+      "landed_at": "2026-12-23T22:48:30Z",
+      "release": "Unreleased",
+      "summary": "fixed: looking at, packing, sending or cleaning a project folder now never starts a program that the folder's own git settings name (your global git settings still apply); git-lfs files travel as they are in the folder and the git badge reads git-lfs repositories; a project whose own settings encrypt files (git-crypt) no longer gets those files, or a worktree, in their encrypted form: it says what to run in a terminal; a computer you marked one way can no longer land a job result",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "carnivore-mcp-server",
+        "crosstalk"
+      ],
+      "issue": 3660,
+      "landed_at": "2026-12-24T03:11:00Z",
+      "release": "Unreleased",
+      "summary": "helper tool servers that can be shared (elevenlabs unless you name others) run once for every claude agent on this computer instead of once per agent, their key is no longer in an agent's launch file, and a codex agent's helper process takes 12 MB instead of 36 MB; an agent picks it up at its next restart",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "ios-app"
+      ],
+      "issue": 3653,
+      "landed_at": "2026-12-23T22:48:29Z",
+      "release": "Unreleased",
+      "summary": "iphone app: the face id lock now covers everything the app shows, open sheets and alerts included, and switching it off or picking a longer delay asks for face id or the phone's passcode first; an iphone with no passcode is no longer shut out",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "plugins-page",
+        "skills-catalog-browse",
+        "pack-machines",
+        "stats-collection",
+        "terminal-fast-open"
+      ],
+      "issue": 3642,
+      "landed_at": "2026-12-23T19:40:43Z",
+      "release": "Unreleased",
+      "summary": "less server work beside your clicks: opening and resizing terminals no longer copies the whole server, the plugins pages no longer freeze terminals while they build, and stats from linked computers keep every section (their 5-minute usage detail now covers fewer hours)",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "animation-type-switches",
+        "animations-setting",
+        "attention-comet"
+      ],
+      "issue": 3639,
+      "landed_at": "2026-12-23T20:39:05Z",
+      "release": "Unreleased",
+      "summary": "moving lights cost less: they step 12 times a second, shimmers and other decoration hold still when no agent is working (an attention comet still moves), the focused widget's ring no longer restyles the whole widget, the two terminal viewers keep 5,000 lines, and a window no longer builds a test-only copy of its text",
+      "type": "changed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "session-timeline"
+      ],
+      "landed_at": "2026-12-24T05:44:43Z",
+      "release": "Unreleased",
+      "summary": "on Linux a new attention history file could get the disk number of a deleted one and was then used without its table, so a session's question or finish was missing from its timeline; an empty file now always gets its table",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "time-machine"
+      ],
+      "landed_at": "2026-12-24T05:44:43Z",
+      "release": "Unreleased",
+      "summary": "on Linux with tmux 3.4 the check that conversations can still be saved works again and no longer draws its answer over a live session; before, it always came back as unknown there",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "carnivore-mcp-server",
+        "crosstalk"
+      ],
+      "issue": 3649,
+      "landed_at": "2026-12-23T20:44:24Z",
+      "release": "Unreleased",
+      "summary": "reading a swarm agent's conversation through the mcp server now keeps messages between agents private to the agents that took part in them, stars secrets in everything it returns, and says how many messages it left out",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "reviewboard"
+      ],
+      "landed_at": "2026-12-24T05:44:44Z",
+      "release": "Unreleased",
+      "summary": "review widget entries get their inner space back and their borders fade on hover, and the media viewer's caption keeps its height limit in older browsers",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "sessionchat"
+      ],
+      "landed_at": "2026-12-24T05:44:44Z",
+      "release": "Unreleased",
+      "summary": "scrolling back in the session chat holds on a busy computer and in a very long chat; before, the view could jump back to the newest message when the screen was slow to draw",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "shared-terminal-viewer",
+        "skills-catalog-email-signin",
+        "skills-catalog-google-signin"
+      ],
+      "issue": 3648,
+      "landed_at": "2026-12-23T21:03:04Z",
+      "release": "Unreleased",
+      "summary": "security: opening share links can no longer use up the traffic that people watching a shared terminal need, the relay's admin routes ask for a passkey whenever the catalog does, and an email sign-in only ever signs in the address that was proven",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "sessions-page",
+        "session-recent-and-reopen",
+        "session-sleep",
+        "task-manager",
+        "automations",
+        "stats-collection"
+      ],
+      "issue": 3637,
+      "landed_at": "2026-12-23T18:20:34Z",
+      "release": "Unreleased",
+      "summary": "session lists, the task board, delegated job usage, the automations list and agent names read only what they show, so they answer faster; a stats backlog of zero is now rechecked every three minutes instead of every thirty seconds",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "pack-code-transport",
+        "spectator-links"
+      ],
+      "issue": 3654,
+      "landed_at": "2026-12-24T00:04:42Z",
+      "release": "Unreleased",
+      "summary": "shared sessions now star passwords and keys in the text full screen programs draw and in a command that wraps onto the next row, not only in printed text, and know more command line passwords, DigitalOcean tokens and age keys; the folder that takes files from linked computers has a limit on files as well as size, keeps free disk space, and clears out files nobody took without touching a move, job or carry that still needs them",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "notification-toasts",
+        "notification-destinations"
+      ],
+      "issue": 3650,
+      "landed_at": "2026-12-23T20:19:16Z",
+      "release": "Unreleased",
+      "summary": "stop mangling URLs, IP addresses and dotted names in notifications and agent messages",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "agents-sidebar"
+      ],
+      "issue": 3635,
+      "landed_at": "2026-12-23T18:10:40Z",
+      "release": "Unreleased",
+      "summary": "the app stays quick while it is busy: a small read no longer waits seconds behind background work, most of all right after a restart",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "remote-hosts"
+      ],
+      "landed_at": "2026-12-24T05:44:43Z",
+      "release": "Unreleased",
+      "summary": "the first lines an agent prints after a restart on a paired computer are no longer sometimes missing from the session's screen; a group of tmux commands for that computer now goes over as one",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "agents-sidebar",
+        "session-sleep"
+      ],
+      "issue": 3635,
+      "landed_at": "2026-12-24T05:44:42Z",
+      "release": "Unreleased",
+      "summary": "the list of agents comes up sooner after a restart and keeps up better while the app is busy: working out leads, sleeping agents and folders takes far fewer trips to the database and the disk",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "session-create",
+        "launch-picker",
+        "approval-inbox",
+        "layouts"
+      ],
+      "issue": 3636,
+      "landed_at": "2026-12-23T23:38:57Z",
+      "release": "Unreleased",
+      "summary": "the new agent window can be used without waiting for linked computers or accounts and reopens from what it last showed, a question card for an agent on this computer opens from the list the page already has, and going back to any of your last four layouts is instant for the panes beside the first one",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "session-create"
+      ],
+      "issue": 3655,
+      "landed_at": "2026-12-23T23:38:58Z",
+      "release": "Unreleased",
+      "summary": "the new agent window offers linked computers again: a connected one is no longer shown as offline",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "plugins-page",
+        "warez-elite-access",
+        "keyboard-shortcuts",
+        "task-manager"
+      ],
+      "issue": 3638,
+      "landed_at": "2026-12-24T05:44:42Z",
+      "release": "Unreleased",
+      "summary": "the update box of a plugin says again which permissions it asks for whenever the server did not say they are unchanged; the Elite Access modem sound starts on the first click of the warez menu; the keyboard map lists rotate, new company, new subgroup, move to group and the project menu items by name; the picked task in the task manager rail shows its focus edge; closing a session says its uploads folder is erased",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-23",
+      "features": [
+        "terminal-fast-open"
+      ],
+      "issue": 3645,
+      "landed_at": "2026-12-24T05:26:56Z",
+      "release": "Unreleased",
+      "summary": "what you type right after clicking an agent now reaches that agent, from the first letter: it waits for the keyboard to land and is never sent to the agent you left or sent twice. a window that follows another window's size keeps that size when old lines arrive late, a click on an agent that just ended always says so, and an agent on an unreachable computer leaves you where you were",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-24",
+      "features": [
+        "session-status-lights"
+      ],
+      "issue": 3669,
+      "landed_at": "2026-12-24T09:58:24Z",
+      "release": "Unreleased",
+      "summary": "a command that is busy writing its own log is no longer reported as stuck when a write lands while the check is reading",
+      "type": "fixed"
+    },
+    {
+      "date": "2026-12-24",
+      "features": [
+        "turn-checkpoints"
+      ],
+      "issue": 3663,
+      "landed_at": "2026-12-24T06:27:10Z",
+      "release": "Unreleased",
+      "summary": "the state folder stops growing without end: a turn checkpoint store that holds no snapshot any more is deleted when capture switches itself off for its repository and at the server's start, and a green public release export drops what the current tree does not use from its scan cache",
+      "type": "fixed"
     }
   ]
 }

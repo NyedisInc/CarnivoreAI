@@ -24,7 +24,7 @@ function dropCss(): Plugin {
 }
 
 export default defineConfig({
-    base: '/static/dist/',
+    base: './',
     plugins: [tomlPlugin(), dedupeI18nPlugin(), svelte(), dropCss()],
     build: {
         outDir,

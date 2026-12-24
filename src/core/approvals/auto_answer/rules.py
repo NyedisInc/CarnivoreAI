@@ -11,7 +11,7 @@ import structlog
 
 from src.core.approvals import carried_trust, cli_trust, codex_update_prompt, dev_channels, effort_nudge, mcp_multi
 from src.core.account_switch import copy_owner, copy_prompt
-from src.core.approvals.auto_answer import account_copy, catalog, desk, mcp_installed, pane_cwd
+from src.core.approvals.auto_answer import account_copy, catalog, desk, mcp_installed, pane_cwd, repo_trust
 from src.core.approvals.extract import CHROME_ACCEPT_LABEL, CHROME_DECLINE_LABEL, DEV_CHANNELS_ACCEPT, is_chrome_prompt
 from src.core.session_startup_gate import SCREEN_BYPASS_PERMISSIONS, SCREEN_CODEX_UPDATE, SCREEN_EFFORT_NUDGE, SCREEN_MCP_SERVER, SCREEN_TRUST
 from src.core.swarm.auto_trust import (GATE_AWAITING, is_claude_trust_dialog, is_home_variant, is_plain_imports_dialog, plain_dialog_folder,
@@ -40,6 +40,7 @@ class Seams:
     in_projects: Callable[[str], bool]
     mcp_installed: Callable[[str, str], bool] = mcp_installed.installed_for
     in_agent_slot: Callable[[str], bool] = lambda _folder: False
+    slot_repository: Callable[[str], Optional[str]] = lambda _folder: None
     pane_cwd: Callable[[Optional[str], str], Awaitable[Optional[str]]] = pane_cwd.read
     account_email: Callable[[str], Optional[str]] = copy_prompt.email_of_account
     launch_running: Callable[[str], bool] = copy_owner.launch_running_normally
@@ -259,6 +260,21 @@ async def _trust_repository_guard(ctx: Ctx) -> Verdict:
     return Verdict(ALLOW, evidence="agent_slot")
 
 
+async def _repository_trust_guard(ctx: Ctx) -> Verdict:
+    work, folder = await _measured_folder(ctx)
+    if work is None or folder is None:
+        return Verdict(WAIT, "not_measured")
+    repository = await asyncio.to_thread(ctx.seams.slot_repository, folder)
+    if repository is None:
+        return Verdict(DECLINE, "not_carried_job_folder")
+    shown = repo_trust.shown_folders(ctx.dialog)
+    if shown is None:
+        return Verdict(RETRY, "not_exact")
+    if shown[0] != repository or shown[1] not in (work, folder):
+        return Verdict(DECLINE, "other_folder")
+    return Verdict(ALLOW, evidence="agent_slot")
+
+
 async def _bypass_accept_guard(ctx: Ctx) -> Verdict:
     if ctx.grid_on:
         return Verdict(ALLOW, evidence="beast_on")
@@ -340,6 +356,8 @@ RULES: Tuple[ScreenRule, ...] = (
                _trust_permissions_guard, needs_gate=True, slot_always=True),
     ScreenRule(catalog.info_for(catalog.RULE_TRUST_PERMISSIONS), is_trust_repository_dialog, TRUST_REPOSITORY_YES_LABEL,
                _trust_repository_guard, needs_gate=True, slot_always=True),
+    ScreenRule(catalog.info_for(catalog.RULE_TRUST_PERMISSIONS), repo_trust.is_repository_trust_dialog, repo_trust.YES_LABEL,
+               _repository_trust_guard, needs_gate=True, slot_always=True),
     ScreenRule(catalog.info_for(catalog.RULE_BYPASS_ACCEPT), is_bypass_dialog, BYPASS_ACCEPT_LABEL, _bypass_accept_guard, slot_always=True),
     ScreenRule(catalog.info_for(catalog.RULE_MCP_SERVER), is_mcp_server_dialog, MCP_APPROVE_LABEL, _mcp_server_guard, needs_gate=True),
     ScreenRule(catalog.info_for(catalog.RULE_MCP_SERVER), is_mcp_servers_dialog, mcp_multi.SUBMIT_LABEL, _mcp_servers_guard, needs_gate=True),

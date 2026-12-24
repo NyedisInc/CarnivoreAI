@@ -154,6 +154,9 @@ class TlsInitiatorTransport:
         if local is not None:
             await local.close()
 
+    async def reset(self) -> None:
+        await self._teardown(f.GO_NORMAL)
+
     async def close(self) -> None:
         await self._teardown(f.GO_NORMAL)
 

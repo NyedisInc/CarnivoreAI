@@ -18,6 +18,7 @@ from src.plugins.taskmanager.rules import CLAUDE, JOE, TaskManagerForbidden
 from src.plugins.taskmanager.store import TaskManagerStore
 from src.core.work.storage import WorkStorage
 from src.plugins.sdk.swarm import SwarmError
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture()
@@ -57,7 +58,7 @@ def test_a_held_card_refuses_a_plain_claude_state_change_a_claim_and_a_kind_chan
     item = store.add("12", "held work", actor=JOE)["id"]
     hold(store, item)
     with pytest.raises(TaskManagerForbidden, match="held by a swarm agent"):
-        store.update(item, actor=CLAUDE, state=rules.REVIEW)
+        store.update(item, actor=CLAUDE, state=rules.REVIEW, review_fields=REVIEW_TEXT)
     with pytest.raises(TaskManagerForbidden, match="held by a swarm agent"):
         store.mark_working(item, "sessB")
     authored = store.add("12", "claude's own held card", actor=CLAUDE)["id"]
@@ -71,7 +72,7 @@ def test_a_held_card_refuses_a_plain_claude_state_change_a_claim_and_a_kind_chan
 def test_a_finish_act_moves_to_review_gives_up_the_lease_and_an_owner_reply_sends_it_back_then_done_is_the_win(store: TaskManagerStore):
     item = store.add("12", "held work", actor=JOE)["id"]
     hold(store, item)
-    store.update(item, actor=CLAUDE, state=rules.REVIEW, act=CardAct("finish", "agent:4"))
+    store.update(item, actor=CLAUDE, state=rules.REVIEW, act=CardAct("finish", "agent:4"), review_fields=REVIEW_TEXT)
     row = sql(store, "SELECT card_holder, card_last_holder, card_held_since FROM work_items WHERE id = ?", item)[0]
     assert tuple(row) == (None, 4, None)
     assert events(store, item)[-1] == ("finished", "in_progress", "review", "agent:4", "")

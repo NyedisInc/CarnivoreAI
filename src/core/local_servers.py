@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from typing import Any, Dict, List, Optional, Set
 
 import structlog
@@ -25,6 +26,8 @@ logger = structlog.get_logger()
 JANITOR_INTERVAL_SECONDS = 30.0
 
 PROBE_TIMEOUT_MS = 250
+
+UNOWNED_PORT_SECONDS = 30.0
 
 
 def _resolve_lan_host() -> str:
@@ -60,6 +63,8 @@ class LocalServersTracker:
         self._janitor_task: Optional[asyncio.Task] = None
         self._lock = asyncio.Lock()
         self._pattern_tasks: "Set[asyncio.Task[None]]" = set()
+        self._lookups: Set[int] = set()
+        self._unowned_until: Dict[int, float] = {}
         self._log_monitor: Optional[Any] = None
         self._session_manager: Optional[Any] = None
 
@@ -225,6 +230,23 @@ class LocalServersTracker:
             return
         if self._refresh_if_tracked(port):
             return
+        if port in self._lookups or self._unowned_until.get(port, 0.0) > time.monotonic():
+            return
+
+        self._lookups.add(port)
+        try:
+            await self._record_under_owner(port)
+        finally:
+            self._lookups.discard(port)
+
+    def _remember_unowned(self, port: int) -> None:
+        now = time.monotonic()
+        self._unowned_until = {p: until for p, until in self._unowned_until.items() if until > now}
+        self._unowned_until[port] = now + UNOWNED_PORT_SECONDS
+
+    async def _record_under_owner(self, port: int) -> None:
+        if not await asyncio.to_thread(port_is_listening, port, PROBE_TIMEOUT_MS):
+            return
 
         try:
             session_name = await asyncio.to_thread(
@@ -232,8 +254,10 @@ class LocalServersTracker:
             )
         except MeasureError as exc:
             logger.debug("local_server_owner_unmeasured", port=port, error=str(exc))
+            self._remember_unowned(port)
             return
         if not session_name:
+            self._remember_unowned(port)
             return
 
         try:

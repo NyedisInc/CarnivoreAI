@@ -104,6 +104,8 @@ class RefreshPoker:
     def expired(self, state: AccountState, credential: Any, now: datetime) -> Optional[str]:
         if state.account.provider != "claude" or credential is None:
             return None
+        if getattr(credential, "login_ended", None):
+            return refresh_poke.LOGIN_EXPIRED
         deadline = credential.refresh_token_expires_at
         if deadline is not None and deadline <= now:
             return refresh_poke.LOGIN_EXPIRED

@@ -81,6 +81,25 @@ async def record(manager: Any, created_id: str, caller: AgentCaller) -> None:
         logger.warning("mcp_session_creator_not_recorded", session_id=created_id, error_type=type(exc).__name__)
 
 
+async def note_cross_project(manager: Any, created_id: str, caller: AgentCaller) -> None:
+    from src.core import project_task_lists  # noqa: PLC0415
+
+    try:
+        if caller.from_token:
+            return
+        infos = [i for i in await _local_infos(manager) if i.host_key == "local"]
+        creator = next((i for i in infos if i.tmux_session == caller.tmux_name or i.session.id in (caller.session_id, caller.current_session_id)), None)
+        created = next((i for i in infos if i.session.id == created_id), None)
+        if creator is None or created is None or not creator.session_uuid:
+            return
+        if creator.project_id is None or created.project_id is None or creator.project_id == created.project_id:
+            return
+        await asyncio.to_thread(project_task_lists.note_cross_project_create, creator.session_uuid,
+                                created.project_name or str(created.project_id), created.label or created.tmux_session or created_id)
+    except (sqlite3.Error, OSError, DatastoreUnreadableError, ToolError, RuntimeError, AttributeError) as exc:
+        logger.warning("mcp_cross_project_create_not_noted", session_id=created_id, error_type=type(exc).__name__)
+
+
 async def created_by_caller(manager: Any, caller: AgentCaller, session_uuid: Optional[str]) -> bool:
     if not session_uuid:
         return False

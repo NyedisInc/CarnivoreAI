@@ -7,13 +7,21 @@ import contextvars
 import functools
 import os
 import threading
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, Callable, Optional, TypeVar
+
+from src.core.listing_push import pass_timing
 
 T = TypeVar("T")
 
 _lock = threading.Lock()
 _pools: dict[str, ThreadPoolExecutor] = {}
+
+
+class InteractivePool(ThreadPoolExecutor):
+
+    def submit(self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any) -> "Future[Any]":
+        return super().submit(pass_timing.hop(fn), *args, **kwargs)
 
 
 def interactive_max_workers() -> int:
@@ -25,7 +33,7 @@ def configure_default_executor(loop: asyncio.AbstractEventLoop) -> None:
     want = interactive_max_workers()
     if isinstance(old, ThreadPoolExecutor) and getattr(old, "_max_workers", 0) >= want:
         return
-    loop.set_default_executor(ThreadPoolExecutor(max_workers=want, thread_name_prefix="interactive"))
+    loop.set_default_executor(InteractivePool(max_workers=want, thread_name_prefix="interactive"))
     if isinstance(old, ThreadPoolExecutor):
         old.shutdown(wait=False)
 

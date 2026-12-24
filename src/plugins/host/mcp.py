@@ -218,7 +218,7 @@ def _live_handler(plugin_id: str, verb: str, name: str, gate: str) -> Any:
         try:
             proc = await live.supervisor.ensure(plugin_id)
         except sandbox.SandboxUnavailable as exc:
-            raise ToolError(f"the {plugin_id} plugin cannot start: the sandbox is not usable") from exc
+            raise ToolError(f"the {plugin_id} plugin cannot start: the sandbox is not usable. {exc}") from exc
         if proc is None or proc.ended:
             raise ToolError(f"the {plugin_id} plugin is off")
         who = {"kind": "external" if caller.external else "pane", "session_ref": caller.current_session_id}

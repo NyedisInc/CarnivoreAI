@@ -45,9 +45,9 @@ SESSION_ROTATING: str = "session_rotating"
 
 BEFORE_WRITE_CODES = frozenset({SESSION_NOT_FOUND, PANE_DIALOG_OPEN, "pane_not_an_agent", SESSION_GONE,
                                 RECEIVER_INSTANCE_CHANGED, PASTE_UNSUPPORTED, "lead_shell_escape", SESSION_ROTATING,
-                                INPUT_BOX_BUSY, INPUT_BOX_UNREAD})
+                                INPUT_BOX_BUSY, INPUT_BOX_UNREAD, DIALOG_UNREADABLE})
 NOTHING_PASTED_CODES = BEFORE_WRITE_CODES | frozenset({
-    PASTE_NOT_SETTLED, DIALOG_UNREADABLE, "budget_held", "body_has_escape", "body_empty", "body_too_large", "body_not_utf8"})
+    PASTE_NOT_SETTLED, "budget_held", "body_has_escape", "body_empty", "body_too_large", "body_not_utf8"})
 
 
 class PasteRefused(SessionError):
@@ -233,7 +233,7 @@ async def _one_gate_pass(req: _GateRequest, *, in_lock: bool = False) -> Tuple[O
             raise
         verdict = await _screen_refusal(req)
     await _ready_prompt_rule(req, info, status)
-    if (req.options.fresh_dialog_check or status == STATUS_NOTICE) and verdict is None:
+    if (req.options.fresh_dialog_check or in_lock or status == STATUS_NOTICE) and verdict is None:
         await _screen_refusal(req)
     raise_if_held(info, exempt=req.options.hold_exempt)
     if in_lock and req.options.require_empty_input:

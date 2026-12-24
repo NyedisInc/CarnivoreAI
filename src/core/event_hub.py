@@ -23,6 +23,8 @@ MAX_EVENT_QUEUE_BYTES = 1 * 1024 * 1024
 
 EVENTS_OVERFLOW_CLOSE_CODE = OVERFLOW_CLOSE_CODE
 
+FRAME_TOO_BIG = -1
+
 
 class EventClient:
 
@@ -90,7 +92,7 @@ class EventHub:
 
 
     def publish(self, frame: Dict[str, Any], reduced: Optional[Dict[str, Any]] = None, only_family: Optional[str] = None,
-                peer_frame: Optional[Dict[str, Any]] = None, browsers_only: bool = False) -> int:
+                peer_frame: Optional[Dict[str, Any]] = None, browsers_only: bool = False, refuse_oversize: bool = False) -> int:
         if self._listeners:
             self._notify_listeners(frame)
         if not self._clients:
@@ -114,6 +116,9 @@ class EventHub:
             return 0
 
         size = len(encoded.encode("utf-8"))
+        if refuse_oversize and size > self._max_bytes:
+            logger.info("event_frame_refused_oversize", frame_type=frame.get("type"), bytes=size, max_bytes=self._max_bytes)
+            return FRAME_TOO_BIG
         size_reduced = len(encoded_reduced.encode("utf-8")) if reduced is not None else size
         delivered = 0
         for client in list(self._clients.values()):

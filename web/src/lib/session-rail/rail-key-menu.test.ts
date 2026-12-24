@@ -110,12 +110,11 @@ describe('every key opens the menu, in either mode', () => {
     expect(document.querySelector('.acm-menu')).toBeNull();
   });
 
-  test('remove widget takes the key out of the bar', () => {
+  test('remove widget takes the key out of the bar', async () => {
     follow(RAIL_FIELD, one({ widget: 'core.files' }, { widget: 'core.notes' }));
     rightClick(keyIn('side', 'core.files'));
     at('remove-widget').click();
-    flushSync();
-    expect(keysIn('side')).toEqual(['core.notes']);
+    await vi.waitFor(() => expect(keysIn('side')).toEqual(['core.notes']));
   });
 
   test('edit layout: move up and down step inside the section, and move to the bottom bar carries the key across', () => {

@@ -48,6 +48,7 @@ class AgentDeps:
     resolve_account: Callable[..., AccountPick]
     deliver: Optional[Callable[[str, str], Awaitable[None]]] = None
     present: Optional[Callable[[str], Awaitable[bool]]] = None
+    screen: Optional[Callable[[str], Awaitable[str]]] = None
     harness_present: Callable[[str], bool] = lambda family: probe.tool_present(family)
     transcript_reader: Callable[..., agent_watch.Read] = agent_watch.read_transcript
     usage_reader: Callable[..., Optional[UsageTotals]] = agent_watch.read_usage_totals
@@ -81,6 +82,18 @@ class AgentDeps:
                                   timeout=_PRESENT_WAIT_S)
             return done.returncode != 1
 
+        async def screen(tmux_name: str) -> str:
+            from src.core.tmux_discovery import TmuxVersionSkewError
+            from src.core.tmux_transport.run import tmux_run
+            from src.core.tmux_transport.target import exact_pane_target
+
+            try:
+                done = await tmux_run(app.state.session_manager.tmux_socket_name(), "capture-pane", "-p", "-J", "-t",
+                                      exact_pane_target(tmux_name), timeout=_PRESENT_WAIT_S)
+            except TmuxVersionSkewError:
+                return ""
+            return done.stdout.decode("utf-8", errors="replace") if done.ok else ""
+
         async def listed(session_id: str) -> bool:
             info = await info_of(session_id)
             return info is not None and bool(info.tmux_session)
@@ -91,7 +104,7 @@ class AgentDeps:
 
         return cls(create, stop, _watcher_observe(app), send_input, listed, conversation,
                    lambda family, key, caller, ident=None: resolve_target_account(family, key, caller, Path(settings.auth_config_file).expanduser(), ident),
-                   deliver=deliver, present=present)
+                   deliver=deliver, present=present, screen=screen)
 
 
 class AgentHost:
@@ -214,6 +227,10 @@ class AgentHost:
             totals = await self._read_usage(row)
         except (OSError, ValueError):
             totals = None
+        if ending.stuck_on:
+            screen = await deps.screen(row.worker_tmux) if deps.screen is not None and row.worker_tmux else ""
+            reason = agent_watch.reason_text(ending, screen)
+            result = f"{reason}\n\n{result}"[:agent_watch.RESULT_MAX] if result else reason
         for attempt in (1, 2):
             try:
                 await deps.stop_worker(row.worker_session_id or "", row.worker_session_uuid)

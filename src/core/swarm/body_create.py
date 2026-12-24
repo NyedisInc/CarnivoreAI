@@ -15,6 +15,7 @@ import structlog
 
 from src.core import db
 from src.core.swarm.types import BodyIdentity, CreateRefused
+from src.core.launch_profiles import self_started
 from src.core.swarm import brief, definition, launch, memory, profiles, say, store
 
 logger = structlog.get_logger()
@@ -168,7 +169,8 @@ async def create_body(app_state: Any, agent: Dict[str, Any]) -> BodyIdentity:
     manager = app_state.session_manager
     created = await manager.create_session(
         session_id=f"ses_{uuid.uuid4().hex[:8]}", working_dir=agent["repo_dir"], auto_start_claude=True,
-        project_name=project["display_name"], agent_type=profiles.effective_profile(agent) or agent["harness"],
+        project_name=project["display_name"],
+        agent_type=profiles.effective_profile(agent) or self_started.for_settings(app_settings, agent["harness"]),
         model=agent["model"], agent_extra_args=launch.swarm_argv(agent, state_dir),
         label=agent["display_name"])
     info = await manager.get_session_info(created.id)

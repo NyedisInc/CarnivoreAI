@@ -79,6 +79,12 @@
         term.onScroll(function () {
             var buf = term.buffer && term.buffer.active;
             if (buf && buf.viewportY === 0 && buf.baseY > 0) {
+                var scroll = ctl && typeof ctl._m === 'function'
+                    ? ctl._m('TerminalScroll')
+                    : global.TerminalScroll;
+                if (scroll && typeof scroll.isGestureActive === 'function' && !scroll.isGestureActive()) {
+                    return;
+                }
                 fetchOlder(ctl).catch(function (err) {
                     console.warn('TerminalHistoryScroll: fetch failed', err);
                 });

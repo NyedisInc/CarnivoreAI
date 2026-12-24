@@ -14,6 +14,7 @@ from src.plugins.taskmanager.roles import ask
 from src.plugins.taskmanager.rules import TaskManagerInvalid, TaskManagerLocked
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_owner_guards import _item, _reply, _review
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def _newest_move(store, item: int):
@@ -132,5 +133,5 @@ def test_a_cross_project_info_stays_info_and_the_owning_agent_must_still_answer(
     assert ok and owner_guards.STORED_AS_ANSWER_TO not in out
     assert [m["kind"] for m in store.item(item)["thread"] if m["text"] == "fyi from carnivore"] == ["info"]
     with pytest.raises(TaskManagerInvalid, match=f"message {asked} is unanswered"):
-        store.update(item, actor="claude", state="review")
+        store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
 

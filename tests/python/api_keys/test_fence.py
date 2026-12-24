@@ -6,11 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from src.api.error_response import sentence_for
 from src.core.api_keys import fence
 from tests.python.api_keys.conftest import bearer
 from tests.test_route_auth_inventory import _walk
 
-FORBIDDEN = {"reason": fence.REASON}
+FORBIDDEN = {"reason": fence.REASON, "detail": sentence_for(fence.REASON, 403)}
 
 
 @pytest.fixture
@@ -52,7 +53,7 @@ def test_mcp_token_minting_refuses_a_key_and_takes_the_owner(client, owner_jwt, 
         r = client.request(method, path, json=body, headers=bearer(secret))
         assert r.status_code == 403 and r.json()["detail"] == FORBIDDEN, (method, path, r.text)
     assert client.get("/api/v1/mcp-admin/tokens", headers=bearer(owner_jwt)).status_code == 200
-    assert client.get("/api/v1/mcp-admin", headers=bearer(secret)).status_code == 200
+    assert client.get("/api/v1/mcp-admin", headers=bearer(secret)).status_code == 403
 
 
 def test_every_fence_prefix_still_matches_a_real_route():
@@ -68,6 +69,12 @@ def test_every_fence_prefix_still_matches_a_real_route():
         assert any(fence._matches(p, prefix) for p in paths), (prefix, family)
     for pattern, family in fence.FENCED_PATTERNS:
         assert any(pattern.match(p) for p in paths), (pattern.pattern, family)
+    written = [path for kind, path, route, _i in _walk(app.routes) if kind == "http" and route.methods - fence.READ_METHODS]
+    for pattern, family in fence.FENCED_WRITES:
+        owner = re.search(r"/cplugs/(?:\(\?:)?([a-z]+)", pattern.pattern)
+        if owner and not (root / "src" / "plugins" / owner.group(1)).is_dir():
+            continue
+        assert any(pattern.match(p) for p in written), (pattern.pattern, family)
 
 
 def test_a_key_with_no_request_context_is_refused(key_store, live_key):

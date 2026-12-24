@@ -113,6 +113,8 @@ describe('Elite Access entry', () => {
         expect(document.body.textContent).not.toContain('[ELITE ACCESS]');
         expect(elite.querySelector('.elite')).toBeNull();
 
+        await settle(50);
+
         button!.click();
 
         expect(elite.querySelector('.elite')).not.toBeNull();

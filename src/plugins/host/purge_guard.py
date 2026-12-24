@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,15 +55,25 @@ def purge_previous(folder: Path, renamed_from: str) -> Optional[PurgePlan]:
     return purge(old_folder, renamed_from, old_folder.parent)
 
 
+def _rmdir_if_empty(name: str, parent_fd: int) -> None:
+    try:
+        os.rmdir(name, dir_fd=parent_fd)
+    except OSError as exc:
+        if exc.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+            raise
+
+
 def purge(folder: Path, plugin_id: str, plugins_root: Path, key: Optional[str] = None) -> PurgePlan:
     if folder.resolve().parent != plugins_root.resolve() or folder.name != (key or plugin_id):
         raise PurgeRefused(f"{folder} is not the {plugin_id} folder under {plugins_root}")
     carried = plan(folder, plugin_id)
-    for path in carried.delete:
-        path.unlink()
-    for current, _dirs, _names in os.walk(folder, topdown=False):
-        if Path(current) != folder and not any(Path(current).iterdir()):
-            Path(current).rmdir()
+    doomed = set(carried.delete)
+    for current, dirs, names, opened in os.fwalk(folder, topdown=False, follow_symlinks=False):
+        for name in [*names, *dirs]:
+            if Path(current) / name in doomed:
+                os.unlink(name, dir_fd=opened)
+            elif name in dirs:
+                _rmdir_if_empty(name, opened)
     if not carried.kept and folder.is_dir() and not any(folder.iterdir()):
         folder.rmdir()
     if carried.kept:

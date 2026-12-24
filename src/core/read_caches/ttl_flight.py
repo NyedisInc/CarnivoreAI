@@ -10,6 +10,10 @@ T = TypeVar("T")
 _ALL: "list[TtlFlight[Any]]" = []
 
 
+def register(cache: Any) -> None:
+    _ALL.append(cache)
+
+
 def invalidate_all() -> None:
     for cache in _ALL:
         cache.invalidate()

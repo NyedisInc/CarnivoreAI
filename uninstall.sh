@@ -3,7 +3,7 @@
 APP="/Applications/Carnivore.app"
 LOGIN_LABELS="ai.carnivore.menubar com.cloudecode.menubar ai.carnivore.install-launch"
 APP_PATTERN="^/Applications/Carnivore.app/Contents/(MacOS|Frameworks)/"
-KEYCHAIN_SERVICES="ai.carnivore.federation.key ai.carnivore.relay.device-key ai.carnivore.relay.legacy-publish-token ai.carnivore.catalog.guest-key carnivore-byoai carnivore-notifications carnivore-messaging carnivore-native-push carnivore-summary-api carnivore-summary-local"
+KEYCHAIN_SERVICES="ai.carnivore.federation.key ai.carnivore.relay.device-key ai.carnivore.relay.legacy-publish-token ai.carnivore.catalog.guest-key carnivore-byoai carnivore-notifications carnivore-messaging carnivore-native-push carnivore-summary-api carnivore-summary-local carnivore-argent-cli"
 KEYCHAIN_BOUND=100
 ASSUME_YES=0
 DRY_RUN=0

@@ -108,7 +108,7 @@ describe('rotate everything', () => {
     (root.querySelector('[data-act="rotate-argent"]') as HTMLElement).click();
     await settle();
     expect(calls.some((c) => c.path === '/pack/rotate/argent' && c.method === 'POST')).toBe(true);
-    expect(root.querySelector('[data-cancelled]')?.textContent).toContain('cancelled at argent');
+    expect(root.querySelector('[data-cancelled]')?.textContent).toContain('canceled at argent');
   });
 
   test('github is words and a link, never a button, and shows only when the server names it', async () => {

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.core.approvals.extract import extract_dialog
-from src.core.mcp import beast_mode, held_peer_gate, pending, write_tools
+from src.core.mcp import beast_mode, held_peer_gate, key_gate, pending, write_tools
 from tests.python.mcp.test_beast_full_control import FINGERPRINT, SEEN, _call, world  # noqa: F401
 
 SHOTS = Path(__file__).resolve().parents[2] / "fixtures" / "startup_screens"
@@ -32,13 +32,17 @@ def keys(world, monkeypatch):  # noqa: F811
     sent: list = []
     pane = {"text": "just a prompt\n❯ "}
 
-    async def do_send(app, target_id, epoch, data):
+    async def do_send(app, target_id, epoch, data, seen=None):
         sent.append((target_id, data))
         return {"ok": True}
 
     async def pane_text(app, info):
         return pane["text"]
 
+    async def no_dialog(app, info, data=b""):
+        return key_gate.Pane()
+
+    monkeypatch.setattr(key_gate, "look", no_dialog)
     monkeypatch.setattr(write_tools, "_do_send_keys", do_send)
     monkeypatch.setattr(held_peer_gate, "pane_text", pane_text)
     return sent, pane, world

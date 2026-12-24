@@ -117,7 +117,8 @@ def _probe(tmp_path):
         listener.close()
 
 
-DENIED = ("read_secret", "read_other_plugin", "list_tmp", "connect_loopback", "exec_sh", "write_outside", "list_procs")
+DENIED = ("read_secret", "read_other_plugin", "list_tmp", "connect_loopback", "exec_sh", "write_outside", "list_procs",
+          "procargs_of_parent")
 
 
 def test_sandbox_probe_every_denied_action_fails(tmp_path):
@@ -125,7 +126,6 @@ def test_sandbox_probe_every_denied_action_fails(tmp_path):
     for name in DENIED:
         assert results[name] != "ALLOWED", f"{name} was allowed inside the sandbox"
     assert results["write_inside"] == "ALLOWED"
-    assert results["procargs_of_parent"] == "ALLOWED"
     assert not outside.exists()
     assert set(results["env_keys"]) <= {"PATH", "HOME", "LANG", "LC_CTYPE", "PYTHONDONTWRITEBYTECODE", "__CF_USER_TEXT_ENCODING"}
 

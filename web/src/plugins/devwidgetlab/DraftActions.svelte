@@ -1,4 +1,5 @@
 <script lang="ts">
+  /* the plugin's own */
   import { t } from '../sdk';
   import { Button } from '../sdk/ui';
   import type { DraftSource } from './drafts-model';

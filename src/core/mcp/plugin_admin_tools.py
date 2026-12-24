@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, Callable, Dict
 
 from src.core.mcp import route_adapters as ra
+from src.core.mcp.approvals.cut import cut
 
 _ID = {"id": {"type": "string", "maxLength": 64, "description": "the plugin id, from plugins_list"}}
 _LIMIT = {"limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 100}}
@@ -19,7 +20,7 @@ def _rows(call: ra.Call) -> Any:
 
 
 def _summary(verb: str) -> Callable[[Dict[str, Any], Any], str]:
-    return lambda args, _target: f"{verb} the plugin {str(args.get('id'))[:64]}"
+    return lambda args, _target: f"{verb} the plugin {cut(args.get('id'), 64)}"
 
 
 SPECS = (

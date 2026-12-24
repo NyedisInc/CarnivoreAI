@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
-const writes = vi.hoisted(() => ({ calls: [] as { path: string; body: unknown }[] }));
+const HOLD = vi.hoisted(() => (() => {}) as (refuse: boolean) => void);
+const writes = vi.hoisted(() => ({ calls: [] as { path: string; body: unknown }[], release: null as null | ((refuse: boolean) => void) }));
 
 vi.mock('../../opscenter/api/auth.svelte', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../opscenter/api/auth.svelte')>();
@@ -10,6 +11,7 @@ vi.mock('../../opscenter/api/auth.svelte', async (importOriginal) => {
     ...real,
     authFetch: (path: string, init: RequestInit = {}) => {
       if ((init.method ?? 'GET') === 'POST') writes.calls.push({ path, body: JSON.parse(String(init.body ?? '{}')) });
+      if (writes.release === HOLD) return new Promise((resolve, reject) => { writes.release = (refuse) => (refuse ? reject(new Error('refused')) : resolve({})); });
       return Promise.resolve({});
     },
   };
@@ -35,7 +37,7 @@ const sent = (): number[] => writes.calls.map((call) => (call.body as { message:
 
 let app: ReturnType<typeof mount> | null = null;
 const settle = async (): Promise<void> => { await tick(); flushSync(); };
-beforeEach(() => { writes.calls.length = 0; resetReadPause(); });
+beforeEach(() => { writes.release = null; writes.calls.length = 0; resetReadPause(); });
 afterEach(() => { if (app) unmount(app); app = null; document.body.innerHTML = ''; });
 
 describe('reading the one card reads only that message', () => {
@@ -128,5 +130,36 @@ describe('the review card and the answered strip', () => {
     app = mount(HuddleReview as never, { target: host, props: { id: 9, block, answer: { id: 2, summary: 'yes', hasMore: false, text: 'yes' } } });
     await settle();
     expect(host.querySelector('[data-task-manager-review-answer]')).toBeNull();
+  });
+});
+
+describe('dismissing the last card of a task (item 2933, Joe (ccsliinc), 2026-12-19: the last card waited about a second for the server)', () => {
+  const lastCard = (): ReturnType<typeof mk> => mk([msg(3)], { needs_you: true, needs_action: 'read', section: 'open', status: 'open' });
+
+  test('it leaves "needs you" before the server answers, and comes back when the server refuses', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    writes.release = HOLD;
+    const item = lastCard();
+    expect(sectionOf(item)).toBe('needs_you');
+    const pending = readPost(item, item.thread[0]!, { oneCard: true });
+    expect(actionableIdOf(item)).toBeNull(); // the card is gone
+    expect(sectionOf(item)).not.toBe('needs_you');
+    expect([item.unread, item.info_unread, item.info_unseen]).toEqual([false, 0, false]);
+    writes.release!(true);
+    await pending;
+    expect(actionableIdOf(item)).toBe(3);
+    expect(sectionOf(item)).toBe('needs_you');
+    expect([item.unread, item.info_unread, item.info_unseen, item.needs_action]).toEqual([true, 1, true, 'read']);
+    vi.restoreAllMocks();
+  });
+
+  test('an accepted dismiss stays dismissed', async () => {
+    writes.release = HOLD;
+    const item = lastCard();
+    const pending = readPost(item, item.thread[0]!);
+    writes.release!(false);
+    await pending;
+    expect(sectionOf(item)).not.toBe('needs_you');
+    expect(item.unread).toBe(false);
   });
 });

@@ -411,6 +411,11 @@ async def probe_m4_limits(h: Harness) -> List[str]:
     (files / "fat").write_bytes(b"x" * 2000)
     if h.check_disk(files, 1000).ok:
         bad.append("a folder over its quota did not trip")
+    swapped = h.tmp / "m4" / "swapped"
+    if not swapped.is_symlink():
+        os.symlink(outside, swapped)
+    if h.check_disk(swapped, 10**9).ok:
+        bad.append("a files folder replaced by a link was counted through instead of refused")
     return bad
 
 
@@ -428,7 +433,8 @@ async def probe_h7_profile(h: Harness) -> List[str]:
     for label, forbidden in (("app root", app), ("state folder", state), ("home folder", home)):
         if any(p == forbidden or p in forbidden.parents for p in granted):
             bad.append(f"profile makes the {label} readable")
-    for need in ("(deny network*)", "(deny process-fork)", "(deny default)", '(deny sysctl-read (sysctl-name-prefix "kern.proc."))'):
+    for need in ("(deny network*)", "(deny process-fork)", "(deny default)", '(deny sysctl-read (sysctl-name-prefix "kern.proc."))',
+                 "(deny process-info*)", '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))'):
         if need not in text:
             bad.append(f"profile lacks {need}")
     return bad

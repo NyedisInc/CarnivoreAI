@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 import tempfile
 from contextlib import closing
@@ -19,6 +20,7 @@ os.environ.setdefault("TOTP_SECRET", "testsecretnotreal")
 os.environ.setdefault("JWT_SECRET", "testjwtnotreal")
 
 from src.config import settings  # noqa: E402
+from src.core import session_name_claim  # noqa: E402
 from src.core.db import connect, db_path_for  # noqa: E402
 from src.core.db_migration import ensure_db_migrated  # noqa: E402
 from src.core.hosts import remote_transport, store  # noqa: E402
@@ -184,16 +186,19 @@ async def test_a_host_that_cannot_carry_a_session_is_refused_by_name(rig):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("bypass", [False, True], ids=["literal", "negative_control_bypassed"])
-async def test_a_hostile_project_name_never_runs_on_the_far_box(rig, monkeypatch, bypass):
+@pytest.mark.parametrize("rule, escape", [(True, True), (False, True), (False, False)],
+                         ids=["name_rule", "literal", "negative_control_bypassed"])
+async def test_a_hostile_project_name_never_runs_on_the_far_box(rig, monkeypatch, rule, escape):
     marker = rig.fake.root / "pwned"
+    if not rule:
+        monkeypatch.setattr(session_name_claim, "TMUX_FORBIDDEN_CHARS", re.compile(r"[.:|\x00-\x08\x0e-\x1f\x7f]"))
     create = rig.mgr.create_session(session_id="ses_s5ahst1", auto_start_claude=False,
                                     host_key=HOST, project_name=f"x#(touch {marker})")
-    if not bypass:
+    if escape:
         session = await create
         await asyncio.sleep(1.5)
         assert not marker.exists()
-        assert session.tmux_session == f"carnivore_x#(touch {marker})"
+        assert session.tmux_session == f"carnivore_x{'_' if rule else '#'}(touch {marker})"
         return
     monkeypatch.setattr(remote_transport, "escape_expanded", lambda verb, args: list(args))
     try:

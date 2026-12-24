@@ -46,6 +46,23 @@ describe('provisionalUsage', () => {
     expect(out?.account?.windows).toHaveLength(1);
   });
 
+  test('hydrates Antigravity (custom + agent_type=antigravity) as agy on frame 1', () => {
+    const row = {
+      session: { id: 'ses_agy' },
+      agent_family: 'custom',
+      agent_type: 'antigravity',
+      running_model: 'Gemini 4 Neon (High)',
+      running_model_effort: 'high',
+      running_context_used_pct: 75,
+    } as unknown as SessionInfo;
+
+    const out = provisionalUsage(row, LEDGER);
+    expect(out).not.toBeNull();
+    expect(out?.family).toBe('agy');
+    expect(out?.model).toBe('Gemini 4 Neon (High)');
+    expect(out?.context_remaining_pct).toBe(25);
+  });
+
   test('returns null for shells or rows with no measured facts yet', () => {
     expect(provisionalUsage({ agent_family: 'shell' } as SessionInfo, LEDGER)).toBeNull();
     expect(provisionalUsage({ agent_family: 'claude' } as SessionInfo, null)).toBeNull();

@@ -22,6 +22,7 @@ from tests.python.cplugs.taskmanager.test_task_manager_lane import synthetic_v37
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import huddle_store, manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_state_rungs import walk
 from tests.python.cplugs.owner import include_task_manager_routes, turn_on
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 ROOT = Path(__file__).resolve().parents[4]
 HUDDLE = ROOT / "src" / "plugins" / "taskmanager"
@@ -49,7 +50,7 @@ def test_a_birth_and_every_state_move_is_one_event_and_a_text_edit_is_none(manag
     assert moves(store, item["id"]) == [("", "open", "owner", "born")]
     store.update(item["id"], actor=JOE, text="work, reworded")
     assert len(moves(store, item["id"])) == 1
-    store.update(item["id"], actor=CLAUDE, state="review")
+    store.update(item["id"], actor=CLAUDE, state="review", review_fields=REVIEW_TEXT)
     store.post(item["id"], "not quite", actor=JOE)
     store.update(item["id"], actor=JOE, state="todo")
     store.update(item["id"], actor=JOE, approve=True)
@@ -201,7 +202,7 @@ def test_a_state_move_writes_card_events_not_item_lineage_and_no_swarm_read_sees
 
     store = huddle_store(manager)
     item = store.add("all", "work", actor=JOE)["id"]
-    store.update(item, actor=CLAUDE, state="review")
+    store.update(item, actor=CLAUDE, state="review", review_fields=REVIEW_TEXT)
     with closing(store._connect(False)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM work_item_lineage WHERE item_id = ?", (item,)).fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM work_card_events WHERE item_id = ? AND kind = ?", (item, state_log.KIND)).fetchone()[0] == 2

@@ -75,6 +75,18 @@ def _live_db_factory(
     return open_db
 
 
+def _live_read_factory(
+    settings_reader: SettingsReader,
+) -> Callable[[], sqlite3.Connection]:
+    from src.core.db import db_path_for
+    from src.core.db_reuse.core_read import lend_pooled_or_raise
+
+    def read_db() -> sqlite3.Connection:
+        return lend_pooled_or_raise(db_path_for(Path(settings_reader.state_dir())))
+
+    return read_db
+
+
 def build_services(
     *,
     settings_reader: Optional[SettingsReader] = None,
@@ -131,6 +143,7 @@ def build_services(
             api_base_url=_live_api_base_url,
             clock=resolved_clock,
             open_db=_live_db_factory(resolved_settings),
+            read_db=_live_read_factory(resolved_settings),
         )
     )
 

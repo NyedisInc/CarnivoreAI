@@ -236,7 +236,7 @@ def owner_replies(ctx: CplugContext, list_key: str, since: Optional[int], change
 
 
 def surface_question(ctx: CplugContext, session_id: str, item_id: int, message_id: int) -> bool:
-    ref = ctx.toast(session_id, QUESTION_TOAST_TITLE) if session_id else None
+    ref = ctx.toast(session_id, QUESTION_TOAST_TITLE, needs_you=True) if session_id else None
     if ref:
         question_toasts.remember(item_id, message_id, ref)
     return bool(ref)

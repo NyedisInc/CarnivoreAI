@@ -5,7 +5,7 @@ import asyncio
 import contextlib
 import re
 from pathlib import Path
-from typing import Any, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
 import structlog
 
@@ -114,12 +114,15 @@ class RemoteHost:
 
 
     async def command(self, verb: str, *args: str, timeout: Optional[float] = None) -> ControlReply:
+        return (await self.command_list([(verb, *args)], timeout=timeout))[-1]
+
+    async def command_list(self, commands: Sequence[Sequence[str]], *, timeout: Optional[float] = None) -> List[ControlReply]:
         try:
-            return await self.channel.command(verb, *args, timeout=timeout or self.command_timeout)
+            return await self.channel.command_list(commands, timeout=timeout or self.command_timeout)
         except ControlReplyTooLarge as exc:
-            return ControlReply(ok=False, lines=(str(exc).encode("utf-8"),), number=-1)
+            return [ControlReply(ok=False, lines=(str(exc).encode("utf-8"),), number=-1)]
         except ControlTimeout as exc:
-            raise RemoteHostUnavailable(f"host {self.host_key}: {verb} timed out ({exc})",
+            raise RemoteHostUnavailable(f"host {self.host_key}: {commands[0][0]} timed out ({exc})",
                                         timed_out=True) from exc
         except ControlChannelError as exc:
             raise RemoteHostUnavailable(f"host {self.host_key}: {exc}") from exc

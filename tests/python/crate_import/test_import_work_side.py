@@ -52,7 +52,7 @@ def export_world(tmp: Path, *, extra_messages: bool = False) -> SimpleNamespace:
         conn.execute("UPDATE work_items SET inbox_id = (SELECT id FROM work_inbox WHERE list_key = ?) WHERE id = ?", (str(world.p1), world.item_a))
         conn.commit()
     with closing(sqlite3.connect(world.side["automations.db"])) as conn:
-        conn.execute("UPDATE automations SET next_fire_at = 5000.0, enabled = 1")
+        conn.execute("UPDATE automations SET next_fire_at = 5000.0, enabled = 1, unattended_ok = 1")
         conn.commit()
     env = env_for(world)
     plan = build_export_plan(env, project_request(world))
@@ -134,8 +134,8 @@ def test_nothing_is_due_after_the_import(tmp_path: Path) -> None:
     assert rows_of(install, "SELECT COUNT(*) FROM crosstalk_messages WHERE status IN ('queued', 'held', 'delivering')")[0][0] == 0
     assert rows_of(install, "SELECT status FROM crosstalk_messages WHERE id = 'm-1'")[0][0] == "expired"
     with closing(sqlite3.connect(install.state / "automations" / "automations.db")) as conn:
-        rows = conn.execute("SELECT automation_id, enabled, next_fire_at, seed_key FROM automations").fetchall()
-        assert len(rows) >= 3 and all(r[1] == 0 and r[2] is None for r in rows)
+        rows = conn.execute("SELECT automation_id, enabled, next_fire_at, unattended_ok FROM automations").fetchall()
+        assert len(rows) >= 3 and all(r[1] == 0 and r[2] is None and r[3] == 0 for r in rows)
         assert conn.execute("SELECT COUNT(*) FROM runs WHERE status IN ('claimed', 'running', 'waiting_on_you')").fetchone()[0] == 0
     assert "automation_disabled" in {w["code"] for w in receipt.warnings}
 

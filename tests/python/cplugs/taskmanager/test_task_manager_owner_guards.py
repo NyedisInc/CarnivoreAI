@@ -9,6 +9,7 @@ import pytest
 from src.plugins.taskmanager import answers, lineage, owner_guards
 from src.plugins.taskmanager.cards import state_log
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 
@@ -24,7 +25,7 @@ def _reply(manager, item: int, **args) -> dict:
 
 
 def _review(manager, item: int, **extra) -> tuple:
-    return call(manager, "task_manager_update", {"item": item, "state": "review", **extra})
+    return call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT, **extra})
 
 
 
@@ -139,7 +140,7 @@ def test_review_is_refused_while_an_owner_message_is_unanswered_then_allowed_aft
 def test_review_is_guarded_and_its_legacy_name_is_refused(manager):
     store, item = _item(manager)
     store.post(item, "q", actor="joe")
-    ok, text = call(manager, "task_manager_update", {"item": item, "state": "review"})
+    ok, text = call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})
     assert not ok and "not ready for review" in text
     ok, text = call(manager, "task_manager_update", {"item": item, "state": "done_by_claude"})
     assert not ok and "state must be one of" in text
@@ -167,7 +168,7 @@ def test_review_is_refused_while_a_subtask_is_not_in_review_or_done(manager):
 def test_the_batch_update_and_the_fork_parent_state_are_guarded(manager):
     store, item = _item(manager)
     store.post(item, "q", actor="joe")
-    ok, body = call(manager, "task_manager_batch_run", {"list_id": "12", "ops": [{"op": "update", "item_id": item, "state": "review"}]})
+    ok, body = call(manager, "task_manager_batch_run", {"list_id": "12", "ops": [{"op": "update", "item_id": item, "state": "review", **REVIEW_TEXT}]})
     assert ok and body["results"][0]["ok"] is False and "not ready for review" in body["results"][0]["error"]
     ok, text = call(manager, "task_manager_fork", {"item": item, "parent_state": "review"})
     assert not ok and "not ready for review" in text
@@ -177,7 +178,20 @@ def test_the_batch_update_and_the_fork_parent_state_are_guarded(manager):
 def test_the_owner_and_the_systems_attributed_moves_are_never_refused(manager):
     store, item = _item(manager)
     store.post(item, "q", actor="joe")
-    assert store.update(item, actor="joe", state="review")["state"] == "review"
+    assert store.update(item, actor="joe", state="review", review_fields=REVIEW_TEXT)["state"] == "review"
     store.update(item, actor="joe", state="open")
-    returned = store.update(item, actor="claude", state="review", decided=lineage.Decided(lineage.CARNIVORE, "turn ended unanswered, back"))
+    returned = store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT, decided=lineage.Decided(lineage.CARNIVORE, "turn ended unanswered, back"))
     assert returned["state"] == "review"
+
+
+@pytest.mark.parametrize("park_it", [True, False])
+def test_an_agent_can_claim_its_own_item_after_an_unanswered_owner_message(manager, park_it):
+    from tests.python.cplugs.taskmanager.test_task_manager_waits import park
+    store, item = _item(manager)
+    if park_it:
+        park(store, item)
+    else:
+        store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
+    store.post(item, "go on", actor="joe")
+    store.mark_working(item, "u-1")
+    assert store.item(item)["state"] == "open"

@@ -28,7 +28,7 @@ class StartupPane:
 
     def __init__(self, text: str) -> None:
         self.lines = text.split("\n")
-        foot = max(i for i, ln in enumerate(self.lines) if ln.strip().startswith("Enter to confirm"))
+        foot = max(i for i, ln in enumerate(self.lines) if ln.strip().lower().startswith("enter to confirm"))
         end = foot
         while not self.lines[end - 1].strip():
             end -= 1
@@ -77,6 +77,8 @@ def test_the_incident_trust_variant_decodes_with_its_options_warning_and_fingerp
 
 @pytest.mark.parametrize("name, kind, startup_kind, options", [
     ("trust_dialog", KIND_TRUST, "trust", ["No, exit", "Yes, I trust this folder"]),
+    ("trust_folder", KIND_TRUST, "trust", ["No, exit", "Yes, I trust this folder"]),
+    ("trust_repository", KIND_TRUST, "trust", ["No, exit", "Yes, I trust this repository"]),
     ("mcp_server_approval", KIND_OTHER, "mcp_server",
      ["Use this MCP server", "Use this and all future MCP servers in this project", "Continue without using this MCP server"]),
     ("bypass_permissions_warning", KIND_OTHER, "bypass_permissions", ["No, exit", "Yes, I accept"]),
@@ -103,12 +105,14 @@ def test_a_wrapped_row_or_a_screen_with_only_the_shared_footer_is_never_guessed(
     assert extract_dialog(picker, "claude") is None
 
 
-def test_pressing_an_option_presses_exactly_that_label() -> None:
-    pane = StartupPane(screen("trust_dialog_permissions"))
+@pytest.mark.parametrize("name, label", [("trust_dialog_permissions", "Yes, I trust this folder"), ("trust_folder", "Yes, I trust this folder"),
+                                         ("trust_repository", "Yes, I trust this repository")])
+def test_pressing_an_option_presses_exactly_that_label(name, label) -> None:
+    pane = StartupPane(screen(name))
     dialog = extract_dialog(asyncio.run(pane.capture()), "claude")
     asyncio.run(answer_dialog(family="claude", fingerprint=dialog.fingerprint,
-                              choice=Choice(option="Yes, I trust this folder"), capture=pane.capture, send=pane.send))
-    assert pane.pressed == "Yes, I trust this folder" and pane.keys == [DOWN, ENTER]
+                              choice=Choice(option=label), capture=pane.capture, send=pane.send))
+    assert pane.pressed == label and pane.keys == [DOWN, ENTER]
 
 
 def test_the_mcp_screen_presses_a_row_above_the_cursor() -> None:

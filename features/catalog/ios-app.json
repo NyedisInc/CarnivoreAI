@@ -16,11 +16,13 @@
     "Pick relay link, local network or https url, type the address and save.",
     "Tap the computer to open it; links to other sites open in Safari.",
     "To pair, tap scan and point the camera at the qr code on your computer; the pairing page then asks for the authenticator code. A computer on your own custom name pairs through its relay link address automatically, so push works; only a code without that link asks you to confirm adding the address it shows. No camera? tap enter the code instead and type the computer's address.",
-    "Settings, notifications, alerts on this phone: allow notifications when the phone asks. Remove a phone from the same list."
+    "Settings, notifications, alerts on this phone: allow notifications when the phone asks. Remove a phone from the same list.",
+    "Lock: the face id button at the top right opens security. The app locks when you leave it, or after the delay you pick there; switching the lock off or picking a longer delay asks for Face ID or the passcode of the phone first."
   ],
   "id": "ios-app",
   "issues": [
-    158
+    158,
+    3653
   ],
   "keywords": [
     "iphone",
@@ -37,7 +39,7 @@
   "surfaces": [
     "ios/"
   ],
-  "updated": "2026-11-08",
+  "updated": "2026-12-23",
   "where": [
     "The Carnivore app on an iPhone (the App Store)."
   ]

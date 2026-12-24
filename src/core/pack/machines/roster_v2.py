@@ -146,6 +146,20 @@ def interim_same(held: RosterV2, new: RosterV2) -> bool:
                                       == [c.model_dump(exclude=_INTERIM_HINTS) for c in new.computers])
 
 
+def lags(v2: RosterV2, v1: roster_doc.Roster) -> bool:
+    return v2.alpha != v1.alpha or v2.generation < v1.generation
+
+
+def held_already(held: RosterV2, v1: roster_doc.Roster, new: RosterV2) -> bool:
+    known = {c.install_id: c for c in held.computers}
+    if v1.generation != new.generation or any(iid not in known for iid in v1.order()):
+        return False
+    rows = iter([known[c.install_id].model_copy(update={f: getattr(c, f) for f in RosterComputer.model_fields}) for c in v1.computers])
+    big = len(held.computers) > roster_doc.MAX_COMPUTERS
+    computers = [next(rows) if v1.entry(c.install_id) else c for c in held.computers if big or v1.entry(c.install_id)]
+    return interim_same(held.model_copy(update={"computers": computers}), new)
+
+
 def judge_v2(**kwargs: Any) -> Verdict:
     return roster_doc.judge(**kwargs, verify_fn=verify_v2, bump_fn=bump_reason_v2)
 

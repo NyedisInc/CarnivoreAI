@@ -175,7 +175,7 @@ describe('ListingStore resync spreading', () => {
         const again = store.hello();
         expect(fetches).toBe(1);
         expect(timers).toHaveLength(1);
-        expect(timers[0]!.ms).toBe(2000);
+        expect(timers[0]!.ms).toBe(150);
         timers[0]!.fn();
         await again;
         expect(fetches).toBe(2);
@@ -196,5 +196,27 @@ describe('ListingStore resync spreading', () => {
             await Promise.resolve();
         }
         expect(timers.map((t) => t.ms)).toEqual([2500, 5000, 10000, 20000, 30000, 30000]);
+    });
+});
+
+describe('ListingStore sleeping rows, sent once', () => {
+    it('puts them back into records, newest first, and reports records changed when asleep does', async () => {
+        const col = (rows: Record<string, unknown>[]) => ({ ok: true, status: null, detail: null, meta: {}, rows });
+        const store = new ListingStore({
+            fetchSnapshot: async () => ({
+                stream: 's1',
+                seq: 1,
+                collections: {
+                    records: col([{ id: 3, session_uuid: 'c' }, { id: 1, session_uuid: 'a' }]),
+                    asleep: col([{ id: 2, session_uuid: 'b', asleep: true }]),
+                },
+            }),
+        });
+        await store.resync();
+        expect(store.rows<{ session_uuid: string }>('records')?.map((row) => row.session_uuid)).toEqual(['c', 'b', 'a']);
+        const seen: string[][] = [];
+        store.onChange((names) => seen.push(names));
+        store.frame({ type: 'listing.delta', stream: 's1', seq: 2, changes: { asleep: { remove: ['b'] } } } as never);
+        expect(seen.flat()).toContain('records');
     });
 });

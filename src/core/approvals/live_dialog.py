@@ -28,7 +28,10 @@ def is_live_bottom_dialog(lines: List[str], top: int, foot: int) -> bool:
 
 
 def is_lowest_on_screen(lines: List[str], foot: int) -> bool:
-    below = [ln for ln in lines[foot + 1:] if ln.strip()]
+    end = foot + 1
+    while end < len(lines) and lines[end].strip() and FOOTER.match(" ".join(ln.strip() for ln in lines[foot:end + 1])):
+        end += 1
+    below = [ln for ln in lines[end:] if ln.strip()]
     return len(below) == 0 or (len(below) == 1 and CLOSING_RULE.match(below[0]) is not None)
 
 

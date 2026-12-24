@@ -35,14 +35,42 @@ export const inboxFocus = $state<{ session: string | null; seq: number }>({ sess
 let started = false;
 let pending: ReturnType<typeof setTimeout> | null = null;
 
-export async function refreshApprovals(): Promise<void> {
+let reads = 0;
+let landed = 0;
+let dropped = 0;
+let decisions = 0;
+
+export function decisionCount(): number {
+  return decisions;
+}
+
+export function noRepeatClicks(node: HTMLElement): { destroy(): void } {
+  let first: Element | undefined;
+  const ignore = (event: MouseEvent): void => {
+    const card = [...node.children].find((child) => child.contains(event.target as Node));
+    if (event.detail < 2) first = card;
+    else if (card && card !== first) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  document.addEventListener('click', ignore, true);
+  return { destroy: () => document.removeEventListener('click', ignore, true) };
+}
+
+export async function refreshApprovals(): Promise<boolean> {
+  const mine = ++reads;
   try {
     const body = await authFetch<{ items: ApprovalItem[] }>('/approvals');
+    if (mine <= landed) return landed > dropped;
+    landed = mine;
     approvals.items = Array.isArray(body.items) ? body.items : [];
     approvals.status = 'ok';
     pruneNotices();
+    return true;
   } catch {
-    approvals.status = 'error';
+    if (mine > landed) approvals.status = 'error';
+    return false;
   }
 }
 
@@ -80,36 +108,51 @@ function explain(error: unknown): string {
 
 type Decided<T> = { readonly ok: true; readonly value: T } | { readonly ok: false };
 
-async function decide(item: ApprovalItem, run: () => Promise<unknown>): Promise<boolean> {
-  return (await decideFor(item, run)).ok;
+function forgetSharedReads(): void {
+  (globalThis as { BootFetchDedupe?: { clear(): void } }).BootFetchDedupe?.clear();
 }
 
-async function decideFor<T>(item: ApprovalItem, run: () => Promise<T>): Promise<Decided<T>> {
+async function decide(item: ApprovalItem, run: () => Promise<unknown>, waitForNext = false): Promise<boolean> {
+  return (await decideFor(item, run, waitForNext)).ok;
+}
+
+async function decideFor<T>(item: ApprovalItem, run: () => Promise<T>, waitForNext = false): Promise<Decided<T>> {
   const key = noticeKey(item);
   approvals.notices = Object.fromEntries(Object.entries(approvals.notices).filter(([k]) => k !== key));
+  decisions += 1;
+  let value: T;
   try {
-    return { ok: true, value: await run() };
+    value = await run();
   } catch (error) {
     approvals.notices = { ...approvals.notices, [key]: explain(error) };
-    return { ok: false };
-  } finally {
-    (globalThis as { BootFetchDedupe?: { clear(): void } }).BootFetchDedupe?.clear();
+    forgetSharedReads();
     await refreshApprovals();
+    return { ok: false };
   }
+  forgetSharedReads();
+  if (waitForNext) {
+    await refreshApprovals();
+  } else {
+    landed = dropped = reads;
+    approvals.items = approvals.items.filter((other) => other.id !== item.id);
+    pruneNotices();
+    void refreshApprovals();
+  }
+  return { ok: true, value };
 }
 
 export function answerDialog(item: ApprovalItem, choice: DialogChoice): Promise<boolean> {
   const id = encodeURIComponent(item.session_id ?? '');
   return decide(item, () => authFetch(`/sessions/${id}/dialog/answer`, {
     method: 'POST', body: JSON.stringify(answerBody(item, choice)),
-  }));
+  }), true);
 }
 
 export function answerAll(item: ApprovalItem, answers: AskAnswerBody[]): Promise<boolean> {
   const id = encodeURIComponent(item.session_id ?? '');
   return decide(item, () => authFetch(`/sessions/${id}/dialog/answer-all`, {
     method: 'POST', body: JSON.stringify({ questions_fingerprint: item.questions_fingerprint ?? '', answers }),
-  }));
+  }), true);
 }
 
 /* the code review modal */

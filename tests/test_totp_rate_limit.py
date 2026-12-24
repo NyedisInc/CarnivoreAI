@@ -170,6 +170,8 @@ def test_cache_expiry_allows_fresh_code(client):
 
 
 def test_trust_proxy_headers_independent_counters(client_trust_proxy):
+    client_trust_proxy = TestClient(client_trust_proxy.app, client=("127.0.0.1", 50000))
+
     codes_a = _mint_codes_distinct(6)
     codes_b = _mint_codes_distinct(6)
 

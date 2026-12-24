@@ -28,8 +28,8 @@ from src.plugins.runtime.timers import TimerScheduler
 
 logger = structlog.get_logger()
 
-ALERT_SEVERITY = {"crash_loop": "error", "revoked": "error", "integrity": "error", "index_expired": "warn", "safe_mode": "warn",
-                  "removed": "info"}
+ALERT_SEVERITY = {"crash_loop": "error", "revoked": "error", "integrity": "error", "files_replaced": "error", "index_expired": "warn",
+                  "safe_mode": "warn", "removed": "info"}
 TITLE_PREFIX = "app_alert.cplug_runtime."
 SANDBOX_ALERT_KEY = "cplug.sandbox"
 UI_INVALIDATE_INTERVAL = 0.5
@@ -502,6 +502,12 @@ class SidecarRuntime:
         if not result.ok:
             self._alert_writer()(SANDBOX_ALERT_KEY, source="cplug", severity="warn", title_key=f"{TITLE_PREFIX}sandbox.title",
                                  detail_key=f"{TITLE_PREFIX}sandbox.detail", params={"reason": detail})
+        else:
+            if self._resolve_alert is None:
+                from src.core.app_alerts.service import resolve  # noqa: PLC0415
+
+                self._resolve_alert = resolve
+            self._resolve_alert(SANDBOX_ALERT_KEY)
         return self.sandbox_probe
 
     def _ledger_rows(self) -> List[Any]:

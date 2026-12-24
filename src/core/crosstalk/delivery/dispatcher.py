@@ -363,7 +363,7 @@ async def _refuse_delivery(row: Any, message: dict, code: str, nothing_landed: b
         await asyncio.to_thread(store.finish, message['id'], 'failed', 'paste submission uncertain; manual review required')
     elif code == 'receiver_instance_changed':
         await asyncio.to_thread(store.finish, message['id'], 'failed', code)
-    elif code in ('pane_dialog_open', 'pane_not_an_agent', 'session_gone', 'session_rotating', 'input_box_busy'):
+    elif code in ('pane_dialog_open', 'dialog_unreadable', 'pane_not_an_agent', 'session_gone', 'session_rotating', 'input_box_busy'):
         await asyncio.to_thread(store.finish, message['id'], 'held', code)
     else:
         await asyncio.to_thread(store.finish, message['id'], 'failed', code)

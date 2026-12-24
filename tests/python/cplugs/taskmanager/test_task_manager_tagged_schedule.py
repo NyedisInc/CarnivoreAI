@@ -12,6 +12,7 @@ from src.plugins.taskmanager.roles import ask, tags
 from tests.python.cplugs.taskmanager.roles_rig import BASE
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client, note, pasted  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_tags import SLEEPER, World, add, store_of  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture
@@ -108,7 +109,7 @@ def test_a_stale_wait_handback_is_told_to_the_tag_not_the_holder(client, world, 
     assert told["status"] == "sent"
     tags.set_tag(store_of(world.app), item, "ses_other")
     store = store_of(world.app)
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     wait_runner.hand_back(store, item, "still waiting?", "wait_expired")
     asyncio.run(wait_runner.send_holder(ctx_of(world.app), {"set_by": "ses_old"}, "12", item))
     assert pasted[-1][0] == "ses_other"
@@ -119,7 +120,7 @@ def test_a_wait_ended_with_no_owner_request_still_wakes_its_agent(client, world,
 
     item = add(client)
     store = store_of(world.app)
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     wait_runner.hand_back(store, item, "still waiting?", "wait_expired")
     requestless = runtime.host_for(world.app).context("taskmanager")
     assert not hasattr(requestless.sessions, "deliver")

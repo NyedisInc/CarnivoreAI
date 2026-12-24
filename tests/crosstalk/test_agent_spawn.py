@@ -41,7 +41,8 @@ def test_remote_spawn_requires_created_durable_uuid_even_when_name_and_epoch_mat
 
 
 @pytest.mark.asyncio
-async def test_approved_spawn_creates_one_pane_then_sends_task(monkeypatch, tmp_path) -> None:
+@pytest.mark.parametrize('provider,effort,flags', [('codex', None, []), ('claude', 'xhigh', ['--effort', 'xhigh']), ('claude', 'max', ['--effort', 'max'])])
+async def test_approved_spawn_creates_one_pane_then_sends_task(monkeypatch, tmp_path, provider, effort, flags) -> None:
     from src.api import session_crud_routes
     from src.core.crosstalk import bus, directory, store
     from src.core.mcp import beast_mode, write_tools
@@ -68,7 +69,7 @@ async def test_approved_spawn_creates_one_pane_then_sends_task(monkeypatch, tmp_
     view = View()
     view.app.state.session_manager = view
     caller = AgentCaller('ses_parent', 'cloude_parent', 'ses_parent')
-    body = spawn.SpawnRequest(provider='codex', task='fix the failing test',
+    body = spawn.SpawnRequest(provider=provider, effort=effort, task='fix the failing test',
                               working_dir=str(tmp_path), report_back=True)
 
     async def create(_request, request, **kwargs):
@@ -109,6 +110,7 @@ async def test_approved_spawn_creates_one_pane_then_sends_task(monkeypatch, tmp_
         write_tools._created.clear()
     assert result['id'] == 'ses_child'
     assert result['layout_status'] == 'saved'
+    assert calls[1][1] == provider and calls[1][3] == flags
     assert [call[0] for call in calls] == ['approved', 'create', 'grant', 'send', 'link', 'layout']
     link = calls[4][1]
     assert (link['child_id'], link['child_uuid'], link['parent_id'], link['parent_uuid'], link['parent_kind'], link['task_message_id']) == (

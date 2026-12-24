@@ -5,11 +5,12 @@ import json
 import os
 import re
 import time
-from typing import Any, Awaitable, Callable, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
 import structlog
 
 from src.api.pack_jobs_routes import JobBody, request_for
+from src.core.approvals.bounds import fit_text
 from src.core.cross_session_search import strip_ansi
 from src.core.mcp import beast_mode, call_budget, pending, wait_tools, write_tools
 from src.core.mcp.caller import AgentCaller
@@ -146,6 +147,9 @@ def agent_result(rec: JobRecord) -> Dict[str, Any]:
     out.update(_agent_fields(rec))
     if rec.exit_code == 124:
         out["detail"] = "time cap"
+    if land.get("dropped"):
+        held = _cut(land["dropped"])
+        out.update(held=held["items"], ref=land.get("ref"), **({"held_more": held["more"]} if "more" in held else {}))
     if land.get("clashes"):
         clashes = _cut(land["clashes"])
         out.update(clashes=clashes["items"], ref=land.get("ref"), base=rec.snapshot_commit,
@@ -242,10 +246,11 @@ def definition_shown(launch: dict) -> Optional[Dict[str, str]]:
     return {"file": str(name), "prompt": "\n\n".join([str(body.get("prompt") or ""), *lists]) if lists else str(body.get("prompt") or "")}
 
 
-def _card(args: dict, request: Any, rec: JobRecord) -> Dict[str, Any]:
+def _card(args: dict, request: Any, rec: JobRecord, setup: Sequence[str] = ()) -> Dict[str, Any]:
     installs = load_ctx(rec).get("install") or []
     shown: Dict[str, Any] = {"computer": rec.peer_label, "folder": request.folder, "kind": request.kind, "job_id": rec.id,
                              **({"installs": installs} if installs else {}),
+                             **({"setup": list(setup)} if setup else {}),
                              **({"commit": request.commit} if request.commit else {}),
                              **({"ssh": True} if (rec.peer_install_id or "").startswith(SSH_PREFIX) else {}),
                              **({"outputs": request.outputs} if request.outputs else {}),
@@ -305,14 +310,17 @@ async def delegate(manager: Any, caller: AgentCaller, args: dict) -> dict:
         return _ok(agent_result(rec))
     if rec.state == JobState.WAITING_APPROVAL:
         stored = request_of(load_ctx(rec))
-        shown = _card(args, stored, rec)
+        shown = _card(args, stored, rec, eng.setup_shown(rec))
 
         async def start(_approved: bool) -> dict:
+            now = eng.get(rec.id) or rec
+            if now.state == JobState.WAITING_APPROVAL and _card(args, request_of(load_ctx(now)), now, eng.setup_shown(now)) != shown:
+                raise pending.ActionRefused("the job changed after this card was shown; call delegate again for a new card")
             return _ok(agent_result(await eng.proceed(rec.id)))
 
-        what = f"{stored.agent_type or 'an agent'}: {stored.task[:80]}" if isinstance(stored, AgentRequest) else stored.command[:80]
+        what = f"{stored.agent_type or 'an agent'}: {fit_text(stored.task, 80)}" if isinstance(stored, AgentRequest) else fit_text(stored.command, 80)
         summary = f'run on "{rec.peer_label}": {what}'
-        parked = await write_tools.park(manager, caller, "", "", "delegate", summary, shown, start, dedupe_key=rec.id,
+        parked = await write_tools.park(manager, caller, "", "", "delegate", summary, shown, start, dedupe_key=rec.id, supersede=True,
                                         max_wait=max(0.0, min(pending.MAX_WAIT_SECONDS, deadline - _now() - _MARGIN_S)))
         now_rec = eng.get(rec.id) or rec
         if now_rec.state == JobState.WAITING_APPROVAL:

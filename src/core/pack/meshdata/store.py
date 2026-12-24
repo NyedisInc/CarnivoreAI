@@ -10,15 +10,14 @@ import threading
 from collections import OrderedDict
 from contextlib import closing
 from pathlib import Path
-from typing import Any, Callable, Collection, Dict, FrozenSet, List, NamedTuple, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Collection, Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 import structlog
 
 from src.core.computers import direction
 from src.core.pack.machines.roster_v2 import RosterV2
 from src.core.pack.machines.settings_sign import Signing, signature_from
-from src.core.pack.meshdata import envelope, hlc
-from src.core.pack.meshdata import withhold
+from src.core.pack.meshdata import envelope, hlc, telemetry_kind, withhold
 from src.core.pack.meshdata.kinds import KINDS, MAX_KEY_LEN, KindRule, MAX_VALUE_BYTES
 
 log = structlog.get_logger(__name__)
@@ -50,6 +49,17 @@ class Outcome(NamedTuple):
     bad_origins: Set[str]
 
 
+class View(tuple):
+
+    lines: Dict[str, str]
+
+    @classmethod
+    def of(cls, servable: Dict[str, Dict[str, Any]], lines: Dict[str, str]) -> "View":
+        view = cls((servable, RecordStore.digest_of(lines.values())))
+        view.lines = lines
+        return view
+
+
 def canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
 
@@ -68,6 +78,7 @@ class RecordStore:
         self._lock = threading.Lock()
         self._equivocations: Set[Tuple[str, str, str, int, int]] = set()
         self._writes = 0
+        self.news = 0
         self.generation = 0
         self._withheld_memo: Tuple[Optional[tuple], Dict[str, FrozenSet[str]]] = (None, {})
         self._views: "OrderedDict[tuple, Tuple[Dict[str, Dict[str, Any]], str]]" = OrderedDict()
@@ -165,7 +176,7 @@ class RecordStore:
         return kind, key, stamp, value, sig
 
     def offer_batch(self, entries: Any, from_peer: str, lst: Any, now_ms: int, gen: Optional[int] = None) -> Outcome:
-        accepted = same = stale = refused = 0
+        accepted = same = stale = refused = news = 0
         bad: Set[str] = set()
         reassert: List[Tuple[str, str]] = []
         if not isinstance(entries, dict) or not isinstance(lst, RosterV2):
@@ -229,10 +240,12 @@ class RecordStore:
                     origin_n[(kind, origin)] = origin_n.get((kind, origin), 0) + 1
                     self._clock.see(stamp)
                     accepted += 1
+                    news += kind != telemetry_kind.KIND
                 if accepted:
                     self._save_clock(conn)
                 conn.execute("COMMIT")
                 self._writes += bool(accepted)
+                self.news += news
                 if accepted and self._pruned is not None and self._pruned[0] != self.fingerprint(lst):
                     self._pruned = None
             except BaseException:
@@ -577,6 +590,9 @@ class RecordStore:
         return (lst.generation, lst.alpha, lst.home, tuple(direction.one_way_ids()),
                 tuple((c.install_id, envelope.kid(c.fed_public_key), c.one_way, c.may_receive_logins) for c in lst.computers))
 
+    def rules(self, lst: Any, peer: str) -> tuple:
+        return self.fingerprint(lst), tuple(self._may(rule, lst, iid) for rule in KINDS.values() for iid in (self.own_iid, peer))
+
     def _rows(self, lst: Any, kind: Optional[str] = None, light: bool = False) -> List[tuple]:
         if not isinstance(lst, RosterV2):
             return []
@@ -620,9 +636,9 @@ class RecordStore:
                         out[index] = entry
         return out
 
-    def view(self, lst: Any, for_peer: Optional[str] = None) -> Tuple[Dict[str, Dict[str, Any]], str]:
+    def view(self, lst: Any, for_peer: Optional[str] = None) -> View:
         if not isinstance(lst, RosterV2):
-            return {}, self.digest({})
+            return View.of({}, {})
         withheld: FrozenSet[str] = frozenset()
         serve: Dict[str, bool] = {}
         writes, fp = self._writes, self.fingerprint(lst)
@@ -641,11 +657,10 @@ class RecordStore:
         if for_peer is not None:
             rows = [r for r in rows if (r[0] == withhold.KIND or r[5] not in withheld) and serve.get(r[0], False)]
         kept = [(r, e) for r, e in zip(rows, self._entries_for(rows)) if e is not None]
-        servable = {_name(r[0], r[1]): e for r, e in kept}
-        digest = self._digest_rows([r for r, _e in kept])
+        view = View.of({_name(r[0], r[1]): e for r, e in kept}, self._lines([r for r, _e in kept]))
         if len(kept) == len(rows):
-            self._remember(memo_key, (servable, digest))
-        return servable, digest
+            self._remember(memo_key, view)
+        return view
 
     def _withheld_for(self, lst: Any, peer: str, writes: int, fp: tuple) -> FrozenSet[str]:
         with self._lock:
@@ -684,7 +699,7 @@ class RecordStore:
         if rule is not None and rule.origin_ok is not None:
             answers: Dict[str, bool] = {}
             rows = [r for r in rows if answers.setdefault(r[5], bool(rule.origin_ok(lst, r[5])) and not direction.contained(r[5]))]
-        value = ({r[1]: (json.loads(r[2]), hlc.Stamp(r[3], r[4], r[5])) for r in rows}, self._digest_rows(rows))
+        value = ({r[1]: (json.loads(r[2]), hlc.Stamp(r[3], r[4], r[5])) for r in rows}, self.digest_of(self._lines(rows).values()))
         self._remember(memo_key, value)
         return value
 
@@ -698,16 +713,16 @@ class RecordStore:
         return self.view(lst, for_peer)[0]
 
     @staticmethod
-    def _digest_of(lines: List[str]) -> str:
+    def digest_of(lines: Iterable[str]) -> str:
         return hashlib.sha256("\n".join(sorted(lines)).encode("ascii")).hexdigest()[:32]
 
     @staticmethod
-    def _digest_rows(rows: List[tuple]) -> str:
-        return RecordStore._digest_of([f"{_name(r[0], r[1])}\t{r[3]}\t{r[4]}\t{r[5]}\t{r[10]}" for r in rows])
+    def _lines(rows: List[tuple]) -> Dict[str, str]:
+        return {_name(r[0], r[1]): f"{_name(r[0], r[1])}\t{r[3]}\t{r[4]}\t{r[5]}\t{r[10]}" for r in rows}
 
     @staticmethod
     def digest(servable_map: Dict[str, Dict[str, Any]]) -> str:
-        return RecordStore._digest_of([f"{name}\t{e['s'][0]}\t{e['s'][1]}\t{e['s'][2]}\t{envelope.body_hash(e['v'])}" for name, e in servable_map.items()])
+        return RecordStore.digest_of([f"{name}\t{e['s'][0]}\t{e['s'][1]}\t{e['s'][2]}\t{envelope.body_hash(e['v'])}" for name, e in servable_map.items()])
 
     def heard(self, lst: Any, now_ms: int) -> Dict[str, Dict[str, Any]]:
         out: Dict[str, Dict[str, Any]] = {}

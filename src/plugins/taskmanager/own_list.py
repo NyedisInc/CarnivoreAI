@@ -9,7 +9,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 import structlog
 
-from src.plugins.taskmanager import actor_log, flags, service
+from src.plugins.taskmanager import actor_log, agent_armed, flags, service
 from src.plugins.taskmanager.roles import dnd_gate
 from src.plugins.taskmanager.rules import ALL_LIST, TaskManagerError
 from src.plugins.sdk import AgentCaller, CplugContext, ToolError
@@ -134,9 +134,11 @@ def guard(fn: Callable[[CplugContext, AgentCaller, dict], Awaitable[Any]], *, cr
         token = actor_log.set_acting_key(await actor_log.caller_key(ctx, caller) or "")
         crossed = _CROSSING.set(bool(verdict.crossing))
         cross_arg = _CROSS_ARG.set(cross)
+        armer = agent_armed.bind(await agent_armed.name_of(ctx, caller))
         try:
             result = await fn(ctx, caller, clean)
         finally:
+            agent_armed.unbind(armer)
             _CROSS_ARG.reset(cross_arg)
             _CROSSING.reset(crossed)
             actor_log.reset_acting_key(token)

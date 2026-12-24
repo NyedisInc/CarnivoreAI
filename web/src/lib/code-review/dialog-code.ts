@@ -1,6 +1,7 @@
 import type { ApprovalItem } from '../approvals/approvals-model';
 
 const NUMBERED_ROW = /^\s*[❯›>]?\s*\d+\.\s+\S/;
+const FIRST_ROW = /^\s*[❯›>]?\s*1\.\s+\S/;
 const ROW_PREFIX = /^\s*[❯›>]?\s*\d+\.\s+/;
 export const CLAUDE_HEADER = /^\s*[A-Z][A-Za-z]*(?: [A-Za-z]+)? (?:command|file|edit|request)\s*$/;
 const TIP_LINE = /^\s*Tip:/;
@@ -16,18 +17,22 @@ function indentOf(line: string): number {
 }
 
 export function optionStart(lines: readonly string[], rows: ApprovalItem['rows']): number {
-  const first = rows?.[0]?.label?.trim();
-  if (first) {
-    const at = lines.findIndex((l) => NUMBERED_ROW.test(l) && l.replace(ROW_PREFIX, '').startsWith(first));
-    if (at >= 0) return at;
+  const first = rows?.[0]?.label?.trim() ?? '';
+  let last = -1;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i] ?? '';
+    if (!FIRST_ROW.test(line)) continue;
+    if (line.replace(ROW_PREFIX, '').startsWith(first)) return i;
+    if (last < 0) last = i;
   }
-  return lines.findIndex((l) => NUMBERED_ROW.test(l));
+  return last >= 0 ? last : lines.findIndex((l) => NUMBERED_ROW.test(l));
 }
 
-function questionEnd(lines: readonly string[], question: string, limit: number): { start: number; end: number } | null {
+function questionEnd(lines: readonly string[], question: string, limit: number, fromTop: boolean): { start: number; end: number } | null {
   const want = squash(question);
   if (!want) return null;
-  for (let end = limit - 1; end >= 0; end--) {
+  for (let n = 0; n < limit; n++) {
+    const end = fromTop ? n : limit - 1 - n;
     for (let span = 1; span <= 4 && end - span + 1 >= 0; span++) {
       const start = end - span + 1;
       if (squash(lines.slice(start, end + 1).join('')) === want) return { start, end };
@@ -66,11 +71,11 @@ function dropClaudeChrome(lines: string[]): string[] {
 }
 
 /* Do you want to proceed? */
-export function dialogCode(item: Pick<ApprovalItem, 'body' | 'question' | 'rows'>): string {
+export function dialogCode(item: Pick<ApprovalItem, 'body' | 'question' | 'rows' | 'family'>): string {
   let lines = (item.body ?? '').replace(/\r\n?/g, '\n').split('\n');
   const options = optionStart(lines, item.rows);
   if (options >= 0) lines = lines.slice(0, options);
-  const q = questionEnd(lines, item.question ?? '', lines.length);
+  const q = questionEnd(lines, item.question ?? '', lines.length, item.family === 'codex');
   if (q) {
     const after = lines.slice(q.end + 1);
     lines = after.some((l) => l.trim()) ? after : lines.slice(0, q.start);

@@ -10,7 +10,7 @@ const entry = fileURLToPath(new URL('./src/main.ts', import.meta.url));
 const outDir = fileURLToPath(new URL('../client/dist', import.meta.url));
 
 export default defineConfig({
-    base: '/static/dist/',
+    base: './',
     plugins: [tomlPlugin(), dedupeI18nPlugin(), svelte(), tailwindcss()],
     build: {
         outDir,

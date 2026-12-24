@@ -43,17 +43,8 @@
   const pendingCount = $derived(agentBoards.length + agentDrops.length);
   const visible = $derived(Boolean(sessionId) && pendingCount > 0);
 
-  const previewDrops = $derived(agentDrops.slice(0, 3));
-  const previewBoards = $derived(agentBoards.slice(0, Math.max(0, 3 - previewDrops.length)));
-  const firstDrop = $derived(agentDrops[0] ?? null);
-  const firstBoard = $derived(agentBoards[0] ?? null);
-  const leadTitle = $derived(
-    firstDrop
-      ? (firstDrop.body || firstDrop.title || t('cplug.reviewboard.modal.title'))
-      : firstBoard
-        ? (firstBoard.title ?? firstBoard.slug)
-        : '',
-  );
+  const previewDrops = $derived(agentDrops.slice(0, 10));
+  const previewBoards = $derived(agentBoards.slice(0, Math.max(0, 10 - previewDrops.length)));
 
   $effect(() => acquireReviewItems(sessionId || undefined));
 
@@ -97,20 +88,6 @@
     await openModal(ReviewItemModal, { drop });
   }
 
-  function onPrimaryPress(): void {
-    if (pendingCount === 1 && !expanded) {
-      if (firstDrop) {
-        void openDrop(firstDrop);
-        return;
-      }
-      if (firstBoard) {
-        openReviewBoard(firstBoard);
-        return;
-      }
-    }
-    expanded = !expanded;
-  }
-
   function onKeydown(evt: KeyboardEvent): void {
     if (evt.key === 'Escape' && expanded) {
       evt.stopPropagation();
@@ -135,11 +112,7 @@
     {/if}
 
     <div class="rb-bar">
-      <span class="rb-bar-lead" aria-hidden="true">
-        <Icon name="eye" size={15} />
-      </span>
-
-      <div class="rb-bar-thumbs">
+      <div class="rb-bar-thumbs" role="list" aria-label={t('cplug.reviewboard.traybar.sheet_label')}>
         {#each previewDrops as drop (drop.id)}
           {@const preview = reviewItemsState.previews[drop.id]}
           {@const label = drop.body || drop.title || t('cplug.reviewboard.modal.title')}
@@ -151,11 +124,11 @@
             onclick={() => void openDrop(drop)}
             data-review-tray-thumb={drop.id}
           >
-            <span class="rb-w-thumb rb-w-thumb--sm">
+            <span class="rb-bar-thumb">
               {#if preview?.thumbUrl}
                 <img class="rb-w-thumb-img" src={preview.thumbUrl} alt="" />
               {:else}
-                <Icon name={iconForDrop(drop.id)} size={13} />
+                <Icon name={iconForDrop(drop.id)} size={15} />
               {/if}
             </span>
           </Button>
@@ -170,39 +143,23 @@
             onclick={() => openReviewBoard(board)}
             data-review-tray-board={board.slug}
           >
-            <span class="rb-w-thumb rb-w-thumb--sm">
-              <Icon name="eye" size={13} />
+            <span class="rb-bar-thumb">
+              <Icon name="eye" size={15} />
             </span>
           </Button>
         {/each}
       </div>
 
-      <div class="rb-bar-main">
-        <Button
-          variant="row"
+      <div class="rb-bar-end">
+        <IconButton
+          label={t(expanded ? 'cplug.reviewboard.traybar.collapse' : 'cplug.reviewboard.traybar.expand')}
           aria-expanded={expanded}
-          onclick={onPrimaryPress}
-          data-review-tray-primary
+          onclick={() => (expanded = !expanded)}
+          data-review-tray-toggle
         >
-          <span class="rb-bar-text">
-            <span class="rb-bar-count" data-review-tray-count>
-              {t('cplug.reviewboard.traybar.count', { count: pendingCount })}
-            </span>
-            {#if leadTitle}
-              <span class="rb-bar-title">{leadTitle}</span>
-            {/if}
-          </span>
-        </Button>
+          <Icon name="chevron" size={14} />
+        </IconButton>
       </div>
-
-      <IconButton
-        label={t(expanded ? 'cplug.reviewboard.traybar.collapse' : 'cplug.reviewboard.traybar.expand')}
-        aria-expanded={expanded}
-        onclick={() => (expanded = !expanded)}
-        data-review-tray-toggle
-      >
-        <Icon name="chevron" size={14} />
-      </IconButton>
     </div>
   </div>
 {/if}

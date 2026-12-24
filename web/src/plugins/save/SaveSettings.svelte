@@ -1,4 +1,4 @@
-
+<!-- the plugin's own -->
 <script lang="ts">
     import LocationPanel from './LocationPanel.svelte';
     import StoragePanel from './StoragePanel.svelte';

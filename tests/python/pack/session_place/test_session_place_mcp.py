@@ -10,7 +10,7 @@ from typing import Any, Dict, List
 import pytest
 
 from src.core.crosstalk import spawn, spawn_remote
-from src.core.mcp import beast_mode, place_args, tools, write_tools
+from src.core.mcp import beast_mode, pending, place_args, tools, write_tools
 from src.core.mcp.approvals import display
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError
@@ -215,7 +215,8 @@ def test_this_computer_with_room_parks_a_here_card_and_creates_locally(world):
     world.view = make_view(1.0, {B: "tower"})
     create(world, placement="auto")
     c = card(world)
-    assert c["consequences"][0]["key"] == "place_here" and len(c["consequences"]) == 1 and len(world.local) == 1 and not world.posts
+    assert [line["key"] for line in c["consequences"]] == ["place_here", "summary"] and len(world.local) == 1 and not world.posts
+    assert "permission" in c["consequences"][1]["params"]["text"]
 
 
 def test_caps_count_a_placed_session_five_per_agent_and_twenty_in_all(world):
@@ -270,16 +271,15 @@ def prepare(w: World, **kw: Any) -> spawn_remote.AutoPlan:
     return asyncio.run(spawn_remote.prepare_auto(view, CALLER, spawn_body(placement="auto", **kw), str(w.tmp)))
 
 
-def test_spawn_auto_with_worktree_or_effort_stays_here_and_asks_nobody(world, monkeypatch):
+def test_spawn_auto_with_a_new_worktree_stays_here_and_asks_nobody(world, monkeypatch):
     world.view = make_view(9.8, {B: "tower"})
 
     async def never(*a: Any, **k: Any) -> None:
         raise AssertionError("a create that cannot leave is not placed")
 
     monkeypatch.setattr(decide_mod, "decide", never)
-    got = prepare(world, worktree=True)
+    got = prepare(world, worktree=True, effort="xhigh")
     assert got.plan.decision == "here" and got.plan.reason == "a new worktree stays on this computer"
-    assert prepare(world, effort="high").plan.decision == "here"
 
 
 def test_spawn_auto_decides_remote_when_pegged_and_its_card_names_the_computer(world):
@@ -336,8 +336,9 @@ def test_spawn_auto_remote_runs_the_post_steps_once_on_the_named_computer(world,
     monkeypatch.setattr(spawn_links, "record_quietly", lambda **k: None)
     monkeypatch.setattr(session_change_notice, "publish", lambda *a, **k: None)
     view = View()
-    out = asyncio.run(spawn.spawn(view, CALLER, spawn_body(placement="auto", working_dir=str(world.tmp)), owner_approved=False))
+    out = asyncio.run(spawn.spawn(view, CALLER, spawn_body(placement="auto", effort="xhigh", working_dir=str(world.tmp)), owner_approved=False))
     assert [p[0] for p in world.posts] == [B] and not world.local
+    assert world.posts[0][1].effort == "xhigh"
     assert out["id"] == "remote:peer-b:carnivore_b" and out["placement"]["decision"] == "remote" and sent[0]["to"] == out["id"]
     assert write_tools._created[out["id"]][0] == "cloude_c" and write_tools._reserved == []
     assert world.parks[0]["action"] == "agent_spawn" and world.parks[0]["shown"]["computer"] == "tower"
@@ -347,10 +348,15 @@ def test_a_repeat_auto_call_refreshes_the_one_card_even_when_the_load_figure_mov
     world.view = make_view(9.8, {B: "tower"})
     create(world, placement="auto", name="trader")
     world.view = make_view(9.6, {B: "tower"})
+    world.view.peers[0].snapshot["load"]["busy_cores"] = 1.7
     HOLDS._entries.clear()
     create(world, placement="auto", name="trader")
     first, second = world.parks[0], world.parks[1]
     assert first["kw"]["dedupe_key"] == second["kw"]["dedupe_key"] and first["kw"]["supersede"] is True
+    store = pending.PendingActions()
+    cards = [store.create(caller_session_id="ses_c", caller_tmux="cloude_c", target_session_id="", target_tmux="", action=p["action"],
+                          args_summary=p["summary"], args=p["shown"], execute=None, **p["kw"]) for p in (first, second)]
+    assert first["shown"]["reason"] != second["shown"]["reason"] and cards[0].id == cards[1].id
     create(world, placement="auto", name="other")
     assert world.parks[2]["kw"]["dedupe_key"] != first["kw"]["dedupe_key"]
 

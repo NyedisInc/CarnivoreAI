@@ -189,11 +189,14 @@ def control_argv(tmux_path: str, socket: str) -> List[str]:
 
 class _Pending:
 
-    __slots__ = ("future", "verb")
+    __slots__ = ("future", "verb", "count", "replies", "overflow")
 
-    def __init__(self, future: "asyncio.Future[ControlReply]", verb: str) -> None:
+    def __init__(self, future: "asyncio.Future[List[ControlReply]]", verb: str, count: int = 1) -> None:
         self.future = future
         self.verb = verb
+        self.count = count
+        self.replies: List[ControlReply] = []
+        self.overflow = False
 
 
 class _Connection:
@@ -299,30 +302,35 @@ class TmuxControlChannel:
 
     async def command(self, verb: str, *args: str, timeout: Optional[float] = None,
                       max_reply_bytes: Optional[int] = None) -> ControlReply:
-        line = command_line(verb, args).encode("utf-8") + b"\n"
+        reply = (await self.command_list([(verb, *args)], timeout=timeout))[-1]
+        if max_reply_bytes is not None and sum(len(x) + 1 for x in reply.lines) > max_reply_bytes:
+            raise ControlReplyTooLarge(f"host {self.host_key}: {verb} replied over "
+                                       f"{max_reply_bytes} bytes")
+        return reply
+
+    async def command_list(self, commands: Sequence[Sequence[str]], *, timeout: Optional[float] = None
+                           ) -> List[ControlReply]:
+        verb = commands[0][0]
+        line = " ; ".join(command_line(words[0], words[1:]) for words in commands).encode("utf-8") + b"\n"
         conn = self._conn
         if conn is None or not conn.is_open or self._status.state != UP:
             raise ControlChannelDown(f"host {self.host_key}: the control channel is "
                                      f"{self._status.state}")
         loop = asyncio.get_running_loop()
         deadline = loop.time() + (self._command_timeout if timeout is None else timeout)
-        reply = await self._send(conn, verb, line, deadline)
-        if max_reply_bytes is not None and sum(len(x) + 1 for x in reply.lines) > max_reply_bytes:
-            raise ControlReplyTooLarge(f"host {self.host_key}: {verb} replied over "
-                                       f"{max_reply_bytes} bytes")
-        return reply
+        return await self._send(conn, verb, line, deadline, len(commands))
 
 
-    async def _send(self, conn: _Connection, verb: str, line: bytes, deadline: float
-                    ) -> ControlReply:
-        future: "asyncio.Future[ControlReply]" = asyncio.get_running_loop().create_future()
+    async def _send(self, conn: _Connection, verb: str, line: bytes, deadline: float, count: int = 1
+                    ) -> List[ControlReply]:
+        future: "asyncio.Future[List[ControlReply]]" = asyncio.get_running_loop().create_future()
         try:
             async with asyncio.timeout_at(deadline):
                 async with self._slots:
                     async with conn.write_lock:
                         if not conn.is_open:
                             raise ControlChannelDown(f"host {self.host_key}: the channel closed")
-                        conn.pending.append(_Pending(future, verb))
+                        conn.pending.append(_Pending(future, verb, count))
                         stdin = conn.channel.process.stdin
                         stdin.write(line)
                         await stdin.drain()
@@ -391,8 +399,8 @@ class TmuxControlChannel:
         try:
             verb, args = HANDSHAKE
             try:
-                reply = await self._send(conn, verb, command_line(verb, args).encode() + b"\n",
-                                         loop.time() + self._connect_timeout)
+                reply = (await self._send(conn, verb, command_line(verb, args).encode() + b"\n",
+                                          loop.time() + self._connect_timeout))[-1]
             except ControlChannelError:
                 failure, detail = await self._ended(conn, FAILURE_START)
                 return failure, detail, None
@@ -445,14 +453,19 @@ class TmuxControlChannel:
             if not conn.pending:
                 conn.end(FAILURE_DESYNC, "a reply arrived that no command was waiting for")
                 return
-            waiter = conn.pending.popleft()
+            waiter = conn.pending[0]
+            waiter.replies.append(ControlReply(event.ok, event.lines, event.number))
+            waiter.overflow |= event.overflow
+            if event.ok and len(waiter.replies) < waiter.count:
+                return
+            conn.pending.popleft()
             if waiter.future.done():
                 return
-            if event.overflow:
+            if waiter.overflow:
                 waiter.future.set_exception(ControlReplyTooLarge(
                     f"host {self.host_key}: {waiter.verb} replied over {self._max_reply} bytes"))
             else:
-                waiter.future.set_result(ControlReply(event.ok, event.lines, event.number))
+                waiter.future.set_result(waiter.replies)
             return
         if isinstance(event, _Desync):
             conn.end(FAILURE_DESYNC, event.detail)

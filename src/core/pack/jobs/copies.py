@@ -15,6 +15,7 @@ import structlog
 from src.core.pack.jobs import gitio, guards, paths, trash
 from src.core.pack.jobs.store import JobStore
 from src.core.pack.jobs.types import HostState, JobError
+from src.core.pack.transport import hardened
 
 log = structlog.get_logger(__name__)
 
@@ -162,7 +163,7 @@ def _ignored(root: str) -> Tuple[Tuple[str, ...], int]:
 
 
 def _git_checks(root: str, home_install_id: str, tips: List[str], env: _Env, project_uid: str) -> "Optional[str]":
-    if _git(root, "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"):
+    if _git(root, "status", "--porcelain", "--untracked-files=all") or hardened.dirty_submodules(root, air_gap=False):
         return "dirty"
     if _git(root, "for-each-ref", "refs/stash"):
         return "stash"

@@ -139,7 +139,7 @@ def _own_log_output(
     if program != shell_pid:
         peers.append(shell_pid)
     paths += [p for p in io.written_logs_of(program, task_path, peers) if p not in paths and _usable_log(p, task_path)]
-    stamps = [at for at in (io.log_mtime_of(p) for p in paths) if at is not None and at <= now]
+    stamps = [min(at, now) for at in (io.log_mtime_of(p) for p in paths) if at is not None and at <= now + C.OWN_LOG_CLOCK_SLACK]
     return max([output_at] + stamps)
 
 

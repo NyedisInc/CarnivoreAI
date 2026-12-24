@@ -2,12 +2,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
-let onChanged: (() => void) | null = null;
+const wire = vi.hoisted(() => ({ onChanged: null as (() => void) | null }));
 vi.mock('../../opscenter/api/events.svelte', () => ({
-    subscribe: (_kind: string, handler: () => void) => {
-        onChanged = handler;
+    subscribe: (kind: string, handler: () => void) => {
+        if (kind !== 'skills.changed') return () => {};
+        wire.onChanged = handler;
         return () => {
-            onChanged = null;
+            wire.onChanged = null;
         };
     },
 }));
@@ -23,7 +24,7 @@ const t: Translate = (key, params) => en.t(key, params);
 let mounted: Record<string, unknown> | null = null;
 
 beforeEach(() => {
-    onChanged = null;
+    wire.onChanged = null;
 });
 afterEach(() => {
     if (mounted) unmount(mounted);
@@ -88,7 +89,7 @@ describe('the list', () => {
         };
         const names = (): string[] => Array.from(root.querySelectorAll('[data-item-id]')).map((e) => (e as HTMLElement).dataset.itemId!);
         const labels = Array.from(root.querySelectorAll('.oc-page__chips .oc-chip')).map((b) => b.textContent?.trim());
-        expect(labels).toEqual(['claude', 'codex', 'off', 'favorites']);
+        expect(labels).toEqual(['claude', 'codex', 'agy', 'off', 'favorites']);
         await chip('off');
         expect(names()).toEqual(['noisy']);
         (root.querySelector('.oc-chip[aria-pressed="true"]') as HTMLElement).click();
@@ -245,8 +246,8 @@ describe('live refresh and words', () => {
         const { root, server } = await page();
         const reads = (): number => server.seen.filter((s) => s.path.startsWith('/skills?') || s.path === '/skills').length;
         const before = reads();
-        expect(onChanged).not.toBeNull();
-        onChanged!();
+        expect(wire.onChanged).not.toBeNull();
+        wire.onChanged!();
         await settle();
         expect(reads()).toBe(before + 1);
         expect(root.querySelectorAll('[data-item-id]').length).toBe(5);

@@ -75,7 +75,7 @@
     const needsFlaggedAck = $derived(Boolean(flaggedWarning?.requiresWarningAck));
     const showCplugFacts = $derived(
         cplugFacts !== undefined &&
-            (!isPluginUpdate || (hasCplugCapabilities(cplugFacts) && (showPermDiff || cplugFacts === null))),
+            (!isPluginUpdate || cplugFacts === null || (hasCplugCapabilities(cplugFacts) && !updateSummary?.permissionsUnchanged)),
     );
     const hasTechnicalDetails = $derived(Boolean(isPluginUpdate && (body || (diff && diff.changes.length > 0))));
 

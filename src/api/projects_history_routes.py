@@ -16,9 +16,14 @@ from src.core.backup_health import offload_guard
 from src.core.federation import peer_fanout, peer_merge
 from src.models.project_history import ProjectHistoryResponse
 from src.api.error_response import api_error
+from src.core.sessions.session_rows import ROW_STATE_COLUMNS
 
 logger = structlog.get_logger()
 router = APIRouter()
+
+_HISTORY_COLUMNS = ROW_STATE_COLUMNS + (
+    "id", "session_uuid", "title", "claude_title", "host_key", "project_id", "agent_family_source", "created_at",
+    "last_seen_running_at", "last_work_at", "origin", "kind", "fork_kind")
 
 
 def _read_rows(state_dir: Any, *, include_automated: bool, include_conversations: bool) -> Optional[Tuple[List[dict], List[dict]]]:
@@ -47,6 +52,7 @@ def _read_rows(state_dir: Any, *, include_automated: bool, include_conversations
             include_archived=True,
             include_lineage=include_conversations,
             include_automated=include_automated,
+            columns=_HISTORY_COLUMNS,
         )
     return projects, rows
 

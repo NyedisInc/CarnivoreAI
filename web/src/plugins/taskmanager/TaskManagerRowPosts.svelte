@@ -14,6 +14,7 @@
   import TaskManagerAsk from './TaskManagerAsk.svelte';
   import { dismissAsk } from './ask/ask-host';
   import TaskManagerMarkdown from './TaskManagerMarkdown.svelte';
+  import { linkNamesOf } from './task-manager-link-names';
   import TaskManagerFiles from './TaskManagerFiles.svelte';
   import HuddleReply from './HuddleReply.svelte';
 
@@ -125,7 +126,7 @@
                     onpointerenter={() => { iconOver = message.id; }} onpointerleave={() => { iconOver = null; }} onfocus={() => { iconOver = message.id; }} onblur={() => { iconOver = null; }}><Icon name={armed(message.id) ? 'close' : meta.icon} size={12} strokeWidth={1.75} /></button>
           {/snippet}
           {#snippet body()}
-            <span class="hb-body tkm-post-text" class:tkm-post-text--lead={cut && fold.lead} class:tkm-post-text--one={cut && oneLine}>{#if message.kind === 'answer'}<TaskManagerAnswerBox {message} text={cut ? fold.folded : fold.full} limit={cut ? fold.limit : 0} more={cut && fold.more} />{:else}<TaskManagerMarkdown text={postBody(cut ? fold.folded : fold.full)} limit={cut ? fold.limit : 0} more={cut && fold.more} />{/if}</span>
+            <span class="hb-body tkm-post-text" class:tkm-post-text--lead={cut && fold.lead} class:tkm-post-text--one={cut && oneLine}>{#if message.kind === 'answer'}<TaskManagerAnswerBox {message} text={cut ? fold.folded : fold.full} limit={cut ? fold.limit : 0} more={cut && fold.more} />{:else}<TaskManagerMarkdown text={postBody(cut ? fold.folded : fold.full)} limit={cut ? fold.limit : 0} more={cut && fold.more} names={linkNamesOf(message)} />{/if}</span>
           {/snippet}
           {#snippet after()}
             {@render foldKey(message.id, fold.foldable, open)}

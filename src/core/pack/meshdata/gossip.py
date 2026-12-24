@@ -6,7 +6,7 @@ import random
 import sqlite3
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import structlog
 
@@ -26,6 +26,8 @@ PERIODIC_SECONDS = 600.0
 JITTER_FRACTION = 0.2
 MAX_CONCURRENT_PEERS = 2
 HEARTBEAT_SECONDS = 900
+WALK_REST_SECONDS = 45.0
+RELAY_SECONDS = 10.0
 
 ACTIVE: Optional["Gossip"] = None
 STORE_PATH: Optional[Path] = None
@@ -88,9 +90,13 @@ class Gossip:
         self._up_since = up_since_ms if up_since_ms is not None else hlc.wall_ms()
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._wake: Optional[asyncio.Event] = None
+        self._timer: Optional[asyncio.TimerHandle] = None
         self.last_results: Dict[str, str] = {}
         self._members_fn = members
         self._settled: Dict[str, Tuple[str, float]] = {}
+        self._rest: Dict[str, Tuple[float, int, bool]] = {}
+        self._owed: Set[str] = set()
+        self._known: Dict[str, Tuple[tuple, float, wire.Known]] = {}
         self.pass_gen: Optional[int] = None
 
     def _members(self, lst: Any) -> List[Tuple[str, Any]]:
@@ -103,10 +109,63 @@ class Gossip:
     def member_pairs(self, lst: Any) -> List[Tuple[str, Any]]:
         return self._members(lst)
 
-    def wake(self) -> None:
-        loop, event = self._loop, self._wake
-        if loop is not None and event is not None:
-            loop.call_soon_threadsafe(event.set)
+    def wake(self, delay: float = 0.0) -> None:
+        loop = self._loop
+        if loop is not None and self._wake is not None:
+            loop.call_soon_threadsafe(self._arm, delay)
+
+    def _arm(self, delay: float) -> None:
+        if delay > 0 and self._timer is not None and self._timer.when() <= self._loop.time() + delay:
+            return
+        self._disarm()
+        if delay > 0:
+            self._timer = self._loop.call_later(delay, self._arm, 0.0)
+        else:
+            self._wake.set()
+
+    def _disarm(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+
+    def _speaks_summary(self, iid: str) -> bool:
+        from src.core.federation import mesh_peers
+        return any(src is not None and capabilities.has(src.capabilities(iid), capabilities.CAP_MESH_SYNC) for src in (self._links(), mesh_peers.REGISTRY))
+
+    def _known_for(self, iid: str, lst: Any) -> wire.Known:
+        rules = self.store.rules(lst, iid)
+        held = self._known.get(iid)
+        if held is None or held[0] != rules or time.monotonic() - held[1] >= PERIODIC_SECONDS:
+            held = self._known[iid] = (rules, time.monotonic(), {})
+            self._settled.pop(iid, None)
+        return held[2]
+
+    def _note_walk(self, iid: str, buckets: int, status: Any) -> None:
+        equal = status == wire.STATUS_NO_CHANGE
+        self._rest[iid] = (time.monotonic(), wire.MAX_BUCKETS if equal else buckets, not equal)
+
+    def _rest_left(self, iid: str) -> float:
+        held = self._rest.get(iid)
+        return max(0.0, held[0] + WALK_REST_SECONDS - time.monotonic()) if held is not None else 0.0
+
+    def _accepted(self, news: int) -> None:
+        self.wake(0.0 if self.store.news != news else RELAY_SECONDS)
+
+    async def answer(self, body: Dict[str, Any], caller: str, lst: Any, gen: Optional[int]) -> Dict[str, Any]:
+        buckets = body.get("buckets")
+        walk = body.get("v") == wire.WIRE_VERSION and isinstance(buckets, int) and buckets > 1 and isinstance(lst, RosterV2) and lst.entry(caller) is not None
+        if (walk and body.get("bucket") == 0 and self._rest_left(caller) and buckets <= self._rest[caller][1]
+                and any(iid == caller for iid, _client in self.peers(lst))):
+            self._owed.add(caller)
+            self.wake(RELAY_SECONDS)
+            return {"status": wire.STATUS_NO_CHANGE}
+        news = self.store.news
+        answer, accepted = await asyncio.to_thread(wire.handle_sync, self.store, body, caller, lst, hlc.wall_ms(), gen)
+        if walk:
+            self._note_walk(caller, buckets, answer["status"])
+        if accepted:
+            self._accepted(news)
+        return answer
 
     def _publish(self, lst: Any, member_ids: Optional[List[str]] = None, gen: Optional[int] = None) -> None:
         for hook in list(PREPARE):
@@ -137,25 +196,41 @@ class Gossip:
 
     async def _one(self, iid: str, client: Any, lst: Any, slots: asyncio.Semaphore, gen: Optional[int] = None) -> None:
         post = exchange.post_via(client)
+        known = self._known_for(iid, lst) if self._speaks_summary(iid) else None
+        calls = 0
 
         async def call(body: Dict[str, Any]) -> Dict[str, Any]:
+            nonlocal calls
             code, answer = await post("POST", SYNC_PATH, body)
             if code != 200 or not isinstance(answer, dict):
                 raise wire.ExchangeError(f"http {code}")
+            calls += 1
+            if known is None and (calls > 1 or answer.get("status") == wire.STATUS_NO_CHANGE):
+                self._note_walk(iid, wire.MAX_BUCKETS, answer.get("status"))
             return answer
 
         async with slots:
             digest = (await asyncio.to_thread(self.store.view, lst, iid))[1]
             held = self._settled.get(iid)
-            if held is not None and held[0] == digest and time.monotonic() - held[1] < PERIODIC_SECONDS:
+            owed = iid in self._owed
+            if held is not None and held[0] == digest and time.monotonic() - held[1] < PERIODIC_SECONDS and not owed:
                 self.last_results[iid] = "settled"
                 return
+            if known is None and self._rest_left(iid) and self._rest[iid][2]:
+                self.last_results[iid] = "resting"
+                self.wake(self._rest_left(iid))
+                return
+            self._owed.discard(iid)
+            news = self.store.news
             try:
-                result, accepted = await wire.run_sync(self.store, call, lst, iid, gen=gen)
+                result, accepted = await wire.run_sync(self.store, call, lst, iid, gen=gen, known=known)
             except (wire.ExchangeError, PeerUnreachable, PeerRefused, TimeoutError, OSError) as exc:
                 self._settled.pop(iid, None)
                 self.last_results[iid] = type(exc).__name__
                 log.info("meshdata_sync_failed", peer=iid, error=type(exc).__name__)
+                if owed:
+                    self._owed.add(iid)
+                    self.wake(WALK_REST_SECONDS)
                 return
         self.last_results[iid] = result
         if result == wire.RESULT_OK and not accepted:
@@ -166,14 +241,17 @@ class Gossip:
             self._settled.pop(iid, None)
         if accepted:
             log.info("meshdata_sync_accepted", peer=iid, accepted=accepted)
-            self.wake()
+            self._accepted(news)
 
     async def pass_once(self) -> None:
         gen = self.pass_gen = self.store.generation
         lst = await asyncio.to_thread(self.held_list)
         if not isinstance(lst, RosterV2):
             return
-        self._settled = {k: v for k, v in self._settled.items() if lst.entry(k) is not None}
+        for memory in (self._settled, self._rest, self._known):
+            for gone in [k for k in memory if lst.entry(k) is None]:
+                del memory[gone]
+        self._owed = {k for k in self._owed if lst.entry(k) is not None}
         member_ids = [iid for iid, _client in self._members(lst)]
         await asyncio.to_thread(self._publish, lst, member_ids, gen)
         for step in list(STEPS):
@@ -194,6 +272,7 @@ class Gossip:
             if woken:
                 await asyncio.sleep(DEBOUNCE_SECONDS)
             self._wake.clear()
+            self._disarm()
             try:
                 await self.pass_once()
             except asyncio.CancelledError:

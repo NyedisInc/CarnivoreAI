@@ -87,6 +87,11 @@ def flush_rollup() -> None:
     _ROLLUP.flush()
 
 
+def _without_ticket(scope: Mapping[str, Any], path: str) -> str:
+    ticket = (scope.get("path_params") or {}).get("ticket")
+    return path.replace(ticket, "{ticket}") if ticket else path
+
+
 class RequestLogMiddleware:
 
     def __init__(self, app: ASGIApp) -> None:
@@ -118,14 +123,14 @@ class RequestLogMiddleware:
             await self.app(scope, receive, send_wrapper)
         except asyncio.CancelledError:
             if graceful_shutdown.is_shutting_down():
-                logger.info("request_cancelled_at_shutdown", method=method, path=path, client_ip=client_ip,
+                logger.info("request_cancelled_at_shutdown", method=method, path=_without_ticket(scope, path), client_ip=client_ip,
                             duration_ms=round((time.perf_counter() - started) * 1000, 2))
             raise
         except Exception:
-            self._log(method, path, client_ip, 500, started, scope.get(LOG_EXTRA_KEY))
+            self._log(method, _without_ticket(scope, path), client_ip, 500, started, scope.get(LOG_EXTRA_KEY))
             raise
         else:
-            self._log(method, path, client_ip, status, started, scope.get(LOG_EXTRA_KEY), scope.get("route"))
+            self._log(method, _without_ticket(scope, path), client_ip, status, started, scope.get(LOG_EXTRA_KEY), scope.get("route"))
         finally:
             if PERF.enabled:
                 route = scope.get("route")

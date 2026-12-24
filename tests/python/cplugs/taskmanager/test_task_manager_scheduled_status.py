@@ -43,10 +43,10 @@ def test_a_failed_fire_returns_to_open_with_its_error(client, env):
     assert status_of(env, item["id"]) != "scheduled"
 
 
-def test_back_burner_never_reads_scheduled(client, env):
+def test_back_burner_with_a_one_time_timer_reads_scheduled(client, env):
     item = env.add(client)
     arm(client, item["id"])
-    assert client.patch(f"{ITEMS}/{item['id']}", json={"state": "todo"}).json()["status"] == "todo"
+    assert client.patch(f"{ITEMS}/{item['id']}", json={"state": "todo"}).json()["status"] == "scheduled"
 
 
 def test_an_approved_item_is_not_scheduled(client, env):

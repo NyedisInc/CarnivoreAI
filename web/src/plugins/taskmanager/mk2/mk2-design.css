@@ -54,9 +54,10 @@
 .mk2-design[data-mk2-large] .oc-ptabs { --_inset: calc(var(--oc-space-5) - var(--oc-space-3)); }
 .mk2-design[data-mk2-large] .tn-tabbody { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow-y: auto; }
 .mk2-design[data-mk2-large] .tn-chat { flex: 1 1 0; min-height: 10rem; max-height: none; }
+.mk2-design[data-mk2-large][data-mk2-reader] .tn-chat { flex: none; min-height: 0; overflow: visible; }
 .mk2-design[data-mk2-large] .mk2-reply { position: sticky; margin-top: auto; bottom: calc(-1 * var(--oc-space-5)); flex: none; margin-bottom: calc(-1 * var(--oc-space-5)); padding: var(--oc-space-2) 0 var(--oc-space-5); background: var(--tm-body); }
 .mk2-design .tn-newline { display: flex; align-items: center; gap: var(--oc-space-2); padding: var(--oc-space-2) 0 var(--oc-space-1); font-size: var(--oc-fs-micro); }
-.mk2-design .tn-newline::after { content: ''; flex: 1; height: 1px; background: var(--oc-text-muted); }
+.mk2-design .tn-newline::after { content: ''; flex: 1; height: 1px; background: var(--_nl, var(--oc-text-muted)); }
 .mk2-design .tn-message { margin: var(--oc-space-3) var(--oc-space-5) 0 0; padding: var(--oc-space-3); overflow-wrap: anywhere; background: var(--tm-well); border: 1px solid var(--oc-line-panel); border-radius: 7px 7px 7px 1px; }
 .mk2-design .tn-message.owner { margin: var(--oc-space-3) 0 0 var(--oc-space-5); background: var(--tm-well-on); border-radius: 7px 7px 1px 7px; }
 .mk2-design .tn-message.new { border-left: 2px solid var(--oc-cyan); }

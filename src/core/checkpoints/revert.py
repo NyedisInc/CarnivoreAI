@@ -18,7 +18,7 @@ from src.core.checkpoints import capture as capture_mod
 from src.core.checkpoints import cleanup
 from src.core.checkpoints import shadow as shadow_mod
 from src.core.checkpoints.store import KIND_SAFETY, Checkpoint, CheckpointStore
-from src.core.swarm.gitrun import _UNTRUSTED_FLAGS, _filter_flags, run_git
+from src.core.swarm.gitrun import run_git
 
 logger = structlog.get_logger()
 
@@ -63,15 +63,9 @@ class RevertResult:
 
 def _git(paths: shadow_mod.RepoPaths, *args: str, index: Optional[Path] = None, input_bytes: Optional[bytes] = None,
          timeout: float = shadow_mod.GIT_TIMEOUT_S) -> "subprocess.CompletedProcess[str]":
-    blank: List[str] = []
-    flags = _filter_flags(paths.work_tree)
-    names = {flags[i].split("=", 1)[0][len("filter."):].rsplit(".", 1)[0] for i in range(1, len(flags), 2)}
-    for name in sorted(names):
-        blank += ["-c", f"filter.{name}.smudge=", "-c", f"filter.{name}.required=false"]
-    return run_git(paths.work_tree, *_UNTRUSTED_FLAGS, *flags, *blank, f"--git-dir={paths.shadow}",
-                   f"--work-tree={paths.work_tree}", *args, timeout=timeout,
+    return run_git(paths.work_tree, f"--git-dir={paths.shadow}", f"--work-tree={paths.work_tree}", *args, timeout=timeout,
                    extra_env={"GIT_INDEX_FILE": str(index)} if index is not None else None, input_bytes=input_bytes,
-                   low_priority=True)
+                   low_priority=True, untrusted_repo=True, exact_paths=True, optional_filters=True)
 
 
 def resolve_paths(cp: Checkpoint, state_root: Path) -> shadow_mod.RepoPaths:
@@ -102,9 +96,9 @@ def _diff(paths: shadow_mod.RepoPaths, old_tree: str, new_tree: str) -> List[Tup
 
 
 def _real_index_skip_worktree(paths: shadow_mod.RepoPaths) -> Set[str]:
-    done = run_git(paths.work_tree, *_UNTRUSTED_FLAGS, "ls-files", "-t", "-z", timeout=shadow_mod.GIT_TIMEOUT_S,
-                   optional_locks=False)
-    if done.returncode != 0:
+    done = run_git(paths.work_tree, "ls-files", "-t", "-z", timeout=shadow_mod.GIT_TIMEOUT_S, optional_locks=False,
+                   untrusted_repo=True, exact_paths=True, max_out=capture_mod.INDEX_LIST_MAX)
+    if done.returncode != 0 or len(done.stdout.encode("utf-8", "surrogateescape")) >= capture_mod.INDEX_LIST_MAX:
         raise RevertRefused(503, "index_unreadable", "git could not read this checkout's index")
     return {e[2:] for e in done.stdout.split("\0") if e.startswith("S ")}
 
@@ -113,8 +107,8 @@ def _ignored(paths: shadow_mod.RepoPaths, rels: Iterable[str]) -> Set[str]:
     wanted = set(rels)
     if not wanted:
         return set()
-    done = run_git(paths.work_tree, *_UNTRUSTED_FLAGS, "ls-files", "-z", "--cached", "--ignored", "--exclude-standard",
-                   timeout=shadow_mod.GIT_TIMEOUT_S, optional_locks=False)
+    done = run_git(paths.work_tree, "ls-files", "-z", "--cached", "--ignored", "--exclude-standard",
+                   timeout=shadow_mod.GIT_TIMEOUT_S, optional_locks=False, untrusted_repo=True, exact_paths=True)
     if done.returncode != 0:
         raise RevertRefused(503, "ignore_rules_unreadable", "git could not read this checkout's ignore rules")
     return wanted & {p for p in done.stdout.split("\0") if p}

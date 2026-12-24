@@ -15,6 +15,7 @@ from src.plugins.taskmanager.rules import CLAUDE, JOE
 from src.plugins.taskmanager.store import TaskManagerStore
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import CALLER, call, huddle_store, manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client, note, pasted  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 URL = "/api/v1/cplugs/huddle/send"
 
@@ -91,12 +92,13 @@ def test_the_claim_outlives_review_and_waiting_install_and_a_tick_ends_it(client
     told_once(client)
     store = store_of(app)
     store.mark_working(item, "ses_new")
-    store.update(item, actor=CLAUDE, state="review")
+    store.update(item, actor=CLAUDE, state="review", review_fields=REVIEW_TEXT)
     after_review = store.item(item)
     assert after_review[item_owner.COLUMN] == "ses_new"
     joe_reply(client, item, "not quite")
     result = client.post(URL, json={"lists": ["12"]}).json()["results"][0]
     assert (result["target"], result["reason"]) == ("ses_new", "owner")
+    store.post(item, "reworking it", actor=CLAUDE)
     store.update(item, actor=CLAUDE, state="waiting")
     assert store.item(item)[item_owner.COLUMN] == "ses_new"
     client.patch(f"/api/v1/cplugs/huddle/items/{item}", json={"approved": True})
@@ -132,7 +134,7 @@ def test_a_new_claim_moves_ownership_and_a_read_never_does(client, app, pasted):
     item = add(client, "contested")
     store = store_of(app)
     store.mark_working(item, "ses_new")
-    store.update(item, actor=CLAUDE, state="review")
+    store.update(item, actor=CLAUDE, state="review", review_fields=REVIEW_TEXT)
     joe_reply(client, item)
     note(app, "ses_old", "12", 100.0)
     client.post(URL, json={"lists": ["12"]})
@@ -182,7 +184,7 @@ def test_huddle_list_rows_name_the_owner_while_it_is_live(manager):
     other = store.add("12", "theirs", actor=JOE)["id"]
     assert call(manager, "task_manager_update", {"item": item, "state": "working"})[0]
     store.mark_working(other, "ses_elsewhere")
-    assert call(manager, "task_manager_update", {"item": item, "state": "review"})[0]
+    assert call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})[0]
     ok, out = call(manager, "task_manager_tasks_list", {"list": "12"})
     assert ok, out
     rows = {r["id"]: r for r in out["items"]}

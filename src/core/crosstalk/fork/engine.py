@@ -18,6 +18,7 @@ from src.core.crosstalk.fork import history
 from src.core.crosstalk.spawn_rules import agent_cli_flags
 from src.core.crosstalk.fork.replay import render_replay
 from src.core.mcp.common import ToolError
+from src.core.session_fork import fork_arguments
 
 logger = structlog.get_logger()
 
@@ -54,8 +55,6 @@ class ForkRequest(BaseModel):
             from src.models.model_ids import describe_model_id_rejection, is_valid_model_id
             if not is_valid_model_id(self.model):
                 raise ValueError(describe_model_id_rejection(self.model))
-        if self.to_provider == 'claude' and self.effort in ('xhigh', 'max'):
-            raise ValueError('claude effort is low, medium or high')
         if self.prompt is not None and len(self.prompt.encode('utf-8')) > 4000:
             raise ValueError('fork continuation prompt is at most 4000 bytes')
         return self
@@ -147,11 +146,11 @@ async def fork(view: Any, caller: Any, body: ForkRequest, *, owner_approved: boo
             created_transcript: Path | None = None
             if (source_provider == body.to_provider == 'claude' and not body.worktree and source_path is not None
                     and source_path.resolve().is_relative_to(claude_root.resolve())):
-                extra = ['--resume', conversation, '--fork-session']
+                extra = fork_arguments(conversation)
                 native = True
             elif (source_provider == body.to_provider == 'codex' and source_path is not None
                     and source_path.resolve().is_relative_to(codex_root.resolve())):
-                extra = ['fork', conversation]
+                extra = ['fork', fork_arguments(conversation)[1]]
                 native = True
             elif body.to_provider == 'claude':
                 target, created_transcript = await asyncio.to_thread(

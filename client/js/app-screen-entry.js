@@ -23,13 +23,40 @@
             window.SessionSidebar.show();
             window.SessionSidebar.setActiveSession(activeSid, sessionName);
         }
+        paintIdentity(session, inner, sessionName);
+        return sessionName;
+    }
+
+    function paintIdentity(session, inner, sessionName) {
         var label = (session && session.label) || (inner && inner.label) || null;
         setHeaderIdentity({
             icon: 'cloude',
             title: sessionDisplayName({ label: label, name: sessionName }) || 'session'
         });
         setPageTitle({ label: label, name: sessionName });
-        return sessionName;
+    }
+
+    function catchUp(info, was, full, nav) {
+        if (!full) return;
+        var newer = function (key) {
+            return info[key] === was[key] && (full[key] || null) !== (was[key] || null);
+        };
+        var renamed = newer('label');
+        var pinned = newer('pinned_theme');
+        if (!renamed && !pinned) return;
+        [info, info.session].forEach(function (level) {
+            if (!level) return;
+            if (renamed) level.label = full.label;
+            if (pinned) level.pinned_theme = full.pinned_theme;
+        });
+        if (!window.TerminalController || window.TerminalController._currentSession !== info) return;
+        if (window.NavigationGeneration && !window.NavigationGeneration.isCurrent(nav)) return;
+        var name = tmuxNameOf(info, info.session);
+        if (renamed) paintIdentity(info, info.session, name);
+        var themes = window.Themes;
+        if (pinned && themes && themes.resolveTerminalThemeId() === themes.resolveTerminalThemeId({ pinnedTheme: was.pinned_theme })) {
+            window.ThemeNavigation.applyForSession(info, name);
+        }
     }
 
     function paletteScope(session, inner) {
@@ -73,6 +100,7 @@
     window.AppScreenEntry = {
         revealAuthedChrome: revealAuthedChrome,
         enterTerminal: enterTerminal,
+        catchUp: catchUp,
         paletteScope: paletteScope,
     };
 })();

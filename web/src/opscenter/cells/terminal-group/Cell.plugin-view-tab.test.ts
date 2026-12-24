@@ -96,8 +96,9 @@ test('a plugin view tab of the live install mounts the plugin view cell inside t
   expect(pane(root).querySelector('[data-panel-cell]')).not.toBeNull();
   (root.querySelector(`[data-tab="${TAB}"]`) as HTMLButtonElement).click();
   flushSync();
-  expect(root.querySelectorAll('[data-cplug-mark]').length).toBe(1);
-  expect(root.querySelector('[data-cplug-mark]')?.hasAttribute('data-unverified')).toBe(true);
+  expect(root.querySelectorAll('[data-cplug-mark]')).toHaveLength(0);
+  expect(root.querySelector(`[data-tab="${A}"] .status-led`)).not.toBeNull();
+  expect(root.querySelector(`[data-tab="${TAB}"] .status-led`)).toBeNull();
 });
 
 test('a tab bound to another install shows the off note and no frame', async () => {

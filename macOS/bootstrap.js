@@ -577,6 +577,23 @@ async function bootstrapIfNeeded({
 
   emit('checking');
 
+  if (process.platform === 'win32') {
+    const wslBridge = require('./engine-host/wsl-bridge');
+    const meta = wslBridge.readWslEngineMeta();
+    if (!meta) {
+      return {
+        status: 'wsl-missing',
+        freshInstall: false,
+        details: 'WSL2 with an Ubuntu or Carnivore distro is required on Windows. Run `wsl --install` and install the Carnivore WSL engine.',
+      };
+    }
+    try {
+      if (!fs.existsSync(serverDir)) fs.mkdirSync(serverDir, { recursive: true });
+    } catch (_err) {  }
+    emit('ready');
+    return { status: 'ready', freshInstall: false };
+  }
+
   const payload = resolvePayload(bundleResourcesDir);
 
   // -------------------------------------------------------------------------

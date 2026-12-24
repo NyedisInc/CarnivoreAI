@@ -65,9 +65,10 @@ def test_pass_body_keys_diffs_and_dumps_off_the_loop(slow: str) -> None:
     async def build(_context) -> CollectionResult:
         return CollectionResult(rows=await _dump([Row()]))
 
-    publisher = ListingPublisher([Collection("c", build, key_of)], lambda _f: 0, lambda: 0)
+    heard: list = []
+    publisher = ListingPublisher([Collection("c", build, key_of)], lambda _f: 0, lambda: 0, on_change=heard.append)
 
-    async def scenario() -> tuple:
+    async def scenario() -> int:
         ticks = 0
 
         async def ticker() -> None:
@@ -77,10 +78,10 @@ def test_pass_body_keys_diffs_and_dumps_off_the_loop(slow: str) -> None:
                 ticks += 1
 
         task = asyncio.ensure_future(ticker())
-        frame = await publisher._pass_body()
+        await publisher._pass_body()
         task.cancel()
-        return ticks, frame
+        return ticks
 
-    ticks, frame = asyncio.run(scenario())
-    assert frame is not None and frame["changes"]["c"]["upsert"]
+    ticks = asyncio.run(scenario())
+    assert heard and heard[0]["c"]["upsert"]
     assert ticks >= 20

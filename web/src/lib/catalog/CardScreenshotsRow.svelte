@@ -6,6 +6,7 @@
     import Select from '../base/Select.svelte';
     import type { Translate } from '../sessions/types';
     import type { CardView } from './card';
+    import { INDEX_KIND_CPLUG } from './kind-display';
     import { checkScreenshotImage, MAX_IMAGE_BYTES, readBytes } from './card-image';
     import type { CatalogHost } from './catalog';
     import { errorText, fileToBase64 } from './publish';
@@ -55,7 +56,7 @@
         try {
             const image = await fileToBase64(picked.file);
             await host.sendHero({
-                kind: card.indexKind ?? 'cplug',
+                kind: card.indexKind ?? INDEX_KIND_CPLUG,
                 name: card.id.split('/').pop() ?? '',
                 role: 'screenshot',
                 action: 'set',

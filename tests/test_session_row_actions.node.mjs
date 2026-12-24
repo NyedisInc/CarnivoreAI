@@ -217,7 +217,7 @@ test('neither copy may claim disk is left untouched', async () => {
             !/nothing (?:on disk is touched|is deleted)|no files are deleted|disk is untouched|leaves? (?:disk|files) (?:alone|untouched)/i.test(details),
             `${action}: copy must not claim disk is untouched`,
         );
-        assert.ok(/deleted/.test(details), `${action}: must say files are deleted`);
+        assert.ok(/uploads folder is erased with every file in it/.test(details), `${action}: must say files are erased`);
         assert.ok(/uploads folder/.test(details), `${action}: must name the directory that is removed`);
     }
 });
@@ -261,7 +261,7 @@ test('remove copy still reads exactly as written', async () => {
     assert.equal(
         details,
         'this cannot be undone. this session already exited, so no running ' +
-            "process is stopped, but the project's uploads folder is deleted " +
+            "process is stopped, but the project's uploads folder is erased " +
             'with every file in it, including files other sessions in that ' +
             'folder uploaded. the leftover tmux shell is ' +
             'cleared and carnivore forgets the entry. the transcript is kept ' +

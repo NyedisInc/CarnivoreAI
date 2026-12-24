@@ -10,6 +10,17 @@ function table(locale: string): Record<string, unknown> {
     return (CATALOGS as unknown as Record<string, { messages: Record<string, unknown> }>)[locale]!.messages;
 }
 
+describe('the pseudo-locale', () => {
+    test('is built on first use, and holds slices registered before and after that', () => {
+        const entry = (CATALOGS as unknown as Record<string, object>)['pseudo']!;
+        expect(typeof Object.getOwnPropertyDescriptor(entry, 'messages')!.get).toBe('function');
+        registerFragment('zzearly', { 'cplug.zzearly.hello': 'early words' });
+        expect(table('pseudo')['cplug.zzearly.hello']).toContain('early words');
+        registerFragment('zzlate', { 'cplug.zzlate.hello': 'late words' });
+        expect(table('pseudo')['cplug.zzlate.hello']).toContain('late words');
+    });
+});
+
 describe('registerFragment', () => {
     test('adds the keys to en and a derived pseudo entry, once', () => {
         const slice = { 'cplug.zzprobe.hello': 'hello there', 'cplug.zzprobe.count': { one: '{count} thing', other: '{count} things' } };

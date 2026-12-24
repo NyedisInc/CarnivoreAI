@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import threading
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import structlog
 
@@ -17,6 +17,15 @@ _lock = threading.Lock()
 def remember(item_id: int, message_id: int, ref: object) -> None:
     with _lock:
         _open.setdefault(item_id, {})[message_id] = ref
+
+
+def target_of(toast_id: str) -> Optional[Tuple[int, int]]:
+    with _lock:
+        for item_id, by_message in _open.items():
+            for message_id, ref in by_message.items():
+                if getattr(ref, "toast_id", None) == toast_id:
+                    return item_id, message_id
+    return None
 
 
 def dismiss(ctx: CplugContext, item_id: int) -> int:

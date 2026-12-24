@@ -58,7 +58,7 @@ def test_fence_and_switch_then_unverified_local_row_then_edit_needs_approval_the
     w = world
     for method, url, body in (("post", URL, {"path": str(w.src)}), ("delete", f"{URL}?name={NAME}", None), ("put", f"{URL}/switch", {"enabled": True})):
         r = getattr(w.client, method)(url, headers=w.key, **({"json": body} if body else {}))
-        assert r.status_code == 403 and r.json()["detail"] == {"reason": "api_key_forbidden"}, (method, r.text)
+        assert r.status_code == 403 and r.json()["detail"]["reason"] == "api_key_forbidden", (method, r.text)
     assert not sideload.is_on(w.state, lambda: w.clock.t)
 
     r = post(w)

@@ -11,7 +11,8 @@ from typing import Any, Awaitable, Callable, Dict, Optional
 
 import structlog
 
-from src.core.approvals.bounds import SUMMARY_MAX, fit_text
+from src.core.approvals.bounds import SUMMARY_MAX
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.approvals import display, typed_confirm
 from src.core.mcp.approvals.persist import ActionFile, ApprovalsStoreError
 from src.core.mcp.caller import AgentCaller
@@ -24,6 +25,7 @@ MAX_DECIDED_KEPT = 200
 MAX_WAIT_SECONDS = 50
 MAX_PENDING_PER_CALLER = 5
 MAX_PENDING_TOTAL = 100
+MAX_REPLACED_PER_MINUTE = 20
 
 MAX_SHOWN_PAYLOAD_CHARS = ACTION_BODY_MAX_CHARS
 
@@ -32,6 +34,7 @@ APPROVED = "approved"
 DENIED = "denied"
 REFUSED = "refused"
 EXPIRED = "expired"
+SUPERSEDED = "superseded"
 
 Executor = Callable[[], Awaitable[dict]]
 Recheck = Callable[["PendingAction"], Awaitable[str]]
@@ -43,6 +46,15 @@ class PendingLimitError(ValueError):
 
 
 class PayloadTooLargeError(PendingLimitError):
+    pass
+
+
+def _said(args: dict, summary: str, live_arg: str) -> tuple[dict, str]:
+    live = str(args.get(live_arg) or "") if live_arg else ""
+    return {k: v for k, v in args.items() if k != live_arg}, summary.replace(live, "") if live else summary
+
+
+class CardReplacedError(ValueError):
     pass
 
 
@@ -188,10 +200,12 @@ class PendingActions:
 
     def _sweep(self) -> None:
         now = self._clock()
-        decided = sorted((i for i in self._items.values() if i.status != PENDING),
-                         key=lambda i: i.decided_at or i.created_at, reverse=True)
-        gone = [i.id for at, i in enumerate(decided)
-                if at >= MAX_DECIDED_KEPT or now - (i.decided_at or i.created_at) > RESOLVED_KEEP_SECONDS]
+        gone: list[str] = []
+        for replaced in (False, True):
+            decided = sorted((i for i in self._items.values() if i.status != PENDING and (i.status == SUPERSEDED) == replaced),
+                             key=lambda i: i.decided_at or i.created_at, reverse=True)
+            gone += [i.id for at, i in enumerate(decided)
+                     if at >= MAX_DECIDED_KEPT or now - (i.decided_at or i.created_at) > RESOLVED_KEEP_SECONDS]
         for action_id in gone:
             del self._items[action_id]
         if gone and self._file is not None:
@@ -204,28 +218,37 @@ class PendingActions:
         self, *, caller_session_id: str, caller_tmux: str, target_session_id: str,
         target_tmux: str, action: str, args_summary: str, execute: Executor,
         args: Optional[dict] = None, dedupe_key: str = "", external_client: str = "",
-        beast_eligible: bool = True, extra: Optional[Dict[str, Any]] = None, supersede: bool = False,
+        beast_eligible: bool = True, extra: Optional[Dict[str, Any]] = None, supersede: bool = False, live_arg: str = "",
     ) -> PendingAction:
         self._sweep()
         args = args or {}
-        args_summary = fit_text(args_summary, SUMMARY_MAX)
+        args_summary = cut(args_summary, SUMMARY_MAX - 60) if len(args_summary) > SUMMARY_MAX else args_summary
         if len(format_payload(args)) > MAX_SHOWN_PAYLOAD_CHARS:
             raise PayloadTooLargeError("the payload is too long to show the owner in full, so it cannot be sent for approval; send less")
-        waiting = [i for i in self._items.values() if i.status == PENDING]
-        for item in waiting:
-            if supersede and (item.caller_tmux, item.target_session_id, item.action, item.dedupe_key) == (
+        typed_words = (extra or {}).get("confirm_text", "")
+        said_args, said_summary = _said(args, args_summary, live_arg)
+        waiting: list[PendingAction] = []
+        stale: list[PendingAction] = []
+        for item in (i for i in self._items.values() if i.status == PENDING):
+            if (item.caller_tmux, item.target_session_id, item.action, item.dedupe_key) == (
                     caller_tmux, target_session_id, action, dedupe_key):
-                self._refresh(item, args_summary, execute, args, extra or {})
-                return item
-            if (item.caller_tmux, item.target_session_id, item.action, item.args, item.dedupe_key) == (
-                    caller_tmux, target_session_id, action, args, dedupe_key):
-                if item.execute is None:
-                    item.execute = execute
-                return item
+                old_args, old_summary = _said(item.args, item.args_summary, live_arg)
+                if old_args == said_args and (not supersede or (old_summary, item.confirm_text) == (said_summary, typed_words)):
+                    if item.execute is None:
+                        item.execute = execute
+                    return item
+                if supersede:
+                    stale.append(item)
+                    continue
+            waiting.append(item)
         if sum(1 for i in waiting if i.caller_tmux == caller_tmux) >= MAX_PENDING_PER_CALLER:
             raise PendingLimitError(f"you already have {MAX_PENDING_PER_CALLER} actions waiting on the owner")
         if len(waiting) >= MAX_PENDING_TOTAL:
             raise PendingLimitError("too many agent actions are waiting on the owner")
+        if stale and sum(1 for i in self._items.values() if i.status == SUPERSEDED and self._clock() - (i.decided_at or 0) < 60
+                         and (i.caller_tmux, i.target_session_id, i.action, i.dedupe_key)
+                         == (caller_tmux, target_session_id, action, dedupe_key)) >= MAX_REPLACED_PER_MINUTE:
+            raise PendingLimitError("this request changed too many times in a minute; wait a minute, then send the final version")
         item = PendingAction(
             id="act_" + secrets.token_urlsafe(9), created_at=self._clock(),
             caller_session_id=caller_session_id, caller_tmux=caller_tmux,
@@ -235,16 +258,15 @@ class PendingActions:
         )
         self._items[item.id] = item
         self._save(item)
+        for old in stale:
+            self._supersede(old, item.id)
         self._changed()
         return item
 
-    def _refresh(self, item: PendingAction, args_summary: str, execute: Executor, args: dict, extra: Dict[str, Any]) -> None:
-        item.args_summary, item.execute, item.args = args_summary, execute, args
-        for name in ("tool", "tool_args", "plain"):
-            if name in extra:
-                setattr(item, name, extra[name])
+    def _supersede(self, item: PendingAction, new_id: str) -> None:
+        item.status, item.decided_at = SUPERSEDED, self._clock()
+        item.reason = f"replaced by a newer request, id {new_id}; nothing was run for this one"
         self._save(item)
-        self._changed()
 
     def get(self, action_id: str) -> Optional[PendingAction]:
         self._sweep()
@@ -276,7 +298,7 @@ class PendingActions:
 
     def _latest_decision(self, action: str, args: dict) -> Optional[PendingAction]:
         same = [(i.decided_at or i.created_at, at, i) for at, i in enumerate(self._items.values())
-                if i.status != PENDING and i.action == action and i.args == args]
+                if i.status not in (PENDING, SUPERSEDED) and i.action == action and i.args == args]
         return max(same, key=lambda row: row[:2], default=(0, 0, None))[2]
 
     def find_pending(self, action: str, args: dict) -> Optional[PendingAction]:
@@ -372,6 +394,8 @@ class PendingActions:
         if item is None:
             raise KeyError(action_id)
         if item.status != PENDING:
+            if item.status == SUPERSEDED:
+                raise CardReplacedError(item.reason)
             raise ValueError(f"already {item.status}")
         item.status = status
         return item
@@ -422,7 +446,10 @@ class AgentActionProvider:
         for row in self._store.list():
             info = (await manager.get_session_info(row["target_session_id"])
                     if manager is not None and row["target_session_id"] else None)
+            asker = (await manager.get_session_info(row["caller_session_id"])
+                     if manager is not None and row["caller_session_id"] and not row["external_client"] else None)
             out.append({
+                "requester": row["external_client"] or (asker.label if asker is not None else None) or row["caller_tmux"],
                 "id": row["id"], "source": "agent_action", "host": _host_of(row["target_session_id"]),
                 "session_id": row["target_session_id"],
                 "session_name": (info.label if info is not None else None) or row["target_tmux"],

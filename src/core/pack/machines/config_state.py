@@ -18,6 +18,7 @@ SIGNED_MODE_KEY = "settings_signed"
 ANCHOR_KEY = "settings_anchor"
 ROSTER_KEY = "roster"
 ROSTER_V2_KEY = "roster_v2"
+V2_OUTDATED_KEY = "roster_v2_outdated"
 LINK_SWITCHES_KEY = "link_switches"
 ALPHA_SINCE_KEY = "alpha_since"
 TAKEOVER_KEY = "takeover_state"
@@ -101,7 +102,7 @@ class ConfigState:
         return settings_doc.from_dict(self._block().get("settings"))
 
     def save_settings(self, doc: settings_doc.PackSettings, signature: Optional[Dict[str, str]] = None,
-                      signed_mode: bool = False, anchor: Optional[str] = None, alpha_since: Optional[int] = None) -> bool:
+                      signed_mode: bool = False, anchor: Optional[str] = None, alpha_since: Optional[int] = None, end_confirm: bool = False) -> bool:
         values: Dict[str, Any] = {"settings": doc.model_dump(mode="json"), SIG_KEY: signature}
         if signed_mode:
             values[SIGNED_MODE_KEY] = True
@@ -109,13 +110,22 @@ class ConfigState:
             values[ANCHOR_KEY] = anchor
         if alpha_since is not None:
             values[ALPHA_SINCE_KEY] = alpha_since
+        if end_confirm:
+            values[TAKEOVER_KEY] = None
         return self._commit_many(values)
 
     def stored_roster(self) -> Optional[Tuple[Any, Any]]:
         return roster_doc.from_wire(self._block().get(ROSTER_KEY))
 
-    def save_roster(self, wire: Dict[str, Any]) -> bool:
-        return self._commit(ROSTER_KEY, wire)
+    def save_roster(self, wire: Dict[str, Any], outdated_v2: Optional[int] = None) -> bool:
+        return self._commit_many({ROSTER_KEY: wire, **({V2_OUTDATED_KEY: outdated_v2} if outdated_v2 is not None else {})})
+
+    def mark_v2_outdated(self, generation: int) -> bool:
+        return self._commit_many({V2_OUTDATED_KEY: generation})
+
+    def outdated_v2(self) -> Optional[int]:
+        value = self._block().get(V2_OUTDATED_KEY)
+        return value if isinstance(value, int) else None
 
     def stored_roster_v2(self) -> Optional[Tuple[Any, Any]]:
         return roster_v2.from_wire_v2(self._block().get(ROSTER_V2_KEY))
@@ -169,7 +179,7 @@ class ConfigState:
         return self._commit_many(changes, v2_wire=roster_v2_wire)
 
     def clear_roster(self) -> bool:
-        return self._commit_many({ROSTER_KEY: None, ROSTER_V2_KEY: None, LINK_SWITCHES_KEY: None, ALPHA_SINCE_KEY: None})
+        return self._commit_many({ROSTER_KEY: None, ROSTER_V2_KEY: None, V2_OUTDATED_KEY: None, LINK_SWITCHES_KEY: None, ALPHA_SINCE_KEY: None, TAKEOVER_KEY: None})
 
     def takeover_state(self) -> Tuple[Optional[str], Optional[Tuple[int, int]]]:
         raw = self._block().get(TAKEOVER_KEY)

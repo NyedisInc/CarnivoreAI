@@ -822,3 +822,43 @@ def test_a_repeated_keychain_failure_is_logged_once(monkeypatch):
     for _ in range(3):
         assert keychain.read_password("Codex Auth", account="x") is None
     assert [level for level, _ in lines] == ["info", "debug", "debug"]
+
+
+def test_claude_login_ended_with_cleared_tokens_reports_expired_not_missing():
+    from src.core.provider_ledger import claude_store, poller_poke, refresh_poke
+    from src.core.provider_ledger.poller_state import AccountState
+    from src.config.provider_accounts import ProviderAccount
+
+    ended_blob = json.dumps({
+        "claudeAiOauth": {
+            "accessToken": "",
+            "refreshToken": "",
+            "loginEnded": "time_limit",
+            "expiresAt": 0,
+            "refreshTokenExpiresAt": _ms(NOW - timedelta(hours=2)),
+            "scopes": ["user:inference", "user:profile"],
+            "subscriptionType": "max",
+            "rateLimitTier": "default_claude_max_20x",
+        },
+        "mcpOAuth": {},
+    })
+    cred = credentials._parse_claude_blob(ended_blob, source="keychain")
+    assert cred is not None
+    assert cred.access_token == ""
+    assert cred.login_ended == "time_limit"
+    assert cred.subscription_type == "max"
+    assert cred.rate_limit_tier == "default_claude_max_20x"
+    assert credentials.credential_state_for(cred, NOW) == "expired"
+    assert claude_store.is_live(cred, NOW) is False
+
+    live_cred = credentials._parse_claude_blob(
+        _claude_blob(expires_at=NOW + timedelta(hours=4)), source="file"
+    )
+    assert claude_store.pick_freshest([cred, live_cred]) is live_cred
+
+    poker = poller_poke.RefreshPoker(claude_binary=None)
+    state = AccountState(account=ProviderAccount(id="acct-1", name="Acct", provider="claude"))
+    assert poker.expired(state, cred, NOW) == refresh_poke.LOGIN_EXPIRED
+
+    empty_blob = json.dumps({"claudeAiOauth": {"accessToken": ""}})
+    assert credentials._parse_claude_blob(empty_blob, source="keychain") is None

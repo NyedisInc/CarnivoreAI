@@ -19,6 +19,7 @@ from src.core.pack.meshdata import envelope
 from src.core.pack.rollup_import import relay_store, signed, v2_export, v2_store
 from src.core.pack.rollup_import.ddl import COUNTER_TABLE, PROJECTS_TABLE, REV_TABLE, STATE_TABLE, USAGE_TABLE
 from src.core.pack.rollup_import.relay_store import MAX_HOPS
+from src.core.read_caches import peer_share
 from src.core.deepsearch import peer_air_gap
 from src.core.stats import pack_scope, project_groups, rollup
 from src.core.stats.plugin import revision
@@ -37,6 +38,8 @@ MAX_V2_HEADER_BYTES = 768 * 1024
 _CHUNK = 200
 _ENVELOPE_BYTES = 2048
 _noted: set = set()
+SLOW_PARTS_SECONDS = 45.0
+_slow_parts = peer_share.MinAge(SLOW_PARTS_SECONDS)
 
 _NEXT_SQL = (
     f"SELECT peer_install_id, conversation_id, hour, rev, origin_rev, epoch, sig FROM {REV_TABLE} WHERE rev > ? AND rev <= ? "
@@ -213,15 +216,25 @@ def _relay_page(store: Any, open_app: Callable[[], sqlite3.Connection], caller: 
         "counter_columns": list(rollup.COUNTER_COLUMNS), "origins": origins, "groups": groups}
 
 
-def _own_v2(store: Any, open_app: Callable[[], sqlite3.Connection]) -> Optional[Dict[str, Any]]:
+def _own_v2(store: Any, open_app: Callable[[], sqlite3.Connection], until_revision: int, signing: Optional[Signing] = None,
+            epoch: int = 0) -> Dict[str, Any]:
     try:
         allow = rollup.allowed_projects(store)
         with store.connect() as conn:
             revoked = revision.settle(conn, allow)
     except (peer_air_gap.AirGapUnreadable, sqlite3.Error) as exc:
         logger.info("pack_rollup_v2_unreadable", error_type=type(exc).__name__)
-        return None
-    return v2_export.build_v2(store, open_app, allow_projects=allow, revoked_projects=revoked)
+        return {}
+
+    def build() -> Optional[Dict[str, Any]]:
+        payload = v2_export.build_v2(store, open_app, allow_projects=allow, revoked_projects=revoked)
+        stamp = int(until_revision) + v2_export.stats_revision(store)
+        if signing is None:
+            return {"v2": payload, "v2_rev": stamp}
+        return v2_export.sign_v2(payload, stamp, signing, epoch)
+
+    key_id = None if signing is None else envelope.own_kid(signing)
+    return _slow_parts.get(("v2", str(store.state_dir), allow, revoked, epoch, key_id), build) or {}
 
 
 def _placed_by_conversation(store: Any, groups: project_groups.ProjectGroups, keys: List[str]) -> Dict[str, str]:
@@ -236,16 +249,27 @@ def _placed_by_conversation(store: Any, groups: project_groups.ProjectGroups, ke
 
 
 def _own_extras(store: Any, open_app: Callable[[], sqlite3.Connection]) -> Dict[str, Any]:
+    empty: Dict[str, Any] = {"project_names": {}, "project_homes": {}}
     try:
         allow = rollup.allowed_projects(store)
         with store.connect() as conn:
             revoked = revision.settle(conn, allow)
+    except (peer_air_gap.AirGapUnreadable, sqlite3.Error) as exc:
+        logger.info("pack_rollup_names_unreadable", error_type=type(exc).__name__)
+        return empty
+    return _slow_parts.get(("names", str(store.state_dir), allow, revoked), lambda: _named(store, open_app, allow, revoked)) or empty
+
+
+def _named(store: Any, open_app: Callable[[], sqlite3.Connection], allow: Optional[FrozenSet[str]],
+           revoked: FrozenSet[str]) -> Optional[Dict[str, Any]]:
+    try:
+        with store.connect() as conn:
             keys = [r[0] for r in conn.execute("SELECT name FROM dim_project")] if revision.exists(conn) else []
         with closing(open_app()) as app:
             homes = pack_scope.project_homes(app)
-    except (peer_air_gap.AirGapUnreadable, sqlite3.Error) as exc:
+    except sqlite3.Error as exc:
         logger.info("pack_rollup_names_unreadable", error_type=type(exc).__name__)
-        return {"project_names": {}, "project_homes": {}}
+        return None
     groups = project_groups.groups_for(store)
     placed = _placed_by_conversation(store, groups, [key for key in keys if groups.group_of(key) == project_groups.OTHER_GROUP])
     names: Dict[str, str] = {}
@@ -284,12 +308,7 @@ def _signed_own(page: Dict[str, Any], store: Any, open_app: Callable[[], sqlite3
         if proof is not None:
             out.update(proof)
         if include_v2:
-            v2_payload = _own_v2(store, open_app)
-            if v2_payload is not None:
-                stamp = int(page["until_revision"]) + v2_export.stats_revision(store)
-                v2_signed = v2_export.sign_v2(v2_payload, stamp, signing, epoch)
-                if v2_signed is not None:
-                    out.update(v2_signed)
+            out.update(_own_v2(store, open_app, page["until_revision"], signing, epoch))
     return out
 
 
@@ -300,10 +319,7 @@ def serve_stream(store: Any, open_app: Callable[[], sqlite3.Connection], *, call
     if stream is None:
         page = rollup.serve(store, since_revision=since_revision, until_revision=until_revision, cursor=cursor, max_bytes=max_bytes)
         if include_v2 and cursor is None and page.get("available") is True:
-            v2_payload = _own_v2(store, open_app)
-            if v2_payload is not None:
-                stamp = int(page["until_revision"]) + v2_export.stats_revision(store)
-                page = {**page, "v2": v2_payload, "v2_rev": stamp}
+            page = {**page, **_own_v2(store, open_app, page["until_revision"])}
         return page
     if stream == "relay":
         return _relay_page(store, open_app, caller, since_revision, until_revision, cursor, max_bytes, signed_form, withheld, include_v2=include_v2)
@@ -322,8 +338,5 @@ def serve_stream(store: Any, open_app: Callable[[], sqlite3.Connection], *, call
     if cursor is None:
         page = {**page, **_own_extras(store, open_app)}
         if include_v2:
-            v2_payload = _own_v2(store, open_app)
-            if v2_payload is not None:
-                page["v2"] = v2_payload
-                page["v2_rev"] = int(page["until_revision"]) + v2_export.stats_revision(store)
+            page.update(_own_v2(store, open_app, page["until_revision"]))
     return page

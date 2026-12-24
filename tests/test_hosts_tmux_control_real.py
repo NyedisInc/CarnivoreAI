@@ -108,6 +108,17 @@ async def test_error_is_a_nonzero_returncode_and_the_channel_carries_on(rig) -> 
 
 
 @pytest.mark.asyncio
+async def test_a_command_list_answers_per_command_and_stops_at_the_first_error(rig) -> None:
+    _, _, channel = rig
+    both = await channel.command_list([("display-message", "-p", "one ; two"), ("display-message", "-p", "three")])
+    assert [(r.ok, r.text) for r in both] == [(True, "one ; two"), (True, "three")]
+    stopped = await channel.command_list([("display-message", "-p", "ran"), ("has-session", "-t", "=nope"),
+                                          ("new-session", "-d", "-s", "carnivore_never")])
+    assert [r.ok for r in stopped] == [True, False]
+    assert not (await channel.command("has-session", "-t", "=carnivore_never")).ok and channel.is_up
+
+
+@pytest.mark.asyncio
 async def test_output_that_looks_like_a_guard_stays_output(rig) -> None:
     _, _, channel = rig
     fakes = ["%end 1 1 1", "%error 1790000000 7 1", "%exit", "%sessions-changed", "%begin 1 2 1"]

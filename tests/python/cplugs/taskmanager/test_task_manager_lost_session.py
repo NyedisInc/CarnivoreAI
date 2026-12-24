@@ -127,3 +127,31 @@ def test_an_answered_owner_question_clears_the_dead_owner(client, rig):
     asked = [m for m in rig.item(item["id"])["thread"] if m["kind"] == "question" and not m["answered"]][-1]
     AnswerWriter(rig.store).submit(asked["id"], {ask.QUESTION_ID: {"choice": ask.CANCEL}})
     assert rig.item(item["id"])[item_owner.COLUMN] == ""
+
+
+
+
+def test_the_apps_own_key_never_becomes_a_tasks_owner(world):
+    item = add_item = store_of(world.app).add("12", "carrier", actor="claude", created_key="carnivore")["id"]
+    with closing(store_of(world.app)._connect(True)) as conn, conn:
+        for key in ("carnivore", "swarm"):
+            assert item_owner.adopt_asker(conn, add_item, key) is False
+    assert store_of(world.app).item(item)[item_owner.COLUMN] == ""
+
+
+def test_the_apps_own_key_is_never_measured_lost(world):
+    import asyncio
+    from src.plugins.host import runtime
+    hctx = runtime.host_for(world.app).context("taskmanager", background=True)
+    assert asyncio.run(lost.lost_outcome(hctx, "carnivore", wake=False)) is None
+
+
+def test_a_tag_whose_row_still_stands_is_not_gone(client, world, pasted, monkeypatch):
+    give_stored_rows(monkeypatch, {"ses_ghost": StoredRow(12, False)})
+    item = add(client)
+    told_once(client)
+    from src.plugins.taskmanager.roles import tags
+    tags.set_tag(store_of(world.app), item, "ses_ghost")
+    joe_reply(client, item)
+    client.post(SEND, json={"lists": ["12"]})
+    assert questions(store_of(world.app), item) == [] and store_of(world.app).item(item)[item_owner.TAG_COLUMN] == "ses_ghost"

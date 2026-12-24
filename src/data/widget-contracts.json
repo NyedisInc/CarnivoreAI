@@ -930,6 +930,47 @@
     },
     {
       "kind": "widget",
+      "id": "core.cpu-monitor",
+      "name": "cpu monitor",
+      "version": "1.0.0",
+      "api_version": 1,
+      "min_app_version": "1.16.1",
+      "author": "Carnivore",
+      "tier": "builtin",
+      "scope": [
+        "global"
+      ],
+      "source": "builtin",
+      "declarative": false,
+      "instancing": "singleton",
+      "sizes": [
+        "tall",
+        "medium",
+        "large",
+        "full"
+      ],
+      "any_size": true,
+      "hosts": [
+        "home",
+        "terminal",
+        "drawer",
+        "popout"
+      ],
+      "reads": [
+        {
+          "kind": "route",
+          "ref": "GET /pack/cpu"
+        }
+      ],
+      "fixtures": [
+        "data",
+        "empty"
+      ],
+      "fixture": "core.cpu-monitor",
+      "max_per_surface": 1
+    },
+    {
+      "kind": "widget",
       "id": "core.changes",
       "name": "changes",
       "version": "1.0.0",

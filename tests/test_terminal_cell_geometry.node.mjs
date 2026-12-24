@@ -113,6 +113,7 @@ function makeController(sandbox, model, cols, parentWidth, scrollBarWidth) {
 }
 
 // ---------------------------------------------------------------------------
+// Tests
 // ---------------------------------------------------------------------------
 
 test('measured device case: webgl pitch is not the font advance', () => {

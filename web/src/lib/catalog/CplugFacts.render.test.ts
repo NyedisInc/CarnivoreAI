@@ -63,7 +63,7 @@ async function open(preview: InstallPreview): Promise<void> {
 }
 
 const confirm = () => document.querySelector('.modal-btn-primary') as HTMLButtonElement;
-const ticks = () => [...document.querySelectorAll<HTMLInputElement>('.cplugfacts__accept input')];
+const ticks = () => [...document.querySelectorAll<HTMLInputElement>('.cplugfacts__ack input')];
 async function tick(box: HTMLInputElement): Promise<void> {
     box.checked = !box.checked;
     box.dispatchEvent(new Event('change', { bubbles: true }));

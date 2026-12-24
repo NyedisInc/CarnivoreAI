@@ -80,13 +80,14 @@ def test_deny_leaves_the_item_and_says_so_on_it(client, setup):
     assert pending.get_store().list() == []
 
 
-def test_a_second_request_refreshes_the_one_card_and_its_reason(client, setup):
+def test_a_second_request_replaces_the_one_card_and_its_reason(client, setup):
     item = approved_item(client)
     ask(setup, {"item": item, "action": "reopen", "reason": "first reason"})
     first = pending.get_store().list()[0]["id"]
     ask(setup, {"item": item, "action": "reopen", "reason": "better reason"})
     rows = pending.get_store().list()
-    assert [r["id"] for r in rows] == [first] and rows[0]["args"]["reason"] == "better reason"
+    assert len(rows) == 1 and rows[0]["id"] != first and rows[0]["args"]["reason"] == "better reason"
+    assert pending.get_store().get(first).status == pending.SUPERSEDED
     owner_decides(True)
     assert any("better reason" in t for t in thread_of(client, item)) and not any("first reason" in t for t in thread_of(client, item))
 

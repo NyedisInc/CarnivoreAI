@@ -9,6 +9,7 @@ import pytest
 
 import src.config  # noqa: F401
 from src.api import automation_listing, blueprints_launch, blueprints_routes, session_sleep_routes
+from src.core import session_sleep
 from src.core.automations import models as m
 from src.core.automations import run_sessions, targets
 from src.core.automations.scheduler import Context
@@ -29,10 +30,10 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setitem(targets.VALIDATORS, "blueprint_launch", lambda target: None)
     store = AutomationStore(storage_for(tmp_path))
     run_sessions._marks.clear(), run_sessions._by_ses_id.clear(), run_sessions._seen_working.clear()
-    seen: Dict[str, Any] = {"existing": [], "slept": [], "killed": [], "stored": {}, "status": {}}
+    seen: Dict[str, Any] = {"existing": [], "slept": [], "killed": [], "stored": {}, "status": {}, "cup": set()}
 
     async def fake_call(operation, *args, **kwargs):
-        return SimpleNamespace(spec=SimpleNamespace(sessions=[SimpleNamespace(label="a"), SimpleNamespace(label="b")]))
+        return SimpleNamespace(spec=SimpleNamespace(sessions=[SimpleNamespace(label="a", family="shell"), SimpleNamespace(label="b", family="shell")]))
 
     async def fake_launch(request, index, member, root, consents, cols, rows, existing=None):
         seen["existing"].append(existing)
@@ -41,6 +42,8 @@ def env(tmp_path, monkeypatch):
             id=f"ses_{tag}", tmux_session=f"carnivore_{tag}", session_row_id=100 + int(tag), session_uuid=f"uuid-{tag}"))
 
     async def fake_sleep(app_state, session_uuid, *, source, fresh_ok):
+        if session_uuid in seen["cup"]:
+            return SimpleNamespace(status="refused", code=session_sleep.REFUSED_KEEP_AWAKE)
         seen["slept"].append(session_uuid)
         seen["stored"][session_uuid] = "asleep"
         return SimpleNamespace(status="asleep", code=None)
@@ -101,6 +104,21 @@ def test_blueprint_run(env):
             run_sessions.unsubscribe()
 
     asyncio.run(go())
+
+
+def test_a_run_ends_while_its_session_with_the_coffee_cup_stays_awake(env):
+    automation, run = _start(env)
+    env.store.add_run_sessions(run["run_id"], [{"session_uuid": "uuid-1", "session_row_id": 101, "member_index": 0}])
+    env.seen["cup"].add("uuid-1")
+
+    async def go():
+        for status in ("working", "idle", "idle"):
+            env.seen["status"]["uuid-1"] = status
+            await run_sessions.sweep(env.app_state, env.store)
+
+    asyncio.run(go())
+    assert env.seen["slept"] == [] and env.seen["killed"] == []
+    assert env.store.run(run["run_id"])["status"] == m.SUCCEEDED
 
 
 def test_retention_keeps_newest_three(env):

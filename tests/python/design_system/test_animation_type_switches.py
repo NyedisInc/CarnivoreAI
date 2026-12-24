@@ -22,13 +22,13 @@ def _hash(pattern: str) -> str:
     return found.group(1)
 
 
-RING = _hash(r"\.oc-frame\[data-oc-focus\]\.(svelte-\w+):not\(\.oc-frame-terminal\)")
+RING = _hash(r"\.oc-frame-focusring\.(svelte-\w+)")
 NUDGE = _hash(r"\.oc-resize-guide-chevron\.(svelte-\w+)\{")
 
 CASES = {
-    "status-lights": '<span class="status-led" data-outer="active" data-inner="working"></span>',
+    "status-lights": '<span class="status-dot status-dot--working"></span>',
     "avatar-spiral": '<span class="session-sidebar-bar__avatar"><svg class="spiral-turn"></svg></span>',
-    "terminal-ring": f'<div class="oc-frame {RING}" data-oc-focus></div>',
+    "terminal-ring": f'<span class="oc-frame-focusring {RING}"></span>',
     "dialog-glow": '<div class="popup-focus"></div>',
     "effort-badges": '<span class="effort-level effort--xhigh"></span>',
     "drawer-bands": (
@@ -59,7 +59,7 @@ HARNESS = """<!DOCTYPE html>
 """
 
 CSS_FILES = [
-    "status-led.css", "session-sidebar-account-chip.css", "popup-focus.css", "effort-level.css",
+    "status-dot.css", "status-led.css", "session-sidebar-account-chip.css", "popup-focus.css", "effort-level.css",
     "session-sidebar-colours.css", "session-sidebar-row-controls.css", "session-sidebar-rows.css",
     "config-drawer.css", "animation-pause.css", "animation-types.css",
 ]

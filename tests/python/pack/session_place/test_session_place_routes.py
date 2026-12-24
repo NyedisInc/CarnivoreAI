@@ -293,10 +293,17 @@ def test_reading_the_home_changes_nothing_in_its_git_folder_and_runs_none_of_its
     (repo / "t.txt").write_text("same")
     marker = tmp_path / "PWNED"
     hook = tmp_path / "hook.sh"
-    hook.write_text(f"#!/bin/sh\ntouch {marker}\nexit 1\n")
+    hook.write_text(f"#!/bin/sh\necho $1 >> {marker}\nexit 1\n")
     hook.chmod(0o755)
-    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "one"], ["config", "core.fsmonitor", str(hook)]):
+    for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "one"], ["config", "core.fsmonitor", f"{hook} fsmonitor"],
+                 ["config", "filter.x.clean", f"{hook} filter"]):
         subprocess.run(["git", "-C", str(repo), *args], check=True, env=env, capture_output=True)
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "attributes").write_text("*.txt filter=x\n")
+    written = repo / ".git" / "hooks" / "post-index-change"
+    written.parent.mkdir(exist_ok=True)
+    written.write_text(f"#!/bin/sh\n{hook} written\n")
+    written.chmod(0o755)
     time.sleep(1.1)
     (repo / "t.txt").write_text("same")
     (repo / "a.txt").write_text("a")
@@ -312,6 +319,39 @@ def test_reading_the_home_changes_nothing_in_its_git_folder_and_runs_none_of_its
     with pytest.raises(JobError) as none:
         create_mod._git_facts(str(tmp_path))
     assert none.value.code == "not_a_repo"
+    subprocess.run(["git", "-C", str(repo), "diff", "HEAD"], check=True, env=env, capture_output=True)
+    assert set(marker.read_text().split()) == {"fsmonitor", "filter", "written"}
+
+
+def test_an_edited_file_whose_committed_version_was_never_downloaded_is_still_named(tmp_path):
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    home, part = tmp_path / "home", tmp_path / "part"
+
+    def git(folder: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(folder), *args], check=True, env=env, capture_output=True, text=True).stdout
+
+    home.mkdir()
+    git(home, "init", "-q", "-b", "main")
+    git(home, "config", "uploadpack.allowFilter", "true")
+    for name in ("a.txt", "b.txt"):
+        (home / name).write_text("one")
+    git(home, "add", "-A")
+    git(home, "commit", "-q", "-m", "one")
+    git(tmp_path, "clone", "-q", "--filter=blob:none", home.as_uri(), str(part))
+    (home / "a.txt").write_text("two two")
+    git(home, "commit", "-q", "-a", "-m", "two")
+    git(part, "fetch", "-q")
+    git(part, "reset", "-q", "--soft", "origin/main")
+    (part / "a.txt").write_text("mine, not committed")
+    os.utime(part / "b.txt", (1, 1))
+    missing = git(part, "rev-parse", "HEAD:a.txt").strip()
+
+    def lacking() -> bool:
+        return f"?{missing}" in git(part, "rev-list", "--objects", "--missing=print", "HEAD")
+
+    assert lacking()
+    assert create_mod.dirty_files(str(part)) == ["a.txt"] and create_mod._git_facts(str(part))[2] == 1
+    assert lacking()
 
 
 def test_a_here_create_leaves_its_one_history_row(world):

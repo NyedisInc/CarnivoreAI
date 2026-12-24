@@ -5,6 +5,7 @@ import structlog
 from fastapi import APIRouter, Depends, Query, Request
 from src.api.auth import require_auth
 from src.config import settings
+from src.core.listing_push.pass_timing import hop, lap
 from src.core.sessions.probe_health import ProbeHealth
 from src.core.sessions.recent_rows import cached_rows, closed_order
 from src.models import RecentSessionsResponse, SessionRecord
@@ -117,9 +118,11 @@ async def recent_response(app_state: Any, *, include_archived: bool = False,
         return RecentSessionsResponse(state="ok", sessions=[])
 
     try:
-        rows = await run_in_threadpool(cached_rows, db_path, include_archived, include_automated)
+        rows = await run_in_threadpool(hop(cached_rows), db_path, include_archived, include_automated)
     except DatastoreUnreadableError as exc:
         raise api_error(503, "datastore_unavailable", exc, step="_read") from exc
 
-    payloads = await run_in_threadpool(_records, rows)
+    lap("database")
+    payloads = await run_in_threadpool(hop(_records), rows)
+    lap("records")
     return RecentSessionsResponse(state="ok", sessions=payloads)

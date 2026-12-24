@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import structlog
 
+from src.core.sessions.session_rows import RECORD_COLUMNS
+
 logger = structlog.get_logger()
 
 Row = Dict[str, Any]
@@ -61,6 +63,7 @@ def read_stopped_rows(db_path: Path, include_archived: bool, include_automated: 
             lifecycle=SESSION_LIFECYCLE_STOPPED,
             include_archived=include_archived,
             include_automated=include_automated,
+            columns=RECORD_COLUMNS,
         )
         return drop_replaced_rows(conn, rows)
 
@@ -75,17 +78,17 @@ def cached_rows(db_path: Path, include_archived: bool, include_automated: bool) 
         )
     except UnfilteredRows as unfiltered:
         kept = unfiltered.rows
-    return [dict(row) for row in kept]
+    return [row.copy() for row in kept]
 
 
-def closed_order(rows: List[Row]) -> List[Tuple[Row, Optional[str], Optional[str]]]:
+def closed_order(rows: List[Row], include_asleep: bool = False) -> List[Tuple[Row, Optional[str], Optional[str]]]:
     from src.core.db_models import SESSION_LIFECYCLE_STOPPED
     from src.core.session_sleep import is_asleep
     from src.core.sessions.closed_time import closed_time, order_recent
 
     stopped = [
         row for row in rows
-        if row.get("lifecycle") == SESSION_LIFECYCLE_STOPPED and not is_asleep(row)
+        if row.get("lifecycle") == SESSION_LIFECYCLE_STOPPED and (include_asleep or not is_asleep(row))
         and row.get("origin") != "peer"
     ]
     return [(row, *closed_time(row)) for row in order_recent(stopped)]

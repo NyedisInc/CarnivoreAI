@@ -15,6 +15,8 @@ _LOGGED_DROPS: set = set()
 _LOGGED_DROPS_MAX: int = 1000
 
 CUT_MARKER: str = "..."
+CUT_HEAD: str = CUT_MARKER + "\n"
+CUT_MIDDLE: str = "\n" + CUT_MARKER + "\n"
 SUMMARY_MAX: int = 1000
 
 
@@ -22,6 +24,15 @@ def fit_text(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     return text[:max(limit - len(CUT_MARKER), 0)] + CUT_MARKER[:limit]
+
+
+def clip_body(text: str, limit: int) -> str:
+    raw = text.encode("utf-8")
+    if len(raw) <= limit:
+        return text
+    room = max(limit - len(CUT_MIDDLE), 0)
+    head, tail = raw[:room // 2], raw[len(raw) - (room - room // 2):]
+    return head.decode("utf-8", "ignore") + CUT_MIDDLE + tail.decode("utf-8", "ignore")
 
 
 def one_line(text: str) -> str:

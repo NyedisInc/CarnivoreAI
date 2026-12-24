@@ -17,10 +17,12 @@ from src.plugins.sdk import crate_format as cf
 
 log = structlog.get_logger()
 
-_PREFIX = ("--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "color.ui=false")
+_PREFIX = ("--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.autoRefreshIndex=false",
+           "-c", "hook.post-index-change.enabled=false", "-c", "submodule.recurse=false", "-c", "color.ui=false")
 _DIFF_ARGS = ("diff", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", "--relative", "--src-prefix=a/",
-              "--dst-prefix=b/", "--submodule=short", "HEAD", "--", ".")
-_FILTER_FIELDS = ("clean", "smudge", "process")
+              "--dst-prefix=b/", "--submodule=short", "--ignore-submodules=dirty", "HEAD", "--", ".")
+_FILTER_FIELDS = ("clean", "smudge", "process", "required")
+_BLANK = "CRATE_BLANK"
 
 
 @dataclass(frozen=True)
@@ -33,7 +35,7 @@ class GitSnapshot:
 
 def _env() -> Dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update({"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"})
+    env.update({_BLANK: "", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"})
     return env
 
 
@@ -63,20 +65,19 @@ def _run(git: str, root: str, args: Tuple[str, ...], limit: int, prefix: Tuple[s
     return proc.returncode, data[:limit], over
 
 
-def _filter_blanks(git: str, root: str) -> Tuple[str, ...]:
-    rc, listing, _ = _run(git, root, ("config", "--list", "--includes", "-z"), K.GIT_STATUS_MAX_BYTES)
-    if rc != 0:
-        return ()
+def _filter_blanks(git: str, root: str) -> Optional[Tuple[str, ...]]:
+    rc, listing, cut = _run(git, root, ("config", "--list", "--includes", "-z"), K.GIT_STATUS_MAX_BYTES)
+    if rc != 0 or cut:
+        return None
     names = set()
     for item in listing.split(b"\0"):
-        key = item.split(b"\n", 1)[0].decode("utf-8", "replace").lower()
-        if key.startswith("filter.") and key.rsplit(".", 1)[-1] in _FILTER_FIELDS + ("required",):
+        key = item.split(b"\n", 1)[0].decode("utf-8", "surrogateescape")
+        if key.startswith("filter.") and key.count(".") > 1 and key.rsplit(".", 1)[-1] in _FILTER_FIELDS:
             names.add(key[len("filter."):key.rindex(".")])
     out: List[str] = []
     for name in sorted(names):
         for fld in _FILTER_FIELDS:
-            out += ["-c", f"filter.{name}.{fld}="]
-        out += ["-c", f"filter.{name}.required=false"]
+            out += [f"--config-env=filter.{name}.{fld}={_BLANK}"] if "=" in name else ["-c", f"filter.{name}.{fld}="]
     return tuple(out)
 
 
@@ -113,10 +114,14 @@ def snapshot(root: str) -> Optional[GitSnapshot]:
         strip = prefix.decode("utf-8", "replace").strip()
         if os.path.lexists(os.path.join(root, ".git")) and strip:
             return None
-        opts = (*_PREFIX, *_filter_blanks(git, root))
+        blanks = _filter_blanks(git, root)
+        if blanks is None:
+            log.warning("crate_project_git_settings_unreadable")
+            return None
+        opts = (*_PREFIX, *blanks)
         head_rc, head, _ = _run(git, root, ("rev-parse", "--verify", "-q", "HEAD"), 128, opts)
         branch_rc, branch, _ = _run(git, root, ("symbolic-ref", "--short", "-q", "HEAD"), 4096, opts)
-        status_rc, status, status_cut = _run(git, root, ("status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."),
+        status_rc, status, status_cut = _run(git, root, ("status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=dirty", "--", "."),
                                              K.GIT_STATUS_MAX_BYTES, opts)
         patch_rc, patch, patch_cut = ((-1, b"", False) if head_rc != 0 else
                                       _run(git, root, _DIFF_ARGS, K.PROJECT_PATCH_MAX_BYTES, opts))

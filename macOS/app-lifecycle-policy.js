@@ -20,7 +20,7 @@ function quitPlan({ intent, noticeShown, engineSurvivesQuit, systemQuit = false 
 }
 
 function quitGateDecision({ realQuit, systemQuit, platform = 'darwin' }) {
-  const allowQuit = platform === 'linux' || realQuit === true || systemQuit === true;
+  const allowQuit = platform === 'linux' || platform === 'win32' || realQuit === true || systemQuit === true;
   return { allowQuit, hideApp: !allowQuit };
 }
 
@@ -29,7 +29,7 @@ function dockVisibilityDecision({ presentWindows }) {
 }
 
 function windowCloseDecision({ platform }) {
-  return { quitApp: platform === 'linux' };
+  return { quitApp: platform === 'linux' || platform === 'win32' };
 }
 
 function dockClickOrder({ windowOpen, serverRunning, statusWindowAvailable, trayAvailable }) {

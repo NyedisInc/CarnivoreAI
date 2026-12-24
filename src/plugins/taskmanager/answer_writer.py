@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional
 
 import structlog
 
-from src.plugins.taskmanager import answers as answer_wire, kinds, moves, plugin_answers, rich_ask, rules, sends, structured, triggers, wait_answers, waits
+from src.plugins.taskmanager import answers as answer_wire, kinds, moves, plugin_answers, retell_rows, rich_ask, rules, sends, structured, triggers, wait_answers, waits
 from src.plugins.taskmanager.roles import ask as carnivore_ask
 from src.plugins.taskmanager.cards import flow
 from src.plugins.taskmanager.rules import JOE, TaskManagerAnswered, TaskManagerAnswerInvalid, TaskManagerInvalid, TaskManagerNotFound
@@ -99,6 +99,8 @@ class AnswerWriter:
                 "INSERT INTO work_messages (item_id, author, kind, text, created_at, seq, author_key, parts, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)",
                 (item["id"], JOE, rules.REPLY, text, store._clock(), seq, rules.OWNER_KEY, answer_wire.dump(message_id, checked)))
             conn.execute("UPDATE work_items SET seq = ? WHERE id = ?", (seq, item["id"]))
+            if row["category"] not in carnivore_ask.CARNIVORE_CATEGORIES and sends.sendable(item):
+                retell_rows.track(conn, item["id"], cur.lastrowid, store._clock())
             if (item["state"] == rules.REVIEW or (item["state"] == rules.WAITING and waits.on_owner(conn, item["id"]))) and row["category"] != carnivore_ask.WAIT_STUCK:
                 flow.on_state_write(conn, item, rules.OPEN, JOE, store._clock(), None, working=False)
                 conn.execute("UPDATE work_items SET state = ?, claude_done = 0, claude_working = 0, claude_working_by = '', "

@@ -17,6 +17,7 @@
   import { delegatedSegment } from '../../../lib/terminal-foot-bar/delegated-segment';
   import FootWork from '../../../lib/background-work/FootWork.svelte';
   import FootRuns from '../../../lib/runs/FootRuns.svelte';
+  import FootSpawned from '../../../lib/session-control/FootSpawned.svelte';
   import FootGrown from './FootGrown.svelte';
   import FootProgress from './FootProgress.svelte';
   import FootHold from './FootHold.svelte';
@@ -134,8 +135,9 @@
 
   const provisional = $derived(!usage && !usageResource?.data ? provisionalUsage(footRow, ledger.data) : null);
   const payload = $derived(usage ?? usageResource?.data ?? provisional);
-  const noStats = $derived(noSource || (footKind === 'probe' && !payload?.family));
-  const markPreset = $derived(footMarkPreset(footRow?.agent_family, payload?.family));
+  const isKnownAgy = $derived(((footRow?.agent_type ?? '').toLowerCase() === 'antigravity') || ((footRow?.agent_type ?? '').toLowerCase() === 'agy'));
+  const noStats = $derived(noSource || (footKind === 'probe' && !payload?.family && !isKnownAgy));
+  const markPreset = $derived(footMarkPreset(footRow?.agent_family, payload?.family ?? (isKnownAgy ? 'agy' : null)));
   const model = $derived(sessionUsageLabels(payload, null));
 
   const rowsByKey = $derived<Record<string, UsageRow>>(
@@ -164,7 +166,8 @@
   const hostDim = $derived(((footRow?.host_state as string | undefined) || 'up') !== 'up');
   let accountW = $state(0);
   let runsW = $state(0);
-  const planWidth = $derived(Math.max(1, width - (account || hostName ? accountW : 0) - runsW));
+  let spawnedW = $state(0);
+  const planWidth = $derived(Math.max(1, width - (account || hostName ? accountW : 0) - runsW - spawnedW));
   const plan = $derived(planFoot(planWidth, measured));
   let labelsShortEl = $state<HTMLElement | null>(null);
   let labelsFullEl = $state<HTMLElement | null>(null);
@@ -299,6 +302,7 @@
     hideAgents={!footBarItems.agents} hideShells={!footBarItems.shells} hideTimers={!footBarItems.timers}
     shellsInline={footBarItems.shells} onshells={(n) => { inlineShells = n; }}
     onwidths={(w) => { workWidths = w; }} onopen={openSection} />
+  <FootSpawned {sessionId} active={expanded && focus === 'agents'} bind:width={spawnedW} onopen={openSection} />
   <FootRuns bind:width={runsW} />
   {#if delegated}<span class="oc-tf-acct" style:color={delegated.live ? 'var(--oc-green)' : null} data-foot-delegated role="img" aria-label={delegated.text} title={delegated.title}><Icon name="wolf" size={12} /></span>{/if}
   {#if account || hostName}

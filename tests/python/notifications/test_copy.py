@@ -35,9 +35,11 @@ def test_missing_params_render_cleanly() -> None:
         "an agent is waiting for your approval."
 
 
-def test_names_are_defanged_and_control_stripped() -> None:
-    r = copy.render(ev(session_ref="x\x1b[31m http://evil.io\n@everyone"), SLACK, details_on=False)
-    assert "\x1b" not in r.session and "\n" not in r.session and "hxxp://evil[.]io" in r.session
+def test_names_are_control_stripped_and_keep_urls_intact() -> None:
+    r = copy.render(ev(session_ref="x\x1b[31m http://localhost:5320\n@everyone", project="Carnivore.ai"), SLACK, details_on=False)
+    assert "\x1b" not in r.session and "\n" not in r.session
+    assert "http://localhost:5320" in r.session and "hxxp://" not in r.session and "[.]" not in r.session
+    assert r.project == "Carnivore.ai"
 
 
 def test_unregistered_type_renders_key_and_logs_once() -> None:
@@ -55,10 +57,11 @@ def test_details_only_when_on_allowed_and_not_sms() -> None:
     assert copy.render(e, SNS, details_on=True).details is None
 
 
-def test_details_scrub_redacts_defangs_strips_and_caps() -> None:
-    out = copy.scrub_details(f"key {TOKEN}\x07 at https://evil.example.com/a.b and www.x.io")
+def test_details_scrub_redacts_strips_caps_and_keeps_urls_intact() -> None:
+    out = copy.scrub_details(f"key {TOKEN}\x07 at https://example.com/a.b and http://localhost:5320. and http://127.0.0.1:8080")
     assert TOKEN not in out and "[redacted]" in out and "\x07" not in out
-    assert "hxxps://evil[.]example[.]com/a[.]b" in out and "www[.]x[.]io" in out and "https://" not in out
+    assert "https://example.com/a.b" in out and "http://localhost:5320." in out and "http://127.0.0.1:8080" in out
+    assert "hxxp" not in out and "[.]" not in out
     long = copy.scrub_details("word " * 100)
     assert len(long) == copy.DETAILS_CAP and long.endswith("...")
     assert copy.scrub_details("  \n\x00 ") is None
@@ -107,34 +110,22 @@ def test_catalog_reloads_when_file_changes(tmp_path, monkeypatch) -> None:
     assert copy.render(ev(), SLACK, details_on=False).title == "two"
 
 
-def test_bare_domains_are_defanged_and_prose_is_not() -> None:
-    assert copy.scrub_details("go to evil.example/login now") == "go to evil[.]example/login now"
-    assert copy.scrub_details("open evil.com") == "open evil[.]com"
-    assert copy.scrub_details("a.b.example:8080/x") == "a.b[.]example:8080/x"
-    for plain in ("e.g. a retry, i.e. later", "upgraded to v1.2 and 3.4.5", "fixed at 10.30 sharp", "Done. Next step"):
-        assert copy.scrub_details(plain) == plain
-    assert copy.scrub_details("see engine.py:286") == "see engine[.]py:286"
-
-
-def test_defang_bypass_cases_are_closed() -> None:
-    for raw, want in (
-        ("evil.click", "evil[.]click"), ("evil.xn--p1ai/login", "evil[.]xn--p1ai/login"),
-        ("пример.рф/login", "пример[.]рф/login"), ("evil\u3002com/x", "evil[.]com/x"),
-        ("EVIL.COM/LOGIN", "EVIL[.]COM/LOGIN"), ("evil.com./login", "evil[.]com./login"),
-        ("192.168.1.5/admin", "192[.]168[.]1[.]5/admin"), ("xn--e1afmkfd.xn--p1ai", "xn--e1afmkfd[.]xn--p1ai"),
+def test_urls_ips_and_filenames_are_not_mangled() -> None:
+    for text in (
+        "reload http://localhost:5160. Don't open yet",
+        "check http://127.0.0.1:5320/api and 192.168.1.5/admin",
+        "open https://example.com/a.b and www.example.org",
+        "see engine.py:286 in Carnivore.ai",
+        "upgraded to v1.2 and 3.4.5",
+        "\u3053\u3093\u306b\u3061\u306f\u3002\u3055\u3088\u3046\u306a\u3089",
     ):
-        assert copy.defang_urls(raw) == want, raw
-    assert copy.defang_urls("v1.2.3.4 build") == "v1.2.3.4 build"
-    assert copy.defang_urls("\u3053\u3093\u306b\u3061\u306f\u3002\u3055\u3088\u3046\u306a\u3089") == "\u3053\u3093\u306b\u3061\u306f\u3002\u3055\u3088\u3046\u306a\u3089"
-    assert copy.defang_urls(copy.defang_urls("evil.click")) == "evil[.]click"
+        assert copy.scrub_details(text) == text
 
 
-def test_defang_and_scrub_are_linear_on_adversarial_input() -> None:
+def test_scrub_is_linear_on_adversarial_input() -> None:
     import time
     for adv in ("a." * 10000, "a" * 20000, "1." * 10000, "http://" + "a." * 10000, "a.b" * 7000, "." * 20000):
         started = time.perf_counter()
-        copy.defang_urls(adv)
         copy.scrub_details(adv)
         assert time.perf_counter() - started < 0.05
     assert len(copy.scrub_details("x" * 20000) or "") == copy.DETAILS_CAP
-    assert copy.defang_urls("x https://evil.example/a.b and www.evil.org") == "x hxxps://evil[.]example/a[.]b and www[.]evil[.]org"

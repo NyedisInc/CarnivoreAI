@@ -5,7 +5,7 @@ import asyncio
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from typing import Awaitable, Callable, Dict, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 import structlog
 
@@ -39,6 +39,7 @@ class PeerLinks:
         self._connect_listeners: list = []
         self._beat_hook: Optional[Callable[[str, PeerClient, list], Awaitable[None]]] = None
         self.transport_factory: Optional[Callable[[PeerRow, Callable[[Route], PeerClient]], Optional[Transport]]] = None
+        self.acceptor_reset: Optional[Callable[[str, Optional[str]], Awaitable[Any]]] = None
 
     def add_connect_listener(self, listener: Callable[[str], None]) -> None:
         self._connect_listeners.append(listener)
@@ -172,11 +173,19 @@ class PeerLinks:
                 self._back.pop(peer, None)
             self._persist_state(peer)(state, protocol)
 
+        last_path: List[Optional[str]] = [None]
+
         async def establish() -> Route:
             current = self._back.get(peer)
             if current is None:
                 raise LinkDown("no route back from the peer yet")
+            last_path[0] = current[1] if current[0] == "unix" and isinstance(current[1], str) else None
             return Route(*current)
+
+        async def reset_acceptor() -> None:
+            hook = self.acceptor_reset
+            if hook is not None:
+                await hook(peer, last_path[0])
 
         async def wait_for_route() -> None:
             while peer not in self._back:
@@ -186,7 +195,7 @@ class PeerLinks:
                     await event.wait()
 
         link = PeerLink(peer_install_id=peer, establish=establish, make_client=make, on_state=on_state,
-                        delay=backoff_delay, settle=wait_for_route)
+                        delay=backoff_delay, settle=wait_for_route, reset=reset_acceptor)
         self._links[peer] = link
         link.start()
 

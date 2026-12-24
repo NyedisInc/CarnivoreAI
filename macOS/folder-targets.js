@@ -4,6 +4,7 @@
 const fs = require('fs');
 const { SESSION_ID_RE, customLaunch, runCustom } = require('./open-in-terminal');
 const { canonicalFolder } = require('./finder-drop');
+const wslBridge = require('./engine-host/wsl-bridge');
 const { isRow, isLocal } = require('./tray-menu/session-rows');
 const { senderAllowed } = require('./desktop-settings');
 const confirm = require('./terminal-confirm');
@@ -42,6 +43,15 @@ function createFolderTargets(deps) {
       const row = (listed.sessions || []).find((r) => isRow(r) && r.session.id === id);
       if (row && !isLocal(row)) return fail(REASONS.remote);
       raw = row ? row.session.working_dir : null;
+    }
+    if (process.platform === 'win32' && typeof raw === 'string' && raw.startsWith('/')) {
+      const distro = wslBridge.resolveWslDistro();
+      const unc = distro ? wslBridge.wslPathToUnc(raw, distro) : null;
+      if (unc && io.existsSync(unc)) {
+        return { ok: true, folder: unc, linuxPath: raw, distro, reason: REASONS.ok, error: null };
+      }
+      await notice('menubar.drop.add_title', 'menubar.reveal.missing', raw.slice(0, 300));
+      return fail(REASONS.missing);
     }
     const folder = canonicalFolder(raw, { fs: io });
     if (!folder.ok) {
@@ -84,7 +94,20 @@ function createFolderTargets(deps) {
           await notice('menubar.editor.none_title', 'menubar.editor.none_message');
           return answer(false, REASONS.noEditor);
         }
-        const launch = customLaunch(editor, [found.folder]);
+        let launch;
+        if (process.platform === 'win32' && found.linuxPath && found.distro && /^code(\.cmd|\.exe)?$/i.test(editor)) {
+          const pathMod = require('path');
+          const candidates = [
+            process.env.LOCALAPPDATA ? pathMod.win32.join(process.env.LOCALAPPDATA, 'Programs', 'Microsoft VS Code', 'Code.exe') : null,
+            process.env.ProgramFiles ? pathMod.win32.join(process.env.ProgramFiles, 'Microsoft VS Code', 'Code.exe') : null,
+          ].filter(Boolean);
+          const codeExe = candidates.find((p) => io.existsSync(p));
+          launch = codeExe
+            ? { ok: true, file: codeExe, args: ['--remote', `wsl+${found.distro}`, found.linuxPath], error: null }
+            : { ok: false, file: null, args: [], error: 'VS Code (Code.exe) not found in standard install paths' };
+        } else {
+          launch = customLaunch(editor, [found.folder]);
+        }
         if (!launch.ok) return answer(false, REASONS.failed, launch.error);
         const t = await deps.loadTranslator();
         const approved = await confirm.confirmCustom({

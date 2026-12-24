@@ -17,6 +17,7 @@
 
   .rb-position { white-space: nowrap; }
 
+  /* the plugin's own */
   [data-board-note-key][data-filled='true'],
   [data-payload-note-key][data-filled='true'] {
     --_btn-ink: var(--oc-orange);

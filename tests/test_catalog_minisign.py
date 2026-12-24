@@ -170,8 +170,16 @@ def test_a_key_id_mismatch_is_refused_before_the_mathematics(keypair, signed):
 def test_the_public_key_id_is_the_hex_minisign_printed(keypair):
     comment = keypair.public_key_text.splitlines()[0]
     printed = comment.rsplit(" ", 1)[1].strip()
-    assert len(printed) == 16
-    assert parse_public_key(keypair.public_key_text).key_id == printed
+    assert 0 < len(printed) <= 16
+    assert parse_public_key(keypair.public_key_text).key_id == printed.zfill(16)
+
+
+def test_a_key_id_minisign_prints_short_is_still_sixteen_digits():
+    text = (
+        "untrusted comment: minisign public key B64FB814CF3C9DA\n"
+        "RWTayfNMgftkC0zsnv84dDm6V9j3NIBDMJgzMz+DnMpyRC47A7mMkJb+\n"
+    )
+    assert parse_public_key(text).key_id == "0B64FB814CF3C9DA"
 
 
 def test_a_bare_base64_line_parses_as_a_public_key(keypair):

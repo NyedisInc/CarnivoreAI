@@ -22,6 +22,7 @@ export interface JobView {
   deleted: string[];
   clashes: string[];
   ref: string | null;
+  dropped?: string[];
   error_code: string | null;
   error_detail: string | null;
   question: string | null;

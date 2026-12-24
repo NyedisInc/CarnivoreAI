@@ -13,6 +13,12 @@ logger = structlog.get_logger()
 
 PREFERENCE_FIELD: str = "mute_agent_spawned_sessions"
 
+HELPERS_FIELD: str = "quiet_agent_helpers_only"
+
+MODE_OFF: str = "off"
+MODE_HELPERS: str = "helpers"
+MODE_ALL: str = "all"
+
 _NON_USER_SEQUENCES = re.compile(
     r"(?:"
     r"\x1b\[[IO]"
@@ -27,18 +33,18 @@ _takeover_in_flight: set[str] = set()
 _takeover_tasks: set[asyncio.Task] = set()
 
 
-def enabled(app_state: Any) -> bool:
+def mode(app_state: Any) -> str:
     store = getattr(app_state, "ui_preferences_store", None)
     if store is None:
-        return True
+        return MODE_ALL
     try:
         values = store.read().get("values")
     except (OSError, ValueError, AttributeError) as exc:
         logger.warning("ghost_mode_pref_unreadable", error_type=type(exc).__name__)
-        return True
-    if isinstance(values, dict) and values.get(PREFERENCE_FIELD) is False:
-        return False
-    return True
+        return MODE_ALL
+    if not isinstance(values, dict) or values.get(PREFERENCE_FIELD) is not False:
+        return MODE_ALL
+    return MODE_HELPERS if values.get(HELPERS_FIELD) is True else MODE_OFF
 
 
 def is_real_owner_input(text: str) -> bool:
@@ -134,8 +140,10 @@ async def mark_ghost(
     *,
     session_id: Optional[str] = None,
     session_uuid: Optional[str] = None,
+    helper: bool = True,
 ) -> bool:
-    if not enabled(app_state):
+    wanted = mode(app_state)
+    if wanted == MODE_OFF or (wanted == MODE_HELPERS and not helper):
         return False
     try:
         resolved_uuid = await _resolve_uuid(app_state, session_id=session_id, session_uuid=session_uuid)
@@ -151,7 +159,7 @@ async def mark_ghost(
                 return session_store.set_notification_mute(
                     conn,
                     resolved_uuid,
-                    muted=True,
+                    muted=wanted == MODE_ALL,
                     agent_managed=True,
                 )
 
@@ -159,7 +167,7 @@ async def mark_ghost(
         if committed is None:
             return False
         _apply_policy_in_memory(app_state, resolved_uuid, committed, session_id=session_id)
-        logger.info("session_ghost_marked", session_id=session_id, session_uuid=resolved_uuid)
+        logger.info("session_ghost_marked", session_id=session_id, session_uuid=resolved_uuid, mode=wanted)
         return True
     except (sqlite3.Error, OSError, RuntimeError, ValueError) as exc:
         logger.warning("session_ghost_mark_failed", session_id=session_id, error_type=type(exc).__name__)

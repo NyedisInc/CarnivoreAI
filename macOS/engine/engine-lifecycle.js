@@ -10,7 +10,7 @@ const setupVerdict = require('../setup-verdict');
 async function verifyEngineHolder(manager, port, options = {}) {
   try {
     const read = options.strict ? portTrust.listenersStrict : portTrust.listeners;
-    return portTrust.holderRefusal(await read(port || manager.getPort(), { execFile }), process.getuid());
+    return portTrust.holderRefusal(await read(port || manager.getPort(), { execFile }), portTrust.effectiveUid());
   } catch (err) {
     return { reason: 'unreadable', holder: null };
   }
@@ -29,12 +29,18 @@ async function signalEngineHolders(manager) {
   const holders = await portTrust.listenersStrict(port, { execFile });
   if (!Array.isArray(holders) || holders.length !== 1) return refuse('the port does not have exactly one listener');
   const [holder] = holders;
-  if (holder.pid !== rec.pid || holder.uid !== process.getuid()) return refuse('the listener is not the adopted engine');
+  const myUid = portTrust.effectiveUid();
+  if (!Number.isInteger(myUid) || myUid < 0 || holder.pid !== rec.pid || holder.uid !== myUid) return refuse('the listener is not the adopted engine');
   if (portTrust.NEVER_KILL.includes(holder.command)) return refuse(`${holder.command} is never stopped from here`);
   const ident = await portTrust.processIdentity(rec.pid, { execFile });
   if (!ident || ident.start !== rec.start || ident.exe !== rec.exe) return refuse('the adopted pid is no longer the same process');
   const health = await manager.getHealth(port);
   if (!portTrust.isCarnivoreHealth(health) || normalizeVersion(health.version) !== rec.version) return refuse('the listener does not answer as the adopted engine');
+  if (process.platform === 'win32') {
+    const wslBridge = require('../engine-host/wsl-bridge');
+    const res = await wslBridge.execWsl(['/bin/kill', '-TERM', String(rec.pid)], { execFile });
+    return res.ok ? { ok: true } : { ok: false, error: `could not signal the WSL engine: ${res.code}` };
+  }
   try {
     process.kill(rec.pid, 'SIGTERM');
     return { ok: true };

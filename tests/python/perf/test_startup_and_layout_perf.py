@@ -17,6 +17,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.datastructures import MutableHeaders
 
 from src.api import themes_routes
 from src.api.shell import static as shell_static
@@ -30,6 +31,7 @@ from src.core.session_token_usage.claude_reader import _may_affect_totals, scan_
 from src.plugins.host.runtime import Host
 from src.plugins.sdk.definition import CplugDefinition
 from src.plugins.sdk.manifest import Manifest, Surfaces
+from src.security_headers import stamp_security_headers
 
 CLIENT_DIR = Path(__file__).resolve().parents[3] / "client"
 
@@ -436,3 +438,17 @@ def test_real_shell_stylesheets_all_pair_their_braces() -> None:
     assert hrefs
     unbalanced = [h for h in hrefs if not shell_bundle._css_braces_balanced((client / h).read_text(encoding="utf-8"))]
     assert unbalanced == []
+
+
+@pytest.mark.parametrize("path, headers, expected", [
+    ("/api/v1/stats/events", {"content-type": "application/json"}, "no-store"),
+    ("/api/v1/x", {"content-type": "Application/JSON; charset=utf-8"}, "no-store"),
+    ("/api/v1/x", {"content-type": "application/json", "cache-control": "private, max-age=5"}, "private, max-age=5"),
+    ("/api/v1/picture", {"content-type": "image/png"}, None),
+    ("/api/v1/x", {}, None),
+    ("/static/js/i18n/x.json", {"content-type": "application/json"}, None),
+])
+def test_json_answers_of_the_api_stay_off_the_browsers_disk(path: str, headers: dict[str, str], expected: str | None) -> None:
+    stamped = MutableHeaders(headers)
+    stamp_security_headers(stamped, path)
+    assert stamped.get("cache-control") == expected

@@ -52,10 +52,10 @@ test('popOutFor permits authorized popout:true plugin panels with target tail an
   expect(popOutFor(openManifest, openManifest, null, null, undefined, false, 'panel-12345678')).toBeNull();
   expect(popOutFor({ id: 'unknown.widget', fits: openManifest.fits }, { instancing: 'per-target' }, null, null, undefined, false, 'panel-12345678')).toBeNull();
 
-  cplugEnablement.enabled = { huddle: true };
+  cplugEnablement.enabled = { taskmanager: true };
   cplugEnablement.read = true;
   expect(popOutFor({ id: 'huddle.chat', fits: openManifest.fits }, { instancing: 'per-target' }, null, null, undefined, false, 'agent:7')).not.toBeNull();
-  cplugEnablement.enabled = { huddle: false };
+  cplugEnablement.enabled = { taskmanager: false };
   expect(popOutFor({ id: 'huddle.chat', fits: openManifest.fits }, { instancing: 'per-target' }, null, null, undefined, false, 'agent:7')).toBeNull();
 });
 

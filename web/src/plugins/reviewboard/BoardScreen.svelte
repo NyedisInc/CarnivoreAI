@@ -2,7 +2,8 @@
   /* the history bar the notes panel the page frame */
   import { onMount, untrack } from 'svelte';
   import { boardHeaderKeys } from './board-header-keys';
-import { activeThemeId, ApiError, markdownPlain, resourcePush, t } from '../sdk';
+import { followAttention, shouldMarkViewed } from './viewed-attention.svelte';
+import { activeThemeId, ApiError, markdownPlain, noteBoardViewed, resourcePush, t } from '../sdk';
   import { Button, ConfirmPopup, IconButton, Segmented } from '../sdk/ui';
   import { clearScratch, fetchBoard, fetchBoards, rescan } from './board-api';
   import AttachmentsKey from './AttachmentsKey.svelte';
@@ -151,6 +152,9 @@ import { activeThemeId, ApiError, markdownPlain, resourcePush, t } from '../sdk'
 
   const visitorShown = $derived(visitors.shown?.revision === revision?.id ? visitors.shown : null);
   $effect(() => visitors.follow(sidecar && !isScratch(sidecar) ? sidecar.board.slug : null));
+  // the Task Manager
+  $effect(() => followAttention());
+  $effect(() => { if (sidecar && revision && !isScratch(sidecar) && shouldMarkViewed(revision.id)) noteBoardViewed(sidecar.board.slug, revision.id); });
   visitors.bindFrame(() => payloadRevision, () => frameApi, (rev) => payloadLoop.pageReady(rev));
 
   function openVisitor(id: string, number: number | null): void {

@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.svelte';
+import { switchTiming } from '../switch-timing';
 import { runWake } from '../drawer/row-menu-sleep';
 import { activate as activateBrowserRow } from '../drawer/browser-rows';
 import { runRestart as runRestartFlow } from '../drawer/restart-click';
@@ -128,6 +129,7 @@ export async function activateRow(ctrl: RowController, rowEl: Element, viaClick 
     if (dataOf(rowEl, 'asleep') === '1') return;
     if (dataOf(rowEl, 'closed') === '1') return;
     if (dataOf(rowEl, 'archived') === '1') return;
+    if (viaClick) switchTiming()?.from('sidebar');
     if (activateBrowserRow(ctrl, name)) return;
     if (g.SessionSidebarLayouts?.activate?.(ctrl, name)) return;
     if (openLayoutMember(ctrl, rowEl, viaClick)) return;

@@ -348,5 +348,31 @@ await test('index.html loads the module BEFORE terminal.js', () => {
     assert.ok(iMod < iTerm, 'must load before terminal.js');
 });
 
+await test('a click superseded mid-teardown or mid-paint never takes the screen back', async () => {
+    const { tc, sandbox } = loadTerminal(fakeTerm({ lines: ['live output'], cursorY: 3 }));
+    vm.runInContext(fs.readFileSync(path.join(CLIENT_JS, 'terminal-input-buffer.js'), 'utf8'), sandbox);
+    const connects = [];
+    tc.connectWebSocket = () => { connects.push(tc._sessionId()); };
+    const waits = [];
+    const held = () => new Promise((resolve) => waits.push(resolve));
+
+    tc._releaseQueueForSwitch = held;
+    const b = tc.reconnectToExistingSession({ session: { id: 'sess-B' } });
+    const c = tc.reconnectToExistingSession({ session: { id: 'sess-C' } });
+    waits.splice(0).forEach((done) => done());
+    await Promise.all([b, c]);
+    assert.deepEqual(connects.splice(0), ['sess-C']);
+
+    tc._releaseQueueForSwitch = () => Promise.resolve();
+    tc._paintCapturedScreen = held;
+    const d = tc.reconnectToExistingSession({ session: { id: 'sess-D' }, initial_scrollback_b64: BIG_CAPTURE_B64 });
+    await new Promise((resolve) => setImmediate(resolve));
+    const e = tc.reconnectToExistingSession({ session: { id: 'sess-E' } });
+    await e;
+    waits.splice(0).forEach((done) => done('nothing'));
+    await d;
+    assert.deepEqual(connects, ['sess-E'], 'the older call must not connect for it a second time');
+});
+
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures === 0 ? 0 : 1);

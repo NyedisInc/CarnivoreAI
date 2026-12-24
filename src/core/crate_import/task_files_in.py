@@ -18,6 +18,7 @@ from src.core.crate_import.env import ImportEnv
 from src.core.crate_import.idmap import IdMap
 from src.core.crate_import.model import W_TASK_FILE_FAILED, W_TASK_FILE_KEPT, Collector
 from src.core.inventory.model import MAIN_STORE
+from src.core.pack.transport import repo_guard
 from src.core.work import file_refs, folders
 
 logger = structlog.get_logger()
@@ -100,7 +101,7 @@ def place_task_files(reader: CrateReader, state: Path, idmap: IdMap, col: Option
             out.no_item += 1
             continue
         dest = destination(state, new_item, rest)
-        problem = files_place.contained(dest, Path(state))
+        problem = files_place.contained(dest, Path(state)) or ("git_control" if repo_guard.git_control(rest) else None)
         if problem is not None:
             out.failed.append(f"{dest}: {problem}")
             continue

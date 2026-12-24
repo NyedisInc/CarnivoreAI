@@ -15,6 +15,7 @@ from src.core.work.ladder import MIGRATIONS, SCHEMA_VERSION
 from src.core.work.storage import WorkStorage
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def test_rung_21_upgrades_an_old_file_once_and_is_idempotent(tmp_path: Path):
@@ -50,7 +51,8 @@ def test_a_plain_fork_copies_title_text_list_and_group_and_threads_the_two(manag
     ("review", None), (None, "todo"), ("open", "todo"), ("todo", "open"), ("working", "working")])
 def test_claude_sets_either_or_both_states_in_one_call(manager, fork_state, parent_state):
     made = call(manager, "task_manager_add", {"list": "all", "text": "split me"})[1]
-    args = {"item": made["id"], **({"fork_state": fork_state} if fork_state else {}), **({"parent_state": parent_state} if parent_state else {})}
+    args = {"item": made["id"], **({"fork_state": fork_state} if fork_state else {}), **({"parent_state": parent_state} if parent_state else {}),
+            **(REVIEW_TEXT if fork_state == "review" else {})}
     ok, body = call(manager, "task_manager_fork", args, raw=True)
     assert ok and body["ok"] and body["item_id"] == made["id"]
     store = huddle_store(manager)
@@ -92,7 +94,7 @@ def test_title_text_list_group_and_review_fields_describe_the_fork(manager, monk
     store = huddle_store(manager)
     made = call(manager, "task_manager_add", {"list": "all", "text": "orig", "title": "Orig"})[1]
     ok, body = call(manager, "task_manager_fork", {"item": made["id"], "title": "Piece", "text": "just this", "list": "12", "group": "area",
-                                              "review_description": "check it", "fork_state": "review", "lean": False})
+                                              **{**REVIEW_TEXT, "review_description": "check it"}, "fork_state": "review", "lean": False})
     fork = body["fork"]
     assert ok and (fork["title"], fork["text"], fork["list"], fork["state"], fork["review_description"]) == ("Piece", "just this", "12", "review", "check it")
     assert fork["forked_from"] == made["id"] and fork["group"] is not None
@@ -113,7 +115,7 @@ def test_the_batch_fork_op_answers_both_sides_lean(manager):
     store = huddle_store(manager)
     made = call(manager, "task_manager_add", {"list": "all", "text": "orig"})[1]
     ok, body = call(manager, "task_manager_batch_run", {"list_id": "all", "ops": [
-        {"op": "fork", "item_id": made["id"], "fork_state": "review", "parent_state": "todo"},
+        {"op": "fork", "item_id": made["id"], "fork_state": "review", "parent_state": "todo", **REVIEW_TEXT},
         {"op": "fork", "item_id": made["id"], "fork_state": "done"}]})
     first, second = body["results"]
     assert ok and body["applied"] == 1 and body["failed"] == 1 and not second["ok"]

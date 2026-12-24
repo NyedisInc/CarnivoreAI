@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import unicodedata
 from typing import Iterable, List, Optional, Tuple
 
 DEP_DIR_NAMES = {"node_modules", ".venv", "venv", "__pycache__"}
@@ -12,15 +13,20 @@ MAX_SNAPSHOT_BYTES = 2 * 1024 ** 3
 MAX_UNTRACKED_FILES = 20000
 
 
+def fold(rel: str) -> str:
+    seen = "".join(c for c in rel if unicodedata.category(c) != "Cf")
+    return unicodedata.normalize("NFD", unicodedata.normalize("NFD", seen).casefold())
+
+
 def is_dep_name(part: str) -> bool:
-    return part.casefold() in _DEP_FOLDED
+    return fold(part) in _DEP_FOLDED
 
 
 def skip_reason(rel: str, abs_path: str) -> Optional[str]:
     for part in rel.split("/"):
         if is_dep_name(part):
             return f"dependency folder {part}"
-    if LAND_TEMP_MARK in os.path.basename(rel.rstrip("/")):
+    if LAND_TEMP_MARK in fold(rel):
         return "a leftover of an interrupted land"
     if rel.endswith("/") or os.path.lexists(os.path.join(abs_path, ".git")):
         return "a nested repository"

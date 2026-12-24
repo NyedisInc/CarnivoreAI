@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 from src.core.crosstalk import codex_supervisor
-from src.core.crosstalk.delivery import codex_appserver
 
 
 class _FakeProc:
@@ -45,7 +44,7 @@ def test_app_server_stdio_detaches_from_pty_and_cleans_log(tmp_path: Path, monke
 
     monkeypatch.setattr(codex_supervisor.sys, "stdin", _FakeStdin())
 
-    monkeypatch.setattr(codex_appserver, "socket_path", lambda _sid: sock)
+    monkeypatch.setattr(codex_supervisor, "socket_path", lambda _sid: sock)
     monkeypatch.setattr(os, "tcgetpgrp", lambda _fd: 100)
     monkeypatch.setattr(os, "tcsetpgrp", lambda _fd, _pg: None)
     monkeypatch.setattr(codex_supervisor, "_stop", lambda _p: None)
@@ -83,7 +82,7 @@ def test_app_server_startup_failure_prints_log_tail(tmp_path: Path, monkeypatch,
 
     monkeypatch.setattr(codex_supervisor.sys, "stdin", _FakeStdin())
 
-    monkeypatch.setattr(codex_appserver, "socket_path", lambda _sid: sock)
+    monkeypatch.setattr(codex_supervisor, "socket_path", lambda _sid: sock)
     monkeypatch.setattr(os, "tcgetpgrp", lambda _fd: 100)
     monkeypatch.setattr(os, "tcsetpgrp", lambda _fd, _pg: None)
     monkeypatch.setattr(codex_supervisor, "_stop", lambda _p: None)

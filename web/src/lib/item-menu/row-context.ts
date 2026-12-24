@@ -36,6 +36,7 @@ export interface RowMenuCtx {
     forkable: boolean;
     forkReason: string;
     muted: boolean;
+    quietHelper?: boolean;
     mcpDropped: boolean;
     mcpTooltip?: string;
     mcpServers: string;
@@ -188,6 +189,7 @@ export function contextFromRow(r: Record<string, unknown> | null | undefined, op
         forkable,
         forkReason: forkable ? '' : FORK_REASON,
         muted: mutedFor(name, row.notifications_muted),
+        quietHelper: row.agent_managed === true && !mutedFor(name, row.notifications_muted),
         mcpDropped: mcp.names !== '',
         mcpTooltip: mcp.text,
         mcpServers: mcp.names,
@@ -256,6 +258,7 @@ export function triggerSpec(c: Partial<RowMenuCtx>): RowTriggerSpec {
         'data-row-menu-forkable': c.forkable ? '1' : '0',
         'data-row-menu-fork-reason': str(c.forkReason),
         'data-row-menu-muted': c.muted ? '1' : '0',
+        'data-row-menu-quiet-helper': c.quietHelper ? '1' : undefined,
         'data-row-menu-mcp-dropped': c.mcpDropped ? '1' : undefined,
         'data-row-menu-mcp-servers': c.mcpDropped ? str(c.mcpServers || '') : undefined,
         'data-row-menu-update-ready': c.agentUpdateReady ? '1' : '0',
@@ -327,6 +330,7 @@ export function contextFromTrigger(el: Element | null | undefined): RowMenuCtx |
         forkable: flag('data-row-menu-forkable'),
         forkReason: attr('data-row-menu-fork-reason'),
         muted: flag('data-row-menu-muted'),
+        quietHelper: flag('data-row-menu-quiet-helper'),
         mcpDropped: flag('data-row-menu-mcp-dropped'),
         mcpServers: attr('data-row-menu-mcp-servers'),
         agentUpdateReady: flag('data-row-menu-update-ready'),

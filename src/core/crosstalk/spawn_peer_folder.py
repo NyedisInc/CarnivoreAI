@@ -10,10 +10,26 @@ from src.core.mcp.common import ToolError
 
 MISSING_FOLDER_CODES = ("working_dir_missing", "working_dir is not an existing directory")
 _PLAIN_CODE = re.compile(r"[A-Za-z0-9_ ,.'-]{1,120}")
+_PATH_START = re.compile(r"(?<![\w/.])~?/(?=[\w.~-])|file://|(?<!\w)[A-Za-z]:\\")
+REASON_LIMIT = 300
 
 
 class SpawnReason(ToolError):
     pass
+
+
+def shown_reason(exc: ToolError) -> Optional[str]:
+    if isinstance(exc, SpawnReason):
+        return str(exc)
+    from src.core.mcp.tools import redact_text
+    from src.core.pack.session_place.plan import clean
+
+    text = " ".join(redact_text(str(exc)).split())
+    path = _PATH_START.search(text)
+    if path is not None:
+        text = text[:path.start()].rstrip(" '\"(:,;=")
+        text = f"{text} (a path was left out)" if text else ""
+    return clean(text, REASON_LIMIT) or None
 
 
 def replica_folder(folder: str, peer_install_id: str) -> Optional[str]:
@@ -38,6 +54,10 @@ def refusal_reason(label: str, answer: Any, status: int, folder: Optional[str]) 
         code = None
     if code in MISSING_FOLDER_CODES:
         return SpawnReason(f"{label} has no folder at {folder}; give a working_dir that exists on {label}, or a project {label} holds")
+    if code == "pack_restricted":
+        return SpawnReason(f"{label} does not take this work (its own restrictions, {code}); change them on {label} or start the agent on another computer")
+    if code == "invalid_effort":
+        return SpawnReason(f"{label} refused the spawn: invalid_effort (its Carnivore is older and takes effort low, medium or high here; update it, or use placement auto)")
     if isinstance(code, str) and _PLAIN_CODE.fullmatch(code):
         return SpawnReason(f"{label} refused the spawn: {code}")
     return SpawnReason(f"{label} refused spawn ({status})")

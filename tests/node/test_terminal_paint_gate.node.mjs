@@ -110,3 +110,17 @@ test('a held terminal tells the server to pause, painted again it resumes, and a
     gate.reassert(ctl);
     assert.equal(sent.length, 3, 'a painted terminal is not reasserted');
 });
+
+test('releasing a held terminal notifies TerminalAddons.notifyPainted even with no queued bytes', () => {
+    const world = makeWorld();
+    const notified = [];
+    world.sandbox.window.TerminalAddons.notifyPainted = (term) => notified.push(term);
+    const ctl = makeController(world);
+    const gate = world.sandbox.TerminalPaintGate;
+    gate.register(ctl);
+    world.state.painted = false;
+    gate.check();
+    world.state.painted = true;
+    gate.check();
+    assert.deepEqual(notified, [ctl.term]);
+});

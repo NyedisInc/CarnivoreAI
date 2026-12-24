@@ -34,9 +34,12 @@ def test_the_plain_claude_seed_bypasses_aliases():
     )
 
 
-def test_the_seeded_script_still_skips_permissions():
+def test_the_seeded_default_asks_and_the_second_row_skips_permissions():
     plain = [w for w in _seed() if w["id"] == "claude"][0]
-    assert "--dangerously-skip-permissions" in plain["script"]
+    assert "--dangerously-skip-permissions" not in plain["script"] and "--permission-mode manual" in plain["script"]
+    skipping = [w for w in _seed() if w["id"] == "claude-skip-prompts"][0]
+    assert "--dangerously-skip-permissions" in skipping["script"] and skipping["script"].startswith("command claude")
+    assert skipping["default"] is False
 
 
 def test_function_wrappers_do_NOT_use_command():

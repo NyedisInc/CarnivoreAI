@@ -61,11 +61,13 @@ class IndexCache:
         trust_root: TrustRoot,
         clock: Clock,
         open_db: Callable[[], sqlite3.Connection],
+        read_db: Optional[Callable[[], sqlite3.Connection]] = None,
     ) -> None:
         self._index_url = index_url
         self._trust_root = trust_root
         self._clock = clock
         self._open_db = open_db
+        self._read_db = read_db or open_db
         self.key_chain = IndexKeyChain(trust_root=trust_root, open_db=open_db)
         self._snapshot = EMPTY_SNAPSHOT
         self._etag: Optional[str] = None
@@ -164,7 +166,7 @@ class IndexCache:
         if key_id is None:
             return 0, frozenset()
         try:
-            with closing(self._open_db()) as conn:
+            with closing(self._read_db()) as conn:
                 state = IndexStateStore(conn).get(key_id)
                 store = RevocationStore(conn)
                 seen = frozenset().union(

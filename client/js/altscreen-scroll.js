@@ -168,7 +168,8 @@
             if (!onAlt) return false;
             var mt = term.modes && term.modes.mouseTrackingMode;
             if (mt === 'vt200' || mt === 'drag' || mt === 'any') {
-                var enc = term._core && term._core.coreMouseService && term._core.coreMouseService.activeEncoding;
+                var provider = globalThis.TerminalProvider;
+                var enc = provider ? provider.wrap(term).mouseEncoding() : null;
                 if (!enc || enc === 'SGR') return true;
             }
             return getPaneMouseSgr() === true;

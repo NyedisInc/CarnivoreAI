@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 
 const calls = vi.hoisted(() => ({ sent: [] as Array<{ text: string; quiet: boolean }>, hold: false, ok: true as boolean, release: null as null | (() => void), answer: { item: { id: 5 } } as unknown }));
 vi.mock('./huddle.svelte', async (importOriginal) => {
@@ -41,10 +42,10 @@ afterEach(() => {
   saveDraft(5, '');
 });
 
-function draw(options?: BodyOptions): HTMLElement {
+function draw(options?: BodyOptions, props: { item: typeof item } = { item }): HTMLElement {
   const target = document.createElement('div');
   document.body.appendChild(target);
-  apps.push(mount(HuddleReply, { target, props: { item }, context: new Map(options ? [[BODY_OPTIONS, options]] : []) }));
+  apps.push(mount(HuddleReply, { target, props, context: new Map(options ? [[BODY_OPTIONS, options]] : []) }));
   flushSync();
   return target;
 }
@@ -242,5 +243,72 @@ describe('the box gives the keyboard back after a send only while the owner is s
     calls.release?.();
     for (let i = 0; i < 5; i += 1) { await Promise.resolve(); await tick(); }
     expect(document.activeElement).toBe(input);
+  });
+});
+
+describe('the draft survives what the server sends (#3587 fix 1, Joe (ccsliinc), 2026-12-18: a background update cleared what he was typing)', () => {
+  const other = { ...item, id: 41 };
+  afterEach(() => { saveDraft(41, ''); saveDraft(42, ''); });
+
+  test('a remount of the same task (its row drawn again) keeps the typed words, with no keepDraft', async () => {
+    const first = draw(undefined, { item: other });
+    await type(first, 'half a thought');
+    unmount(apps.pop()!, { outro: false });
+    first.remove();
+    expect(field(draw(undefined, { item: { ...other, thread: [] } })).value).toBe('half a thought');
+  });
+
+  test('a push that replaces the item object never touches the box', async () => {
+    const cell = new SvelteMap<'item', typeof item>([['item', other]]);
+    const box = draw(undefined, { get item() { return cell.get('item') as typeof item; } });
+    await type(box, 'typing while it updates');
+    cell.set('item', { ...other, unread: false });
+    flushSync();
+    await tick();
+    expect(field(box).value).toBe('typing while it updates');
+  });
+
+  test('each task has its own draft, and a successful send forgets only the sent one', async () => {
+    const a = draw(undefined, { item: other });
+    await type(a, 'for forty-one');
+    const b = draw(undefined, { item: { ...item, id: 42 } });
+    expect(field(b).value).toBe('');
+    await type(b, 'for forty-two');
+    (b.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await vi.waitFor(() => expect(calls.sent).toEqual([{ text: 'for forty-two', quiet: false }]));
+    await tick();
+    expect(field(draw(undefined, { item: { ...item, id: 42 } })).value).toBe('');
+    expect(field(a).value).toBe('for forty-one');
+  });
+});
+
+describe('a sent reply leaves every box of the task (item 2935, Joe (ccsliinc), 2026-12-19: a sent reply came back into the box)', () => {
+  test('two boxes for one task: a successful send in one empties the other and the stored draft', async () => {
+    const row = draw(undefined);
+    await type(row, 'sent words');
+    const popover = draw(undefined);
+    expect(field(popover).value).toBe('sent words');
+    enter(row);
+    await vi.waitFor(() => expect(calls.sent).toEqual([{ text: 'sent words', quiet: false }]));
+    await new Promise((done) => setTimeout(done, 0));
+    flushSync();
+    await tick();
+    expect(field(row).value).toBe('');
+    expect(field(popover).value).toBe('');
+    expect(readDraft(5)).toBe('');
+  });
+
+  test('a refused send still gives the words back to every box', async () => {
+    calls.ok = false;
+    const row = draw(undefined);
+    await type(row, 'refused words');
+    const popover = draw(undefined);
+    enter(row);
+    await vi.waitFor(() => expect(calls.sent.length).toBe(1));
+    await new Promise((done) => setTimeout(done, 0));
+    flushSync();
+    await tick();
+    expect(field(row).value).toBe('refused words');
+    expect(field(popover).value).toBe('refused words');
   });
 });

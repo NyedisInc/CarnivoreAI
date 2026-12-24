@@ -292,6 +292,12 @@ class ComputersRuntime:
                                      on_follow_reply=self._on_follow_reply, on_member_device_id=self._on_member_device_id,
                                      app_streams_ok=lambda: self.pack_relay is None or not self.pack_relay.budget.exhausted,
                                      on_members=lambda members: self.dialer.set_members(members) if self.dialer is not None else None)
+
+        async def _drop_acceptor_link(iid: str, back_path: Optional[str]) -> None:
+            if self.listener is not None:
+                await self.listener.drop_link(iid, back_path=back_path)
+
+        self.links.acceptor_reset = _drop_acceptor_link
         self.pack_relay = PackRelay(identity=self.identity, hub=self.listener, config_path=self._config_path,
                                     budget_path=self._fed_dir / "pack-relay-budget.json")
         self.member_relay = MemberRelayDialer(identity=self.identity, rendezvous=self.rendezvous, main=self._main_row,

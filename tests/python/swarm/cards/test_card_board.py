@@ -18,6 +18,7 @@ from src.plugins.taskmanager import service
 from src.plugins.taskmanager.cards import policy
 from src.plugins.taskmanager.public import CLAUDE, JOE, TaskManagerCardPort, TaskManagerStore
 from src.core.work.storage import WorkStorage
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture()
@@ -61,8 +62,8 @@ def fill(world: SimpleNamespace) -> SimpleNamespace:
         by_agent=s.add("16", "made by an agent", actor=CLAUDE, created_key="sess-x")["id"])
     sql(s, "UPDATE work_items SET card_holder = 4, card_held_since = 9.0, card_parent = ? WHERE id = ?", ids.parent, ids.held)
     sql(s, "UPDATE work_items SET card_origin = 'agent:4' WHERE id = ?", ids.by_agent)
-    s.update(ids.review, actor=CLAUDE, state="review")
-    s.update(ids.done, actor=CLAUDE, state="review")
+    s.update(ids.review, actor=CLAUDE, state="review", review_fields=REVIEW_TEXT)
+    s.update(ids.done, actor=CLAUDE, state="review", review_fields=REVIEW_TEXT)
     s.update(ids.done, actor=JOE, approve=True)
     s.add("16", "a question", actor=CLAUDE, kind="question")
     return ids

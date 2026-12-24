@@ -31,7 +31,7 @@ KNOWN_FIELD_FAMILIES = frozenset({
     "oc-split__select", "one-shot__field", "one-shot__select", "paste-fallback__input", "pm-field", "provider-add-input",
     "rbl-field", "sbb-select", "sbp-field", "session-sidebar-rename-input", "settings-field",
     "settings-wrapper-script-input", "sf__input", "share-select", "sheet__field", "sheet__select", "skp-input", "sp-field",
-    "st-nav__select", "terminal-search__input", "tkm-note-input", "tkm-title-input", "tm__field", "tnf-field",
+    "st-nav__select", "terminal-search__input", "tkm-title-input", "tm__field", "tnf-field",
     "xterm-helper-textarea",
 })
 KNOWN_TAB_FAMILIES = frozenset({

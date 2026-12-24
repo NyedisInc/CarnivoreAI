@@ -51,3 +51,11 @@ describe('the pure model', () => {
     expect(messageTime(at, at + 86_400)).toBe('10-03 14:05');
   });
 });
+
+describe('#2952 a closed task with an open question stays on screen', () => {
+  test('hide completed keeps it, and still hides a plain completed task', () => {
+    const asking = { ...item(1, 'done'), status: 'question' as const };
+    const settled = { ...item(2, 'done'), status: 'done' as const };
+    expect(visibleItems([asking, settled], true).map((i) => i.id)).toEqual([1]);
+  });
+});

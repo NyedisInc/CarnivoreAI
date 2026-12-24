@@ -65,6 +65,24 @@ test('both terminal-arrival paths hand focus to the terminal', () => {
         'the shared terminal entry must hand focus to the terminal');
 });
 
+test('a deferred focus is dropped once a newer navigation began, so its first keys never reach the session just left (#3645)', () => {
+    const src = readClientJs('app.js');
+    const start = src.indexOf('\n    focusTerminal(names) {');
+    const method = src.slice(start, src.indexOf('\n    }\n', start) + 6);
+    for (const replaced of [false, true]) {
+        let nav = 1;
+        const timers = [];
+        const announced = [];
+        const win = { NavigationGeneration: { current: () => nav, keep: (token) => token === nav }, dispatchEvent: (event) => announced.push(event) };
+        const app = new Function('window', 'document', 'setTimeout', 'CustomEvent', `return { ${method} };`)(
+            win, { querySelector: () => null }, (fn) => timers.push(fn), class { constructor(type, init) { Object.assign(this, { type }, init); } });
+        app.focusTerminal(['carnivore_a']);
+        if (replaced) nav = 2;
+        timers.forEach((fn) => fn());
+        assert.equal(announced.length, replaced ? 0 : 1);
+    }
+});
+
 await runQueue();
 console.log(`\n${passes} passed, ${failures} failed`);
 if (failures) process.exit(1);

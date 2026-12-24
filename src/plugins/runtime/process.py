@@ -250,9 +250,20 @@ class PluginProcess:
         cmd = [str(rt.primary_exec), *cmd_args]
         return sandbox.build_polyglot_command(self._layout, profile, cmd, unrestricted=self.spec.unrestricted), env
 
-    async def start(self) -> None:
+    async def _ready_files(self) -> Path:
         files = self._layout.files_dir
-        files.mkdir(parents=True, exist_ok=True)
+        if self.spec.unrestricted:
+            files.mkdir(parents=True, exist_ok=True)
+            return files
+        try:
+            return sandbox.ready_files_dir(files)
+        except sandbox.FilesFolderReplaced as exc:
+            logger.error("cplug_files_folder_replaced", cplug=self.spec.ctx.plugin_id, error=str(exc))
+            await self._end("integrity")
+            raise ProcessEnded("integrity") from exc
+
+    async def start(self) -> None:
+        files = await self._ready_files()
         began = time.monotonic()
         if getattr(self.spec, "run_mode", "rpc") == "oneshot":
             if not self.spec.unrestricted:
@@ -296,8 +307,7 @@ class PluginProcess:
             raise ProcessEnded(self.ended)
         if method in ("ping", "shutdown"):
             return {}
-        files = self._layout.files_dir
-        files.mkdir(parents=True, exist_ok=True)
+        files = await self._ready_files()
         payload = frames.encode({"id": 1, "method": method, "params": params})
         argv, env = self._argv_and_env()
         if method == "service.call" and isinstance(params, dict) and isinstance(params.get("_bus_token"), str) and params["_bus_token"]:
@@ -613,7 +623,7 @@ class PluginProcess:
                 verdict = cpu.sample(usage.cpu)
             if not verdict.ok:
                 logger.warning("cplug_resource_abuse", cplug=self.spec.ctx.plugin_id, reason=verdict.reason)
-                await self._end("resource_abuse")
+                await self._end(verdict.code)
                 return
             if now - last_ping >= PING_INTERVAL:
                 last_ping = now

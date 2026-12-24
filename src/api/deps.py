@@ -4,6 +4,7 @@ from typing import Optional, Tuple
 import structlog
 
 from src.api.auth import decode_access_token
+from src.core.refresh_rotation import signed_out
 
 logger = structlog.get_logger()
 
@@ -37,8 +38,9 @@ def verify_jwt_from_subprotocol(websocket: WebSocket) -> Tuple[bool, Optional[st
         return False, "missing token"
 
     try:
-        decode_access_token(token)
+        claims = decode_access_token(token)
     except HTTPException:
         return False, "invalid token"
 
+    signed_out.watch(websocket, claims.get("fam"))
     return True, token

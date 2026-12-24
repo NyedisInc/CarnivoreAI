@@ -16,7 +16,7 @@ from src.api import automation_timers_listing
 from src.api.automation_list_view import list_view
 from src.core.automations import models as m
 from src.core.db import DatastoreUnreadableError
-from src.core.automations import contract, pause, recipes, run_by, run_feed, schedule, schedule_nl, session_tree, targets
+from src.core.automations import contract, pause, recipes, run_by, run_feed, schedule, schedule_nl, session_tree, targets, unattended
 from src.core.byoai import gateway as byoai_gateway
 from src.core.pack.session_place import automation as placement_store
 from src.models.automations import CONTRACT_PATCH_FIELDS, UNATTENDED_PHRASE, AutomationCreate, AutomationPatch, ScheduleParse, SchedulePreview
@@ -51,15 +51,22 @@ def refuse(exc: Exception) -> HTTPException:
     raise exc
 
 
-def require_unattended_phrase(target: Any, phrase: Any) -> None:
-    if isinstance(target, dict) and target.get("kind") == "agent" and target.get("permission") == "unattended" and phrase != UNATTENDED_PHRASE:
+def is_owner(request: Any) -> bool:
+    return actor_of(request)["kind"] == "app" and getattr(request.state, "auth_kind", None) != "api_key"
+
+
+def require_unattended_phrase(target: Any, phrase: Any, request: Any) -> bool:
+    if not unattended.is_unattended(target):
+        return False
+    if not is_owner(request):
+        raise api_error(403, "unattended_owner_only")
+    if phrase != UNATTENDED_PHRASE:
         raise HTTPException(422, detail={"code": "unattended_not_acknowledged", "message": f'type "{UNATTENDED_PHRASE}"'})
+    return True
 
 
-def stamp_phrase(target: Any, phrase: Any) -> Any:
-    if isinstance(target, dict) and target.get("kind") == "agent" and target.get("permission") == "unattended":
-        return {**target, "acknowledge_unattended": phrase}
-    return target
+def stamp_phrase(target: Any, accepted: bool) -> Any:
+    return unattended.stamped(target, UNATTENDED_PHRASE if accepted else None)
 
 
 def run_summary(run: Dict[str, Any]) -> Dict[str, Any]:
@@ -236,15 +243,15 @@ async def put_scheduler_state(body: SchedulerPause) -> Dict[str, Any]:
 @router.post("")
 async def create_automation(request: Request, body: AutomationCreate):
     """Save an automation. 422 ``interval_under_15_min``, ``never_fires``, ``cron_invalid``, ``target_invalid``, ``target_not_available``,
-    ``unattended_not_acknowledged``; 409 ``name_taken``."""
+    ``unattended_not_acknowledged``; 403 ``unattended_owner_only``; 409 ``name_taken``."""
     store = get_store(request)
-    require_unattended_phrase(body.target, body.acknowledge_unattended)
-    body.target = stamp_phrase(body.target, body.acknowledge_unattended)
+    accepted = require_unattended_phrase(body.target, body.acknowledge_unattended, request)
+    body.target = stamp_phrase(body.target, accepted)
     await check_project(body.project_id)
     who = actor_of(request)
     try:
         return await asyncio.to_thread(store.create, name=body.name, cron=body.cron, target=body.target, delivery=body.delivery,
-                                       enabled=body.enabled, created_by=who["kind"], actor=who,
+                                       enabled=body.enabled, created_by=who["kind"], actor=who, unattended_ok=accepted,
                                        **{k: getattr(body, k) for k in CONTRACT_PATCH_FIELDS})
     except (m.AutomationInvalid, m.AutomationNotFound) as exc:
         raise refuse(exc) from exc
@@ -327,8 +334,8 @@ async def update_automation(request: Request, automation_id: str, body: Automati
     fields = ("name", "cron", "target", "delivery", "enabled", *CONTRACT_PATCH_FIELDS)
     changes = {k: getattr(body, k) for k in fields if k in body.model_fields_set}
     if "target" in changes:
-        require_unattended_phrase(changes["target"], body.acknowledge_unattended)
-        changes["target"] = stamp_phrase(changes["target"], body.acknowledge_unattended)
+        accepted = require_unattended_phrase(changes["target"], body.acknowledge_unattended, request)
+        changes.update(target=stamp_phrase(changes["target"], accepted), unattended_ok=accepted)
     if changes.get("project_id") is not None:
         await check_project(changes["project_id"])
     try:

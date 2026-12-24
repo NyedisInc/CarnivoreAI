@@ -6,6 +6,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import structlog
 
+from src.core.session_notification_policy import suppresses_type
 from src.core.session_activity import (
     EVENT_NOTIFICATION,
     EVENT_PERMISSION_REQUEST,
@@ -38,9 +39,10 @@ class RaiseVerdict:
 
 
 def resolve_raise(
-    kind: str, *, policy_store_attached: bool, policy: Any
+    kind: str, *, policy_store_attached: bool, policy: Any,
+    notify_type: Optional[str] = None, needs_you: bool = False,
 ) -> RaiseVerdict:
-    if policy_store_attached and (policy is None or policy.suppresses):
+    if policy_store_attached and (policy is None or suppresses_type(policy, notify_type, needs_you=needs_you)):
         return RaiseVerdict(
             suppressed_by=SUPPRESSED_NOTIFICATIONS_MUTED,
             log_event=LOG_MUTED,
@@ -48,6 +50,7 @@ def resolve_raise(
                 "policy": getattr(policy, "verdict", "unreadable"),
                 "policy_generation": getattr(policy, "generation", None),
                 "toast_kind": kind,
+                "notify_type": notify_type,
             },
         )
     return RaiseVerdict()

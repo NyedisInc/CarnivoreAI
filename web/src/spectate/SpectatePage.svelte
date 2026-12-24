@@ -3,6 +3,7 @@
 
   import CARNIVORE from '../../../client/css/themes/carnivore/theme.json';
   import { t } from '../lib/i18n/index.svelte';
+  import { SCROLLBACK_ROWS } from '../lib/terminal-lines';
   import { createViewerSocket, type ViewerSocket } from '../opscenter/lib/viewer-socket';
   import { DEFAULT_CHAR_WIDTH_RATIO, MIN_FONT_PX, fitFontSize } from './fit-font';
   import {
@@ -48,7 +49,7 @@
     fontSize: 14,
     fontWeight: 'normal',
     fontWeightBold: 'bold',
-    scrollback: 50000,
+    scrollback: SCROLLBACK_ROWS,
     disableStdin: true,
     cursorBlink: false,
     cursorStyle: 'bar',

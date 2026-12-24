@@ -3,13 +3,24 @@
 Item 1066 (parent 1065). Joe (ccsliinc), 2026-10-20, msg 5859, picking how scripts sign in: "A, but a key that can reach
 every API route". Option A was "a scoped script key, revocable in Settings, stored hashed, kept in 1Password". The use:
 headless crate export and import between Macs (`scripts/crate/`, `docs/crate.md` section 11.1) and regression tests.
+The catalog regression runner (`scripts/warez/`) installs, updates and removes items, which a key may no longer do: run it
+with `--token-env` naming a variable that holds an owner access token.
+Narrowed 2026-12-22 by the owner's security order (`docs/DECISIONS.md`): a key no longer reaches the routes that answer
+for the owner, switch a guard off, or add a computer, a login or a standing credential (section 4).
+
+**A key can start and drive sessions, so a stolen key is as strong as the login until it is revoked, and revoking does not
+undo what it did.** A session runs as the owner of the computer: what a key typed into one, a file it changed that way, or
+an automation it made (which keeps running on its schedule) is still there after the revoke. The fence below stops a key
+from taking the owner's own part through the API; it is not a sandbox around a session. Keep one key per script, in
+1Password, and revoke it when done. After a leak, also check sessions, automations and projects. Whether a key should keep
+this right is an open question for the owner.
 
 ## 1. Why a key
 
 REST takes the owner's access JWT (4 hours). The refresh token rotates on every use and a reuse revokes the chain, sign in
 is a TOTP code (`POST /api/v1/auth/verify`), and the `cmcp_` and hook tokens work only on `/mcp` from loopback. A script had
-no long-lived credential. An API key is one: a bearer that does not expire, acts as the owner on REST, and dies the moment
-the owner revokes it.
+no long-lived credential. An API key is one: a bearer that does not expire, acts as the owner on REST outside the fence
+(section 4), and dies the moment the owner revokes it.
 
 ## 2. The key
 
@@ -33,7 +44,8 @@ calls `api_keys.gate.admit` instead of decoding a JWT:
 
 1. Look the key up by hash, off the event loop. Unknown, malformed or revoked: **401** `{"reason": "api_key_invalid"}`.
    The file is read on every request, so a revoke takes effect on the very next one.
-2. Check the fence (section 4). Fenced: **403** `{"reason": "api_key_forbidden"}`.
+2. Check the fence (section 4). Fenced: **403** `{"reason": "api_key_forbidden", "detail": "an api key cannot do this.
+   sign in to carnivore and do it there."}`.
 3. Admit as the owner. `request.state.auth_kind = "api_key"` and `request.state.api_key_id` are set for anything that audits.
 
 `last_used_at` is written at most once a minute per key (the throttle reads the stored value). An unreadable key file is
@@ -48,22 +60,50 @@ Out of scope, unchanged: WebSockets (`/ws/*` still take only the JWT subprotocol
 
 ## 4. The fence
 
-One explicit list, `src/core/api_keys/fence.py::FENCED`, matched by path prefix against the routed path and the URL path.
-A key is refused on:
+One place, `src/core/api_keys/fence.py`, matched against the routed path and the URL path. Three tables. `FENCED` (path
+prefix) and `FENCED_PATTERNS` (path pattern) refuse every method. `FENCED_WRITES` refuses every method except `GET`,
+`HEAD` and `OPTIONS`, so a script can still look. Entries are broad on purpose: a new route under one is fenced by default.
 
-| prefix | family | why |
-|---|---|---|
-| `/api/v1/api-keys` | api key management (create, list, revoke) | a stolen key must not mint more keys or revoke the owner's |
-| `/api/v1/auth/` | sign in (TOTP verify), refresh, sign out, status, authenticator enrollment (TOTP setup and the re-pair hatch), the join door | sign-in stays the owner's |
-| `/api/v1/mcp-admin/tokens` | minting and revoking MCP client tokens | minting a credential, the same class as creating a key |
-| `/api/v1/cplugs/save/mass-gone/clear` | lifting the backup vault's mass-gone freeze (#3141) | the owner's own yes after a mass loss; a key must not re-enable pruning |
+Refused for every method, reads included:
+
+| routes under `/api/v1` | why a key may not |
+|---|---|
+| `api-keys`, `auth/`, `phone-link`, `mcp-admin` (all of it) | it must not mint or revoke keys and tokens, sign in, pair a phone or move a trust switch |
+| `agent-actions`, `automation-commands` | approving for the owner, switching the approval gate, and the programs a command automation may run |
+| `computers`, `federation/`, `pack/relay-approval`, `pack/relay-consent`, `pack/successors`, `pack/eligible`, `pack/interim/confirm` | pairing and joining computers, login copies, and who may take over |
+| `beast-mode`, `config/settings`, `config/import`, `setup/apply`, `config-files`, `files/open`, `cplug-owner/`, `cplugs/safe-mode`, `cplugs/save/mass-gone/clear`, `stuck/allow`, `sessions/{id}/stuck/expected` | each one is a guard, or rewrites what the guards read (`config/settings` also returns the environment handed to sessions, unmasked) |
+| `cplugs/reviewboard/public`, `sessions/{id}/spectator-links` | handing access to an outsider |
+| `catalog/computer-account`, `catalog/auth/signout-all`, `catalog/account/sessions/revoke-others`, `catalog/account/delete` | the computer's carnivore account |
+
+Refused for writes only (reading stays open):
+
+| routes under `/api/v1` | what a write there does |
+|---|---|
+| `sessions/{id}/dialog`, `worktrees/setup`, `swarm/cards/` grants, rules, suggestions, done, send-back, column | answers a question put to the owner |
+| `cplugs/taskmanager` and `cplugs/huddle` (all but adding an item, `lists/{key}/items`), `cplugs/reviewboard/boards/{slug}/rounds` and `live/send`, `swarm/agents/{id}/messages` | writes as the owner: a tick, a reply or an answer there approves a Swarm card or presses a live dialog, and a message to a Swarm agent opens the owner turn Alpha needs before a write tool |
+| `swarm/settings`, `swarm/switch`, `projects/{name}/air-gap` | switches a guard off |
+| `pack/` except `jobs`, `queue`, `ops`, `placement`, `session-placement` | pack settings, roles, restrictions, login copies and setup sync (work dispatch stays open) |
+| `provider-ledger`, `argent`, `ai/connections`, `ai/routing`, `hosts`, `cplugs/{id}/secrets`, `messaging`, `notifications/destinations`, `notifications/sync`, `push/subscriptions` | adds or changes a login, a computer or an outbound credential |
+| `launch-profiles`, `blueprints` (launch and its preview stay open), `skills`, `mods`, `catalog`, `agents/codex/` install, setup-profiles and update, `swarm/facts`, `swarm/agents/{id}/` memory and upload-file, `cplugs/devwidgetlab` | plants something that runs or is read later, after the key is gone |
+
+Outside the tables, `PUT /cplugs/{id}` refuses a key a plugin's settings (a retired id's on/off switch included, since it is
+one), its secrets, its consent and the runtime switch (turning a plugin on stays open: `scripts/crate/` does it), and `PATCH /preferences` refuses a key four fields (`OWNER_ONLY_FIELDS` in
+`src/core/ui_preferences/constants.py`, the same four an MCP tool may not write): the theme script consent, the plugin
+off list and the two "open in terminal" program fields. Every other preference stays writable.
 
 There is no password route and no authenticated TOTP reset route in this build; TOTP setup lives under `/auth/enrollment`,
 which the `/auth/` prefix covers. Most `/auth/*` routes never read a bearer at all (they take a TOTP code or a refresh
 token), so a key there mints nothing; the fence keeps any future one that does use `require_auth` from taking a key.
+A paired computer's own token never reaches the fence, and MCP and pane tokens do not go through `require_auth`.
 
-`tests/python/api_keys/test_fence.py` has one test per family (key refused 403, owner JWT accepted) and one that every
-listed prefix still matches a real route of the app, so a renamed route cannot silently leave the fence.
+Still open to a key, on purpose: everything a script reads, crate export and import, starting sessions and typing into
+them (crosstalk, automations and Pack job dispatch included). A crate carries memory notes and project files, so a key
+that imports one can still put text on disk that a later session reads. Third-party plugin enable, grant, restart, kill
+and purge are tracked in issue #2151.
+
+`tests/python/api_keys/test_fence.py` checks each older family and that every listed entry still matches a real route of
+the app, so a renamed route cannot silently leave the fence; `test_fence_holes.py` plays the calls the 2026-12-22 patch
+closed and checks what a key must still do.
 
 ## 5. Routes
 
@@ -97,6 +137,6 @@ read it at run time. For the crate CLI: `--token-op op://<vault>/<item>/credenti
 ## 9. Tests
 
 `tests/python/api_keys/` (a key authenticates a normal route, revoked and garbage keys get 401, the stored row holds no
-plaintext and the file is 0600, the list never returns a secret, `last_used_at` moves and is throttled, each fence family,
+plaintext and the file is 0600, the list never returns a secret, `last_used_at` moves and is throttled, the fence,
 a symlinked file is refused) and `web/src/lib/settings-page/api-keys/ApiKeysPanel.test.ts` (the list, the one-time
 reveal, revoke calls the route). The detector case is in `tests/test_secret_detectors.py`.

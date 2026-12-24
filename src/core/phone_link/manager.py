@@ -58,6 +58,8 @@ class PhoneLinkManager:
         self._hostname = ""
         self._error = ""
         self.pairing.on_revoke.append(self._close_device_streams)
+        self.pairing.on_revoke.append(self._end_device_sign_ins)
+        self._sign_outs: "set[asyncio.Task[int]]" = set()
         self.pairing.on_change.append(self.announce)
         self._repair = RepairGate(pairing=self.pairing, revoke_device=self._revoke_everywhere,
                                   link_host=lambda: self.hostname,
@@ -94,6 +96,21 @@ class PhoneLinkManager:
     def _close_device_streams(self, device_id: str) -> None:
         if self._tunnel is not None:
             self._tunnel.close_device(device_id)
+
+    def _end_device_sign_ins(self, device_id: str) -> None:
+        store = getattr(getattr(self._app, "state", None), "refresh_store", None)
+        if store is None:
+            logger.error("phone_link_sign_ins_not_ended", device=device_id, error="no refresh store")
+            return
+
+        def done(task: "asyncio.Task[int]") -> None:
+            self._sign_outs.discard(task)
+            if not task.cancelled() and task.exception() is not None:
+                logger.error("phone_link_sign_ins_not_ended", device=device_id, error=type(task.exception()).__name__)
+
+        task = asyncio.get_running_loop().create_task(store.revoke_device(device_id))
+        self._sign_outs.add(task)
+        task.add_done_callback(done)
 
     def announce(self) -> None:
         resource_push.notify(topics.PHONE_LINK)

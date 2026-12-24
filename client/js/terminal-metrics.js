@@ -148,7 +148,8 @@ console.log('[TerminalMetrics Module] Loading...');
             return out;
         }
         const vote = window.TerminalSizeVote;
-        if (vote && typeof vote.showsPane === 'function' && vote.showsPane(controller)) {
+        if ((vote && typeof vote.showsPane === 'function' && vote.showsPane(controller))
+            || !!(controller._paneLimit && controller._paneLimit.measured)) {
             out.reason = 'following';
             return out;
         }

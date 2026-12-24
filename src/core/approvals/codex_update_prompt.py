@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Pattern, Tuple
 
+from src.core.approvals.bounds import clip_body
 from src.core.approvals.extract import (
     BODY_MAX_BYTES, FAMILY_CODEX, KIND_OTHER, ROLE_OPTION, Dialog, Row, fingerprint_for, squash)
 from src.core.screens.catalog import FAMILY_CODEX, FEED_INBOX, READER_DIALOG_EXTRACT, register as register_screen
@@ -72,7 +73,7 @@ def decode(text: str) -> Optional[Dialog]:
         return None
     question = f"Update available · {heading.group(1)} → {heading.group(2)}"
     body_lines = [ln.rstrip() for ln in lines[max(0, start - _HEADING_SCAN_LINES):foot] if ln.strip()]
-    body = redact("\n".join(body_lines)).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")
+    body = clip_body(redact("\n".join(body_lines)), BODY_MAX_BYTES)
     keys = [squash(label) for label in labels]
     return Dialog(
         family=FAMILY_CODEX, kind=KIND_OTHER, question=redact(question), body=body,

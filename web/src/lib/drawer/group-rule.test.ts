@@ -45,4 +45,34 @@ describe('group rule membership', () => {
         M.setIdentities([row('a'), row('b')]);
         expect([M.groupOf('a'), M.groupOf('b')]).toEqual(['g1', null]);
     });
+
+    it('matches status filters: active, waiting (question/notice/startup), error (dead/limit/login/offline/stuck), and idle', () => {
+        const rows = [
+            row('work', { status: 'working' }),
+            row('sub', { status: 'working_subagent' }),
+            row('q', { status: 'question' }),
+            row('boot', { status: 'unknown', startup_gate: 'awaiting_startup_prompt' }),
+            row('note', { status: 'notice' }),
+            row('dead', { status: 'dead' }),
+            row('lim', { status: 'idle', usage_limit: { resets_at: '2030-01-01T00:00:00Z' } }),
+            row('auth', { status: 'idle', login_expired: { message: 'run /login' } }),
+            row('off', { status: 'idle', host_key: 'peer-1', host_state: 'disconnected' }),
+            row('stk', { status: 'working_subagent', stuck: [{ kind: 'sleep_loop', detail: 'loop' }] }),
+            row('rest', { status: 'idle' }),
+            row('slp', { status: 'asleep', asleep: true }),
+        ];
+        M.setIdentities(rows);
+
+        const matchNames = (flags: string[]) => {
+            const r = ruleOf({ flags })!;
+            M.rebuild([{ group_uuid: 'g1', rule: r }]);
+            return rows.map((x) => x.name).filter((n) => M.groupOf(n) === 'g1');
+        };
+
+        expect(matchNames(['active'])).toEqual(['work', 'sub', 'stk']);
+        expect(matchNames(['waiting'])).toEqual(['q', 'boot', 'note']);
+        expect(matchNames(['error'])).toEqual(['dead', 'lim', 'auth', 'off', 'stk']);
+        expect(matchNames(['idle'])).toEqual(['rest']);
+        expect(matchNames(['active', 'error'])).toEqual(['stk']);
+    });
 });

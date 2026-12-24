@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -8,6 +9,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
 import structlog
 
+from src.core.pack.transport import hardened
 from src.core.project_worktree import run_git
 from src.core.worktrees.store import WorktreeRecord, WorktreeStore
 
@@ -42,18 +44,15 @@ class WorktreeState:
     steps: List[str] = field(default_factory=list)
 
 
-async def _lines(args: Sequence[str]) -> List[str]:
-    code, out, _err = await run_git(args)
-    return [line for line in out.splitlines() if line] if code == 0 else []
-
-
 async def inspect(record: WorktreeRecord) -> WorktreeState:
     state = WorktreeState(path=record.path, repo=record.repo, branch=record.branch, base_branch=record.base_branch,
                           exists=os.path.isdir(record.path))
     if state.exists:
-        status = await _lines(["-C", record.path, "status", "--porcelain=v1", "--untracked-files=normal"])
+        code, out, _err = await run_git(["-C", record.path, "status", "--porcelain=v1", "--untracked-files=normal"])
+        status = [line for line in out.splitlines() if line] if code == 0 else ["!! git could not read this worktree"]
+        inner = await asyncio.to_thread(hardened.dirty_submodules, record.path, air_gap=False)
         state.untracked = sum(1 for s in status if s.startswith("??"))
-        state.dirty = [s[3:] for s in status][:DIRTY_LIST_MAX]
+        state.dirty = ([s[3:] for s in status] + inner)[:DIRTY_LIST_MAX]
         code, head, _ = await run_git(["-C", record.path, "rev-parse", "HEAD"])
         state.head = head if code == 0 else None
     code, _o, _e = await run_git(["-C", record.repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{record.branch}"])
@@ -123,6 +122,12 @@ async def apply(store: WorktreeStore, paths: Sequence[str], fingerprint: Optiona
     return {"removed": results}
 
 
+async def _keeps_submodules(path: str) -> bool:
+    code, git_dir, _err = await run_git(["-C", path, "rev-parse", "--absolute-git-dir"])
+    return code != 0 or os.path.isdir(os.path.join(git_dir, "modules")) or bool(
+        await asyncio.to_thread(hardened.checked_out_submodules, path, air_gap=False))
+
+
 async def _remove_one(store: WorktreeStore, state: WorktreeState, *, stop: Callback, archive: Callback,
                       delete_unmerged: bool, remove_dirty: bool) -> Dict[str, Any]:
     out: Dict[str, Any] = {"path": state.path, "removed": False, "branch_deleted": False, "error": None}
@@ -134,10 +139,13 @@ async def _remove_one(store: WorktreeStore, state: WorktreeState, *, stop: Callb
         logger.info("worktree_changed_after_stop", path=state.path)
         return out
     if state.exists:
-        args = ["-C", state.repo, "worktree", "remove", state.path]
-        if state.dirty and remove_dirty:
-            args.insert(4, "--force")
-        code, _o, err = await run_git(args)
+        code, err = 0, ""
+        if state.dirty and not remove_dirty:
+            code, err = 1, "the worktree has uncommitted or untracked files. commit them, or choose to remove it anyway"
+        elif not state.dirty and await _keeps_submodules(state.path):
+            code, err = 1, "the worktree has a submodule checked out. remove it in a terminal with git worktree remove --force"
+        if code == 0:
+            code, _o, err = await run_git(["-C", state.repo, "worktree", "remove", "--force", state.path])
         if code != 0:
             out["error"] = err or "git worktree remove failed"
             logger.info("worktree_remove_refused", path=state.path, dirty=len(state.dirty))

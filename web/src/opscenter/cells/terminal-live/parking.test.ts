@@ -74,6 +74,16 @@ test('the shelf keeps the last Layouts only, and at most its terminal cap', () =
   expect(parkedCount()).toBe(PARKED_TERMINALS);
 });
 
+test('the Layout being drawn takes its own terminals back: the one just left does not push it out (#3636)', () => {
+  const key = (layout: number): string => parkKey('terminal:row:1', `s${layout}`);
+  const oldest = handle();
+  park('layout:L0', key(0), document.createElement('div'), oldest);
+  for (let layout = 1; layout < PARKED_LAYOUTS; layout += 1) park(`layout:L${layout}`, key(layout), document.createElement('div'), handle());
+  park('layout:shown', key(99), document.createElement('div'), handle(), false, 'layout:L0');
+  expect(unpark('layout:L0', key(0))?.handle).toBe(oldest);
+  expect(parkedCount()).toBe(PARKED_LAYOUTS);
+});
+
 test('a parked terminal is ended after its time, and every one when the grid goes', () => {
   const late = handle();
   park('layout:L1', parkKey('terminal:row:1', 's1'), document.createElement('div'), late);

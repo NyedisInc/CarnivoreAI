@@ -11,6 +11,7 @@ import structlog
 from fastapi import HTTPException
 
 from src.core.db import DatastoreUnreadableError, connect, db_path_for, table_exists, transaction
+from src.core.db_reuse.one_step import table_columns
 from src.core.hosts.ddl import host_scope
 from src.core.mcp import family_signals
 from src.core.pack.identity.ddl import PACK_STATES
@@ -39,7 +40,7 @@ def _has_state(conn: sqlite3.Connection) -> bool:
 def machine_label(conn: sqlite3.Connection, install_id: Optional[str]) -> Optional[str]:
     if not install_id:
         return None
-    if table_exists(conn, "hosts") and any(r[1] == "peer_install_id" for r in conn.execute("PRAGMA table_info(hosts)")):
+    if "peer_install_id" in table_columns(conn, "hosts"):
         row = conn.execute("SELECT label FROM hosts WHERE peer_install_id = ?", (install_id,)).fetchone()
         if row and row[0]:
             return str(row[0])

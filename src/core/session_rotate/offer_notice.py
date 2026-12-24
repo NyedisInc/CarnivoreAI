@@ -111,7 +111,8 @@ OUTCOME_RAISED, OUTCOME_MUTED, OUTCOME_UNREADABLE = "raised", "muted", "unreadab
 
 def _raise(manager: Any, app_state: Any, send: Callable[[str, str], None], session_id: str, size: Optional[int]) -> str:
     policy = manager.notification_policy_stamp(session_id)
-    gate = resolve_raise(TOAST_KIND, policy_store_attached=getattr(manager, "_notification_policy_store", None) is not None, policy=policy)
+    gate = resolve_raise(TOAST_KIND, policy_store_attached=getattr(manager, "_notification_policy_store", None) is not None, policy=policy,
+                         notify_type="session.rotate_offer")
     if not gate.raises_toast:
         logger.info(gate.log_event or "attention_toast_suppressed", session_id=session_id, **gate.log_fields)
         return OUTCOME_UNREADABLE if policy is None else OUTCOME_MUTED

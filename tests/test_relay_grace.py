@@ -232,7 +232,7 @@ def test_a_held_link_and_its_watchers_still_count_against_the_caps():
 async def _held_link_counts() -> None:
     hub = RelayHub(redactor_factory=RecordingFactory(), max_watcher_chunks=8,
                    max_watcher_bytes=1 << 16, idle_flush_ms=50, max_watchers_per_link=4,
-                   max_watchers_total=1, grace_seconds=30)
+                   max_watchers_total=1, watcher_floor=0, grace_seconds=30)
     decl = LinkDeclaration(link_id="l1", token_sha256=sha256_of("t"))
     other = LinkDeclaration(link_id="l2", token_sha256=sha256_of("u"))
     hub.declare("c1", [decl], publisher_id="sub:a", tenant="ten", max_watchers=4)

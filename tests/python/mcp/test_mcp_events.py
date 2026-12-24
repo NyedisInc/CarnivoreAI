@@ -106,7 +106,7 @@ class MockCallbackServer:
         return HttpResult(status=200, body=b'{"ok":true}', headers={"content-type": "application/json"})
 
 
-def _external_caller(token_id: str = "tok_aaa111", name: str = "chatgpt-work", scope: str = "read") -> AgentCaller:
+def _external_caller(token_id: str = "tok_aaa111", name: str = "chatgpt-work", scope: str = "write") -> AgentCaller:
     ident = f"mcp-token:{token_id}"
     return AgentCaller(
         session_id=ident,
@@ -691,7 +691,7 @@ def test_http_mcp_endpoint_auth_and_initialize_with_events_enabled(tmp_path: Pat
     settings.drop_auth_config_cache()
 
     tstore = token_store.TokenStore(tmp_path)
-    _row, raw_token = tstore.mint("chatgpt-bridge", "read")
+    _row, raw_token = tstore.mint("chatgpt-bridge", "write")
     estore = SubscriptionStore(tmp_path)
     url = "https://callbacks.example.com/http-test"
     secret = _make_secret(32, seed=77)

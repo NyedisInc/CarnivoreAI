@@ -40,7 +40,7 @@ def _master_db(tmp_path):
 
 def test_master_rung_one_is_unchanged():
     assert hashlib.sha256(MIGRATIONS[0].encode()).hexdigest() == MASTER_RUNG_ONE_SHA256
-    assert len(MIGRATIONS) == 4
+    assert len(MIGRATIONS) == 5
 
 
 def test_master_rows_survive_the_upgrade_with_skip(tmp_path):
@@ -48,7 +48,7 @@ def test_master_rows_survive_the_upgrade_with_skip(tmp_path):
     store = AutomationStore(storage_for(tmp_path), clock=lambda: NOW, notify=lambda _t: None)
     on, off = store.get("aut_on"), store.get("aut_off")
     with sqlite3.connect(tmp_path / "automations" / "automations.db") as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 5
         assert db.execute("SELECT COUNT(*) FROM run_sessions").fetchone()[0] == 1
         assert db.execute("SELECT seed_key FROM seed_tombstones").fetchall() == [("seed_gone",)]
         assert db.execute("SELECT attempt FROM runs ORDER BY seq").fetchall() == [(1,), (1,)]

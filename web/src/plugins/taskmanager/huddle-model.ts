@@ -83,6 +83,13 @@ export interface ReviewCheckRow {
   checked_by: string | null;
 }
 
+export interface ItemWait {
+  waiting_on: string; kind: string; set_at: number; expect_by: number; deadline: number; extended: number; extend_reason: string;
+  check_kind: string; check_result: string; status: 'active' | 'escalated';
+  check_next_at?: number | null;
+  check_item?: number | null; check_item_title?: string | null; check_state?: string | null;
+}
+
 export interface HuddleItem {
   id: number;
   list: string;
@@ -90,6 +97,7 @@ export interface HuddleItem {
   lane?: 'task_manager' | 'swarm';
   text: string;
   note: string;
+  attached?: { boards: number; boards_new: number; files: number; files_new: number };
   position: number;
   created_by: TaskManagerActor;
   state: TaskManagerState;
@@ -122,17 +130,17 @@ export interface HuddleItem {
   forked_from_title?: string | null;
   from_project?: { id: string; name: string } | null;
   tagged_session_key?: string;
+  owner_session_key?: string;
   tagged_by?: string | null;
-  wait?: {
-    waiting_on: string; kind: string; set_at: number; expect_by: number; deadline: number; extended: number; extend_reason: string;
-    check_kind: string; check_result: string; status: 'active' | 'escalated';
-  };
+  wait?: ItemWait;
+  waited_on_by?: Array<{ id: number; title: string }>;
   blockers?: Array<{ id: number; kind: string; text: string; created_by: string; created_at: number; holding?: number | null }>;
   github_issue?: string | null;
   from_inbox?: { id: number; text: string; direct?: boolean };
   start_trigger?: TaskManagerTrigger | null;
   nudge?: { count: number; last_at: number | null; stalled: boolean };
   created_at?: number;
+  updated_at?: number;
   perceived_ask?: string | null;
   closure?: { closed_at: number | null; closed_by: string | null; outcome: 'completed' | 'cancelled'; known: boolean; can_undo?: boolean } | null;
   thread: TaskManagerMessage[];
@@ -275,7 +283,11 @@ export function stateKey(state: TaskManagerState): string {
 }
 
 export function visibleItems(items: readonly HuddleItem[], hideCompleted: boolean): HuddleItem[] {
-  return items.filter((i) => !i.placeholder && !(hideCompleted && isApproved(i.state)));
+  return items.filter((i) => !i.placeholder && !(hideCompleted && isSettled(i)));
+}
+
+export function isSettled(item: { readonly state: TaskManagerState; readonly status?: unknown }): boolean {
+  return isApproved(item.state) && item.status !== 'question';
 }
 
 export function fullMove(all: readonly number[], visible: readonly number[], from: number, to: number): [number, number] {

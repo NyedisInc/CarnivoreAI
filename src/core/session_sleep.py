@@ -10,6 +10,7 @@ import structlog
 
 from src.core.lineage.row import is_lineage_row
 from src.core.sessions import offer_reservation
+from src.core.sessions.session_rows import ROW_STATE_COLUMNS
 from src.core.db_models import SESSION_LIFECYCLE_RUNNING, SESSION_LIFECYCLE_STOPPED
 from src.core.session_pane_death import LIFECYCLE_SOURCE_PANE_DEAD
 from src.core.sessions.host_port import SessionHost
@@ -34,6 +35,7 @@ REFUSED_NO_CONVERSATION = "no_conversation"
 REFUSED_PRESENCE_UNKNOWN = "presence_unknown"
 REFUSED_ROW_MOVED = "row_moved"
 REFUSED_REMOTE_HOST = "remote_host"
+REFUSED_KEEP_AWAKE = "keep_awake"
 
 
 @dataclass(frozen=True)
@@ -171,7 +173,7 @@ def mark_asleep(
     return moved
 
 
-def asleep_rows(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
+def asleep_rows(conn: sqlite3.Connection, columns: Optional[Iterable[str]] = None) -> List[Dict[str, Any]]:
     from src.core import session_store
 
     rows = session_store.list_sessions(
@@ -179,8 +181,13 @@ def asleep_rows(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
         lifecycle=SESSION_LIFECYCLE_STOPPED,
         include_archived=False,
         include_automated=False,
+        columns=None if columns is None else (*ROW_STATE_COLUMNS, *columns),
+        lifecycle_sources=(*sorted(SLEEP_SOURCES), LIFECYCLE_SOURCE_PANE_DEAD),
     )
-    return [row for row in rows if is_asleep(row)]
+    from src.core.read_caches.one_pass import one_pass
+
+    with one_pass():
+        return [row for row in rows if is_asleep(row)]
 
 
 def stopped_rows(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
@@ -199,6 +206,7 @@ def closed_rows(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
         lifecycle=SESSION_LIFECYCLE_STOPPED,
         include_archived=False,
         include_automated=False,
+        excluded_lifecycle_sources=sorted(SLEEP_SOURCES),
     )
     return [row for row in rows if is_closed(row) and (
         str(row.get("claude_session_uuid") or "").strip() or row.get("agent_family") == "custom")]
@@ -228,7 +236,7 @@ def reserved_names(owned: Iterable[str], *, db_path: Optional[Path] = None) -> S
         return names | offer_reservation.offered_names(db_path.parent)
     try:
         with closing(connect(db_path, create=False)) as conn:
-            names |= {str(r["tmux_name"]) for r in asleep_rows(conn) if r.get("tmux_name")}
+            names |= {str(r["tmux_name"]) for r in asleep_rows(conn, ("tmux_name",)) if r.get("tmux_name")}
             names |= companion_names(conn)
     except (DatastoreUnreadableError, OSError, sqlite3.Error) as exc:
         logger.warning(

@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field
 
 MCP_KEY = "mcp"
 
+SHARED_HELPERS = ("elevenlabs",)
+
 
 class McpConfig(BaseModel):
     """Switches for ``POST /mcp``.
@@ -51,6 +53,9 @@ class McpConfig(BaseModel):
             and returns -32601 for event methods while off. ``src/core/mcp/events/``.
         owner_link_base_url: the http(s) origin the owner opens a one-time approval link at (card 1849, ``events/owner_link.py``);
             None means ``http://localhost:<the server's configured port>`` (this computer only). Set it to the origin the owner's phone reaches Carnivore on.
+        shared_helpers: names in ``~/.claude/carnivore-mcp.json`` whose helper program runs once in this server for every claude
+            pane, instead of once per agent (#3660; default :data:`SHARED_HELPERS`). A name that is not listed, and every agent
+            when the list is empty, starts its own copy. Read at each launch and at each call. ``src/core/shared_helpers/``.
     """
 
     enabled: bool = True
@@ -71,3 +76,4 @@ class McpConfig(BaseModel):
     tool_overrides: dict[str, bool] = Field(default_factory=dict)
     events_enabled: bool = False
     owner_link_base_url: str | None = None
+    shared_helpers: list[str] = Field(default_factory=lambda: list(SHARED_HELPERS))

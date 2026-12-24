@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createI18n } from '../../client/js/i18n/runtime.js';
 import { ensurePanel, panelInstance, unmountPanel } from './lib/mount';
@@ -86,17 +86,17 @@ describe('booting the app wires the catalog and ledger hash routes, with no home
     test('a cold #catalog hash opens on boot, a hashchange moves between the two, and leaving the fragment closes both', async () => {
         window.location.hash = '#catalog';
         await import('./main');
-        expect(catalogIsOpen()).toBe(true);
+        await vi.waitFor(() => expect(catalogIsOpen()).toBe(true));
         expect(ledgerIsOpen()).toBe(false);
 
         window.location.hash = '#ledger';
         window.dispatchEvent(new Event('hashchange'));
-        expect(ledgerIsOpen()).toBe(true);
+        await vi.waitFor(() => expect(ledgerIsOpen()).toBe(true));
         expect(catalogIsOpen()).toBe(false);
 
         window.location.hash = '#themes';
         window.dispatchEvent(new Event('hashchange'));
-        expect(themesIsOpen()).toBe(true);
+        await vi.waitFor(() => expect(themesIsOpen()).toBe(true));
         expect(ledgerIsOpen()).toBe(false);
 
         window.location.hash = '';

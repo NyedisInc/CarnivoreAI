@@ -26,3 +26,7 @@ export function jumpToParent(parentId: number): boolean {
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-huddle-item="${parentId}"]`)?.scrollIntoView?.({ block: 'nearest' }));
   return true;
 }
+
+export function isOnScreen(id: number): boolean {
+  return findItem(id) !== null;
+}

@@ -132,6 +132,7 @@ function makeSandbox({
         AbortController,
         CustomEvent: fakeWindow.CustomEvent,
         WebSocket: { OPEN: 1, CLOSED: 3 },
+        CloudeTr: (key) => key,
     };
     vm.createContext(context);
     vm.runInContext(watchSrc, context, { filename: 'server-restart-watch.js' });
@@ -484,6 +485,108 @@ await test('a close with no pre-built watch constructs one and takes the live-se
     assert.equal(sb.fetchCalls[0], `${FAST_WATCH_OPTIONS.origin}/health`);
     assert.equal(sb.countOf('adoptSession'), 0);
     sb.assertNoCreate();
+});
+
+// ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+const NEXT_NAME = 'cloude_next-agent';
+
+function clickNextAgent(terminal) {
+    terminal._connGen += 1;
+    terminal.isReconnecting = false;
+    terminal._currentSession = { id: 'sid-next', tmux_session: NEXT_NAME };
+}
+
+function makeHeld(options = {}) {
+    const sb = makeSandbox(options);
+    sb.terminal._connGen = 1;
+    let settle = null;
+    const hold = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+    return { sb, hold, settle };
+}
+
+const settled = () => new Promise((r) => setTimeout(r, 15));
+
+await test('a login refresh answered after a click on the next agent retries nothing there', async () => {
+    for (const [answer, clicked, retries, reauths] of [
+        [true, true, 0, 0], ['network-error', true, 0, 0], [false, true, 0, 1],
+        [true, false, 1, 0], [false, false, 0, 1],
+    ]) {
+        const { sb, hold, settle } = makeHeld();
+        let reauth = 0;
+        sb.context.window.API.handleUnauthorized = () => { reauth += 1; };
+        sb.context.window.SocketAuthRecovery = {
+            defaultRefreshFn: () => null,
+            resolveAfterUnopenedClose: async () => ({ true: 'refreshed', false: 'signed-out' }[await hold] || 'network-error'),
+        };
+        sb.closeSocket(1006);
+        if (clicked) {
+            clickNextAgent(sb.terminal);
+            sb.terminal.isReconnecting = true;
+        }
+        settle.resolve(answer);
+        await settled();
+        const label = `refresh ${answer}, clicked ${clicked}`;
+        assert.equal(sb.countOf('attemptReconnect'), retries, label);
+        assert.equal(reauth, reauths, label);
+        assert.equal(sb.fetchCalls.length, 0, `${label}: and no outage check follows`);
+        if (clicked && answer !== false) assert.equal(sb.terminal.isReconnecting, true, `${label}: its own retry is left alone`);
+    }
+});
+
+await test('a health check answered after a click on the next agent does nothing there', async () => {
+    for (const up of [true, false]) {
+        const { sb, hold, settle } = makeHeld();
+        const watch = sb.terminal._restartWatch;
+        watch.probe = () => hold;
+        const waiting = sb.terminal._handlePossibleOutage();
+        clickNextAgent(sb.terminal);
+        sb.statuses.length = 0;
+        settle.resolve(up);
+        await waiting;
+        assert.equal(sb.countOf('attemptReconnect'), 0, `health ${up}`);
+        assert.deepEqual(sb.statuses, [], `health ${up}: the next agent's status is not overwritten`);
+        assert.equal(sb.terminal._restartWatchActive, false, 'and it can start an outage wait of its own');
+    }
+});
+
+await test('an outage wait ends at the click and leaves the next agent its own retry', async () => {
+    let sb = null;
+    let stops = 0;
+    ({ sb } = makeHeld({
+        failCount: 3,
+        onCall(index) { if (index === 2) clickNextAgent(sb.terminal); },
+    }));
+    sb.terminal.stopReconnecting = () => { stops += 1; };
+    await sb.terminal._handlePossibleOutage();
+    assert.equal(sb.fetchCalls.length, 2, 'it stops polling for an agent nobody is looking at');
+    assert.equal(stops, 0, 'the retry timer is the next agent\'s now');
+    assert.equal(sb.countOf('listAttachableSessions'), 0);
+    assert.equal(sb.countOf('attemptReconnect'), 0);
+});
+
+await test('a by-name lookup answered after a click never ends or replaces the next agent', async () => {
+    const failed = new Error('tmux busy');
+    for (const [call, answer, clicked, expected] of [
+        ['listAttachableSessions', [], true, []],
+        ['listAttachableSessions', failed, true, []],
+        ['adoptSession', { session: { id: 'sid-new', tmux_session: TMUX_NAME } }, true, []],
+        ['adoptSession', failed, true, []],
+        ['listAttachableSessions', [], false, ['cloude:primary-session-gone']],
+        ['adoptSession', failed, false, ['attemptReconnect']],
+    ]) {
+        const { sb, hold, settle } = makeHeld();
+        sb.context.window.API[call] = () => hold;
+        const looking = sb.terminal._attemptReconnectByName(TMUX_NAME);
+        await settled();
+        if (clicked) clickNextAgent(sb.terminal);
+        if (answer === failed) settle.reject(failed); else settle.resolve(answer);
+        await looking;
+        const did = sb.calls.map((c) => (c[0] === 'dispatchEvent' ? c[1] : c[0]))
+            .filter((c) => !/^list|^cloude:terminal-connection$/.test(c));
+        assert.deepEqual(did, expected, `${call}, clicked ${clicked}`);
+        if (clicked) assert.equal(sb.terminal.sessionActive, true, `${call}: the next agent stays open`);
+    }
 });
 
 console.log(`\n${passes} passed, ${failures} failed`);

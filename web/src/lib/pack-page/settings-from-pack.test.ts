@@ -30,13 +30,13 @@ test('settings opened while the pack page is up shows settings, not pack', async
     mount();
     closeMenuPagesExcept('hosts');
     openHostsScreen();
+    await vi.waitFor(() => expect(packUp()).toBe(true), { timeout: 20000 });
     await settle();
-    expect(packUp()).toBe(true);
     expect(location.hash).toMatch(/^#pack/);
     closeMenuPagesExcept('settings');
     openSettingsScreen();
+    await vi.waitFor(() => expect(settingsUp()).toBe(true), { timeout: 20000 });
     await settle();
-    expect(settingsUp()).toBe(true);
     expect(packUp()).toBe(false);
 });
 
@@ -47,8 +47,8 @@ test('an old bare #settings/pack address opens the pack page and rewrites the ad
     const before = history.length;
     closeMenuPagesExcept('settings');
     openSettingsScreen();
+    await vi.waitFor(() => expect(packUp()).toBe(true), { timeout: 20000 });
     await settle();
-    expect(packUp()).toBe(true);
     expect(location.hash).toMatch(/^#pack/);
     expect(history.length - before).toBeLessThanOrEqual(1);
 });

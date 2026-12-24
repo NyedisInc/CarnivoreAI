@@ -123,7 +123,8 @@ def test_the_watcher_caps_default_to_16_per_link_and_512_total():
 
 
 def test_the_hub_enforces_both_caps():
-    hub = build_hub(RecordingFactory(), max_watchers_per_link=2, max_watchers_total=3)
+    hub = build_hub(RecordingFactory(), max_watchers_per_link=2, max_watchers_total=3,
+                    watcher_floor=0)
     hub.declare("pub", [declaration("l1"), declaration("l2", DIGEST_B)])
     assert hub.add_watcher("l1") is not None
     assert hub.add_watcher("l1") is not None

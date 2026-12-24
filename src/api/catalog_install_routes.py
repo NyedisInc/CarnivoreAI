@@ -55,7 +55,7 @@ from src.api.catalog_one_click import (
 )
 from src.api.catalog_routes import refuse_empty
 from src.api.catalog_installed_watch import annotate_watch
-from src.api.catalog_views import installed_view
+from src.api.catalog_views import installed_view, revocation_lookup
 from src.core.catalog import install_reporter
 from src.core.catalog.index_cache import IndexSnapshot
 from src.core.skills.code_gate import staged_plugin_declares_code
@@ -131,25 +131,30 @@ async def list_installed(
                 item_id="filter/filter", scope="project", project_path=project_path
             ),
         )
-    with services.catalog.ledger() as ledger:
-        rows = ledger.list()
-    if scope is not None:
-        rows = [row for row in rows if row.scope == scope]
-    if resolved_project is not None:
-        rows = [row for row in rows if row.project_path == resolved_project]
-    cache = getattr(getattr(services, "catalog", None), "index_cache", None)
-    views = []
-    for row in rows:
-        view = installed_view(row, snapshot, cache=cache) if cache is not None else installed_view(row, snapshot)
-        if is_loadout(row.kind):
-            members = stored_member_views(request, row.install_id)
-            view.members = members
-            view.complete = bool(members) and all(
-                member.state != "refused" for member in members
-            )
-        views.append(view)
-    await asyncio.to_thread(annotate_watch, services, rows, views)
-    return InstalledListResponse(items=views)
+
+    def _build() -> list:
+        with services.catalog.ledger() as ledger:
+            rows = ledger.list()
+        if scope is not None:
+            rows = [row for row in rows if row.scope == scope]
+        if resolved_project is not None:
+            rows = [row for row in rows if row.project_path == resolved_project]
+        cache = getattr(getattr(services, "catalog", None), "index_cache", None)
+        lookup = revocation_lookup(snapshot, cache)
+        views = []
+        for row in rows:
+            view = installed_view(row, snapshot, cache=cache, lookup=lookup)
+            if is_loadout(row.kind):
+                members = stored_member_views(request, row.install_id)
+                view.members = members
+                view.complete = bool(members) and all(
+                    member.state != "refused" for member in members
+                )
+            views.append(view)
+        annotate_watch(services, rows, views)
+        return views
+
+    return InstalledListResponse(items=await asyncio.to_thread(_build))
 
 
 @router.post(

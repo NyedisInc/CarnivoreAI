@@ -224,14 +224,14 @@ function definedClasses(source: string): Set<string> {
 }
 
 describe('every button in the dialog wears a class the stylesheet defines', () => {
-    const defined = definedClasses(
-        [...appCssPaths(repoRoot), 'web/src/lib/base/elements.css']
-            .map((file) => fs.readFileSync(path.join(repoRoot, file), 'utf8'))
-            .join('\n'),
-    );
+    const sheets = [...appCssPaths(repoRoot), 'web/src/lib/base/elements.css'].map((file) => ({ file, css: fs.readFileSync(path.join(repoRoot, file), 'utf8') }));
+    const defined = definedClasses(sheets.map((sheet) => sheet.css).join('\n'));
 
     test('the extractor read a real stylesheet and tells classes apart', () => {
-        expect(defined.size).toBeGreaterThan(200);
+        const counts = sheets.map((sheet) => ({ file: sheet.file, size: definedClasses(sheet.css).size }));
+        expect(counts.length).toBeGreaterThan(12);
+        expect(counts.filter((one) => one.size === 0).map((one) => one.file), 'the root tokens sheet alone styles no class').toEqual(['client/css/app-root.css']);
+        expect(defined.size).toBeGreaterThan(Math.max(...counts.map((one) => one.size)));
         expect(defined.has('modal-btn')).toBe(true);
         expect(defined.has('modal-btn-primary')).toBe(true);
         expect(defined.has('modal-btn-danger')).toBe(true);

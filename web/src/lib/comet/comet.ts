@@ -101,6 +101,7 @@ function syncRibbonSize(el: HTMLElement): void {
     entry.h = 0;
     entry.p = 0;
     el.style.removeProperty('--oc-comet-aspect');
+    ticker()?.unregisterComet?.(entry.ring);
   }
 }
 

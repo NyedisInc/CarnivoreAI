@@ -66,8 +66,24 @@ def _write_ca(path: Path, pem: str) -> None:
     os.replace(tmp, path)
 
 
+def _read_ca(path: str) -> Optional[str]:
+    if not path:
+        return None
+    try:
+        with open(path, "rb") as handle:
+            text = handle.read(MAX_CA_BYTES + 1).decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    return text if len(text) <= MAX_CA_BYTES and CA_RE.fullmatch(text) else None
+
+
+def _note_refused(store: ArgentStore, part: str, sender_install_id: str) -> None:
+    if store.set_relay_refusal(part):
+        logger.warning("argent_pair_credential_part_refused", part=part, sender=sender_install_id)
+
+
 def receive(sender_install_id: str, body: CredentialBody, *, store: ArgentStore, tokens: TokenStore, state_dir: Path,
-            config_path: Optional[Path] = None, now: Optional[float] = None) -> int:
+            config_path: Optional[Path] = None, now: Optional[float] = None, alpha: str = "") -> int:
     clock = time.time() if now is None else now
     if not TENANT_RE.fullmatch(body.tenant_id) or (body.identity_id and not TENANT_RE.fullmatch(body.identity_id)):
         raise PairRefused("bad_tenant")
@@ -85,15 +101,25 @@ def receive(sender_install_id: str, body: CredentialBody, *, store: ArgentStore,
         if source != f"relay:{sender_install_id}":
             raise PairRefused("relay_peer_conflict", 409)
     previous_relay = current is not None and store.login_source().startswith("relay:")
+    giver = store.login_giver()
+    trusted = current is None or sender_install_id in (alpha, giver)
+    if not trusted and body.tenant_id != current["tenant_id"]:
+        _note_refused(store, "tenant", sender_install_id)
+        raise PairRefused("tenant_change", 409)
     try:
         tokens.write(body.tenant_id, body.access_token)
     except TokenUnavailable:
         raise PairRefused("write_failed", 503) from None
-    previous = store.set_login(body.tenant_id, body.identity_id, body.display_name, int(body.expires_at / 1000 - clock), source=f"relay:{sender_install_id}")
+    previous = store.set_login(body.tenant_id, body.identity_id, body.display_name, int(body.expires_at / 1000 - clock), source=f"relay:{sender_install_id}",
+                               giver=sender_install_id if trusted else giver)
     if previous and previous_relay:
         tokens.delete(previous)
     ca_path = ""
-    if body.ca_pem is not None:
+    if trusted:
+        store.set_relay_refusal("")
+    elif body.ca_pem is not None and body.ca_pem.strip() != (_read_ca(settings_module.read(config_path).ca_path) or "").strip():
+        _note_refused(store, "certificate", sender_install_id)
+    if body.ca_pem is not None and trusted:
         try:
             target = ca_file_for(state_dir, sender_install_id)
             _write_ca(target, body.ca_pem)
@@ -132,15 +158,7 @@ class CredentialSender:
         self._forced_at: Dict[str, float] = {}
 
     def _ca_text(self) -> Optional[str]:
-        path = self._read_settings().ca_path
-        if not path:
-            return None
-        try:
-            with open(path, "rb") as handle:
-                text = handle.read(MAX_CA_BYTES + 1).decode("utf-8")
-        except (OSError, UnicodeDecodeError):
-            return None
-        return text if len(text) <= MAX_CA_BYTES and CA_RE.fullmatch(text) else None
+        return _read_ca(self._read_settings().ca_path)
 
     async def push(self, only: Optional[str] = None, force: bool = False) -> List[str]:
         login = await asyncio.to_thread(self._store.get_login)

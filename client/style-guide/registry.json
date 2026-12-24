@@ -434,8 +434,7 @@
         "modal-content",
         "modal-overlay",
         "mw-step",
-        "oc-frame",
-        "oc-frame-terminal",
+        "oc-frame-focusring",
         "oc-resize-guide-chevron",
         "oc-tab-workflow",
         "pf-sheen",
@@ -563,8 +562,10 @@
       "section": "chrome",
       "classes": [
         "sidebar-help__lightbox",
+        "sidebar-help__lightbox-actions",
         "sidebar-help__lightbox-bar",
         "sidebar-help__lightbox-body",
+        "sidebar-help__lightbox-body--full",
         "sidebar-help__lightbox-caption",
         "sidebar-help__lightbox-detail",
         "sidebar-help__lightbox-grip",
@@ -1528,9 +1529,7 @@
     "web/src/lib/account-switch/DrawerSwitchNote.svelte": {
       "section": "ledger-catalog",
       "classes": [
-        "dsn",
-        "dsn-actions",
-        "dsn-line"
+        "dsn"
       ]
     },
     "web/src/lib/account-switch/SwitchAccountButton.svelte": {
@@ -1930,6 +1929,12 @@
       "classes": [
         "leader-confirm__list",
         "leader-confirm__lost"
+      ]
+    },
+    "web/src/lib/last-session-lead/LastSessionLead.svelte": {
+      "section": "dialogs",
+      "classes": [
+        "last-session-lead__text"
       ]
     },
     "web/src/lib/catalog/KindMark.svelte": {
@@ -5160,6 +5165,7 @@
         "oc-frame-body-capped",
         "oc-frame-collapsewrap",
         "oc-frame-collapsible",
+        "oc-frame-focusring",
         "oc-frame-more",
         "oc-frame-strip",
         "oc-frame-terminal",
@@ -5487,6 +5493,7 @@
     "web/src/lib/approval-link/ApprovalLinkModal.svelte": {
       "section": "dialogs",
       "classes": [
+        "al-body",
         "al-choices",
         "al-effect",
         "al-error",
@@ -5717,9 +5724,23 @@
       "section": "chrome",
       "classes": [
         "grp-rule",
+        "grp-rule__active",
         "grp-rule__count",
         "grp-rule__fields",
-        "grp-rule__icons"
+        "grp-rule__foot",
+        "grp-rule__head",
+        "grp-rule__icons",
+        "grp-rule__key",
+        "grp-rule__key-desc",
+        "grp-rule__key-group",
+        "grp-rule__key-icon",
+        "grp-rule__key-list",
+        "grp-rule__key-name",
+        "grp-rule__key-note",
+        "grp-rule__key-row",
+        "grp-rule__key-term",
+        "grp-rule__label",
+        "grp-rule__section"
       ]
     },
     "web/src/lib/icon-picker/IconPicker.svelte": {
@@ -6135,6 +6156,15 @@
       "section": "cells",
       "classes": []
     },
+    "web/src/lib/session-control/FootSpawned.svelte": {
+      "section": "cells",
+      "classes": [
+        "oc-tfsp",
+        "oc-tfsp-mark",
+        "oc-tfsp-num",
+        "oc-tfsp-seg"
+      ]
+    },
     "web/src/lib/session-control/control-center.css": {
       "section": "cells",
       "classes": [
@@ -6159,6 +6189,10 @@
         "scc-row",
         "scc-row--nested",
         "scc-section",
+        "scc-spawned-main",
+        "scc-spawned-model",
+        "scc-spawned-status",
+        "scc-subhead",
         "scc-tabs",
         "scc-text",
         "scc-type"
@@ -6922,7 +6956,8 @@
         "dz-notice",
         "dz-pending",
         "dz-widgets",
-        "motion-handle--s"
+        "motion-handle--s",
+        "ldp"
       ]
     },
     "web/src/popout/SingleWidget.svelte": {
@@ -8141,6 +8176,80 @@
         "oc-ms-wrap--pack"
       ]
     },
+    "web/src/opscenter/cells/cpu-monitor/Cell.svelte": {
+      "section": "cells",
+      "classes": [
+        "oc-cpu",
+        "oc-cpu-agent-line",
+        "oc-cpu-agent-main",
+        "oc-cpu-agent-wrap",
+        "oc-cpu-bar",
+        "oc-cpu-chev",
+        "oc-cpu-item",
+        "oc-cpu-jump",
+        "oc-cpu-list",
+        "oc-cpu-meta",
+        "oc-cpu-name",
+        "oc-cpu-offline",
+        "oc-cpu-panel",
+        "oc-cpu-pill",
+        "oc-cpu-pill--agent",
+        "oc-cpu-pill--browser",
+        "oc-cpu-pill--build",
+        "oc-cpu-pill--more",
+        "oc-cpu-pill--render",
+        "oc-cpu-pill--test",
+        "oc-cpu-pill__cpu",
+        "oc-cpu-pill__name",
+        "oc-cpu-pills",
+        "oc-cpu-pills--indent",
+        "oc-cpu-proclist",
+        "oc-cpu-procrow",
+        "oc-cpu-procrow__bar",
+        "oc-cpu-procrow__name",
+        "oc-cpu-procrow__pid",
+        "oc-cpu-procs",
+        "oc-cpu-quiet",
+        "oc-cpu-row",
+        "oc-cpu-scroll",
+        "oc-cpu-sec",
+        "oc-cpu-sec--other",
+        "oc-cpu-sechead",
+        "oc-cpu-sechead--toggle",
+        "oc-cpu-sechead__lead",
+        "oc-cpu-sechead__meta",
+        "oc-cpu-swatch",
+        "oc-cpu-tag",
+        "oc-cpu-tone--hot",
+        "oc-cpu-tone--ok",
+        "oc-cpu-tone--warn",
+        "oc-cpu-val",
+        "oc-cpu-vital",
+        "oc-cpu-vital__k",
+        "oc-cpu-vital__v",
+        "oc-cpu-vitals"
+      ]
+    },
+    "web/src/opscenter/cells/cpu-monitor/CpuChart.svelte": {
+      "section": "cells",
+      "classes": [
+        "oc-cpu-area",
+        "oc-cpu-axis",
+        "oc-cpu-chart",
+        "oc-cpu-collecting",
+        "oc-cpu-grid",
+        "oc-cpu-grid--base",
+        "oc-cpu-legend",
+        "oc-cpu-legend__item",
+        "oc-cpu-legend__name",
+        "oc-cpu-legend__swatch",
+        "oc-cpu-legend__val",
+        "oc-cpu-line",
+        "oc-cpu-line--dashed",
+        "oc-cpu-plot",
+        "oc-cpu-svg"
+      ]
+    },
     "web/src/lib/byoai/ModelPicker.svelte": {
       "section": "forms",
       "classes": []
@@ -8321,6 +8430,14 @@
         "hd-scroll--stack"
       ]
     },
+    "web/src/plugins/taskmanager/viewed/TaskAttachIcons.svelte": {
+      "section": "chrome",
+      "classes": [
+        "tkm-attach",
+        "tkm-attach-n",
+        "tkm-attach-slot"
+      ]
+    },
     "web/src/plugins/taskmanager/TaskManagerRow.svelte": {
       "section": "chrome",
       "classes": [
@@ -8343,9 +8460,6 @@
         "tkm-key",
         "hdr-keys",
         "tkm-note",
-        "tkm-note-actions",
-        "tkm-note-edit",
-        "tkm-note-input",
         "tkm-state",
         "tkm-text",
         "tkm-text--clip",
@@ -10309,10 +10423,25 @@
         "tkm-tagged--open"
       ]
     },
+    "web/src/plugins/taskmanager/TaskManagerRecords.svelte": {
+      "section": "chrome",
+      "classes": [
+        "tkm-records",
+        "tkm-records-entry",
+        "tkm-records-label",
+        "tkm-records-state--failed",
+        "tkm-records-state--none",
+        "tkm-records-state--ok",
+        "tkm-records-state--running",
+        "tkm-records-state--waiting",
+        "tkm-records-time"
+      ]
+    },
     "web/src/plugins/taskmanager/TaskManagerWait.svelte": {
       "section": "chrome",
       "classes": [
         "tkm-wait",
+        "tkm-wait-link",
         "tkm-wait-note",
         "tkm-wait-on"
       ]
@@ -14275,7 +14404,15 @@
     },
     "web/src/plugins/taskmanager/mk2/Mk2Discussion.svelte": {
       "section": "cells",
-      "classes": []
+      "classes": [
+        "tn-body",
+        "tn-cols",
+        "tn-jump",
+        "tn-jump-pin",
+        "tn-meta",
+        "tn-newline--unread",
+        "tn-read"
+      ]
     },
     "web/src/plugins/taskmanager/mk2/Mk2Count.svelte": {
       "section": "cells",
@@ -14402,7 +14539,7 @@
       "classes": [
         "pk",
         "pk-check",
-        "pk-undo",
+        "pk-end",
         "pk-line"
       ]
     },
@@ -15091,6 +15228,14 @@
         "naw-step"
       ]
     },
+    "web/src/lib/new-agent-wizard/SameTitleNotice.svelte": {
+      "section": "dialogs",
+      "classes": [
+        "naw-same-title",
+        "naw-same-title-actions",
+        "naw-same-title-line"
+      ]
+    },
     "web/src/lib/new-agent-wizard/ProjectKindStep.svelte": {
       "section": "dialogs",
       "classes": [
@@ -15509,6 +15654,160 @@
           "header--home"
         ]
       }
+    },
+    "web/src/plugins/taskmanager/large/LargeRail.svelte": {
+      "section": "cells",
+      "classes": [
+        "lr",
+        "lr-empty",
+        "lr-list"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/rail/RailRowItem.svelte": {
+      "section": "cells",
+      "classes": [
+        "lr-row",
+        "lr-row--on",
+        "lr-mark",
+        "lr-title",
+        "lr-dot",
+        "lr-ics"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/rail/RailTools.svelte": {
+      "section": "cells",
+      "classes": [
+        "lt",
+        "lt-top",
+        "lt-chips",
+        "lt-n",
+        "lt-slip"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/LargeReader.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderAttach.svelte": {
+      "section": "cells",
+      "classes": [
+        "la-entry",
+        "la-name",
+        "la-name--lit",
+        "la-state",
+        "la-state--lit"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/ReaderBlockers.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderDiscussion.svelte": {
+      "section": "cells",
+      "classes": [
+        "rd",
+        "rd-needs",
+        "rd-reply"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/ReaderFacts.svelte": {
+      "section": "cells",
+      "classes": [
+        "rf",
+        "rf-bar",
+        "rf-cell",
+        "rf-dim",
+        "rf--compact",
+        "rf--session",
+        "rf--state",
+        "rf-gl",
+        "rf-grp"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/ReaderHead.svelte": {
+      "section": "cells",
+      "classes": [
+        "rh",
+        "rh-line",
+        "rh-text",
+        "rh-title",
+        "rh--compact",
+        "rh-pill",
+        "rh-row"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/ReaderCrosstalk.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderHistory.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderLinks.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderProgress.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderProof.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderSessions.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderTabs.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/ReaderTask.svelte": {
+      "section": "cells",
+      "classes": []
+    },
+    "web/src/plugins/taskmanager/large/large-layout.css": {
+      "section": "cells",
+      "classes": [
+        "lv",
+        "lv-body",
+        "lv-chip",
+        "lv-chips",
+        "lv-dim",
+        "lv-head",
+        "lv-kv",
+        "lv-link",
+        "lv-list",
+        "lv-p",
+        "lv-reader",
+        "lv-sec",
+        "lv-sticky",
+        "lv-track",
+        "lv--side",
+        "lv-main",
+        "lv-side"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/rail/RailFold.svelte": {
+      "section": "cells",
+      "classes": [
+        "lf",
+        "lf--project",
+        "lf--state",
+        "lf-name",
+        "lf-n",
+        "lf-ub"
+      ]
+    },
+    "web/src/plugins/taskmanager/large/rail/RailMenu.svelte": {
+      "section": "cells",
+      "classes": [
+        "lm",
+        "lm-row",
+        "lm-chips"
+      ]
     }
   }
 }

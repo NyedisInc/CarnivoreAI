@@ -54,8 +54,8 @@ class RespawnSessionRequest(BaseModel):
         False,
         description=(
             "True: once the restarted session is back at its prompt, type "
-            "'resume' into it, but only while Beast Mode is armed (the "
-            "auto-switch panel's restart to switch and reset all send it)"
+            "'continue' into it so it picks its work back up (the Providers "
+            "page's restart to switch and reset all send it)"
         ),
     )
     confirm_restart_live: bool = Field(

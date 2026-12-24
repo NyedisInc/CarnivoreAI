@@ -94,6 +94,7 @@ from src.api import swarm_switch_routes
 from src.api import swarm_lockdown_routes
 from src.api import swarm_member_routes
 from src.api import pack_machines_routes
+from src.api import pack_cpu_routes
 from src.api import pack_allow_routes
 from src.api import computers_routes
 from src.api import pack_placement_routes
@@ -156,6 +157,7 @@ from src.api import session_input_routes
 from src.api import session_upload_view_routes
 from src.api import session_logs_routes
 from src.api import session_recent_routes
+from src.api import session_same_title_routes
 from src.api import session_search_routes
 from src.api import session_token_usage_routes
 from src.api import subagent_routes
@@ -310,6 +312,7 @@ router.include_router(swarm_switch_routes.router)
 router.include_router(swarm_lockdown_routes.router)
 router.include_router(argent_api.router)
 router.include_router(pack_machines_routes.router)
+router.include_router(pack_cpu_routes.router)
 router.include_router(pack_allow_routes.router)
 router.include_router(pack_skills_routes.router)
 router.include_router(pack_global_sync_routes.router)
@@ -361,6 +364,7 @@ router.include_router(session_records_routes.router)
 router.include_router(session_purge_routes.router)
 router.include_router(session_listing_push_routes.router)
 router.include_router(session_recent_routes.router)
+router.include_router(session_same_title_routes.router)
 router.include_router(session_import_status_routes.router)
 router.include_router(one_shot_routes.router)
 router.include_router(skill_scout_routes.router)

@@ -13,6 +13,7 @@ from src.core.work.ladder import MIGRATIONS
 from src.core.work.storage import WorkStorage
 from src.plugins.sdk import CplugStorage, StorageSpec
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 KEY = "key-a"
 
@@ -32,7 +33,7 @@ def claim_of(store, item_id: int):
 def test_an_agent_move_out_of_open_ends_the_claim_and_keeps_the_owner(manager, state):
     store = huddle_store(manager)
     item = working(store)
-    store.update(item, actor=CLAUDE, state=state)
+    store.update(item, actor=CLAUDE, state=state, review_fields=REVIEW_TEXT if state == rules.REVIEW else None)
     assert claim_of(store, item) == (0, "", KEY)
 
 

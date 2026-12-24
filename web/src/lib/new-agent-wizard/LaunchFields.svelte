@@ -128,6 +128,9 @@
                     </div>
                 {/each}
             </div>
+            {#if selectedProfile?.permissions === 'skip_all'}
+                <p class="naw-empty-note" data-naw="skip-all-note">{t('newagent.skip_all_note')}</p>
+            {/if}
         {/if}
     </div>
 {/snippet}

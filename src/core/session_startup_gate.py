@@ -59,6 +59,8 @@ STARTUP_SCREEN_MARKERS: tuple[tuple[str, Marker], ...] = (
     (SCREEN_TRUST, "Quick safety check: Is this a project you created or one you trust?"),
     (SCREEN_TRUST, "Claude Code'll be able to read, edit, and execute files here."),
     (SCREEN_TRUST, re.compile(r"Yes, I trust this folder", re.M)),
+    (SCREEN_TRUST, re.compile(r"^[ \t]*Trust this (?:folder|repository)(?: and your home folder)?\?[ \t]*$", re.M)),
+    (SCREEN_TRUST, re.compile(r"Yes, I trust this repository")),
     (SCREEN_OAUTH, re.compile(r"claude\.com/cai/oauth/authorize")),
     (SCREEN_CODEX_TRUST, "Do you trust the contents of this directory?"),
     (SCREEN_EXTERNAL_IMPORTS, re.compile(r"Allow\s+external\s+CLAUDE\.md\s+file\s+imports\?")),

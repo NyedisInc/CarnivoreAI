@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { auth } from '../../opscenter/api/auth.svelte';
 import type { BarIndicator } from '../../plugins/sdk';
 import { t } from '../i18n/index.svelte';
@@ -71,9 +72,11 @@ function follow(): void {
     if (following || auth.state === 'signed-out') return;
     ensureResetHook();
     following = true;
-    stopRows = pluginsStore.onRows(applyBarRows);
-    stopAcquire = pluginsStore.acquire();
-    if (pluginsStore.read) applyBarRows(pluginsStore.rows);
+    untrack(() => {
+        stopRows = pluginsStore.onRows(applyBarRows);
+        stopAcquire = pluginsStore.acquire();
+        if (pluginsStore.read) applyBarRows(pluginsStore.rows);
+    });
 }
 
 export function thirdPartyBarIndicators(): (BarIndicator & { cplugId: string })[] {

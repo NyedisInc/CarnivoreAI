@@ -1,7 +1,6 @@
 
 from __future__ import annotations
 
-import glob
 import os
 import sqlite3
 from datetime import datetime
@@ -58,26 +57,29 @@ def rollout_path_in_sessions(codex_home: str, thread_uuid: str) -> Optional[str]
     index = fs_event_index.current()
     sessions_root = os.path.join(os.path.expanduser(codex_home), "sessions")
     if index is not None and index.ready and index.covers(sessions_root):
-        found = index.lookup(thread_uuid, fs_event_index.CODEX)
-        if found is None:
+        copies = index.paths(thread_uuid, fs_event_index.CODEX)
+        prefix = os.path.abspath(sessions_root) + os.sep
+        here = [p for p in copies if p.startswith(prefix)] or [
+            p for p in copies if p.startswith(os.path.realpath(sessions_root) + os.sep)
+        ]
+        for path in sorted(here, reverse=True):
+            if os.path.isfile(path):
+                return path
+        for other in copies:
+            twin = os.path.join(sessions_root, *other.split(os.sep)[-4:])
+            if os.path.isfile(twin):
+                return twin
+        if index.complete(sessions_root):
             return None
-        root_real = os.path.realpath(sessions_root)
-        found_real = os.path.realpath(found)
-        if found_real.startswith(root_real + os.sep):
-            return found
     return codex_read_cache.remembered_rollout(
         codex_home, thread_uuid, lambda: _walk_sessions(codex_home, thread_uuid)
     )
 
 
 def _walk_sessions(codex_home: str, thread_uuid: str) -> Optional[str]:
-    hits = glob.glob(
-        os.path.join(
-            codex_home, "sessions", "*", "*", "*",
-            "rollout-*-%s.jsonl" % thread_uuid,
-        )
-    )
-    return sorted(hits)[-1] if hits else None
+    suffix = "-%s.jsonl" % thread_uuid
+    listed = codex_read_cache.rollout_listing(os.path.join(codex_home, "sessions"))
+    return next((path for path in reversed(listed) if path.endswith(suffix)), None)
 
 
 def gather_codex_evidence(

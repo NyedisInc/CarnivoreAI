@@ -132,10 +132,13 @@ describe('the picker', () => {
         const root = await show(IconPicker, { value: 'folder', onChange: () => {}, t }, 'rgb(1, 2, 3)');
         expect(root.querySelector('input[type="color"]')).toBeNull();
         expect(root.querySelectorAll('input')).toHaveLength(1);
+        const brand = root.querySelector('[data-icon-id="logo-antigravity"]')!;
+        const brandStrokes = [...brand.querySelectorAll('path')];
+        expect(brandStrokes.map((el) => el.getAttribute('stroke'))).toEqual(['#3186ff', '#00b95c', '#ffe432', '#fc413d']);
         for (const el of root.querySelectorAll('[role="listbox"], [role="listbox"] *')) {
             expect((el as HTMLElement).style?.color ?? '').toBe('');
             const stroke = el.getAttribute('stroke');
-            if (stroke !== null) expect(stroke).toBe('currentColor');
+            if (stroke !== null && !brandStrokes.includes(el as SVGPathElement)) expect(stroke).toBe('currentColor');
             const fill = el.getAttribute('fill');
             if (fill !== null) expect(['none', 'currentColor']).toContain(fill);
         }

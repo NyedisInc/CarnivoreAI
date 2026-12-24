@@ -70,19 +70,15 @@ class RemoteTransport:
                                           timeout=timeout)
             return self._outcome(args[0] if args else "", check, result.returncode or 0,
                                  result.stdout, result.stderr)
-        out = bytearray()
-        for command in split_commands(args):
-            verb = command[0]
-            try:
-                reply = await self.host.command(verb, *escape_expanded(verb, command[1:]),
-                                                timeout=timeout)
-            except TmuxQuoteError as exc:
-                return self._outcome(verb, check, 1, bytes(out), str(exc).encode("utf-8"))
-            text = b"".join(line + b"\n" for line in reply.lines)
-            if not reply.ok:
-                return self._outcome(verb, check, 1, bytes(out), text)
-            out += text
-        return 0, bytes(out), b""
+        commands = [[words[0], *escape_expanded(words[0], words[1:])] for words in split_commands(args)]
+        try:
+            replies = await self.host.command_list(commands, timeout=timeout)
+        except TmuxQuoteError as exc:
+            return self._outcome(commands[0][0], check, 1, b"", str(exc).encode("utf-8"))
+        texts = [b"".join(line + b"\n" for line in reply.lines) for reply in replies]
+        if not replies[-1].ok:
+            return self._outcome(commands[len(replies) - 1][0], check, 1, b"".join(texts[:-1]), texts[-1])
+        return 0, b"".join(texts), b""
 
     def _outcome(self, verb: str, check: bool, rc: int, out: bytes, err: bytes
                  ) -> Tuple[int, bytes, bytes]:

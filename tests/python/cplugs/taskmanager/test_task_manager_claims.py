@@ -15,6 +15,7 @@ from src.plugins.taskmanager.rules import CLAUDE, JOE
 from src.plugins.sdk import conversation_events
 from tests.python.cplugs.taskmanager.test_task_manager_lifecycle import status, tell
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def claimed(manager) -> int:  # noqa: F811
@@ -94,7 +95,7 @@ def test_an_old_look_in_the_store_ends_it_and_a_notify_info_keeps_it(manager):
 def test_a_state_change_ends_it(manager, state):
     item = claimed(manager)
     park = {"waiting_on": "the staging restart", "wait_kind": "install"} if state == "waiting" else {}
-    assert call(manager, "task_manager_update", {"item": item, "state": state, **park})[0]
+    assert call(manager, "task_manager_update", {"item": item, "state": state, **park, **(REVIEW_TEXT if state == "review" else {})})[0]
     assert claimant(manager, item) == "" and status(manager, item) != "working"
 
 

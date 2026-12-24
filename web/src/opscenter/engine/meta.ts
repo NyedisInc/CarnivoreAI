@@ -10,7 +10,7 @@ import { COL_MIN, ROW_MIN } from './floors';
 const TABLE_CHROME = 30;
 
 
-export const INSTANCE_PHONE_ORDER = 42;
+export const INSTANCE_PHONE_ORDER = 43;
 
 export const META: MetaMap = {
   ...STAT_TILE_META,
@@ -404,6 +404,31 @@ export const META: MetaMap = {
     heightStates: [
       { name: 'meters', min: 0 },
       { name: 'all', min: 176 },
+    ],
+  },
+  'cpu-monitor': {
+    id: 'cpu-monitor',
+    phoneOrder: 42,
+    titleKey: 'opscenter.cell.cpu_monitor.title',
+    icon: 'cpu',
+    iconTone: 'oc-cyan',
+    showCount: false,
+    chrome: 'card',
+    titleHeight: HEAD_ROW_PX,
+    defaultRow: 'r3',
+    defaultIndex: 16,
+    defaultFr: 0.4,
+    defaultHeight: 320,
+    minPx: 220,
+    minHeight: 160,
+    widthStates: [
+      { name: 'compact', min: 220 },
+      { name: 'standard', min: 360 },
+      { name: 'wide', min: 560 },
+    ],
+    heightStates: [
+      { name: 'compact', min: 0 },
+      { name: 'full', min: 220 },
     ],
   },
   changes: {

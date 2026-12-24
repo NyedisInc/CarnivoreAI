@@ -99,11 +99,25 @@
     return dividerSpecs(layout, geo.tracks, { width: surface.width, height: surface.height }, gutter, viewport.wide);
   });
 
+  function initialSlotRect(id: string): { x: number; y: number; w: number; h: number } | null {
+    if (!measured || id === GHOST) return null;
+    if (zoomed === id) return { x: 0, y: 0, w: surface.width, h: surface.height };
+    return layoutGeometry(store.state.layout, surface.width, surface.height, gutter).rects.get(id as SlotId) ?? null;
+  }
+
   function wrapper(id: string) {
     return (el: HTMLElement) => {
+      if (!el.style.width) {
+        const rect = initialSlotRect(id);
+        if (rect && rect.w > 0 && rect.h > 0) {
+          el.style.width = `${rect.w}px`;
+          el.style.height = `${rect.h}px`;
+          el.style.transform = `translate3d(${rect.x}px, ${rect.y}px, 0)`;
+        }
+      }
       elements.set(id, el);
       handle?.register(id, el);
-      handle?.sync(false);
+      handle?.sync(true);
       return () => {
         elements.delete(id);
         handle?.unregister(id);
@@ -113,6 +127,13 @@
 
   function body(id: string) {
     return (el: HTMLElement) => {
+      if (!el.style.width) {
+        const rect = initialSlotRect(id);
+        if (rect && rect.w > 0 && rect.h > 0) {
+          el.style.width = `${Math.round(rect.w)}px`;
+          el.style.height = `${Math.round(rect.h)}px`;
+        }
+      }
       bodies.set(id, el);
       return () => {
         bodies.delete(id);
@@ -194,22 +215,26 @@
 
   let sized = '';
   let sizedWidth = 0;
+  let lastSession = '';
   $effect(() => {
     void store.state.layout;
+    const sessionKey = store.session;
     void zoomed;
     void measured;
     const key = `${surface.width}x${surface.height}`;
     untrack(() => {
       if (!handle) return;
       const resized = key !== sized;
+      const switched = sessionKey !== lastSession;
       const caused = resized && handle.isBusy() && !!container?.style.height && surface.width === sizedWidth;
       sized = key;
       sizedWidth = surface.width;
-      if (resized && !caused && handle.isBusy()) {
+      lastSession = sessionKey;
+      if ((resized && !caused || switched) && handle.isBusy()) {
         handle.setEnabled(false);
         handle.setEnabled(true);
       }
-      handle.sync(resized);
+      handle.sync(resized || switched);
     });
   });
 

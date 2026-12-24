@@ -20,7 +20,7 @@ def clear(conn: sqlite3.Connection, item_ids: Sequence[int]) -> None:
 
 
 def adopt_asker(conn: sqlite3.Connection, item_id: int, asker_key: str) -> bool:
-    if not asker_key or asker_key == rules.SWARM_KEY:
+    if not asker_key or asker_key in rules.SYSTEM_AUTHOR_KEYS:
         return False
     return bool(conn.execute(f"UPDATE work_items SET {COLUMN} = ? WHERE id = ? AND {COLUMN} = ''", (asker_key, item_id)).rowcount)
 

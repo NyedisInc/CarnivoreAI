@@ -148,8 +148,10 @@ export function titleKeyOf(kind: string, title: string): string {
     return `cplug.${STRING_OWNER}.${kind.replace('.', '-')}.${hash.toString(36)}`;
 }
 
+/* the plugin's own */
 const INFO = new Map<string, { about: string; data: string }>();
 
+/* the plugin's own */
 function infoKeysOf(entry: PanelEntry): { about: string; data: string } {
     const fallback = { about: 'widgets.info.about.plugin_view', data: 'widgets.info.data.plugin_view' };
     const text = entry.plugin.brief?.trim();

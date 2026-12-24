@@ -24,6 +24,7 @@ TIER0_STATE = "declarative"
 NEEDS_APPROVAL = "needs_approval"
 IDLE_SECONDS = 600.0
 ALERT_CRASH_LOOP, ALERT_REVOKED, ALERT_INTEGRITY, ALERT_INDEX = "crash_loop", "revoked", "integrity", "index_expired"
+ALERT_FILES_REPLACED = "files_replaced"
 ALERT_SAFE_MODE = "safe_mode"
 
 CallLater = Callable[..., Any]
@@ -158,8 +159,10 @@ class Supervisor:
         sock_path: Optional[Path] = None,
         carnivore_bin: Optional[Path] = None,
     ) -> sandbox.Layout:
+        if not spec.unrestricted:
+            sandbox.require_backend()
         if self._runtime_dir is None:
-            self._runtime_dir = sandbox.copy_runtime(self._state_dir, self._app_version)
+            self._runtime_dir = Path(os.path.realpath(sandbox.copy_runtime(self._state_dir, self._app_version)))
         code_dir = Path(os.path.realpath(spec.code_dir))
         data_dir = Path(os.path.realpath(spec.ctx.data_dir))
         rt = sandbox.resolve_runtime(
@@ -196,6 +199,14 @@ class Supervisor:
             self._alert(pid, ALERT_INTEGRITY, "code_root_changed")
             await self.enter_safe_mode()
             refused = "safe_mode"
+        if refused is None and not (spec.tier0 or spec.unrestricted):
+            try:
+                sandbox.check_files_dir(spec.ctx.files_dir)
+            except sandbox.FilesFolderReplaced as exc:
+                logger.error("cplug_files_folder_replaced", cplug=pid, error=str(exc))
+                self._alert(pid, ALERT_FILES_REPLACED, "files_folder_replaced")
+                self._state[pid] = "integrity"
+                return "integrity"
         if refused is None:
             return None
         self._state[pid] = "disabled (safe mode)" if refused == "safe_mode" else refused

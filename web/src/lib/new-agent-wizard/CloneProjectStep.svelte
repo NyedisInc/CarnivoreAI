@@ -72,13 +72,13 @@
         <span class="naw-section-label">{t('newagent.clone_parent_label')}</span>
         <div class="naw-path-box">
             <span class="naw-path-value" title={effectiveParent}>
-                {shortenPath(effectiveParent, homeDir)}
+                {shortenPath(effectiveParent, homeDir) || t('newagent.loading')}
             </span>
             <Button variant="secondary" size="sm" onclick={onBrowse}>
                 {t('newagent.browse_folders')}
             </Button>
         </div>
-        {#if inferredName}
+        {#if inferredName && effectiveParent}
             <span class="naw-path-hint" title={previewPath}>
                 {t('newagent.project_folder_preview', { path: shortenPath(previewPath, homeDir) })}
             </span>

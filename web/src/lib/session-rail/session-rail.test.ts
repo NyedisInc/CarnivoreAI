@@ -220,7 +220,7 @@ describe('the session-based flag', () => {
 
 describe('edit layout owns the rails', () => {
 
-  test('without a pointer: arrows along the strip move the focused key and del takes it out', () => {
+  test('without a pointer: arrows along the strip move the focused key and del takes it out', async () => {
     follow(RAIL_FIELD, { v: 1, items: [{ widget: 'core.changes' }, { widget: 'core.files' }, { widget: 'core.notes' }, { widget: 'core.task-manager-mk2' }] });
     layoutEditor.active = true;
     flushSync();
@@ -234,8 +234,7 @@ describe('edit layout owns the rails', () => {
     expect(written.length).toBe(writesBefore + 1);
     expect(keys()).toEqual(['core.changes', 'core.files', 'core.task-manager-mk2', 'core.notes']);
     key('core.files').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
-    flushSync();
-    expect(keys()).toEqual(['core.changes', 'core.task-manager-mk2', 'core.notes']);
+    await vi.waitFor(() => expect(keys()).toEqual(['core.changes', 'core.task-manager-mk2', 'core.notes']));
 
     follow(BOTTOM_FIELD, { v: 1, items: [{ widget: 'core.files' }, { widget: 'core.ledger' }] });
     document.querySelector<HTMLElement>(`#${RAIL_BOTTOM_ID} [data-zone-item="core.ledger"]`)!

@@ -2,7 +2,7 @@
   <div class="tbg">
     <label class="oc-art-density">
       "ascii decoration"
-      <select>
+      <select data-field="true" id="oc-select-c1">
         <option value="minimal">
           "minimal"
         <option value="balanced">

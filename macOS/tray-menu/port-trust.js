@@ -3,6 +3,7 @@
 'use strict';
 
 const path = require('path');
+const wslBridge = require('../engine-host/wsl-bridge');
 
 /* Kill Port Holder */
 const LSOF_PATH = process.platform === 'darwin' ? '/usr/sbin/lsof' : '/usr/bin/lsof';
@@ -37,7 +38,8 @@ function isCarnivoreHealth(body) {
 function holderRefusal(holders, myUid) {
   if (!Array.isArray(holders)) return { reason: 'unreadable', holder: null };
   if (holders.length === 0) return { reason: 'unknown', holder: null };
-  const stranger = holders.find((h) => h.uid !== myUid);
+  if (!Number.isInteger(myUid) || myUid < 0) return { reason: 'unreadable', holder: null };
+  const stranger = holders.find((h) => !Number.isInteger(h.uid) || h.uid < 0 || h.uid !== myUid);
   return stranger ? { reason: 'not_yours', holder: stranger } : null;
 }
 
@@ -66,13 +68,53 @@ function describeHolder(holder) {
   return bits ? `PID ${holder.pid} (${bits})` : `PID ${holder.pid}`;
 }
 
-function run(execFile, file, args, emptyExit) {
+function run(execFile, file, args, emptyExit, extraOpts) {
   return new Promise((resolve) => {
-    execFile(file, args, { timeout: 5000 }, (error, stdout) => {
-      const none = error && error.code === emptyExit && !String(stdout || '').trim();
+    execFile(file, args, { timeout: 5000, windowsHide: true, ...extraOpts }, (error, stdout) => {
+      const none = emptyExit !== undefined && error && error.code === emptyExit && !String(stdout || '').trim();
       resolve(error && !none ? null : String(stdout || ''));
     });
   });
+}
+
+function parseWindowsNetstat(stdout, port) {
+  const seen = new Map();
+  const suffix = `:${port}`;
+  for (const rawLine of String(stdout || '').split(/\r?\n/)) {
+    const fields = rawLine.trim().split(/\s+/);
+    if (fields.length < 5 || fields[0] !== 'TCP' || fields[3] !== 'LISTENING') continue;
+    if (!fields[1].endsWith(suffix)) continue;
+    const pid = parseInt(fields[4], 10);
+    if (Number.isInteger(pid) && !seen.has(pid)) {
+      seen.set(pid, { pid, command: 'windows-process', uid: null });
+    }
+  }
+  return [...seen.values()];
+}
+
+function effectiveUid(platform = process.platform, opts = {}) {
+  if (platform !== 'win32') return typeof process.getuid === 'function' ? process.getuid() : null;
+  const id = wslBridge.readWslIdentity(opts);
+  return id && Number.isInteger(id.uid) && id.uid >= 0 ? id.uid : null;
+}
+
+async function listenersOnWindows(port, deps) {
+  const env = deps.env || process.env;
+  const sysRoot = env.SystemRoot || env.SYSTEMROOT || 'C:\\Windows';
+  const netstatExe = path.win32.join(sysRoot, 'System32', 'netstat.exe');
+  const winOut = await run(deps.execFile, netstatExe, ['-ano']);
+  if (winOut === null) return null; // could not be read
+  const winHolders = parseWindowsNetstat(winOut, port);
+  if (winHolders.length > 0) return winHolders;
+  const distro = deps.distro !== undefined ? deps.distro : wslBridge.resolveWslDistro({ env });
+  if (!distro) return null;
+  const out = await run(
+    deps.execFile,
+    wslBridge.resolveWslExe(env),
+    wslBridge.wslArgs(distro, ['/usr/bin/lsof', '-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-F', 'pcu']),
+    1,
+  );
+  return out === null ? null : parseLsof(wslBridge.cleanWslOutput(out));
 }
 
 function parseNetstat(stdout, port) {
@@ -110,6 +152,9 @@ async function listenersViaLsof(port, deps) {
 
 async function listeners(port, deps) {
   if (!Number.isInteger(port)) return null;
+  if ((deps && deps.platform ? deps.platform : process.platform) === 'win32') {
+    return listenersOnWindows(port, deps);
+  }
   const viaNetstat = await listenersViaNetstat(port, deps);
   return viaNetstat !== null ? viaNetstat : listenersViaLsof(port, deps);
 }
@@ -136,7 +181,20 @@ async function listenersStrict(port, deps, attempts = STRICT_ATTEMPTS) {
 }
 
 async function processIdentity(pid, deps) {
-  const out = await run(deps.execFile, '/bin/ps', ['-o', 'lstart=,comm=', '-p', String(pid)]);
+  let out;
+  if ((deps && deps.platform ? deps.platform : process.platform) === 'win32') {
+    const env = deps.env || process.env;
+    const distro = deps.distro !== undefined ? deps.distro : wslBridge.resolveWslDistro({ env });
+    if (!distro) return null;
+    out = await run(
+      deps.execFile,
+      wslBridge.resolveWslExe(env),
+      wslBridge.wslArgs(distro, ['/bin/ps', '-o', 'lstart=,comm=', '-p', String(pid)]),
+    );
+    if (out !== null) out = wslBridge.cleanWslOutput(out);
+  } else {
+    out = await run(deps.execFile, '/bin/ps', ['-o', 'lstart=,comm=', '-p', String(pid)]);
+  }
   const line = out && out.trim();
   if (!line) return null;
   const parts = line.split(/\s+/);
@@ -155,20 +213,33 @@ async function identifyHolder(port, deps) {
 
 function killRefusal(holder, me) {
   if (!holder) return 'nothing is listening on the port';
-  if (holder.uid !== me.myUid) return `PID ${holder.pid} belongs to another user (uid ${holder.uid})`;
-  if (holder.pid === me.myPid || NEVER_KILL.includes(holder.name)) return `PID ${holder.pid} (${holder.name}) is never stopped from here`;
+  if (!Number.isInteger(me.myUid) || me.myUid < 0 || !Number.isInteger(holder.uid) || holder.uid < 0 || holder.uid !== me.myUid) {
+    return `PID ${holder.pid} belongs to another user (uid ${holder.uid})`;
+  }
+  const samePid = (me.platform || process.platform) !== 'win32' && holder.pid === me.myPid;
+  if (samePid || NEVER_KILL.includes(holder.name)) return `PID ${holder.pid} (${holder.name}) is never stopped from here`;
   return null;
 }
 
 async function killHolder(port, confirmed, deps) {
+  const platform = deps.platform || process.platform;
   const now = await identifyHolder(port, deps);
   if (!now || now.pid !== confirmed.pid || now.start !== confirmed.start || now.uid !== confirmed.uid) {
     return { stopped: false, detail: 'the process on the port changed since you confirmed; nothing was stopped' };
   }
-  const refusal = killRefusal(now, deps);
+  const refusal = killRefusal(now, { ...deps, platform });
   if (refusal) return { stopped: false, detail: refusal };
+  const signalOne = async (sig) => {
+    if (platform === 'win32') {
+      const flag = sig === 'SIGKILL' ? '-KILL' : '-TERM';
+      const res = await wslBridge.execWsl(['/bin/kill', flag, String(now.pid)], { distro: deps.distro, env: deps.env, execFile: deps.execFile });
+      if (!res.ok) throw new Error(`wsl kill ${flag} failed (${res.code})`);
+      return;
+    }
+    deps.kill(now.pid, sig);
+  };
   try {
-    deps.kill(now.pid, 'SIGTERM');
+    await signalOne('SIGTERM');
   } catch (error) {
     return { stopped: false, detail: `SIGTERM failed: ${error.message}` };
   }
@@ -176,7 +247,7 @@ async function killHolder(port, confirmed, deps) {
   const after = await processIdentity(now.pid, deps);
   if (after && after.start === now.start) {
     try {
-      deps.kill(now.pid, 'SIGKILL');
+      await signalOne('SIGKILL');
     } catch (error) {
       return { stopped: false, detail: `SIGKILL failed: ${error.message}` };
     }
@@ -185,7 +256,7 @@ async function killHolder(port, confirmed, deps) {
 }
 
 module.exports = {
-  listenersStrict, parseNetstat, STRICT_ATTEMPTS,
+  listenersStrict, parseNetstat, parseWindowsNetstat, listenersOnWindows, effectiveUid, STRICT_ATTEMPTS,
   KILL_GRACE_MS, NEVER_KILL, parseLsof, isCarnivoreHealth, holderRefusal, holderError, judgePort, describeHolder, listeners, processIdentity,
   identifyHolder, killRefusal, killHolder,
 };

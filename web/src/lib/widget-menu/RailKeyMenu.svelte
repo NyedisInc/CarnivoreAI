@@ -5,7 +5,7 @@
   import { HEADER_OPTION, placementHeaderShown } from '../../opscenter/shell/widget-head';
   import { toggleLayoutEditor } from '../../opscenter/layout-editor/editor.svelte';
   import { canOpen } from '../../opscenter/layout-editor/empty-space-menu.svelte';
-  import { terminalLayout } from '../../opscenter/engine/layout.svelte';
+  import { takeOutKey } from '../widgets-page/bar-run';
   import { zoneItemKey } from '../drawer-zone/zone-model';
   import { railStores, otherEdge, placeInRail, railEnd } from '../session-rail/rail-store.svelte';
   import type { RailEdge } from '../session-rail/rail-model';
@@ -65,9 +65,7 @@
       editLayout: canOpen() ? () => void toggleLayoutEditor() : null,
       close: {
         instance: true,
-        run: () => {
-          if (store.remove(itemKey)) terminalLayout.announce(t('session_rail.announce.removed', { title }));
-        },
+        run: () => void takeOutKey(edge, itemKey, title, t),
       },
     }}
     openHost={openPanel}

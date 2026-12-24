@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -22,8 +22,8 @@ _REVALIDATE = "no-cache, must-revalidate"
 
 
 @router.get("/skills/card-art/{art_id}", dependencies=[Depends(require_auth)])
-def get_card_art(art_id: str, rev: Optional[str] = None) -> FileResponse:
-    """Serve one skill's stored card image. Inputs: art_id (from ``card_art.id`` in ``GET /skills``), rev.
+def get_card_art(art_id: str, rev: Optional[str] = None, size: Optional[Literal["card"]] = None) -> FileResponse:
+    """Serve one skill's stored card image. Inputs: art_id (from ``card_art.id`` in ``GET /skills``), rev, size.
 
     Raises: HTTPException 404 when none (an id that is not 32 hex chars finds nothing).
     """
@@ -32,6 +32,9 @@ def get_card_art(art_id: str, rev: Optional[str] = None) -> FileResponse:
     if path is None or media_type is None:
         raise HTTPException(status_code=404, detail="no stored image")
     cache = _IMMUTABLE if rev is not None and rev == hero_images.rev_of(path) else _REVALIDATE
+    small = card_art.card_copy(art_id, path) if size else None
+    if small is not None:
+        return FileResponse(small, media_type="image/avif", headers={"Cache-Control": cache})
     return FileResponse(path, media_type=media_type, headers={"Cache-Control": cache})
 
 

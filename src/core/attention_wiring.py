@@ -107,6 +107,8 @@ def build_attention_watcher(
 
     def on_done_edge(target: Any, transition: Any) -> None:
         effects.on_done_edge(target, transition)
+        if watcher.is_peer_turn(target.key):
+            return
         obs = watcher.observation_for(target.session_id)
         if obs is not None:
             response_questions.get_store().on_done_edge(manager, watcher, target, obs)

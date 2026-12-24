@@ -10,6 +10,7 @@
   import { sessions, asleep, sleepSession } from '../../api';
   import { primarySessionId, openSettings } from '../../api/host';
   import { rowFor } from '../terminal-viewer/meta';
+  import { armQuietLeave, releaseThisTab } from '../../../lib/drawer/row-menu-sleep';
   import { terminalAction, toolShowing } from './actions';
   import { splitToolbar, planFolds, menuItems, itemApplies, KEY_BAR_KEYS, STRIP_ITEMS, TOOLBAR_ITEMS, type ToolbarItem, type ToolbarSplit } from './toolbar';
   import { autoSleepActivity, isKeptAwake, setKeepAwake, SLEEPABLE_FAMILIES } from '../../../lib/auto-sleep/auto-sleep-store.svelte';
@@ -437,14 +438,18 @@
   async function sleepThis(): Promise<void> {
     const uuid = sleepUuid();
     if (!uuid) return;
+    const leaving = { name: row?.tmux_session ?? '' };
+    const leave = armQuietLeave(leaving);
     try {
       const res = await sleepSession(uuid);
-      if (res?.status !== 'asleep') return;
+      if (res?.status !== 'asleep') { leave.disarm(); return; }
+      const released = releaseThisTab(leaving, leave.next);
       await Promise.all([sessions.refresh(true), asleep.refresh()]);
-      if (sessionId === primarySessionId()) {
+      if (!released && sessionId === primarySessionId()) {
         globalThis.dispatchEvent(new CustomEvent(PRIMARY_SESSION_GONE_EVENT, { detail: { sessionId } }));
       }
     } catch (err) {
+      leave.disarm();
       console.error('[TerminalActions] sleep failed:', err);
     }
   }

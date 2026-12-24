@@ -2,7 +2,7 @@
   <div class="pw-title">
     <span class="pw-label">
       "crates: acme"
-    <button aria-label="close" data-btn="quiet" data-button-root="true" data-project-tool-close="true" data-size="icon" data-tone="close" tabindex="0" title="close" type="button">
+    <button aria-label="close" data-btn="quiet" data-button-root="true" data-project-tool-close="true" data-size="icon" data-tone="danger" tabindex="0" title="close" type="button">
       <svg aria-hidden="true" data-icon="close" fill="none" focusable="false" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="12">
         <path d="m6 6 12 12M6 18 18 6">
   <div class="ph-page pw-body">

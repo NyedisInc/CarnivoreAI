@@ -21,6 +21,7 @@ from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_s
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_schedule import ITEMS, env  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_state_rungs import walk
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 ROUTE = "/api/v1/cplugs/huddle/items/{}/wait/resolve"
 INSTALL = {"waiting_on": "the staging restart", "wait_kind": "install"}
@@ -127,7 +128,8 @@ def test_a_wait_without_a_time_gets_the_default_of_its_kind(manager, kind, secon
     store = huddle_store(manager)
     item = store.add("all", "x", actor="joe")["id"]
     before = time.time()
-    ok, answer = call(manager, "task_manager_update", {"item": item, "state": "waiting", "waiting_on": "alex's build", "wait_kind": kind})
+    check = {"wait_check": {"kind": "item_state", "item": store.add("all", "the other task", actor="joe")["id"], "state": "review"}} if kind == "session" else {}
+    ok, answer = call(manager, "task_manager_update", {"item": item, "state": "waiting", "waiting_on": "alex's build", "wait_kind": kind, **check})
     assert ok
     row = wait_row(store, item)
     assert abs(row["expect_by"] - (before + seconds)) < 5 and row["deadline"] == waits.deadline_for(row["set_at"], row["expect_by"])
@@ -197,7 +199,7 @@ def test_the_rungs_triggers_end_a_wait_with_its_token(manager):  # noqa: F811
     store = huddle_store(manager)
     item = store.add("all", "x", actor="joe")["id"]
     park(store, item)
-    store.update(item, actor="joe", state="review")
+    store.update(item, actor="joe", state="review", review_fields=REVIEW_TEXT)
     row = wait_row(store, item)
     assert row["status"] == "settled" and row["token_hash"] == ""
     park(store, item)
@@ -330,7 +332,7 @@ def test_a_wrong_missing_expired_or_ended_wait_token_is_refused_the_same_way(cli
     assert env.store.item(item)["state"] == "waiting"
     asyncio.run(runner_at(env, 2).expire_due())
     assert client.post(ROUTE.format(item), json={"token": token, "result": "cleared"}).status_code == 403
-    env.store.update(other, actor="joe", state="review")
+    env.store.update(other, actor="joe", state="review", review_fields=REVIEW_TEXT)
     assert client.post(ROUTE.format(other), json={"token": other_token, "result": "cleared"}).status_code == 403
     assert client.post(ROUTE.format(99999), json={"token": token, "result": "cleared"}).status_code == 403
 
@@ -385,7 +387,7 @@ def test_the_item_state_event_runs_on_the_scheduler_and_a_checkless_wait_stays_p
         try:
             await asyncio.wait_for(signals.first_pass(), REAL_HANG_S)
             assert env.store.item(parked)["state"] == "waiting"
-            await asyncio.to_thread(lambda: env.store.update(target, actor="claude", state="review"))
+            await asyncio.to_thread(lambda: env.store.update(target, actor="claude", state="review", review_fields=REVIEW_TEXT))
             while env.store.item(parked)["state"] != "open":
                 await asyncio.wait_for(signals.next_pass(), REAL_HANG_S)
         finally:

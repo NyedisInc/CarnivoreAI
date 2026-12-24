@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { resetAll, type BulkPreview } from './reset-all';
+import { farName, resetAll, type BulkPreview } from './reset-all';
 import type { RunningElsewhere } from './switch-model';
 
 const rows: RunningElsewhere[] = [
@@ -48,5 +48,21 @@ describe('provider reset all', () => {
     });
     expect(outcome.restarted).toBe(1);
     expect(outcome.failures).toEqual([{ row: rows[0], reason: 'restart', detail: 'pane exited' }]);
+  });
+
+  test('restarts a Pack row through its remote name while the far preview names only its own tmux session (#3626)', async () => {
+    const far: RunningElsewhere[] = [{
+      session_id: 'remote:peer-a:carnivore_nv', tmux_session: 'remote:peer-a:carnivore_nv', label: 'NV', status: 'working',
+      provider: 'claude', account_id: 'old', active_account_id: 'new', host_label: 'Cyderes',
+    }];
+    const calls: string[] = [];
+    const outcome = await resetAll(far, {
+      running: async () => far,
+      preview: async (name) => { calls.push(`preview:${name}`); return safe(farName(name)); },
+      respawn: async (name) => { calls.push(`respawn:${name}`); return { ok: true }; },
+    });
+    expect(outcome).toEqual({ restarted: 1, failures: [] });
+    expect(calls).toEqual(['preview:remote:peer-a:carnivore_nv', 'respawn:remote:peer-a:carnivore_nv']);
+    expect(farName('cloude_one')).toBe('cloude_one');
   });
 });

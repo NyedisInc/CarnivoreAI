@@ -37,6 +37,7 @@ export interface ReviewDropPreview {
   mime: string | null;
   bytes: number | null;
   fileName: string | null;
+  sourcePath: string | null;
   url: string | null;
   host: string | null;
   linkTitle: string | null;
@@ -44,6 +45,7 @@ export interface ReviewDropPreview {
   caption: string | null;
   thumbUrl: string | null;
   videoUrl: string | null;
+  remoteOrigin?: string | null;
 }
 
 const STATE_RANK: Readonly<Record<string, number>> = {
@@ -181,4 +183,46 @@ export function formatBytes(bytes: number | null | undefined): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function isHtmlPreviewFile(preview: ReviewDropPreview | null | undefined): boolean {
+  if (!preview || preview.kind !== 'file' || !preview.mediaId) return false;
+  const mime = (preview.mime ?? '').toLowerCase().split(';')[0]?.trim() ?? '';
+  if (mime === 'text/html') return true;
+  const name = (preview.fileName ?? '').toLowerCase();
+  return name.endsWith('.html') || name.endsWith('.htm');
+}
+
+const SAFE_TAB_MIMES = new Set([
+  'application/pdf',
+  'text/plain',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]);
+
+export function safeInlineFileMime(preview: ReviewDropPreview | null | undefined): string | null {
+  if (!preview || preview.kind !== 'file' || !preview.mediaId) return null;
+  if (isHtmlPreviewFile(preview)) return null;
+  const mime = (preview.mime ?? '').toLowerCase().split(';')[0]?.trim() ?? '';
+  if (SAFE_TAB_MIMES.has(mime)) return mime;
+  if (mime.startsWith('text/') && mime !== 'text/html') return 'text/plain; charset=utf-8';
+  if (mime === 'application/json') return 'text/plain; charset=utf-8';
+  const name = (preview.fileName ?? '').toLowerCase();
+  if (name.endsWith('.pdf')) return 'application/pdf';
+  if (/\.(?:txt|md|json|csv|log|yml|yaml|toml)$/.test(name)) return 'text/plain; charset=utf-8';
+  return null;
+}
+
+export function isLongMessage(text: string): boolean {
+  if (text.length > 180) return true;
+  let breaks = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '\n') {
+      breaks += 1;
+      if (breaks >= 3) return true;
+    }
+  }
+  return false;
 }

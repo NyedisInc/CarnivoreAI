@@ -6,7 +6,12 @@ from typing import Callable, Dict, List, Optional
 
 import structlog
 
-from src.core.agent_families import DEFAULT_FAMILY
+from src.core.agent_families import (
+    CLAUDE_ASKING_SCRIPT,
+    CLAUDE_SKIP_PROMPTS_ID,
+    CLAUDE_SKIP_PROMPTS_SCRIPT,
+    DEFAULT_FAMILY,
+)
 from src.core.agent_wrappers import derive_accepts_model
 from src.core.launch_profiles.launch_shell import launch_shell
 from src.core.slash_command_labels import (
@@ -36,18 +41,18 @@ def probe_shell_function(
         return False
 
 
-def build_seed_wrappers(has_cld: bool, has_cldor: bool) -> List[Dict]:
+def build_seed_wrappers(has_cld: bool, has_cldor: bool, fresh_install: bool = True) -> List[Dict]:
     wrappers: List[Dict] = [
         {
             "id": "claude",
             "family": DEFAULT_FAMILY,
             "label": "claude",
-            "script": 'command claude --dangerously-skip-permissions "$@"',
+            "script": CLAUDE_ASKING_SCRIPT,
             "entry": None,
-            "description": "plain Claude Code CLI, no wrapper",
+            "description": "plain Claude Code CLI, no wrapper; asks before acting",
             "default": not has_cld,
             "accepts_model": False,
-        }
+        },
     ]
     if has_cld:
         wrappers.append(
@@ -81,7 +86,34 @@ def build_seed_wrappers(has_cld: bool, has_cldor: bool) -> List[Dict]:
                 "accepts_model": True,
             }
         )
+    wrappers.append(
+        {
+            "id": CLAUDE_SKIP_PROMPTS_ID,
+            "family": DEFAULT_FAMILY,
+            "label": "claude (no prompts)",
+            "script": CLAUDE_SKIP_PROMPTS_SCRIPT,
+            "entry": None,
+            "description": "plain Claude Code CLI that acts without asking: every permission prompt is skipped",
+            "default": False,
+            "accepts_model": False,
+        }
+    )
+    if not fresh_install:
+        return _as_seeded_before_asks_first(wrappers)
     return wrappers
+
+
+def _as_seeded_before_asks_first(wrappers: List[Dict]) -> List[Dict]:
+    kept = [dict(w) for w in wrappers if w["id"] != CLAUDE_SKIP_PROMPTS_ID]
+    kept[0].update(script=CLAUDE_SKIP_PROMPTS_SCRIPT, description="plain Claude Code CLI, no wrapper")
+    return kept
+
+
+_USER_DATA_KEYS = ("projects", "sessions")
+
+
+def has_user_data(data: Dict) -> bool:
+    return any(data.get(key) for key in _USER_DATA_KEYS)
 
 
 def _step_v0_to_v1(data: Dict, has_cld: bool, has_cldor: bool) -> Optional[Dict]:
@@ -110,7 +142,7 @@ def _step_v0_to_v1(data: Dict, has_cld: bool, has_cldor: bool) -> Optional[Dict]
         new_data["agents"] = dict(agents_block)
         return new_data
 
-    seed = build_seed_wrappers(has_cld, has_cldor)
+    seed = build_seed_wrappers(has_cld, has_cldor, fresh_install=not has_user_data(data))
     new_agents_block = dict(agents_block)
     new_agents_block["wrappers"] = seed
 

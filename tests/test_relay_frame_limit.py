@@ -6,10 +6,11 @@ import threading
 import time
 from contextlib import contextmanager
 from dataclasses import replace
-from typing import Iterator, Tuple
+from typing import Iterator, Optional, Tuple
 
 import pytest
 import uvicorn
+from fastapi import FastAPI
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
@@ -24,11 +25,11 @@ MESSAGE_TOO_BIG = 1009
 
 
 @contextmanager
-def real_relay() -> Iterator[Tuple[int, RecordingFactory]]:
+def real_relay(app: Optional[FastAPI] = None) -> Iterator[Tuple[int, RecordingFactory]]:
     factory = RecordingFactory()
     settings = replace(build_settings(), port=0)
     config = uvicorn.Config(
-        create_app(settings, redactor_factory=factory), **server_options(settings)
+        app or create_app(settings, redactor_factory=factory), **server_options(settings)
     )
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)

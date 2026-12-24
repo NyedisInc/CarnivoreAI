@@ -23,6 +23,7 @@ from src.plugins.sdk import task_manager_seams as seams
 from src.plugins.taskmanager.public import TaskManagerError
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_owner_guards import _item
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "cplugs" / "tmhooks"
 PLUGIN = "tmhooks"
@@ -159,10 +160,10 @@ def test_the_plugin_reason_refuses_an_agent_move_to_review_in_the_real_store(man
     hooks.started(definition(), frozenset({"taskmanager.hooks"}), SLOTS)
     store, item = _item(manager, "ship it, BLOCK-REVIEW")
     with pytest.raises(TaskManagerError, match="tmhooks: the item still says BLOCK-REVIEW"):
-        store.update(item, actor="claude", state="review", review_fields={"review_description": "done"})
+        store.update(item, actor="claude", state="review", review_fields={**REVIEW_TEXT, "review_description": "done"})
     assert store.item(item)["state"] == "open"
     clean_store, clean_item = _item(manager, "ship it")
-    assert clean_store.update(clean_item, actor="claude", state="review", review_fields={"review_description": "done"})["state"] == "review"
+    assert clean_store.update(clean_item, actor="claude", state="review", review_fields={**REVIEW_TEXT, "review_description": "done"})["state"] == "review"
 
 
 def _check(state_after: str = "review") -> seams.WriteCheck:

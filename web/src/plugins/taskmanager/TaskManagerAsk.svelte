@@ -6,6 +6,7 @@
   import TaskManagerAskInline from './ask/TaskManagerAskInline.svelte';
   import { inlineQuestion } from './ask/ask-model';
   import TaskManagerMarkdown from './TaskManagerMarkdown.svelte';
+  import { linkNamesOf } from './task-manager-link-names';
   import { mdPlain } from './task-manager-markdown';
   import { truncatedTip } from '../sdk';
 
@@ -47,7 +48,7 @@
     {/if}
   </div>
 {:else}
-  <span class={cls} use:truncatedTip={mdPlain(message.text)}><TaskManagerMarkdown text={postBody(fold && folding ? fold.text : message.text)} {limit} {more} /></span>
+  <span class={cls} use:truncatedTip={mdPlain(message.text)}><TaskManagerMarkdown text={postBody(fold && folding ? fold.text : message.text)} {limit} {more} names={linkNamesOf(message)} /></span>
 {/if}
 
 <style>

@@ -3,14 +3,14 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from src.core.plugin_health.sizes import dir_bytes
 from src.plugins.host import forget_install, identity, runtime
 from src.plugins.host import state as owner_state
 from src.plugins.sdk.manifest import ID_PATTERN
 
 
 def install_dir_bytes(host: runtime.Host, uuid: str) -> int:
-    folder = identity.data_dir(host.state_dir, uuid)
-    return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()) if folder.is_dir() else 0
+    return dir_bytes(identity.data_dir(host.state_dir, uuid))
 
 
 def unloaded_install_row(host: runtime.Host, record: identity.InstallRecord) -> Dict[str, Any]:
@@ -29,8 +29,7 @@ def orphans(host: runtime.Host) -> List[Dict[str, Any]]:
     rows = []
     if root.is_dir():
         for folder in sorted(p for p in root.iterdir() if p.is_dir() and ID_PATTERN.match(p.name) and p.name not in shipped and p.name not in identity.HOST_WORDS):
-            size = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
-            rows.append({"id": folder.name, "state": "removed", "enabled": False, "storage_bytes": size})
+            rows.append({"id": folder.name, "state": "removed", "enabled": False, "storage_bytes": dir_bytes(folder)})
     try:
         held = [r for r in identity.installs(host.state_dir) if r.name not in shipped]
         rows.extend(unloaded_install_row(host, r) for r in held)

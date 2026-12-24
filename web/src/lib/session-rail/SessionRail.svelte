@@ -3,7 +3,7 @@
   import { resolvePlacement } from '../../opscenter/widgets/placement-resolve';
   import { layoutEditor } from '../../opscenter/layout-editor/editor.svelte';
   import { onRailContextMenu, onRailMenuKey } from '../../opscenter/layout-editor/empty-space-menu.svelte';
-  import { terminalLayout } from '../../opscenter/engine/layout.svelte';
+  import { takeOutKey } from '../widgets-page/bar-run';
   import { placementHead } from '../../opscenter/widgets/placement-options';
   import { t } from '../i18n/index.svelte';
   import { railIconHidden, setRailIconHidden, startRailIcons } from '../sidebar-widgets/rail-icons.svelte';
@@ -73,9 +73,9 @@
       const item = store.items.find((one) => zoneItemKey(one) === key);
       if (!item) return;
       if (to) placeInRail(to.edge as RailEdge, item.widget, to.spot, item.target, item);
-      else if (store.remove(key)) {
+      else {
         const entry = entryOf.get(key);
-        terminalLayout.announce(t('session_rail.announce.removed', { title: entry ? entry.head?.title ?? t(entry.manifest.titleKey) : key }));
+        void takeOutKey(edge, key, entry ? entry.head?.title ?? t(entry.manifest.titleKey) : key, t);
       }
     },
     onLift: (key) => liftRails(key),
@@ -212,7 +212,7 @@
   function onedit(event: KeyboardEvent, key: string, title: string): void {
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      if (store.remove(key)) terminalLayout.announce(t('session_rail.announce.removed', { title }));
+      void takeOutKey(edge, key, title, t);
     }
   }
 

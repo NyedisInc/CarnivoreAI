@@ -24,6 +24,8 @@ API_PREFIX = "/api/v1"
 
 MIN_CALL_SITES = 30
 
+PREFIX_GUARD = re.compile(r"""\.startsWith\(\s*['"`](/api/v1/[^'"`\s]*)['"`]""")
+
 
 def _normalise(path: str) -> str:
     path = re.sub(r"\$\{[^}]*\}", "{}", path)
@@ -33,18 +35,27 @@ def _normalise(path: str) -> str:
     return path.rstrip("/") or "/"
 
 
-def _client_call_sites() -> set[str]:
-    found: set[str] = set()
+def _client_sources() -> list[Path]:
     sources = list(CLIENT_JS.rglob("*.js"))
     for pattern in ("*.ts", "*.svelte"):
-        sources += [
-            p for p in WEB_SRC.rglob(pattern)
-            if ".test." not in p.name
-        ]
-    for js in sorted(sources):
+        sources += [p for p in WEB_SRC.rglob(pattern) if ".test." not in p.name]
+    return sorted(sources)
+
+
+def _client_prefix_guards() -> set[str]:
+    found: set[str] = set()
+    for js in _client_sources():
+        found.update(PREFIX_GUARD.findall(js.read_text(encoding="utf-8", errors="replace")))
+    return {p for p in found if p.rstrip("/") != API_PREFIX}
+
+
+def _client_call_sites() -> set[str]:
+    found: set[str] = set()
+    for js in _client_sources():
         src = js.read_text(encoding="utf-8", errors="replace")
         src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
         src = re.sub(r"(?m)^\s*//.*$", "", src)
+        src = PREFIX_GUARD.sub("", src)
 
         for m in re.finditer(
                 r"""\bthis\.call\(\s*['"`](/(?:[^'"`$]|\$\{[^}]*\})*)['"`]""", src):
@@ -105,6 +116,14 @@ def test_the_sessions_route_the_404_was_reported_on_is_routable() -> None:
     assert "get" in ops, "/api/v1/sessions no longer accepts GET"
 
 
+def test_every_prefix_the_client_checks_starts_a_served_route() -> None:
+    guards = _client_prefix_guards()
+    assert guards, "no startsWith('/api/v1/...') guard found: the guard scan reads nothing"
+    served = {f"{p}/" for p in _server_paths()}
+    dead = sorted(g for g in guards if not any(p.startswith(g) for p in served))
+    assert not dead, f"the client waits for addresses the server never makes: {dead}"
+
+
 @pytest.mark.parametrize(
     "path",
     ["/api/v1/sessions", "/api/v1/sessions/list", "/api/v1/sessions/attachable"],
@@ -132,6 +151,10 @@ def test_the_web_src_arm_actually_fires(tmp_path, monkeypatch):
         "// see /api/v1/planted/in/a/comment for why\nexport const x = 1;\n",
         encoding="utf-8",
     )
+    (fake / "lib" / "guard.ts").write_text(
+        "if (u.startsWith('/api/v1/planted/guard/')) fetch('/api/v1/planted/after/guard');\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr("tests.test_client_called_routes_exist.WEB_SRC", fake)
 
     found = _client_call_sites()
@@ -149,3 +172,5 @@ def test_the_web_src_arm_actually_fires(tmp_path, monkeypatch):
     assert "/api/v1/planted/in/a/comment" not in found, (
         "a path named in a comment was read as a call site"
     )
+    assert "/api/v1/planted/after/guard" in found and "/api/v1/planted/guard" not in found
+    assert "/api/v1/planted/guard/" in _client_prefix_guards()

@@ -18,6 +18,7 @@ export type LegacyGlobalName =
   | 'Launchpad'
   | 'ListingPush'
   | 'NavigationGeneration'
+  | 'SwitchTiming'
   | 'TerminalPrimaryHold'
   | 'DeepLinkTarget'
   | 'LayoutDeepLinkTarget'

@@ -93,7 +93,7 @@ function applyProofMarker(app, opts = {}) {
   }
 }
 
-function applyChecked(app, { env = process.env, exePath = process.execPath, uid = process.getuid(), roots = defaultRoots(), now = () => new Date() } = {}) {
+function applyChecked(app, { env = process.env, exePath = process.execPath, uid = (typeof process.getuid === 'function' ? process.getuid() : 0), roots = defaultRoots(), now = () => new Date() } = {}) {
   const bundle = bundleOf(exePath);
   if (bundle === null) return { applied: false, reason: null };
   if (readBuildPurpose(bundle) !== PROOF_PURPOSE) return { applied: false, reason: null };

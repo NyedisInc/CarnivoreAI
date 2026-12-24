@@ -15,6 +15,7 @@ class Proc(NamedTuple):
     ppid: int
     cpu: float
     rss_kb: int
+    running: Optional[int] = None
 
 
 def parse(text: str) -> List[Proc]:
@@ -55,7 +56,7 @@ def _read_libproc() -> Optional[List[Proc]]:
         if not _window_cpu:
             return None
         cpu = _window_cpu
-    return [Proc(r.pid, r.ppid, cpu.get(r.pid, 0.0), r.rss_kb) for r in table]
+    return [Proc(r.pid, r.ppid, cpu.get(r.pid, 0.0), r.rss_kb, r.running) for r in table]
 
 
 def read() -> Optional[List[Proc]]:

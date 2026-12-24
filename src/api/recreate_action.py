@@ -147,6 +147,8 @@ async def _recreate_claimed(
             requested=account_id, pinned_box=account_pinned)
     except PinError as exc:
         raise api_error(400, "account_refused", exc, session_uuid=session_uuid) from exc
+    codex_followed_account: Optional[str] = None
+    codex_kept_default = False
     if not account_plan.account_id and restart_account.family_of(agent_type) == "codex":
         from src.core.account_switch import codex_follow, launch_env
 
@@ -156,7 +158,7 @@ async def _recreate_claimed(
             if kept is None:
                 kept = await run_in_threadpool(codex_follow.recorded_home, _config_path(), row.get("launch_record"))
             if kept is None:
-                await run_in_threadpool(codex_follow.follow_active_account, _config_path())
+                codex_followed_account = await run_in_threadpool(codex_follow.follow_active_account, _config_path())
         except codex_follow.CodexAccountRefused as exc:
             raise api_error(400, exc.code, exc, extra={"accounts": exc.accounts} if exc.accounts else None,
                             session_uuid=session_uuid) from exc
@@ -165,7 +167,41 @@ async def _recreate_claimed(
         if kept is not None and kept.account_id:
             account_plan = restart_account.AccountPlan(kept.account_id)
         elif kept is not None and extra_env is None:
+            codex_kept_default = True
             extra_env = launch_env.codex_removals()
+    codex_migration: Optional[tuple[str, str, str]] = None
+    codex_thread_uuid = None if fresh else row.get("claude_session_uuid")
+    if codex_thread_uuid and restart_account.family_of(agent_type) == "codex":
+        import os as _os
+        from src.core.account_switch import codex_migrate, session_pin as _session_pin
+        from src.core.account_switch.active import find_account as _find_account
+        from src.core.attention.codex_gather import DEFAULT_CODEX_HOME
+        from src.core.attention.codex_pane_home import codex_home_for_thread
+        from src.core.provider_ledger.login_command import login_profile_dir
+
+        target_codex_home: Optional[str] = DEFAULT_CODEX_HOME if codex_kept_default else None
+        effective_codex_account = account_plan.account_id or codex_followed_account
+        if target_codex_home is None:
+            if effective_codex_account:
+                acct = await run_in_threadpool(
+                    lambda: _find_account(_session_pin.all_accounts(_config_path()), effective_codex_account, "codex"))
+                target_codex_home = login_profile_dir(acct) if acct is not None else DEFAULT_CODEX_HOME
+            else:
+                target_codex_home = DEFAULT_CODEX_HOME
+        source_codex_home = await run_in_threadpool(codex_home_for_thread, str(codex_thread_uuid))
+        if source_codex_home and target_codex_home and (
+            _os.path.realpath(_os.path.expanduser(source_codex_home))
+            != _os.path.realpath(_os.path.expanduser(target_codex_home))
+        ):
+            migrated = await run_in_threadpool(
+                codex_migrate.migrate_rollout, source_codex_home, target_codex_home, str(codex_thread_uuid))
+            if migrated is None and plan.conversation == "resumed":
+                return rr.RecreateResponse(
+                    status="refused", session_uuid=session_uuid, session_name=name, presence=plan.presence,
+                    conversation=plan.conversation, command=plan.command, working_dir=plan.working_dir,
+                    detail="could not migrate codex thread rollout to target account, pane unchanged")
+            if migrated is not None:
+                codex_migration = (source_codex_home, target_codex_home, str(codex_thread_uuid))
     if extra_env is None and not account_id and restart_account.family_of(agent_type) == restart_account.ACCOUNT_FAMILY:
         launch = await run_in_threadpool(account_launch.launch_for_session, _config_path(), session_uuid)
         if launch is None:
@@ -210,6 +246,10 @@ async def _recreate_claimed(
         raise api_error(500, "session_recreate_failed", exc, name=name, session_uuid=session_uuid) from exc
 
     final_name = getattr(session, "tmux_session", None)
+    if codex_migration is not None:
+        from src.core.account_switch import codex_migrate
+
+        await run_in_threadpool(codex_migrate.archive_source_rollout, *codex_migration)
     async with hold_adopt(manager, final_name if final_name != plan.tmux_name else None):
         await restart_account.persist(_config_path(), session_uuid, account_plan)
         if fresh and plan.reuse_session_id is not None:

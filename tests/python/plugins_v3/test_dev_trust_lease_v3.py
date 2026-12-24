@@ -158,7 +158,7 @@ def _install_and_consent(w: SimpleNamespace) -> None:
 def test_dev_lease_fence_and_requires_consent_first(dev_world: SimpleNamespace) -> None:
     w = dev_world
     r_key = w.client.post("/api/v1/cplug-owner/dev/lease", json={"path": str(w.src)}, headers=w.key)
-    assert r_key.status_code == 403 and r_key.json()["detail"] == {"reason": "api_key_forbidden"}
+    assert r_key.status_code == 403 and r_key.json()["detail"]["reason"] == "api_key_forbidden"
 
     w.client.put("/api/v1/cplug-owner/sideload/switch", json={"enabled": True}, headers=w.owner)
     r_add = w.client.post("/api/v1/cplug-owner/sideload", json={"path": str(w.src)}, headers=w.owner)

@@ -1,0 +1,13 @@
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Trust this repository?
+
+ /Users/alice/carnivore-projects/Carnivore.ai
+ Opened from /Users/alice/.carnivore/jobs/folders/Carnivore.ai-00000000/slot1
+
+ Files here can run code without asking. Learn more
+
+ ❯ No, exit
+   Yes, I trust this repository
+
+ enter to confirm · esc to cancel

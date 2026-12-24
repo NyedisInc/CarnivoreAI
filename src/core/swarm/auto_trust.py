@@ -16,10 +16,15 @@ CARRIED_WAIT_SECONDS: float = 60.0
 TRUST_LABELS = frozenset({"No, exit", "Yes, I trust this folder"})
 
 
+REDRAWN_FOLDER_TITLE = "Trust this folder?"
+
+
 def is_claude_trust_dialog(dialog: Any) -> bool:
     from src.core.notifications.sources.approvals import is_folder_trust_dialog
 
     if dialog is None or dialog.family != FAMILY_CLAUDE or dialog.kind != KIND_TRUST:
+        return False
+    if str(dialog.question).strip() == REDRAWN_FOLDER_TITLE:
         return False
     if len(dialog.rows) != len(TRUST_LABELS) or {r.label.strip() for r in dialog.rows if r.role == ROLE_OPTION} != TRUST_LABELS:
         return False

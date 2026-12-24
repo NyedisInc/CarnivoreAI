@@ -159,7 +159,7 @@ async function closeRow(row: Row): Promise<void> {
     if (row.archived === true) return;
     if (row.asleep || row.closed === true) {
         if (!row.session_uuid) throw new Error('no session id recorded');
-        await api.deleteSessionRecord(row.session_uuid);
+        await api.deleteSessionRecord(row.session_uuid, 'archive_anyway');
         return;
     }
     releaseIfThisTab(row);

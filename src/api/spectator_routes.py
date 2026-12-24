@@ -14,6 +14,7 @@ from src.api.spectator_listing import iso_utc
 from src.core.relay_e2ee import share_fragment
 from src.core.relay_lifecycle import NOT_RUNNING, RelayUnavailable
 from src.core.relay_identity.session import RelayAuthError
+from src.core.spectator.instance import needs_instance, tmux_instance
 from src.core.spectator.revoke import notify_revoked, revoke_all_live
 from src.core.spectator_links_store import (
     DEFAULT_TTL_SECONDS,
@@ -196,25 +197,37 @@ async def mint_spectator_link(
     _known_session(request, session_id)
     payload = body or SpectatorLinkRequest()
     ttl = _validated_ttl(payload.ttl_seconds)
+    instance = await _shared_instance(request, session_id)
     lifecycle = _relay(request)
     if lifecycle is None:
         raise _relay_unavailable(NOT_RUNNING)
     try:
         async with lifecycle.connected() as publisher:
-            return await _mint_on(publisher, store, session_id, ttl, payload.label)
+            return await _mint_on(publisher, store, session_id, ttl, payload.label, instance)
     except RelayUnavailable as exc:
         raise _relay_unavailable(exc.reason) from None
 
 
+async def _shared_instance(request: Request, session_id: str) -> Optional[str]:
+    if not needs_instance(session_id):
+        return None
+    registry = request.app.state.services.registry
+    instance = await tmux_instance(registry.get_backend(session_id))
+    if instance is None:
+        raise api_error(409, "share_session_unreadable", session_id=session_id)
+    return instance
+
+
 async def _mint_on(
-    publisher: Any, store: Any, session_id: str, ttl: int, label: Optional[str]
+    publisher: Any, store: Any, session_id: str, ttl: int, label: Optional[str],
+    instance: Optional[str] = None,
 ) -> SpectatorLinkMinted:
     try:
         identity = publisher.new_link_identity()
     except RelayAuthError as exc:
         raise api_error(503, "relay_unavailable", exc, extra={"reason": exc.kind}) from None
     try:
-        minted = await store.mint(session_id, ttl, label, identity=identity)
+        minted = await store.mint(session_id, ttl, label, identity=identity, instance=instance)
     except LinkKeysUnavailableError as exc:
         logger.error("spectator_link_key_not_kept", session_id=session_id)
         raise api_error(503, "relay_unavailable", exc, extra={"reason": "link_keys_unavailable"}) from None

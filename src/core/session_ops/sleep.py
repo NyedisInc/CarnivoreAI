@@ -88,8 +88,23 @@ async def _stop_under_claim(app_state: Any, session_uuid: str, source: str, fres
     return None, row, name, "gone_other_instance" if presence.other_instance else presence.outcome, moved
 
 
+def _has_coffee_cup(session_uuid: str) -> bool:
+    from src.config import settings
+    from src.core.auto_sleep import store
+
+    try:
+        return session_uuid in store.read(settings.auth_config_file).keep_awake
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError) as exc:
+        logger.warning("session_sleep_keep_awake_unreadable", session_uuid=session_uuid, error_type=type(exc).__name__)
+        return True
+
+
 async def sleep_session(app_state: Any, session_uuid: str, *, source: str = session_sleep.LIFECYCLE_SOURCE_SLEPT,
                         fresh_ok: bool = False) -> SleepOutcome:
+    if source == session_sleep.LIFECYCLE_SOURCE_SLEPT_BY_TIMER and await run_in_threadpool(_has_coffee_cup, session_uuid):
+        return SleepOutcome("refused", session_uuid, code=session_sleep.REFUSED_KEEP_AWAKE, detail="kept awake: its coffee cup is on")
     with restart_inflight.claim(session_uuid):
         refusal, row, name, presence, moved = await _stop_under_claim(app_state, session_uuid, source, fresh_ok)
     if refusal is not None:

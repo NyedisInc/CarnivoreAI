@@ -240,7 +240,7 @@ def intake(attachment: Any, roots: Sequence[str], caption: str = "") -> Dict[str
     except (ValueError, OSError) as exc:
         raise IntakeError(422, "bad_attachment: the file could not be stored") from exc
     media: Dict[str, Any] = {"id": entry.media_id, "kind": kind, "name": _CTRL.sub("", os.path.basename(real))[:NAME_MAX],
-                             "mime": mime, "bytes": entry.size}
+                             "mime": mime, "bytes": entry.size, "source_path": real}
     if width and height:
         media.update(w=width, h=height)
     if caption and kind != "file":

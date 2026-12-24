@@ -34,7 +34,7 @@ vi.mock('../../opscenter/api/auth.svelte', async (importOriginal) => {
       if ((init.method ?? 'GET') === 'GET') rig.calls.push(path);
       if (path === '/cplugs') {
         return later(60, {
-          cplugs: [{ id: 'huddle', enabled: true, state: 'active', revision: rig.revision, settings: { ...rig.settings } }],
+          cplugs: [{ id: 'taskmanager', enabled: true, state: 'active', revision: rig.revision, settings: { ...rig.settings } }],
         });
       }
       if (path === '/cplugs/huddle') return later(60, { revision: rig.revision, settings: { ...rig.settings } });

@@ -102,7 +102,7 @@ def test_each_owner_act_clears_the_toast_and_pushes_the_toasts_topic(world, act)
         r = owner_post(world, f"/items/{item_id}/seen")
     else:
         with TestClient(world.app) as client:
-            r = client.patch(f"/api/v1/cplugs/huddle/items/{item_id}", json={"approved": True})
+            r = client.patch(f"/api/v1/cplugs/huddle/items/{item_id}", json={"approved": True, "confirm_open_questions": True})
     assert r.status_code == 200, r.text
     assert unacked(world) == []
     assert "toasts" in world.pushes[pushes_before:]
@@ -133,3 +133,21 @@ def test_a_second_act_is_a_quiet_no_op(world):
     pushes = len(world.pushes)
     owner_post(world, f"/items/{asked['item']['id']}/seen")
     assert len(world.pushes) == pushes
+
+
+@pytest.mark.parametrize("muted,managed,raised", [
+    (False, True, True),
+    (False, False, True),
+    (True, True, False),
+])
+def test_a_quiet_helpers_task_manager_question_raises_its_toast(world, muted, managed, raised):
+    from src.core.session_notification_policy import NotificationPolicyStore
+
+    policy = NotificationPolicyStore()
+    policy.hydrate([{"session_uuid": "u-1", "tmux_name": "cloude_a", "tmux_created_epoch": 1, "muted": muted,
+                     "agent_managed": managed, "generation": 1}])
+    world.manager._notification_policy_store = policy
+    world.manager.notification_policy_stamp = lambda session_id: policy.for_instance("cloude_a", 1)
+    item = world.store.add("all", "decide", actor="joe")
+    asyncio.run(tools.call_tool(world.manager, CALLER, "task_manager_ask", {"item": item["id"], "text": "which one?", "lean": False}))
+    assert bool(unacked(world)) is raised

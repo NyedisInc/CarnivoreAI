@@ -181,15 +181,6 @@ describe('one text box (point 3)', () => {
     expect(host.querySelector('[data-task-manager-add]')?.hasAttribute('data-field')).toBe(true);
   });
 
-  test('the note editor on an opened task is the base field too', async () => {
-    const host = await draw();
-    (host.querySelector('[data-task-manager-note-open="22"]') as HTMLButtonElement).click();
-    await settle();
-    const note = host.querySelector('[data-task-manager-note-input="22"]') as HTMLElement;
-    expect(note.hasAttribute('data-field')).toBe(true);
-    expect(note.classList.contains('oc-field')).toBe(false);
-  });
-
   test('the frame asks for base fields, and the reply box is one inline frame (the sidebar search look) inside the panel', async () => {
     const host = await draw();
     expect(host.querySelector('[data-mk2-frame]')?.hasAttribute(BASE_FIELDS_HOST)).toBe(true);

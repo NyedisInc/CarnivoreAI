@@ -66,7 +66,7 @@ describe('rows and the band', () => {
 });
 
 describe('the row parts', () => {
-    it('stamps the colour on the row alone, with the shimmer windows, and the members subtitle key', () => {
+    it('stamps the colour on the row alone, with no shimmer slice nodes, and the members subtitle key', () => {
         page();
         const row = Model.rows([])[0] as Model.LayoutRow;
         const parts = rowParts(row, 'layouts');
@@ -74,7 +74,7 @@ describe('the row parts', () => {
         expect(parts.attrs['data-layout-anim']).toBe('shimmer');
         expect(parts.attrs['data-kind']).toBe('layout');
         expect(parts.attrs['data-band']).toBe('layouts');
-        expect(parts.name.fxHtml.match(/<i data-t=/g)).toHaveLength(24);
+        expect(parts.name.fxHtml).toBe('');
         expect(parts.toggle?.attrs.class).toBe('session-sidebar-layout__toggle');
         expect(parts.pin).toEqual({ name: 'layout:L2', pinned: false });
         expect(parts.toggle?.svg).toContain('session-sidebar-group__chevron');

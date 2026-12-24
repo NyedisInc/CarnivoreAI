@@ -6,6 +6,7 @@ import { buildListPlan, type PaintInput } from './plan';
 import type { LegacyDrawer, SidebarRow } from './legacy';
 import { restoreOffloadedRow } from './row-restore';
 import { bandEvents } from './row-events';
+import { setSleepingFolded } from '../drawer/sleep-fold.svelte';
 
 const promptRestore = vi.fn(async (_target: { sessionUuid?: string; label?: string }) => true);
 vi.mock('../offload-prompt/offload-prompt', () => ({ promptRestore: (t: { sessionUuid?: string; label?: string }) => promptRestore(t) }));
@@ -48,6 +49,8 @@ beforeEach(() => {
     (globalThis as { SessionLabel?: unknown }).SessionLabel = { resolve: (r: { label?: string | null }) => r.label ?? null };
     localStorage.clear();
     Store.load();
+    // Sleeping rows fold into one line by default (#3391); these cases are about the rows themselves, so every sleeper is shown.
+    setSleepingFolded(false);
     promptRestore.mockClear();
 });
 

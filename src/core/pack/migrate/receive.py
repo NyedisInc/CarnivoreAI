@@ -17,7 +17,7 @@ from src.core.companion_shell.rows import exclude_clause
 from src.core.pack.identity import home, replicas
 from src.core.pack.machines import restrictions as restrict
 from src.core.pack.migrate import code, manifest as manifest_mod, ops, task_manager_side, transcripts
-from src.core.pack.transport import blobs, github_account, ladder
+from src.core.pack.transport import blobs, github_account, ladder, tarball
 from src.core.pack.trust_carry import store as trust_store
 from src.core.pack.transport.tarball import TarballError
 from src.core.pack.transport.bundles import BundleError
@@ -97,8 +97,13 @@ def prepare(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, A
                 refuse_unsafe_root(conn, root)
             except ProjectRootRefused as exc:
                 raise MigrateRefused(ProjectRootRefused.CODE, str(exc)) from exc
-            if os.path.exists(root) and not (os.path.isdir(root) and not os.listdir(root)):
+            if not _empty_or_absent(root):
                 raise MigrateRefused("root_not_empty", f"the folder {root} already holds files")
+            base, above = os.path.realpath(env.projects_dir), os.path.dirname(os.path.realpath(root))
+            while above.startswith(base + os.sep):
+                if conn.execute("SELECT 1 FROM projects WHERE root = ? AND host_key = 'local'", (above,)).fetchone():
+                    raise MigrateRefused("project_root_in_use", f"the folder {root} is inside another project here; pick a folder of its own")
+                above = os.path.dirname(above)
             root_existed = os.path.exists(root)
         elif existing["pack_state"] == home.REPLICA and existing["home_install_id"] == sender:
             case, root, root_existed = "replica", existing["root"], True
@@ -126,6 +131,26 @@ def prepare(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, A
                               "carry_trust": bool(body.get("source_trusted")) and not root_existed,
                               "carry_imports": bool(body.get("source_imports_ok"))})
     return answer
+
+
+def _empty_or_absent(path: str) -> bool:
+    return not os.path.exists(path) or (os.path.isdir(path) and not os.listdir(path))
+
+
+def _still_approved(env: TargetEnv, conn: sqlite3.Connection, sender: str, op: Mapping[str, Any], manifest: Mapping[str, Any]) -> None:
+    uid = op["subject_uid"]
+    if manifest["project"]["uid"] != uid:
+        raise MigrateRefused("project_mismatch", "what was sent is not the project this computer approved; start the move again")
+    check_allowed(env, uid, (manifest.get("company") or {}).get("uid"))
+    root, case = op["detail"]["root"], op["detail"]["case"]
+    found = conn.execute("SELECT root, pack_state, home_install_id, moved_to_install_id FROM projects WHERE uid = ?", (uid,)).fetchone()
+    if case == "new":
+        holds = found is None and _empty_or_absent(root) and conn.execute("SELECT 1 FROM projects WHERE root = ?", (root,)).fetchone() is None
+    else:
+        state, peer = (home.REPLICA, "home_install_id") if case == "replica" else (home.MOVED_AWAY, "moved_to_install_id")
+        holds = found is not None and found["root"] == root and found["pack_state"] == state and found[peer] == sender
+    if not holds:
+        raise MigrateRefused("plan_changed", "this computer's copy of the project changed since the move was planned; start the move again")
 
 
 def _company_login(manifest: Mapping[str, Any]) -> Optional[str]:
@@ -174,12 +199,19 @@ def _project_row(conn: sqlite3.Connection, env: TargetEnv, sender: str, op: Mapp
 
 def receive(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, Any]:
     op_id, undo, project_id, root = body["op_id"], {}, None, None
+    with closing(env.open_db()) as conn:
+        op = _op_row(conn, op_id)
+    if op["source_install_id"] != sender:
+        raise MigrateRefused("wrong_sender", "only the migrate's source computer may send it", 403)
+    if (op["state"], op["step"]) != ("applying", "prepare"):
+        raise MigrateRefused("plan_changed", "this migrate was already received or has ended; start the move again")
     try:
         with closing(env.open_db()) as conn:
-            op = _op_row(conn, op_id)
             root = op["detail"]["root"]
             path = env.inbox.sealed_path(body["manifest_blob_id"], peer=sender)
             manifest = json.loads(Path(path).read_text(encoding="utf-8"))
+            _still_approved(env, conn, sender, op, manifest)
+            manifest_mod.check_sessions(manifest)
             ops.update(conn, op_id, "target", step="code")
             company_id = _company_row(conn, manifest, undo)
             meta = dict(body.get("code") or {})
@@ -275,6 +307,8 @@ def abort(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, Any
 def verify(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, Any]:
     with closing(env.open_db()) as conn:
         row = _op_row(conn, body["op_id"])
+        if row["source_install_id"] != sender:
+            raise MigrateRefused("wrong_sender", "only the migrate's source computer may verify it", 403)
         d = row["detail"]
         manifest = json.loads(Path(env.inbox.sealed_path(d["manifest_blob"], peer=sender)).read_text(encoding="utf-8"))
         misses = []
@@ -282,7 +316,8 @@ def verify(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, An
         if project is None or project["pack_state"] != home.REPLICA:
             return {"ok": False, "misses": ["project_row"]}
         for s in manifest["sessions"]:
-            if conn.execute("SELECT 1 FROM sessions WHERE session_uuid = ? AND project_id = ?", (s["session_uuid"], project["id"])).fetchone() is None:
+            found = conn.execute("SELECT working_dir FROM sessions WHERE session_uuid = ? AND project_id = ?", (s["session_uuid"], project["id"])).fetchone()
+            if found is None or not manifest_mod._inside(found[0] or project["root"], project["root"]):
                 misses.append("session")
         for a in manifest["agents"]:
             found = conn.execute("SELECT state FROM swarm_agents WHERE thread_key = ? AND project_id = ? AND torn_down_at IS NULL", (manifest_mod.thread_key_here(a, project["id"]), project["id"])).fetchone()
@@ -319,5 +354,7 @@ def flip(env: TargetEnv, sender: str, body: Mapping[str, Any]) -> Dict[str, Any]
         env.inbox.remove(d["code"]["blob_id"])
     if (d.get("undo") or {}).get("transcripts_replaced"):
         transcripts.drop_backups(transcripts.target_folder(d["root"], env.transcripts_root), d["undo"]["transcripts_replaced"])
-    failed = code.reinstall(d["root"]) if d.get("rung") == ladder.RUNG_TAR else []
+    failed: list = []
+    if d.get("rung") == ladder.RUNG_TAR:
+        failed = code.reinstall(d["root"]) if env.restrictions().may_host_agents else [" ".join(c) for c in tarball.install_commands(d["root"])]
     return {"flipped": True, "root": d["root"], "reinstall_failed": failed}

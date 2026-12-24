@@ -1,11 +1,8 @@
 
 @layer legacy {
-:root[data-anim-off~="status-lights"] .status-led,
-:root[data-anim-off~="status-lights"] .status-led::before,
-:root[data-anim-off~="status-lights"] .status-led::after,
-:root[data-anim-off~="status-lights"] .status-dot,
-:root[data-anim-off~="status-lights"] .status-dot::before,
-:root[data-anim-off~="status-lights"] .status-dot::after,
+:root[data-anim-off~="status-lights"] .status-dot:not(.status-led),
+:root[data-anim-off~="status-lights"] .status-dot:not(.status-led)::before,
+:root[data-anim-off~="status-lights"] .status-dot:not(.status-led)::after,
 :root[data-anim-off~="status-lights"] .status.connected,
 :root[data-anim-off~="status-lights"] .status.connected::before,
 :root[data-anim-off~="status-lights"] .status.connected::after,
@@ -19,8 +16,7 @@
     animation: none !important;
 }
 
-:root[data-anim-off~="terminal-ring"] .oc-frame[data-oc-focus]:not(.oc-frame-terminal),
-:root[data-anim-off~="terminal-ring"] .oc-frame[data-oc-focus]:not(.oc-frame-terminal)::before {
+:root[data-anim-off~="terminal-ring"] .oc-frame-focusring {
     animation: none !important;
 }
 

@@ -541,6 +541,7 @@ def _make_provider_and_consumer_files(version: str = "1.0.0", *, extra_host: boo
 def test_tier4_scenario_b_warez_supply_chain_flag_ack_rug_pull_and_revoke_e2e(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setenv("AUTO_PUBLISH", "1")
     prov_v1, cons_v1 = _make_provider_and_consumer_files("1.0.0")
     bundle_v1 = create_signed_git_plugin_repo(tmp_path / "git_v1", files=prov_v1, tag="v1.0.0", repo_slug="harbor/beacon", sign_ssh=True, embed_minisig_files=False)
     bundle_v2_rp = create_signed_git_plugin_repo(tmp_path / "git_v2", files=_make_provider_and_consumer_files("2.0.0", extra_host=True, extra_cmd=True)[0], tag="v2.0.0", repo_slug="harbor/beacon", sign_ssh=True, embed_minisig_files=False)

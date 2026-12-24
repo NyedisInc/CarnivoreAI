@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import os
-from typing import List, Tuple
+import re
+from typing import List, Optional, Tuple
 
 from src.core.pack.transport import github_account, ladder
 
 HELPER_KEY = "credential.https://github.com.helper"
 INSTEAD_KEY = "url.https://github.com/.insteadOf"
 INSTEAD_VALUE = "git@github.com:"
+_WRITTEN = re.compile(r'!f\(\) \{ test "\$1" = get \|\| exit 0; echo username=([\w-]+); '
+                      r'echo "password=\$\(\S+ auth token --hostname github\.com --user \1\)"; \}; f')
 
 
 def helper_script(account: str, gh: str) -> str:
@@ -18,6 +21,14 @@ def helper_script(account: str, gh: str) -> str:
         raise github_account.AccountError("gh_missing", "the gh path is not usable in a helper")
     return (f'!f() {{ test "$1" = get || exit 0; echo username={account}; '
             f'echo "password=$({gh} auth token --hostname github.com --user {account})"; }}; f')
+
+
+def rebuilt(stored: str) -> Optional[str]:
+    found, gh = _WRITTEN.fullmatch(stored), github_account.gh_path()
+    try:
+        return helper_script(found[1], gh) if found and gh else None
+    except github_account.AccountError:
+        return None
 
 
 def config_pairs(account: str, gh: str) -> List[Tuple[str, str]]:

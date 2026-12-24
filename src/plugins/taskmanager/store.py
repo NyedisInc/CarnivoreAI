@@ -11,10 +11,10 @@ import structlog
 
 from src.plugins.taskmanager.cards import flow
 from src.plugins.taskmanager.cards.flow import CardAct
-from src.plugins.taskmanager import actor_log, fork as forks, from_project, groups, github_issue, item_marker, kinds, lane, lifecycle, lineage, original_ask, perceived_ask as perceived_ask_mod, review, review_checks as review_checks_mod, rules, title as titles
-from src.plugins.taskmanager import status_lines, store_identity
+from src.plugins.taskmanager import actor_log, agent_armed, fork as forks, from_project, groups, github_issue, item_marker, kinds, lane, lifecycle, lineage, original_ask, perceived_ask as perceived_ask_mod, review, review_checks as review_checks_mod, rules, title as titles
+from src.plugins.taskmanager import one_mechanism, status_lines, store_identity
 from src.plugins.taskmanager.cards import moves as card_moves
-from src.plugins.taskmanager import blockers, child_hold, files as item_files, item_owner, moves, late_results, owner_guards, provisional, quotes, reopen_state, reply_return, review_lock, rich_ask, schedule_offer, sends, triggers, waits
+from src.plugins.taskmanager import blockers, child_hold, close_guard, files as item_files, item_owner, moves, late_results, owner_guards, provisional, quotes, reopen_state, reply_return, retell_rows, review_lock, rich_ask, schedule_offer, sends, triggers, waits
 from src.plugins.taskmanager.rules import CLAUDE, JOE, TaskManagerForbidden, TaskManagerInvalid, TaskManagerNotFound, TaskManagerStale
 from src.plugins.taskmanager.wire import ITEM_COLS, MSG_COLS, item_dict, message_dict, numbers_in_view
 from src.plugins.taskmanager.store_claims import StoreClaims
@@ -249,7 +249,8 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
                paused: Optional[bool] = None, marker: Optional[str] = None,
                github_issue_url: Optional[str] = None, act: Optional[CardAct] = None,
                perceived_ask: Optional[str] = None, decided: Optional[lineage.Decided] = None,
-               wait: Optional[Mapping[str, object]] = None, wait_by: str = "", review_checks: Optional[Sequence[str]] = None) -> dict:
+               wait: Optional[Mapping[str, object]] = None, wait_by: str = "", review_checks: Optional[Sequence[str]] = None, guard_open_questions: bool = False, close_anyway: bool = False,
+               claim: bool = False) -> dict:
         rules.check_actor(actor)
         with self._immediate() as conn:
             row = self._row(conn, item_id)
@@ -286,6 +287,8 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
                 new_state, claude_done = reopened, reopened == rules.REVIEW
             else:
                 new_state = rules.next_state(actor, row["state"], approve=approve, state=state, note=new_note, claude_done=claude_done, swarm_lane=moves.is_swarm_lane(row))
+            if act is None and decided is None:
+                close_guard.check(conn, row, new_state, actor, guarded=guard_open_questions)
             review_lock.check_tick(conn, row, new_state, actor, act=act, decided=decided, now=self._clock())
             new_state, decided = moves.repeat_tick(row, actor, new_state, decided, act)
             new_state, decided = moves.checkpoint(conn, row, new_state, actor, act, decided, self._clock())
@@ -304,13 +307,15 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
             holding = child_hold.plan(conn, row, wait, new_state, actor, act)
             parking = (waits.prepare_park(conn, row, wait, wait_by, self._clock())
                        if not holding and wait is not None and actor == CLAUDE and new_state == rules.WAITING and act is None and not moves.is_swarm_lane(row) else None)
-            ends_claim = actor == CLAUDE and state == rules.OPEN
+            one_mechanism.check(conn, row, actor, new_state, trigger_change, parks=parking is not None or bool(holding))
+            ends_claim = (actor == CLAUDE and state == rules.OPEN) or triggers.arms(trigger_change)
             if not review_changed and trigger_change is None and parking is None and not holding and not (ends_claim and row["claude_working"]) and (
                     new_text, new_note, new_state, claude_done, new_kind) == (
                     row["text"], row["note"], row["state"], bool(row["claude_done"]), row["kind"]):
                 thread = self._thread(conn, item_id)
                 return {**item_dict(row, thread_asks(thread)), "number": self._numbers(conn, [row["list_key"]]).get(item_id),
                         "thread": thread}
+            owner_guards.check_said(conn, row, actor, act=act, decided=decided, changing=not claim and (new_state != row["state"] or new_text != row["text"] or parking is not None or holding))
             flow.on_state_write(conn, row, new_state, actor, self._clock(), act, kind_changed=new_kind != row["kind"],
                                 working=bool(row["claude_working"]) and new_state == rules.OPEN and not ends_claim, decided=decided)
             seq = self._next_seq(conn)
@@ -320,12 +325,15 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
                 "claude_working_by = CASE WHEN ? = 'open' AND ? = 0 THEN claude_working_by ELSE '' END WHERE id = ?",
                 (new_text, new_note, new_state, int(claude_done), new_kind, self._clock(), seq, new_state, int(ends_claim),
                  new_state, int(ends_claim), item_id))
+            close_guard.mark_closed_anyway(conn, row, new_state, actor, confirmed=close_anyway)
             if actor == JOE and new_state in rules.APPROVED_STATES:
                 item_owner.keep_for_tell(conn, row)
             if reviewing:
                 self._set_optional(conn, item_id, reviewing)
             if trigger_change is not None:
                 triggers.apply(conn, item_id, trigger_change, self._clock())
+            if new_text != row["text"]:
+                agent_armed.rewrote(conn, item_id, self._clock())
             wait_token = parking.commit(conn, item_id, self._clock()) if parking is not None else None
             if holding:
                 blockers.set_hold(conn, item_id, by=wait_by, now=self._clock())
@@ -449,6 +457,7 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
                          "revision = revision + 1 WHERE id = ?",
                          (list_key, target_group, (live[1] if live[1] is not None else -1) + 1, seq, self._clock(), item_id))
             conn.execute("UPDATE work_messages SET seq = ? WHERE item_id = ?", (seq, item_id))
+            agent_armed.rewrote(conn, item_id, self._clock())
             if actor == JOE:
                 sends.stamp_joe(conn, [item_id], seq)
         self._commit_notify(source)
@@ -488,7 +497,8 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
             stored = conn.execute(f"SELECT {ITEM_COLS} FROM work_items WHERE list_key = ? AND deleted = 0 {groups.ITEM_ORDER}", (list_key,)).fetchall()
             rows = [(r["id"], r["lane"]) for r in stored]
             live = [i for i, _ in rows]
-            settled = {r["id"] for r in stored if lifecycle.status(r, False) == lifecycle.DONE}
+            asking = lifecycle.asking_ids(conn, live)
+            settled = {r["id"] for r in stored if lifecycle.status(r, r["id"] in asking) == lifecycle.DONE}
             full = lane.merge_order(rows, list(ids), settled) if len(set(ids)) == len(ids) else None
             if expected_revision != revision or full is None:
                 raise TaskManagerStale("the list changed since you read it", current={"revision": revision})
@@ -584,6 +594,8 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
                 "INSERT INTO work_messages (item_id, author, kind, text, created_at, seq, author_key, parts, category) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (item_id, actor, kind, text, self._clock(), seq, author_key or (rules.OWNER_KEY if actor == JOE else ""), parts, category))
             message_id = cur.lastrowid
+            if actor == JOE and not quiet and sends.sendable(row):
+                retell_rows.track(conn, item_id, message_id, self._clock())
             item_files.require_present(self._storage, parts)
             conn.execute("UPDATE work_items SET seq = ? WHERE id = ?", (seq, item_id))
             if actor == CLAUDE:
@@ -596,6 +608,7 @@ class TaskManagerStore(StoreReads, StoreClaims, StoreFiles, StoreTriggers):
             if asker:
                 lifecycle.claim(conn, item_id, asker)
             if actor == CLAUDE and kind == rules.QUESTION:
+                close_guard.mark_question_on_closed(conn, row, message_id)
                 moves.supersede_questions(conn, item_id, message_id, seq)
             if actor == CLAUDE and kind in (rules.QUESTION, kinds.ATTENTION):
                 lifecycle.end_claim(conn, item_id)

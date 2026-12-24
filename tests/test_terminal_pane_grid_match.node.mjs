@@ -218,3 +218,70 @@ test('paint_follows: true applies measured grid synchronously and suppresses red
     assert.deepEqual(ctl.frames, [],
         'paint_follows must cancel pending repaint and never schedule a duplicate one');
 });
+
+test('a local voter shrinking after a measured frame resizes cleanly at scale=1 (no blurry CSS scale)', () => {
+    const sandbox = makeSandbox();
+    vm.runInContext(read('client/js/terminal-size-master.js'), sandbox, { filename: 'terminal-size-master.js' });
+    const V = sandbox.TerminalSizeVote;
+    const attrs = new Map();
+    const term = {
+        cols: 136, rows: 38,
+        resize(c, r) { this.cols = c; this.rows = r; },
+        scrollToBottom() {},
+        element: {
+            style: {},
+            setAttribute(k, v) { attrs.set(k, v); },
+            hasAttribute(k) { return attrs.has(k); },
+            removeAttribute(k) { attrs.delete(k); },
+        },
+    };
+    const ctl = { term, ws: { readyState: 1, send() {} }, frames: [] };
+    V.fitTo(ctl, { cols: 136, rows: 38 });
+    V.onTerminalSize(ctl, { type: 'terminal_size', cols: 136, rows: 38, measured: true });
+    V.fitTo(ctl, { cols: 116, rows: 32 });
+    assert.deepEqual([term.cols, term.rows], [116, 32], 'voter must resize xterm to its new box');
+    assert.equal(term.element.style.transform || '', '', 'local voter must NOT get a blurry CSS scale()');
+});
+
+test('a stale mismatched measured frame clears when a voting client refits to a new box', () => {
+    const sandbox = makeSandbox();
+    vm.runInContext(read('client/js/terminal-size-master.js'), sandbox, { filename: 'terminal-size-master.js' });
+    const V = sandbox.TerminalSizeVote;
+    const attrs = new Map();
+    const term = {
+        cols: 116, rows: 32,
+        resize(c, r) { this.cols = c; this.rows = r; },
+        scrollToBottom() {},
+        element: {
+            style: {},
+            setAttribute(k, v) { attrs.set(k, v); },
+            hasAttribute(k) { return attrs.has(k); },
+            removeAttribute(k) { attrs.delete(k); },
+        },
+    };
+    const ctl = { term, ws: { readyState: 1, send() {} }, frames: [] };
+    V.fitTo(ctl, { cols: 116, rows: 32 });
+    V.onTerminalSize(ctl, { type: 'terminal_size', cols: 102, rows: 22, measured: true });
+    assert.deepEqual([term.cols, term.rows], [102, 22]);
+    V.fitTo(ctl, { cols: 116, rows: 29 });
+    assert.deepEqual([term.cols, term.rows], [116, 29]);
+    assert.equal(term.element.style.transform || '', '');
+});
+
+test('growing normal-screen rows with scrollback preserves bottom pin and schedules a clean repaint', async () => {
+    const sandbox = makeSandbox();
+    const V = sandbox.TerminalSizeVote;
+    const ctl = boxClient(sandbox);
+    await write(ctl.term, Array.from({ length: 80 }, (_, i) => `line ${i}`).join('\r\n'));
+    V.fitTo(ctl, { cols: 96, rows: 20 });
+    ctl.term.scrollToBottom();
+    assert.ok(ctl.term.buffer.active.baseY > 0, 'setup: scrollback exists');
+    assert.equal(ctl.term.buffer.active.viewportY, ctl.term.buffer.active.baseY, 'setup: pinned at bottom');
+
+    V.fitTo(ctl, { cols: 96, rows: 28 });
+    assert.equal(ctl.term.buffer.active.viewportY, ctl.term.buffer.active.baseY,
+        'growing rows while pinned must stay pinned to the live bottom');
+    await sleep(350);
+    assert.deepEqual(ctl.frames, [{ type: 'repaint' }],
+        'growing normal-screen rows with scrollback must schedule one repaint to fill tmux rows');
+});

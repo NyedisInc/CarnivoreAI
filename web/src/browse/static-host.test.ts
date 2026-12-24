@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from './fixtures/index.fixture.json';
 import palettesFixture from './fixtures/theme-palettes.fixture.json';
 import { palettesFrom } from '../lib/catalog/theme-palettes';
@@ -15,6 +15,9 @@ function fakeFetch(palettes: Response | null = null) {
     });
     return { fn: fn as unknown as typeof fetch, asked };
 }
+
+beforeEach(() => { vi.spyOn(Date, 'now').mockReturnValue(Date.parse(fixture.generated_at)); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('staticCatalogHost', () => {
     it('lists every kind with the app shape and no server fields', async () => {

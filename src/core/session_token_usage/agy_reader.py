@@ -17,6 +17,67 @@ def _int(value: Any) -> Optional[int]:
 
 
 _EFFORT_SUFFIX_RE = re.compile(r"\s*\(([^()]+)\)\s*$")
+_OVERRIDE_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([kKmM%]?)\s*$")
+
+
+def parse_auto_compact_override(raw: Any, raw_size: Optional[int]) -> Optional[int]:
+    if not isinstance(raw, str):
+        return None
+    match = _OVERRIDE_RE.match(raw)
+    if not match:
+        return None
+    amount = float(match.group(1))
+    unit = match.group(2).lower()
+    if amount <= 0:
+        return None
+    if unit == "%":
+        if not raw_size or amount > 100:
+            return None
+        tokens = round(amount / 100.0 * raw_size)
+    else:
+        mult = 1_000 if unit == "k" else 1_000_000 if unit == "m" else 1
+        tokens = round(amount * mult)
+    if tokens <= 0:
+        return None
+    return min(tokens, raw_size) if raw_size else tokens
+
+
+def _effective_context_window(window: Dict[str, Any], override: Any = None) -> tuple[Optional[int], Optional[int]]:
+    raw_size = _int(window.get("context_window_size")) or None
+    inp = _int(window.get("total_input_tokens"))
+    current = window.get("current_usage") if isinstance(window.get("current_usage"), dict) else {}
+    current_sum = (
+        sum(_int(current.get(k)) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+        if current else None
+    )
+    pct_raw = window.get("used_percentage")
+    pct = float(pct_raw) if isinstance(pct_raw, (int, float)) and not isinstance(pct_raw, bool) else None
+
+    if pct is not None and 0.0 < pct < 100.0 and inp is not None and inp > 0:
+        derived = inp / (pct / 100.0)
+        rounded = round(derived)
+        if rounded > 0 and abs(derived - rounded) < 1e-3 and (raw_size is None or rounded < raw_size):
+            raw_used = (pct / 100.0 * raw_size) if raw_size else None
+            if not current_sum or raw_used is None or abs(current_sum - inp) < abs(current_sum - raw_used):
+                return rounded, inp
+
+    cap = parse_auto_compact_override(override, raw_size)
+    if cap is not None:
+        size = cap
+    elif (
+        pct is not None and pct >= 100.0 and inp is not None and inp > 0 and raw_size and inp < raw_size
+        and (not current_sum or abs(current_sum - inp) < abs(current_sum - raw_size))
+    ):
+        return inp, inp
+    else:
+        size = raw_size
+
+    used = None
+    if pct is not None and size:
+        used = inp if (pct >= 100.0 and inp is not None and inp >= size) else round(pct / 100.0 * size)
+    elif current_sum is not None:
+        used = current_sum
+    return size, used
 
 
 def split_model_name(display: Any, effort: Any) -> tuple:
@@ -31,17 +92,10 @@ def split_model_name(display: Any, effort: Any) -> tuple:
 
 def usage_from_state(state: Dict[str, Any]) -> SessionTokenUsage:
     window = state.get("context_window") if isinstance(state.get("context_window"), dict) else {}
-    current = window.get("current_usage") if isinstance(window.get("current_usage"), dict) else {}
     model = state.get("model") if isinstance(state.get("model"), dict) else {}
     cost = state.get("cost") if isinstance(state.get("cost"), dict) else {}
-    size = _int(window.get("context_window_size")) or None
+    size, used = _effective_context_window(window, state.get("auto_compact_override"))
     remaining = window.get("remaining_percentage")
-    used = None
-    pct = window.get("used_percentage")
-    if isinstance(pct, (int, float)) and not isinstance(pct, bool) and size:
-        used = round(pct / 100 * size)
-    elif current:
-        used = sum(_int(current.get(k)) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
     inp, out = _int(window.get("total_input_tokens")), _int(window.get("total_output_tokens"))
     name, effort = split_model_name(model.get("display_name"), model.get("effort"))
     return SessionTokenUsage(

@@ -170,7 +170,7 @@ describe('the add box and the open item', () => {
     const actions = detail.querySelector<HTMLElement>('[data-task-manager-actions="1"]')!;
     expect(actions.querySelector('[data-huddle-reply="1"]')).not.toBeNull();
     const keys = row.querySelector<HTMLElement>('[data-task-manager-keys="1"]')!;
-    expect(keys.querySelector('[data-task-manager-note-open="1"]')).not.toBeNull();
+    expect(keys.querySelector('[data-task-manager-note-open="1"]')).toBeNull();
     expect(keys.querySelector('[data-task-manager-delete="1"]')).not.toBeNull();
     expect(actions.querySelector('[data-task-manager-delete="1"]')).toBeNull();
   });

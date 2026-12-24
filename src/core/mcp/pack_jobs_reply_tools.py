@@ -5,6 +5,7 @@ import hashlib
 from typing import Any, Dict
 
 from src.core.mcp import call_budget, pending, write_tools
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError, _ok
 from src.core.mcp.pack_jobs_tools import _caller_row, _own_job, agent_result, worker_refusal
@@ -43,7 +44,7 @@ async def job_reply(manager: Any, caller: AgentCaller, args: dict) -> dict:
             raise ToolError(f"{exc.code}: {exc.detail}") from exc
 
     key = f"{rec.id}:{asked}:{hashlib.sha256(text.encode()).hexdigest()[:8]}"
-    summary = f'answer the worker on "{rec.peer_label}": {text[:80]}'
+    summary = f'answer the worker on "{rec.peer_label}": {cut(text, 200)}'
     return await write_tools.park(manager, caller, "", "", "job_reply", summary, shown, send, dedupe_key=key,
                                     max_wait=max(0.0, min(pending.MAX_WAIT_SECONDS, call_budget.current() - _MARGIN_S)))
 

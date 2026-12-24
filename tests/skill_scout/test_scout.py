@@ -17,6 +17,7 @@ from src.core.skill_scout.prompt import MARKER
 from src.core.skill_scout.reply import MAX_SUGGESTIONS, parse_reply
 from src.core.session_startup_gate import GATE_READY
 from src.core.session_status import STATUS_IDLE, STATUS_QUESTION
+from tests.helpers.one_shot_fakes import clear_screen  # noqa: F401
 from tests.test_one_shot_route import FakeBackend, FakeRegistry, TMUX_NAME, _session
 
 SID = "ses_scout"
@@ -100,6 +101,7 @@ def _client(monkeypatch, tmp_path: Path, *, status: str, reply: str = "") -> tup
     return TestClient(app), backend
 
 
+@pytest.mark.usefixtures("clear_screen")
 def test_scout_pastes_on_an_idle_pane_and_lists_only_the_index(monkeypatch, tmp_path: Path) -> None:
     client, backend = _client(monkeypatch, tmp_path, status=STATUS_IDLE)
     assert client.post(f"/sessions/{SID}/skills/scout").status_code == 200
@@ -157,6 +159,7 @@ def test_a_shell_echo_or_meta_record_cannot_forge_the_request_window() -> None:
     assert [s.item_id for s in found] == ["pub/skill1"]
 
 
+@pytest.mark.usefixtures("clear_screen")
 def test_a_second_scout_while_one_is_in_flight_is_refused(monkeypatch, tmp_path: Path) -> None:
     client, backend = _client(monkeypatch, tmp_path, status=STATUS_IDLE)
     assert client.post(f"/sessions/{SID}/skills/scout").status_code == 200

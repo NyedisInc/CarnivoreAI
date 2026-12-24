@@ -66,7 +66,7 @@ import { taskmanagerCplug } from '../index';
 import { readAskDraft, saveAskDraft } from '../ask/ask-drafts';
 
 beforeEach(() => {
-  taskmanagerCplug.start?.();
+  taskmanagerCplug.start?.(); // the plugin's own
   calls.length = 0; served.extra = []; served.refuse = false; served.replaced = false; });
 afterEach(() => {
   closeActivePeek();

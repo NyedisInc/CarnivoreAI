@@ -98,7 +98,7 @@ test('widgets opens the widgets manager page, not the arrange popover (issue #10
   expect(openWidgetsScreen).toHaveBeenCalledTimes(1);
 });
 
-test('documentation and changelog each open their own page (were inert rows)', () => {
+test('documentation and changelog each open their own page (were inert rows)', { timeout: 30_000 }, async () => {
   for (const [id, container] of [
     ['docs', 'docs-screen'],
     ['changelog', 'changelog-screen'],
@@ -109,7 +109,7 @@ test('documentation and changelog each open their own page (were inert rows)', (
     const item = [...RAIL_DESTINATIONS, ...RAIL_HELP_LINKS].find((i) => i.id === id)!;
     expect(item.run, `${id} has an action`).toBeTypeOf('function');
     item.run!();
-    expect(host.children.length, `${id} mounted its page`).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(host.children.length, `${id} mounted its page`).toBeGreaterThan(0), { timeout: 10_000 });
     host.remove();
   }
 });

@@ -4,7 +4,7 @@
   import ModalShell from '../dialog-frame/ModalShell.svelte';
   import { Button } from '../base';
   import { t } from '../i18n/index.svelte';
-  import { approvals, inboxFocus, noticeKey } from './approvals.svelte';
+  import { approvals, inboxFocus, noRepeatClicks, noticeKey } from './approvals.svelte';
   import ApprovalCard from './ApprovalCard.svelte';
   import AskForm from './AskForm.svelte';
   import { isWholeAsk, oldestFirst, type ApprovalItem } from './approvals-model';
@@ -31,6 +31,7 @@
   $effect(() => {
     if (inboxFocus.seq === seenSeq) return;
     seenSeq = inboxFocus.seq;
+    if (current?.session_id === inboxFocus.session) return;
     const target = items.find((item) => item.session_id === inboxFocus.session);
     if (target) here = noticeKey(target);
   });
@@ -52,7 +53,9 @@
 
   function step(by: number): void {
     const next = items[index + by];
-    if (next) here = noticeKey(next);
+    if (!next) return;
+    here = noticeKey(next);
+    inboxFocus.session = next.session_id ?? null;
   }
 </script>
 
@@ -68,7 +71,7 @@
         </div>
       {/if}
   {/snippet}
-  <div class="pledger" data-approval-inbox>
+  <div class="pledger" data-approval-inbox use:noRepeatClicks>
     {#if current && isWholeAsk(current)}
       {#key `${noticeKey(current)}|${current.questions_fingerprint}`}<AskForm item={current} {onJump} {registerFoot} />{/key}
     {:else if current}
@@ -78,7 +81,7 @@
     {/if}
   </div>
   {#snippet footer()}
-    {#if foot}<div class="pledger aq-foot" data-approval-foot>{@render foot()}</div>{/if}
+    {#if foot}<div class="pledger aq-foot" data-approval-foot use:noRepeatClicks>{@render foot()}</div>{/if}
   {/snippet}
 </ModalShell>
 

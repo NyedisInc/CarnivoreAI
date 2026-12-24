@@ -100,11 +100,11 @@ enum NotifyActions {
         }
     }
 
-    @MainActor private static func topViewController() -> UIViewController? {
+    @MainActor static func topViewController() -> UIViewController? {
         let root = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
-            .first(where: \.isKeyWindow)?
+            .first(where: { $0.windowLevel == .normal })?
             .rootViewController
         var current = root
         while let next = current?.presentedViewController {

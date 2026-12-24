@@ -21,7 +21,7 @@ vi.mock('../../opscenter/api/auth.svelte', async (importOriginal) => {
     ...real,
     authFetch: async (path: string, init: RequestInit = {}) => {
       server.calls.push({ path, method: init.method ?? 'GET', body: String(init.body ?? '') });
-      if (path === '/cplugs') return { cplugs: [{ id: 'huddle', enabled: true, state: 'active', revision: 1, settings: { hideCompleted: false, view: 'area' } }] };
+      if (path === '/cplugs') return { cplugs: [{ id: 'taskmanager', enabled: true, state: 'active', revision: 1, settings: { hideCompleted: false, view: 'area' } }] };
       if (path === '/cplugs/huddle') return { revision: 1, settings: { hideCompleted: false, view: 'area' } };
       if (path === '/cplugs/huddle/focus') return { focus: null };
       if (path === '/cplugs/huddle/lists') {

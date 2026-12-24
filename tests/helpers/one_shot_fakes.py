@@ -17,11 +17,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 # ruff: noqa: E402
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from src.api import one_shot_routes
 from src.api.auth import require_auth
+from src.core.approvals import dialog_gate
 from src.core.session_startup_gate import GATE_READY
 from src.core.session_status import STATUS_IDLE
 from src.core.tmux_listing import TmuxListing
@@ -79,6 +81,14 @@ class FakeBackend:
         self.pastes.append(text)
 
 
+@pytest.fixture
+def clear_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def capture(_manager: Any, _tmux_name: str) -> str:
+        return "> \n"
+
+    monkeypatch.setattr(dialog_gate, "_default_capture", capture)
+
+
 class FakeRegistry:
 
     def __init__(self, sessions: Dict[str, Any], backends: Dict[str, Any]) -> None:
@@ -98,6 +108,7 @@ class FakeInfo:
         self, activity_status: Optional[str], startup_gate: Optional[str],
         agent_type: Optional[str] = "codex", agent_family: Optional[str] = "codex",
     ) -> None:
+        self.tmux_session = TMUX_NAME
         self.activity_status = activity_status
         self.startup_gate = startup_gate
         self.agent_type = agent_type

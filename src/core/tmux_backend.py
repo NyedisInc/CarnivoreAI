@@ -14,6 +14,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tupl
 import structlog
 
 from src.core import debug_trace
+from src.core.session_name_claim import UnsafeSessionName
 from src.core.tmux_control.tmux_error import TmuxError
 from src.core.pane_locale import apply_pane_locale
 from src.core import pipe_liveness
@@ -1185,6 +1186,8 @@ class TmuxBackend(SessionBackend):
 
     async def rename_session(self, new_name: str) -> None:
         exact_pane_target(new_name)
+        if "#" in new_name:
+            raise UnsafeSessionName("a session name cannot contain '#'; use another character")
 
         if not self.tmux_session:
             raise TmuxError("rename_session: backend has no tmux session name")
@@ -1320,6 +1323,7 @@ class TmuxBackend(SessionBackend):
             target,
             "<<<CARNIVORE_SCREEN_META>>> #{cursor_x} #{cursor_y} #{pane_width} #{pane_height}",
             check=False,
+            probe=True,
         )
         idx = out.rfind(marker) if rc == 0 else -1
         if idx < 0:
@@ -1365,6 +1369,7 @@ class TmuxBackend(SessionBackend):
             target,
             "<<<CARNIVORE_ATTACH_META>>> #{alternate_on} #{cursor_x} #{cursor_y} #{keypad_cursor_flag} #{keypad_flag} #{mouse_sgr_flag} #{mouse_standard_flag} #{mouse_button_flag} #{mouse_any_flag} #{pane_width} #{pane_height}",
             check=False,
+            probe=True,
         )
         idx = out.rfind(marker) if rc == 0 else -1
         if idx < 0:
@@ -1514,6 +1519,7 @@ class TmuxBackend(SessionBackend):
                 mode="kqueue" if waiter.watching else "poll",
             )
 
+            consecutive_reads = 0
             while self._running:
                 now = time.monotonic()
                 if now - self._last_rotate_check > 1.0:
@@ -1530,6 +1536,7 @@ class TmuxBackend(SessionBackend):
                     continue
 
                 if not chunk:
+                    consecutive_reads = 0
                     if self._liveness.due(now, self.has_viewers()):
                         await self._repair_stolen_pipe(pipe_path)
                     await waiter.wait(waiter.backstop(PIPE_IDLE_POLL_SECONDS))
@@ -1537,6 +1544,10 @@ class TmuxBackend(SessionBackend):
 
                 self._liveness.note_bytes()
                 await self._emit_output(chunk)
+                consecutive_reads += 1
+                if consecutive_reads >= 4:
+                    consecutive_reads = 0
+                    await asyncio.sleep(0)
 
         finally:
             try:
@@ -1608,6 +1619,7 @@ class TmuxBackend(SessionBackend):
 
     async def _drain_to_eof(self, current_fd: int) -> int:
         drained = 0
+        drained_chunks = 0
         while True:
             try:
                 chunk = os.read(current_fd, 65536)
@@ -1620,6 +1632,10 @@ class TmuxBackend(SessionBackend):
                 break
             drained += len(chunk)
             await self._emit_output(chunk)
+            drained_chunks += 1
+            if drained_chunks >= 4:
+                drained_chunks = 0
+                await asyncio.sleep(0)
         return drained
 
     async def _maybe_rotate(self, pipe_path: Path, current_fd: int) -> None:

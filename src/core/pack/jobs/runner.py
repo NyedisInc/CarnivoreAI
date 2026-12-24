@@ -12,6 +12,7 @@ from typing import List, Mapping, Optional
 
 import structlog
 
+from src.core.hosts.tmux_quote import literal
 from src.core.pack.jobs import paths
 from src.core.pack.jobs.types import HostState, JobError, RunStatus
 from src.core.pack.load import process_tree
@@ -108,7 +109,7 @@ def start(job_id: str, *, cwd: str, command: str, env: Mapping[str, str], time_c
     launcher = ["/bin/bash", str(meta / "run.sh")]
     if sys.platform == "darwin" and os.path.exists("/usr/bin/caffeinate"):
         launcher = ["/usr/bin/caffeinate", "-i"] + launcher
-    done = _tmux(socket, "new-session", "-d", "-s", paths.session_name(job_id), "-c", cwd, *launcher)
+    done = _tmux(socket, "new-session", "-d", "-s", paths.session_name(job_id), "-c", literal(cwd), *launcher)
     if done.returncode != 0:
         log.warning("jobs_runner_start_failed", job_id=job_id, returncode=done.returncode)
         raise JobError("tmux_start_failed", "the job's session could not be started", 503)

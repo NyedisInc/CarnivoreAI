@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from . import rules
+from . import lifecycle, rules
 
 KEEP = ("id", "list", "state", "status", "section", "group", "position", "revision", "kind", "number")
 
 
 def is_completed(item: Dict[str, Any]) -> bool:
-    return item.get("state") in rules.APPROVED_STATES
+    return item.get("state") in rules.APPROVED_STATES and item.get("status") != lifecycle.QUESTION
 
 
 def placeholder(item: Dict[str, Any]) -> Dict[str, Any]:

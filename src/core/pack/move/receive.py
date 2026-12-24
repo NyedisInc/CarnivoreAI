@@ -15,10 +15,11 @@ from src.core.launch_profiles.resolve import LaunchProfileNotFound
 from src.core.pack.identity import home
 from src.core.pack.machines import restrictions as restrict
 from src.core.pack.migrate import transcripts
-from src.core.pack.migrate.manifest import SESSION_COLUMNS
+from src.core.pack.migrate.manifest import SESSION_COLUMNS, identity_problem
 from src.core.pack.migrate.receive import MigrateRefused, TargetEnv, check_allowed
 from src.core.pack.move import account, agy_files, ops
 from src.core.pack.transport import blobs
+from src.core.project_move.paths import is_within
 from src.core.trail_entry import utc_now
 
 logger = structlog.get_logger()
@@ -50,6 +51,9 @@ def _working_dir(root: str, rel: str) -> str:
 
 
 def check(target: MoveTarget, sender: str, body: Mapping[str, Any]) -> Dict[str, Any]:
+    problem = identity_problem(body["row"])
+    if problem:
+        raise MigrateRefused("bad_session_row", problem, 422)
     with closing(target.env.open_db()) as conn:
         project = conn.execute(
             "SELECT p.*, c.uid AS company_uid FROM projects p "
@@ -68,9 +72,14 @@ def check(target: MoveTarget, sender: str, body: Mapping[str, Any]) -> Dict[str,
         if project["pack_state"] == home.MOVED_AWAY:
             raise MigrateRefused("project_moved_away", "that project moved away from this computer and cannot start sessions here")
         working_dir = _working_dir(project["root"], body["working_dir_rel"])
+        if not is_within(os.path.realpath(working_dir), os.path.realpath(project["root"])):
+            raise MigrateRefused("unsafe_path", "the session's folder is a link out of its project; move the session into the project, then send it again", 422)
         if not os.path.isdir(working_dir):
             raise MigrateRefused("working_dir_missing", "the session's folder is not in this computer's copy of the project yet; sync the project first")
         existing = conn.execute("SELECT * FROM sessions WHERE session_uuid = ?", (body["session_uuid"],)).fetchone()
+        if existing is not None and existing["project_id"] != project["id"]:
+            raise MigrateRefused("session_conflict", "a session here with the same id belongs to another project, so it was not changed; "
+                                                     "delete it here or file it under this project, then send it again")
         if existing is not None and existing["archived_at"] is None and existing["lifecycle"] == "running":
             raise MigrateRefused("session_live_here", "a session with this id is already running here")
         claude_uuid = body["row"].get("claude_session_uuid")
@@ -126,7 +135,7 @@ def land(target: MoveTarget, sender: str, body: Mapping[str, Any], seen: Mapping
     stamp = utc_now()
     values = {c: body["row"].get(c) for c in SESSION_COLUMNS if c != "session_uuid"}
     values.update(working_dir=seen["working_dir"], project_id=seen["project_id"], lifecycle="stopped", lifecycle_source=SLEPT, archived_at=None,
-                  tmux_name=body["row"].get("tmux_name"), updated_at=stamp)
+                  tmux_name=(body["row"].get("tmux_name") or "").replace("#", "_") or None, updated_at=stamp)
     with closing(target.env.open_db()) as conn:
         found = seen["existing"]
         if found is None:

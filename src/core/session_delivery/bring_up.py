@@ -17,7 +17,7 @@ logger = structlog.get_logger()
 
 READY_TIMEOUT_S = 90.0
 READY_STEP_S = 1.5
-BUSY_CODES = frozenset({"pane_dialog_open", "paste_not_settled", "agent_waking", "restore_offer_open", "session_rotating", "input_box_busy"})
+BUSY_CODES = frozenset({"pane_dialog_open", "dialog_unreadable", "paste_not_settled", "agent_waking", "restore_offer_open", "session_rotating", "input_box_busy"})
 GONE_CODES = frozenset({"session_gone", "session_not_found", "pane_not_an_agent", "receiver_instance_changed"})
 
 

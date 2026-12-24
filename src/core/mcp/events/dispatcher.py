@@ -60,7 +60,7 @@ def default_principal_active(principal_id: str, now: Optional[float] = None) -> 
         for row in store.list():
             if row["id"] == token_id:
                 exp = row.get("expires_at")
-                return exp is None or ts < float(exp)
+                return row.get("scope") == "write" and (exp is None or ts < float(exp))
         return False
     return True
 

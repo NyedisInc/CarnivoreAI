@@ -103,3 +103,38 @@ def test_keeping_the_fallback_changes_nothing(app, ctx, client, monkeypatch):
     question = questions(app)[0]
     client.post(f"{BASE}/questions/{question['id']}/answer", json={"answers": {"q1": {"choice": gone.KEEP}}})
     assert seat_of(app).lead_key == "swarm:5" and questions(app) == []
+
+
+def test_a_carrier_goes_with_its_archived_project(app, ctx, monkeypatch):
+    use_swarm(monkeypatch, SwarmStub())
+    RoleStore(store_of(app)).set_lead("12", "ses_gone", lead.BY_OWNER)
+    check(ctx)
+    assert len(questions(app)) == 1
+    from src.plugins.taskmanager import service
+    monkeypatch.setattr(service, "project_names", lambda _ctx: {"99": "Other"})
+    check(ctx)
+    live = [i for i in store_of(app).list_items("12")["items"] if i.get("title") == gone.CARRIER_TITLE]
+    assert questions(app) == [] and live == []
+
+
+def test_a_carrier_with_no_open_lead_question_still_goes_with_its_project(app, ctx, monkeypatch):
+    use_swarm(monkeypatch, SwarmStub())
+    RoleStore(store_of(app)).set_lead("12", "ses_gone", lead.BY_OWNER)
+    check(ctx)
+    st = store_of(app)
+    carrier = next(i for i in st.list_items("12")["items"] if i.get("title") == gone.CARRIER_TITLE)
+    st.mark_answered(carrier["id"], actor="joe")
+    from src.plugins.taskmanager import service
+    monkeypatch.setattr(service, "project_names", lambda _ctx: {"99": "Other"})
+    check(ctx)
+    assert [i for i in st.list_items("12")["items"] if i.get("title") == gone.CARRIER_TITLE] == []
+
+
+def test_an_empty_project_read_never_sweeps_carriers(app, ctx, monkeypatch):
+    use_swarm(monkeypatch, SwarmStub())
+    RoleStore(store_of(app)).set_lead("12", "ses_gone", lead.BY_OWNER)
+    check(ctx)
+    from src.plugins.taskmanager import service
+    monkeypatch.setattr(service, "project_names", lambda _ctx: {})
+    check(ctx)
+    assert [i for i in store_of(app).list_items("12")["items"] if i.get("title") == gone.CARRIER_TITLE] != []

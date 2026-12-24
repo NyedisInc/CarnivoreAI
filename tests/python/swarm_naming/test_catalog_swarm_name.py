@@ -18,6 +18,7 @@ PACK_MEANS_MACHINES = ("pack.", "projects.page.pack", "projects.page.action.pack
                        "pack_knock.", "notify.type.computer.knock.", "notify.copy.computer.knock.",
                        "skills.prov.consent_pack",
                        "automations.placement.", "launch_picker.computer.", "api.error.requirement_unmet", "api.error.pack_not_running",
+                       "sidebar.group.rule.desc.remote", "opscenter.cpu_monitor.",
                        "notify.routing.group.when.security",
                        "pack.approval.", "pack.globalsync.", "api.error.link_peers_", "api.error.settings_unavailable",
                        "settings.phone_link.pack_member", "ios.app.tab_pack", "ios.app.pack_")
@@ -25,7 +26,8 @@ ALPHA_IS_THE_LEAD = ("pack.machines.", "pack.work.", "app_alert.pack_skills.", "
                      "notify.type.pack.skills.",
                      "first_run.", "computers.", "roster.", "pack.approval.", "pack.globalsync.", "api.error.link_peers_",
                      "api.error.settings_unavailable",
-                     "settings.phone_link.pack_member")
+                     "settings.phone_link.pack_member",
+                     "api.error.alpha_stand_in", "argent.shell.relay_refused.certificate")
 ALPHA = re.compile(r"\balpha\b", re.IGNORECASE)
 
 

@@ -176,15 +176,15 @@ def test_the_batch_answer_card_names_each_questions_picks_and_typed_text_redacte
                                        "answers": [{"other": "key sk-ant-api03-" + "A" * 40}]}))
     assert "A" * 40 not in str(secret)
     long = display.build("session_dialog_questions_answer", {"answers": [{"option": "x" * 200}]}, "api", "s")
-    assert long["consequences"][0]["params"]["picks"] == "1. " + "x" * 60 + "..."
+    assert long["consequences"][0]["params"]["picks"] == "1. (140 more characters not shown) " + "x" * 60 + "..."
     same = display.build("session_dialog_questions_answer", {"answers": [{"other": "p" * 60 + "one"}, {"other": "p" * 60 + "two"}]}, "api", "s")
-    assert same["consequences"][0]["params"]["picks"].count("...") == 2
+    assert same["consequences"][0]["params"]["picks"].count("(3 more characters not shown)") == 2
     many = display.build("session_dialog_questions_answer", {"answers": [{"option": "o" * 50}] * 30}, "api", "s")
     picks = many["consequences"][0]["params"]["picks"]
-    assert len(picks) < 560 and picks.endswith("; ... and 22 more")
+    assert len(picks) < 560 and picks.startswith("(22 more answers not shown) 1. ")
     one = display.build("session_dialog_questions_answer", {"answers": [{"options": ["l" * 50] * 10}, {"option": "b"}]}, "api", "s")
     cut = one["consequences"][0]["params"]["picks"]
-    assert cut == ("1. " + ", ".join(["l" * 50] * 10))[:480] + "...; ... and 1 more"
+    assert cut == "(1 more answers not shown) (41 more characters not shown) " + ("1. " + ", ".join(["l" * 50] * 10))[:480] + "..."
 
 
 def _secret_batch() -> tuple:
@@ -205,7 +205,7 @@ def test_the_batch_answer_card_detail_carries_every_whole_pick() -> None:
     _, _, block = _secret_batch()
     rows = [r["value"] for r in block["detail"] if r["key"] == "answer"]
     assert rows[7] == '8. typed text "' + "t" * 90 + '"' and len(rows) == 8
-    assert "and " in block["consequences"][0]["params"]["picks"]
+    assert "more answers not shown" in block["consequences"][0]["params"]["picks"]
 
 
 def test_the_batch_answer_card_detail_keeps_spacing_and_the_line_flattens_it() -> None:

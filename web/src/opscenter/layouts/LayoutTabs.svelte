@@ -6,6 +6,7 @@
     import type { MenuNode } from '../../lib/drawer-tabs/add-component-menu';
     import { PAGE_TAB_FAMILY } from '../cells/terminal-group/page-tab-item';
     import { t } from '../../lib/i18n/index.svelte';
+    import { switchTiming } from '../../lib/switch-timing';
     import { layoutByUuid, layouts } from '../../lib/layouts-bridge/api.svelte';
     import { layoutMode } from './mode.svelte';
     import { addable, closeTab, layoutTabs, noteOpen, setTabs, startLayoutTabsSync, visibleTabs } from './layout-tabs.svelte';
@@ -57,6 +58,7 @@
 
     function open(uuid: string): void {
         if (uuid === layoutMode.uuid) return;
+        switchTiming()?.from('layout');
         const page = (globalThis as { CloudeWeb?: { layoutPage?: { openLayout?: (uuid: string) => unknown } } })
             .CloudeWeb?.layoutPage;
         if (typeof page?.openLayout === 'function') void page.openLayout(uuid);

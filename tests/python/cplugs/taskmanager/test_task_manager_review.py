@@ -12,6 +12,7 @@ from src.plugins.taskmanager.store import TaskManagerStore
 from src.core.work.ladder import MIGRATIONS, SCHEMA_VERSION
 from src.core.work.storage import WorkStorage
 from tests.python.cplugs.taskmanager.test_task_manager_focus import CALLER, add, call, client, setup  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 BASE = "/api/v1/cplugs/huddle"
 NONE = {"review_description": None, "review_summary": None, "review_link": None, "review_where": None, "review_action": None}
@@ -72,7 +73,7 @@ def test_the_mcp_tools_take_the_optional_fields_with_review(client, setup):
     ok, summed = call(manager, "task_manager_update", {"item": made["id"], "review_summary": "built it", "state": "review"})
     assert ok and summed["review_summary"] == "built it"
     setup.published.clear()
-    ok, done = call(manager, "task_manager_update", {"item": made["id"], "state": "review",
+    ok, done = call(manager, "task_manager_update", {"item": made["id"], "state": "review", **REVIEW_TEXT,
                                                "review_description": "open the sidebar", "review_where": "huddle tab",
                                                "review_link": "https://example.com/pr/1"})
     assert ok and done["status"] == "review"

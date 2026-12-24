@@ -1,5 +1,5 @@
 <div aria-label="move api to a folder" aria-modal="true" class="modal-overlay stm-modal" data-move-modal="" role="dialog" tabindex="-1">
-  <div class="modal-content popup-focus stm" data-oc-base="">
+  <div class="modal-content modal-content--capped popup-focus stm" data-oc-base="">
     <div class="stm-titlerow">
       <span class="stm-label">
         "move"

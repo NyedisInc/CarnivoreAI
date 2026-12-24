@@ -10,7 +10,7 @@ import structlog
 
 from src.core import message_model_secrets as secrets
 from src.core.message_model_secrets import scan_text
-from src.core.pack.transport import github_account, history_objects, history_scan, ladder, publish_git
+from src.core.pack.transport import github_account, history_objects, hardened, history_scan, ladder, publish_git
 
 logger = structlog.get_logger()
 
@@ -76,7 +76,7 @@ def card(*, display_name: str, air_gap: bool, has_remote: bool, owner_pointer: O
 
 
 def _git(root: str, *args: str, env: Optional[Dict[str, str]] = None):
-    return ladder.run(["git", "-C", root, *args], air_gap=False, env=env, timeout=300.0)
+    return hardened.run(root, *args, air_gap=False, extra=env, timeout=300.0, keep_lfs=True, network=True, strict=True)
 
 
 class ScanBudgetExceeded(Exception):

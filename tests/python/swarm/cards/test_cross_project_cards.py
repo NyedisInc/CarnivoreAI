@@ -16,6 +16,7 @@ from src.plugins.taskmanager.cards import policy
 from src.plugins.taskmanager.public import CLAUDE, JOE, TaskManagerCardPort
 from src.plugins.sdk.cards import CardRefused
 from src.core.work.storage import WorkStorage
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 COMPANY_1 = {"id": 7, "rank": "company", "thread_key": "agent:7", "company_id": 1}
 COMPANY_2 = {"id": 8, "rank": "company", "thread_key": "agent:8", "company_id": 2}
@@ -123,7 +124,7 @@ def test_company_parent_with_children_in_two_projects(world):
     sql(s, "UPDATE work_items SET card_parent = ? WHERE id = ?", parent, kid16)
 
     for kid in (kid16, kid17):
-        s.update(kid, actor=CLAUDE, state="review")
+        s.update(kid, actor=CLAUDE, state="review", review_fields=REVIEW_TEXT)
     assert card(kid16)["column"] == "review"
     assert accept(kid16, 5) == [] and card(parent)["column"] != "review"
     assert [e["kind"] for e in accept(kid17, 6)] == ["rollup"]

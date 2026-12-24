@@ -1,5 +1,6 @@
 import * as host from '../../opscenter/api/host';
 import { clickEnv } from '../drawer/click-env';
+import { switchTiming } from '../switch-timing';
 
 export const PAGE_TARGETS = {
     home: host.openHome,
@@ -46,6 +47,7 @@ function openLayoutTarget(uuid: string): boolean {
 }
 
 export async function goTo(target: NavTarget): Promise<boolean> {
+    if (target.kind !== 'page') switchTiming()?.from('keyboard');
     try {
         if (target.kind === 'session') return await openSessionTarget(target.id, target.tmuxName);
         if (target.kind === 'layout') return openLayoutTarget(target.uuid);

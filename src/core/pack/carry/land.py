@@ -15,7 +15,7 @@ from src.core.pack.carry import wip as wip_mod
 from src.core.pack.migrate.code import CodeError, checkout_carried
 from src.core.pack.migrate.receive import MigrateRefused
 from src.core.pack.move.receive import _working_dir
-from src.core.pack.transport import bundles, ladder, tarball
+from src.core.pack.transport import bundles, ladder, repo_guard, tarball
 
 logger = structlog.get_logger()
 OWN = "target_has_own_changes"
@@ -134,6 +134,9 @@ def apply_repo(root: str, sender: str, unit: Mapping[str, Any], blob: Optional[s
     if not blob:
         raise MigrateRefused("no_blob", "the unit carries no bundle", 422)
     _room(root, os.path.getsize(blob))
+    why = repo_guard.completes_bare(path)
+    if why:
+        raise MigrateRefused("bare_repo_layout", why, 422)
     made = _prepare(path, unit, air_gap)
     original = None if made["git"] else _original(path, air_gap)
     done = False
@@ -157,6 +160,10 @@ def apply_repo(root: str, sender: str, unit: Mapping[str, Any], blob: Optional[s
         try:
             checkout_carried(path, sender, unit["branch"], unit["head"], air_gap=air_gap)
         except CodeError as exc:
+            if exc.code == "bare_repo_layout":
+                raise MigrateRefused(exc.code, exc.detail, 422) from exc
+            if exc.code == "encrypted_files":
+                raise MigrateRefused("carry_failed", exc.detail) from exc
             raise MigrateRefused(OWN, f"{unit['rel']} here has commits of its own that do not line up with the ones sent") from exc
         if _head(path, air_gap) != unit["head"]:
             raise MigrateRefused(OWN, f"{unit['rel']} here has commits of its own beyond the ones sent")
@@ -224,6 +231,9 @@ def apply_files(root: str, archive: str) -> int:
         except tarball.TarballError as exc:
             raise MigrateRefused(exc.code, exc.detail, 422 if exc.code == "unsafe_archive" else 409) from exc
         moves = _plan_top_up(root, extracted)
+        found = repo_guard.bare_folders(repo_guard.with_siblings(root, [os.path.relpath(dst, root) for _src, dst in moves]))
+        if found:
+            raise MigrateRefused("unsafe_archive", repo_guard.refusal(found[0]), 422)
         placed: List[str] = []
         try:
             for src, dst in moves:

@@ -10,6 +10,7 @@ from typing import Any, Callable, Mapping, Optional, Protocol, Sequence
 
 import structlog
 
+from src.core.boot import quiet_gate
 from src.core.pack.machines import capabilities as caps_mod
 from src.core.pack.skills import alerts, push, receiver, status
 from src.core.pack.skills.apply import REASON_NOT_DELIVERED
@@ -317,8 +318,10 @@ class SkillsSync:
 
     async def _kick_run(self) -> None:
         await asyncio.sleep(DEBOUNCE_SECONDS)
-        self._kick_pending = False
-        await self.run_pass()
+        async with quiet_gate.turn() as run:
+            self._kick_pending = False
+            if run:
+                await self.run_pass()
 
     async def sync_now(self) -> str:
         self.reset_caps()

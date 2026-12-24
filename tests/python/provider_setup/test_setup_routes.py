@@ -14,10 +14,12 @@ from fastapi import HTTPException
 from src.api import provider_agy_routes, provider_ledger_routes, session_crud_routes
 from src.config import settings
 from src.core.agy import auto_capture, ledger as agy_ledger
+from src.core.claude_config.accounts_folder_cache import accounts_root
 from src.core.claude_resume_argv import ProcessRow
-from src.core.provider_ledger import default_login
+from src.core.provider_ledger import default_login, login_kind
 from src.core.provider_setup import agy_login, agy_start, install_flush, installers, terminal_state
 from src.core.provider_setup.attempts import BOOK, Attempt
+from src.core.session_project_binding import UNMINTABLE_MANAGED, unmintable_reason
 
 from .conftest import BASE
 
@@ -76,16 +78,37 @@ def test_antigravity_sign_in_prepares_agy_arms_the_add_and_finish_disarms(bench)
 
     async def create(_request: Any, body: Any) -> Any:
         asked.append((body.agent_type, body.working_dir))
+        assert Path(body.working_dir).is_dir(), "the folder is there before the pane starts in it"
         return await bench.manager.create_session(session_id="ses_agy", project_name="agy")
 
     bench.patch.setattr(session_crud_routes, "create_session", create)
     bench.patch.setattr(agy_start, "prepare", lambda *_a: "agy-default")
     body = bench.client.post(f"{BASE}/antigravity/sign-in", json={}).json()
     assert (body["next"], body["session_id"]) == ("wait_sign_in", "ses_agy")
-    assert asked == [("agy-default", None)] and auto_capture.armed()
+    assert [agent for agent, _folder in asked] == ["agy-default"] and auto_capture.armed()
     bench.patch.setattr(terminal_state, "list_process_table", lambda: [ProcessRow(4242, 1, "-zsh"), ProcessRow(5001, 4242, "/x/agy")])
     assert bench.client.post(f"{BASE}/antigravity/finish").json()["reason"] == "sign_in_needed"
     assert bench.closed == ["ses_agy"] and not auto_capture.armed()
+
+
+def test_every_antigravity_sign_in_shares_one_folder_that_is_never_a_project(bench) -> None:
+    bench.present.add("antigravity")
+    folders, stamped = [], []
+
+    async def create(_request: Any, body: Any) -> Any:
+        folders.append(body.working_dir)
+        return await bench.manager.create_session(session_id=f"ses_{len(folders)}", project_name=f"agy{len(folders)}")
+
+    bench.patch.setattr(session_crud_routes, "create_session", create)
+    bench.patch.setattr(agy_start, "prepare", lambda *_a: "agy-default")
+    bench.patch.setattr(login_kind, "stamp_login_session", lambda _manager, session_id: stamped.append(session_id))
+    for _ in range(2):
+        bench.client.post(f"{BASE}/antigravity/sign-in", json={})
+        bench.client.post(f"{BASE}/antigravity/finish")
+    assert len(folders) == 2 and len(set(folders)) == 1 and folders[0]
+    assert unmintable_reason(folders[0]) == UNMINTABLE_MANAGED
+    assert Path(folders[0]) != accounts_root(), "an agent never works in the folder that holds the other logins"
+    assert stamped == ["ses_1", "ses_2"], "a closed sign-in pane does not list as an agent to reopen"
 
 
 def _signed_in_own_terminal(bench: Any) -> None:

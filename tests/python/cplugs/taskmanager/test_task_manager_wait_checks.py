@@ -209,10 +209,10 @@ def test_an_unknown_check_never_clears_and_backs_off_like_a_failure(client, env,
     assert row["check_result"] == "unknown" and row["status"] == "active" and env.store.item(item)["state"] == "waiting"
 
 
-def test_an_event_check_is_not_on_the_timer_and_the_scheduler_sleeps_to_the_next_deadline(client, env):  # noqa: F811
+def test_an_event_check_is_not_on_the_timer_and_the_scheduler_sleeps_to_the_next_due_time(client, env):  # noqa: F811
     item = env.add(client)["id"]
     park(env.store, item, wait_check={"kind": "item_state", "item": item + 1, "state": "review"})
     row = wait_row(env.store, item)
     assert row["check_kind"] == "item_state" and row["check_next_at"] is None and asyncio.run(wait_runner.WaitRunner(env.ctx).run_checks()) == 0
-    assert abs(waits.WaitStore(env.store).next_due() - row["deadline"]) < 1
+    assert abs(waits.WaitStore(env.store).next_due() - row["expect_by"]) < 1
     assert asyncio.run(runner_at(env, 0).run_pass(events=False)) == 0

@@ -1,8 +1,8 @@
 import type { LiveTerminal } from './client';
 
-export const PARKED_LAYOUTS = 2;
+export const PARKED_LAYOUTS = 4;
 
-export const PARKED_TERMINALS = 8;
+export const PARKED_TERMINALS = 16;
 
 export const PARK_MS = 5 * 60_000;
 
@@ -67,8 +67,9 @@ function drop(entry: Parked): void {
   entry.box.remove();
 }
 
-function enforce(): void {
-  const parked = shelf.filter((entry) => !entry.transit);
+function enforce(coming: string): void {
+  const counted = (): Parked[] => shelf.filter((entry) => !entry.transit && entry.owner !== coming);
+  const parked = counted();
   const owners: string[] = [];
   for (let i = parked.length - 1; i >= 0; i -= 1) {
     const owner = parked[i]!.owner;
@@ -76,11 +77,11 @@ function enforce(): void {
   }
   const keep = owners.slice(0, PARKED_LAYOUTS);
   for (const entry of parked) if (!keep.includes(entry.owner)) drop(entry);
-  while (shelf.filter((entry) => !entry.transit).length > PARKED_TERMINALS) drop(shelf.find((entry) => !entry.transit)!);
+  while (counted().length > PARKED_TERMINALS) drop(counted()[0]!);
   while (shelf.filter((entry) => entry.transit).length > TRANSIT_TERMINALS) drop(shelf.find((entry) => entry.transit)!);
 }
 
-export function park(owner: string, key: string, host: HTMLElement, handle: LiveTerminal, transit = false): void {
+export function park(owner: string, key: string, host: HTMLElement, handle: LiveTerminal, transit = false, coming = ''): void {
   const rect = host.getBoundingClientRect();
   const box = document.createElement('div');
   box.style.position = 'absolute';
@@ -95,7 +96,7 @@ export function park(owner: string, key: string, host: HTMLElement, handle: Live
   for (const old of shelf.filter((one) => one.owner === owner && one.key === key)) drop(old);
   const entry: Parked = { owner, key, host, box, handle, transit, timer: setTimeout(() => drop(entry), transit ? TRANSIT_MS : PARK_MS) };
   shelf.push(entry);
-  enforce();
+  enforce(coming);
 }
 
 export function unpark(owner: string, key: string): { host: HTMLElement; handle: LiveTerminal } | null {

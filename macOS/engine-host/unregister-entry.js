@@ -15,7 +15,11 @@ function runUnregister({ app, proc = process, log = console.log }) {
   if (process.platform === 'darwin') app.setActivationPolicy('prohibited');
   app.on('window-all-closed', () => {});
   app.whenReady().then(() => {
-    const control = proc.platform === 'linux' ? linuxControl() : createServiceControl({ app, execFile, uid: proc.getuid() });
+    const control = proc.platform === 'linux'
+      ? linuxControl()
+      : proc.platform === 'win32'
+        ? require('./service-control-wsl').createWslServiceControl()
+        : createServiceControl({ app, execFile, uid: proc.getuid() });
     const before = control.status();
     const after = control.unregister();
     log(`[unregister-login-service] ${before} -> ${after}`);

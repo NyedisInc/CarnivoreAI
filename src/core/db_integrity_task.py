@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional
 
 import structlog
 
+from src.core.boot import quiet_gate
 from src.core.work_admission import WorkClass, admission
 from src.core.db_integrity import (
     ENABLE_ENV,
@@ -66,12 +67,15 @@ class DatabaseIntegrityScheduler:
             await asyncio.sleep(initial)
         while not self._cancel.is_set():
             try:
-                record = await admission.run(
-                    WorkClass.BACKGROUND,
-                    run_integrity_check_once,
-                    self.state_dir,
-                    cancel=self._cancel,
-                )
+                async with quiet_gate.turn() as run:
+                    if not run:
+                        return
+                    record = await admission.run(
+                        WorkClass.BACKGROUND,
+                        run_integrity_check_once,
+                        self.state_dir,
+                        cancel=self._cancel,
+                    )
                 self.last_record = record
                 self.runs_completed += 1
             except asyncio.CancelledError:

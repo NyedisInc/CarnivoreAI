@@ -8,16 +8,20 @@ from typing import Any, Dict, List, Optional
 import structlog
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from src.api import asleep_themes, asleep_wake_listing
+from src.api import asleep_themes, asleep_wake_listing, last_session_lead
 from src.api import recreate_routes as rr
 from src.api.asleep_offloaded import stamp_offloaded
 from src.api.peer_auth import require_peer_sessions
 from src.api.session_record_payload import _session_record_payload, attach_host_labels
 from src.core import restart_inflight, session_change_notice, session_sleep
 from src.core.pipeline import triggers as save_triggers
+from src.core.session_roles import check as session_roles_check
+from src.core.listing_push.pass_timing import hop, lap, recorded
+from src.core.sessions.session_rows import RECORD_COLUMNS
+from src.core.read_caches import peer_share
 from src.core.read_caches.ttl_flight import TtlFlight
 from src.core.session_ops import row_probe
 from src.core.session_ops import sleep as sleep_ops
@@ -275,7 +279,8 @@ async def wake_session(
     response_model=SuccessResponse,
     dependencies=[Depends(require_peer_sessions)],
 )
-async def kill_asleep_session(request: Request, session_uuid: str, confirm_name: Optional[str] = None) -> SuccessResponse:
+async def kill_asleep_session(request: Request, session_uuid: str, confirm_name: Optional[str] = None,
+                              lead_choice: Optional[str] = None) -> SuccessResponse:
     """Kill an ASLEEP agent: take its record off every list, for good.
 
     Description: an asleep session has no tmux pane, so there is nothing to
@@ -287,10 +292,11 @@ async def kill_asleep_session(request: Request, session_uuid: str, confirm_name:
       The conversation transcript and the ``cloude.db`` archive are NOT
       touched. The drawer drops the row through the structural notice.
     Inputs: request (Request). session_uuid (str, path). confirm_name (str,
-      query) - a Swarm leader's exact display name, required for its row.
+      query) - a Swarm leader's exact display name, required for its row. lead_choice (str,
+      query) - the answer to a 409 ``last_session_lead`` (``src/api/last_session_lead.py``).
     Output: SuccessResponse.
     Raises: HTTPException 404 (no such row), 409 (not asleep, or a wake or
-      restart of this row in flight, or ``leader_protected``), 503 (datastore unreadable).
+      restart of this row in flight, ``leader_protected`` or ``last_session_lead``), 503 (datastore unreadable).
     Example: DELETE /api/v1/sessions/<uuid>/asleep
     """
     from src.core import session_store
@@ -298,6 +304,9 @@ async def kill_asleep_session(request: Request, session_uuid: str, confirm_name:
     from src.core.swarm import leaders as swarm_leaders
 
     await swarm_leaders.require_confirm(session_uuid=session_uuid, confirm_name=confirm_name)
+    screened = await last_session_lead.screen(request.app.state, session_uuid, lead_choice)
+    if screened.done:
+        return SuccessResponse(message=screened.done)
 
     def _kill() -> bool:
         with closing(connect(row_probe.db_path(), create=False)) as conn:
@@ -322,6 +331,7 @@ async def kill_asleep_session(request: Request, session_uuid: str, confirm_name:
         raise api_error(503, "datastore_unavailable", exc, step="_kill") from exc
     if performed:
         save_triggers.schedule_for_uuid(session_uuid, save_triggers.EVENT_REMOVE)
+        await session_roles_check.after_archive(request.app.state, session_uuid, screened.heirs)
         session_change_notice.publish(
             request.app.state, session_change_notice.build_structural_notice("destroyed")
         )
@@ -360,7 +370,7 @@ async def _peer_asleep_rows(
     from src.api import peer_auth
     from src.core.federation import peer_serve
 
-    if include_swarm or caller_install_id is not None:
+    if include_swarm:
         return list(
             await run_in_threadpool(
                 peer_serve.serve_asleep_to_peer,
@@ -369,6 +379,8 @@ async def _peer_asleep_rows(
                 caller_install_id=caller_install_id,
             )
         )
+    if caller_install_id is not None and await run_in_threadpool(peer_serve.withheld, peer_auth.open_db, caller_install_id):
+        return []
     return list(await PEER_ASLEEP_CACHE.get(lambda: run_in_threadpool(peer_serve.serve_asleep_to_peer, peer_auth.open_db)))
 
 
@@ -377,50 +389,38 @@ async def list_and_asleep(
     request: Request,
     include_swarm: bool = False,
     include_relayed: bool = True,
-) -> JSONResponse:
+) -> Response:
     """``/sessions/list`` and ``/sessions/asleep`` in ONE call: ``{"list": [...], "asleep": [...]}`` (issue #2632).
 
     Description: each half is exactly what its own route answers THIS caller (the owner's rows plus the paired computers', or a paired
       computer's own-rows-only slim copy), so a client that read both gets the same data for one request. For peer callers,
       ``relayed`` carries additive 1-hop read-only summaries of other connected non-one-way peers (#3385) while keeping ``list``
-      strictly 1-hop owned rows for loop guard F8. The two old routes stay.
+      strictly 1-hop owned rows for loop guard F8. A paired computer's reply is shared and capped (``peer_listing_view``, #3608).
+      The two old routes stay.
     Inputs: request (Request); include_swarm (bool); include_relayed (bool).
-    Output: JSONResponse.
+    Output: JSON response.
+    Raises: HTTPException 503 ``busy`` - too much paired-computer work is already running; ask again later.
     Example: GET /api/v1/sessions/list-and-asleep -> {"list": [SessionInfo...], "asleep": [SessionRecord...]}
     """
     import asyncio
-    from src.api import peer_auth
+    from src.api import peer_listing_view
     from src.api.session_crud_routes import list_sessions
-    from src.core.federation import peer_listing
 
     grant = getattr(request.state, "peer_grant", None)
-    is_peer = grant is not None
-    caller_iid = getattr(grant, "peer_install_id", None)
-    asleep_coro = (
-        _peer_asleep_rows(include_swarm=include_swarm, caller_install_id=caller_iid)
-        if is_peer
-        else asleep_record_rows(request.app.state)
-    )
-    infos, asleep_raw = await asyncio.gather(
+    if grant is not None:
+        try:
+            body = await peer_listing_view.peer_reply(
+                request.app.state, getattr(grant, "peer_install_id", None), include_swarm, include_relayed)
+        except peer_share.PeerBusy:
+            raise HTTPException(503, {"code": "busy"}, headers={"Retry-After": "5"}) from None
+        return Response(body, media_type="application/json")
+    infos, records = await asyncio.gather(
         list_sessions(request, include_swarm=include_swarm, include_relayed=False),
-        asleep_coro,
+        asleep_record_rows(request.app.state),
     )
-    relayed_infos: Optional[List[Any]] = None
-    if is_peer and include_relayed:
-        relayed_infos = await asyncio.to_thread(
-            peer_listing.relayed_for_peer,
-            peer_auth.open_db,
-            None,
-            caller_install_id=caller_iid,
-            include_swarm=include_swarm,
-        )
 
     def _serialize() -> Dict[str, Any]:
-        asleep_out = asleep_raw if is_peer else [r.model_dump(mode="json") for r in asleep_raw]
-        payload: Dict[str, Any] = {"list": [i.model_dump(mode="json") for i in infos], "asleep": asleep_out}
-        if relayed_infos is not None:
-            payload["relayed"] = [i.model_dump(mode="json") for i in relayed_infos]
-        return payload
+        return {"list": [i.model_dump(mode="json") for i in infos], "asleep": [r.model_dump(mode="json") for r in records]}
 
     return JSONResponse(await asyncio.to_thread(_serialize))
 
@@ -436,6 +436,7 @@ async def asleep_record_rows(app_state: Any, infos: Optional[List[Any]] = None,
     return list(await ASLEEP_CACHE.get(lambda: _assemble_asleep_rows(app_state, infos, wake_shared)))
 
 
+@recorded("asleep")
 async def _assemble_asleep_rows(app_state: Any, infos: Optional[List[Any]] = None,
                                 wake_shared: Optional[Dict[str, Any]] = None) -> List[SessionRecord]:
     from src.core.db import DatastoreUnreadableError
@@ -450,14 +451,15 @@ async def _assemble_asleep_rows(app_state: Any, infos: Optional[List[Any]] = Non
         if conn is None:
             raise DatastoreUnreadableError(f"{db_path.name} cannot be opened at {db_path}", db_path)
         try:
-            found = session_sleep.asleep_rows(conn)
+            found = session_sleep.asleep_rows(conn, RECORD_COLUMNS)
             attach_host_labels(conn, found)
         finally:
             conn.close()
         return found, asleep_themes.read_dotfile_themes(found)
 
     try:
-        rows, dotfile_themes = await run_in_threadpool(_read)
+        rows, dotfile_themes = await run_in_threadpool(hop(_read))
+        lap("database")
     except DatastoreUnreadableError as exc:
         raise api_error(503, "datastore_unavailable", exc, step="_read") from exc
     manager = getattr(app_state, "session_manager", None)
@@ -470,9 +472,12 @@ async def _assemble_asleep_rows(app_state: Any, infos: Optional[List[Any]] = Non
         stamp_offloaded(rows, projected)
         return projected
 
-    records = await run_in_threadpool(project)
+    records = await run_in_threadpool(hop(project))
+    lap("records")
     await asleep_wake_listing.stamp_next_wake(app_state, records, infos, wake_shared)
+    lap("wake_times")
     from src.api.swarm_member_listing import mark_swarm_members
 
     await mark_swarm_members(records, row_attr="id")
+    lap("swarm")
     return records

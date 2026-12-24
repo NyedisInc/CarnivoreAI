@@ -21,17 +21,16 @@ def port_is_listening(port: int, timeout_ms: int = 250) -> bool:
     if not is_valid_dev_port(port):
         return False
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        sock.settimeout(max(0.001, timeout_ms / 1000.0))
-        return sock.connect_ex(("127.0.0.1", int(port))) == 0
-    except OSError:
-        return False
-    finally:
+    per_address = max(0.001, timeout_ms / 2000.0)
+    for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
         try:
-            sock.close()
+            with socket.socket(family, socket.SOCK_STREAM) as sock:
+                sock.settimeout(per_address)
+                if sock.connect_ex((host, int(port))) == 0:
+                    return True
         except OSError:
-            pass
+            continue
+    return False
 
 
 @dataclass
@@ -99,6 +98,19 @@ class PatternDetector:
         ),
     }
 
+    PATTERN_LITERALS: Dict[str, tuple[str, ...]] = {
+        "localhost_server": ("localhost:", "127.0.0.1:", "0.0.0.0:", "[::]:", "[::1]:"),
+        "server_ready": ("server",),
+        "listening_on_port": ("listening", "serving", "bound", "bind"),
+        "port_keyword": ("port ", "port\t", "port\r"),
+        "url_with_port": ("http://", "https://"),
+        "error": ("error:", "fail:", "failed:"),
+        "warning": ("warning:", "warn:"),
+        "file_created": ("created", "writing", "saved", "wrote"),
+        "build_complete": ("build", "compilation", "compile"),
+        "test_result": ("test", "spec"),
+    }
+
     def __init__(self):
         self.callbacks: Dict[str, List[Callable]] = {}
 
@@ -114,11 +126,16 @@ class PatternDetector:
         line_number: int = 0,
         *,
         only_names: Optional[Iterable[str]] = None,
+        lowered_text: Optional[str] = None,
     ) -> List[PatternMatch]:
         matches = []
         allowed = None if only_names is None else set(only_names)
+        lowered = lowered_text if lowered_text is not None else text.lower()
         for pattern_name, regex in self.PATTERNS.items():
             if allowed is not None and pattern_name not in allowed:
+                continue
+            literals = self.PATTERN_LITERALS.get(pattern_name)
+            if literals is not None and not any(tok in lowered for tok in literals):
                 continue
             match = regex.search(text)
             if match:

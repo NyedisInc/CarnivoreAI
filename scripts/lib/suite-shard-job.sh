@@ -19,6 +19,12 @@ for pair in minisign:minisign gitleaks:gitleaks timeout:coreutils; do
     command -v "$tool" >/dev/null || { command -v brew >/dev/null && brew install "${pair##*:}" >/dev/null 2>&1; }
     command -v "$tool" >/dev/null || { echo "suite-shard-job: $tool is missing on $(hostname -s) and brew could not install it (setup, not a test refusal)" >&2; exit 90; }
 done
+for d in web macOS; do
+    want="$(shasum -a 256 < "$d/package-lock.json" | cut -d' ' -f1)"
+    [ "$(cat "$d/node_modules/.suite-lock-stamp" 2>/dev/null)" = "$want" ] && continue
+    npm ci --prefix "$d" --no-audit --no-fund >/dev/null || { echo "suite-shard-job: npm ci failed in $d (setup, not a test refusal)" >&2; exit 90; }
+    echo "$want" > "$d/node_modules/.suite-lock-stamp"
+done
 for v in $(compgen -e | grep -E '^(CARNIVORE|CLOUDE|CLOUDECODE)_' | grep -v '^CLOUDE_HEAVY_RUN_'); do unset "$v"; done
 unset TMUX TMUX_PANE HOST PORT BUMP_SHARD_CAPACITY BUMP_SHARD_DURATIONS
 [ -x "$HOME/carnivore-suite/skew/tmux" ] && export CARNIVORE_SKEW_TMUX="$HOME/carnivore-suite/skew/tmux"

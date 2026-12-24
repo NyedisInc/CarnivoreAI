@@ -11,7 +11,7 @@ export interface HostLook {
   height: number | null;
   card: boolean;
   fitPlates: boolean;
-  announceRemoved: boolean;
+  undoRemoved: boolean;
 }
 
 export const HOST_LOOKS: Readonly<Record<BodyHost, HostLook>> = {
@@ -23,7 +23,7 @@ export const HOST_LOOKS: Readonly<Record<BodyHost, HostLook>> = {
     height: null,
     card: false,
     fitPlates: true,
-    announceRemoved: true,
+    undoRemoved: true,
   },
   drawer: {
     keyFor: (cell, target, instance) => `drawer-zone:${target ? `${cell.id}@${target}` : cell.id}${instance ? `#${instance}` : ''}`,
@@ -33,7 +33,7 @@ export const HOST_LOOKS: Readonly<Record<BodyHost, HostLook>> = {
     height: ZONE_CELL_HEIGHT,
     card: true,
     fitPlates: true,
-    announceRemoved: false,
+    undoRemoved: false,
   },
   tab: {
     keyFor: (cell, target) => `widget-tab:${target ? `${cell.id}@${target}` : cell.id}`,
@@ -43,7 +43,7 @@ export const HOST_LOOKS: Readonly<Record<BodyHost, HostLook>> = {
     height: null,
     card: false,
     fitPlates: true,
-    announceRemoved: false,
+    undoRemoved: false,
   },
   popout: {
     keyFor: (cell) => `popout-widget:${cell.id}`,
@@ -53,6 +53,6 @@ export const HOST_LOOKS: Readonly<Record<BodyHost, HostLook>> = {
     height: null,
     card: false,
     fitPlates: false,
-    announceRemoved: false,
+    undoRemoved: false,
   },
 };

@@ -2,17 +2,27 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import Check from '../../../opscenter/ui/Check.svelte';
-    import { Button, Fold } from '../../base';
+    import { Button, Fold, Segmented } from '../../base';
     import type { Translate } from '../../sessions/types';
     import MutesPanel from '../mute/MutesPanel.svelte';
     import SyncPanel from '../sync/SyncPanel.svelte';
     import { linkKindKey, linkReasonKey } from '../matrix/logic';
     import { matrix, setPaused } from '../matrix/store.svelte';
-    import { ghostMode, saveGhostMode, startGhostMode } from '../ghost-mode.svelte';
+    import { ghostMode, saveGhostMode, startGhostMode, type GhostModeValue } from '../ghost-mode.svelte';
 
     interface Props { advanced: boolean; onAdvanced: () => void; t: Translate }
     const { advanced, onAdvanced, t }: Props = $props();
     const link = $derived(matrix.settings.link);
+    const ghostHint = $derived(
+        ghostMode.mode === 'off' ? t('settings.notify.ghost_mode.hint.off')
+        : ghostMode.mode === 'helpers' ? t('settings.notify.ghost_mode.hint.helpers')
+        : t('settings.notify.ghost_mode.hint.all'),
+    );
+    const ghostOptions = $derived([
+        { value: 'off', label: t('settings.notify.ghost_mode.off'), attrs: { 'data-ghost-mode': 'off' } },
+        { value: 'helpers', label: t('settings.notify.ghost_mode.helpers'), attrs: { 'data-ghost-mode': 'helpers' } },
+        { value: 'all', label: t('settings.notify.ghost_mode.all'), attrs: { 'data-ghost-mode': 'all' } },
+    ]);
 
     onMount(() => {
         startGhostMode();
@@ -24,8 +34,11 @@
     <div class="ins-house__pause">
         <Check role="switch" label={t('settings.notify.pause.label')} hint={t('settings.notify.pause.hint')} checked={matrix.settings.paused} data-ins="pause" onToggle={(next) => void setPaused(next)} />
     </div>
-    <div class="ins-house__pause">
-        <Check role="switch" label={t('settings.notify.ghost_mode.label')} hint={t('settings.notify.ghost_mode.hint')} checked={ghostMode.on} data-ins="ghost-mode" onToggle={(next) => void saveGhostMode(next)} />
+    <div class="ins-house__pause" data-ins="ghost-mode">
+        <span class="ins-dim">{t('settings.notify.ghost_mode.label')}</span>
+        <Segmented label={t('settings.notify.ghost_mode.label')} size="sm" options={ghostOptions}
+            bind:value={() => ghostMode.mode, (next) => void saveGhostMode(next as GhostModeValue)} />
+        <p class="ins-dim">{ghostHint}</p>
     </div>
     {#if !advanced && link.kind === 'none'}
         <div class="ins-warn ins-warn--row" role="note" data-ins="no-link">

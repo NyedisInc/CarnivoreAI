@@ -34,12 +34,14 @@ def dead_pane(tmp_path) -> Iterator[tuple]:
                    check=True)
     subprocess.run(["tmux", "-L", socket, "set-option", "-t", f"={name}:", "remain-on-exit", "on"], check=True)
     try:
-        deadline = time.time() + 5
-        while time.time() < deadline:
-            shown = subprocess.run(["tmux", "-L", socket, "display-message", "-p", "-t", f"={name}:", "#{pane_dead}"],
+        deadline = time.time() + 60
+        while True:
+            shown = subprocess.run(["tmux", "-L", socket, "display-message", "-p", "-t", f"={name}:", "#{pane_dead} #{pane_dead_status}"],
                                    capture_output=True, text=True).stdout.strip()
-            if shown == "1":
+            if shown == "1 3":
                 break
+            assert time.time() < deadline, f"the pane never died with its exit code: tmux says {shown!r}"
+            subprocess.run(["tmux", "-L", socket, "run-shell", "true"], capture_output=True)
             time.sleep(0.05)
         yield socket, name
     finally:

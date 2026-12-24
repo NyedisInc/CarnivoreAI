@@ -35,12 +35,12 @@ describe('mods and skills glyphs', () => {
     for (const item of items) expect(item.icon).toBe('skill');
   });
 
-  test('the census rows and the terminal skills entry draw the skill glyph', () => {
+  test('the census rows draw the skill glyph, and the terminal toolbar has no skills entry since #3563', () => {
     const files = ['CensusTab.svelte'];
     for (const f of files) {
       const path = new URL(`../../lib/skills-page/${f}`, import.meta.url);
       expect(readFileSync(path, 'utf8')).toMatch(/icon: 'skill'/);
     }
-    expect(TOOLBAR_ITEMS.find((item) => item.id === 'skills')?.icon).toBe('skill');
+    expect(TOOLBAR_ITEMS.some((item) => item.id === 'skills')).toBe(false);
   });
 });

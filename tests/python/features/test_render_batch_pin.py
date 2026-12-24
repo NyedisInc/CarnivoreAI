@@ -92,6 +92,15 @@ def test_batched_results_equal_the_per_entry_reference(features, world):
     assert {p.name: w[1] for p, w in want.items()}["moved_in.json"] == "v1.0.0"
 
 
+def test_a_note_made_by_copying_another_is_dated_by_its_own_commit(features, world):
+    copy = world / "features" / "changes" / "copied.json"
+    copy.write_text("".join(body("plain").splitlines(keepends=True)[:8]) + "".join(body("copied").splitlines(keepends=True)[:4]))
+    _commit(world, "add copied", 8000)
+    head = features._git(world, "rev-parse", "HEAD").stdout.strip()
+    added, exact = features._added_commits(world, [copy])
+    assert (added[copy], exact) == ((head, 1600008000), set())
+
+
 def test_without_the_outside_rename_fallback_the_pin_goes_red(features, world, monkeypatch):
     real = features._added_commits
     monkeypatch.setattr(features, "_added_commits", lambda repo, paths: (real(repo, paths)[0], set()))

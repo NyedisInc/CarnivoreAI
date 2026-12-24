@@ -5,6 +5,7 @@ import json
 from typing import Any, Dict, List, Optional
 
 from src.core.automations import changes
+from src.core.mcp.approvals.cut import cut
 
 MARKDOWN_VALUE_MAX = 160
 _WIRE_FIELD = {"cron": "trigger"}
@@ -39,7 +40,7 @@ def _shown(value: Any) -> str:
     if value is None:
         return "(none)"
     text = json.dumps(value, ensure_ascii=True, sort_keys=True, default=str)
-    return text if len(text) <= MARKDOWN_VALUE_MAX else text[: MARKDOWN_VALUE_MAX - 3] + "..."
+    return cut(text, MARKDOWN_VALUE_MAX)
 
 
 def markdown(rows: Optional[List[Dict[str, Any]]]) -> str:

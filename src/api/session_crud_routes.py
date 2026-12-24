@@ -18,6 +18,7 @@ from src.config import settings
 from src.core import session_change_notice
 from src.core import single_flight
 from src.core.session_ops import close_record
+from src.core.listing_push import pass_timing
 from src.core.read_caches.ttl_flight import TtlFlight
 from src.core.pack.relay import runtime as relay_runtime
 from src.core.account_switch import create_account
@@ -110,6 +111,9 @@ async def create_session(request: Request, body: CreateSessionRequest) -> Sessio
         return await create_session_with_extra(request, body)
     if getattr(getattr(request, "state", None), "peer_grant", None) is None:
         raise HTTPException(status_code=400, detail="creator project identity requires a paired launch")
+    from src.api.crosstalk_peer_routes import may_host
+
+    await may_host(body.working_dir)
     token = project_creator.set(ProjectCreator(peer_project_uid=body.peer_creator_project_uid))
     try:
         session = await create_session_with_extra(request, body)
@@ -118,7 +122,7 @@ async def create_session(request: Request, body: CreateSessionRequest) -> Sessio
     app = getattr(request, "app", None)
     if app is not None:
         from src.core.sessions import ghost_mode
-        await ghost_mode.mark_ghost(app.state, session_id=session.id)
+        await ghost_mode.mark_ghost(app.state, session_id=session.id, helper=False)
     return session
 
 
@@ -422,6 +426,7 @@ async def build_owner_listing(app_state: Any) -> List[SessionInfo]:
     return list(await OWNER_LISTING_CACHE.get(lambda: _assemble_owner_listing(app_state)))
 
 
+@pass_timing.recorded("list")
 async def _assemble_owner_listing(app_state: Any) -> List[SessionInfo]:
     session_manager = app_state.session_manager
     if hasattr(session_manager, "list_session_infos"):
@@ -431,15 +436,20 @@ async def _assemble_owner_listing(app_state: Any) -> List[SessionInfo]:
             single_flight.SESSION_LIST_FLIGHT_NAME,
         )
         infos = await flight.run(session_manager.list_session_infos)
+        pass_timing.absorb("live")
     else:
         one = await session_manager.get_session_info()
         infos = [one] if one else []
     await spectator_listing.mark_shared(app_state, infos)
+    pass_timing.lap("share_marks")
     subagent_listing.mark_subagents(session_manager, infos)
     timer_listing.mark_timers(session_manager, infos)
     asleep = await asleep_brief.for_listing_ports()
+    pass_timing.lap("asleep_names")
     await automation_timers_listing.mark_automation_timers(app_state, infos, asleep=asleep)
+    pass_timing.lap("task_schedules")
     await session_roles_listing.mark_session_roles(app_state, infos, asleep=asleep)
+    pass_timing.lap("task_roles")
     sleep_hold_listing.mark_sleep_hold(session_manager, infos, getattr(app_state, "auto_sleeper", None))
     skill_fire_listing.mark_skill_fires(session_manager, infos)
     parked_work_listing.mark_parked_work(session_manager, infos)
@@ -454,7 +464,9 @@ async def _assemble_owner_listing(app_state: Any) -> List[SessionInfo]:
     automation_listing.mark_automation(app_state, infos)
     messaging_listing.mark_messaging(app_state, infos)
     description_listing.mark_descriptions(app_state, infos)
+    pass_timing.lap("marks")
     await swarm_member_listing.mark_swarm_members(infos)
+    pass_timing.lap("swarm")
     return infos
 
 

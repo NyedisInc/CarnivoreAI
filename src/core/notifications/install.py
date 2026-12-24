@@ -17,6 +17,7 @@ from src.core.notifications.destinations.service import NotificationService, get
 from src.core.notifications.kinds import apns, registry, webpush
 from src.core.notifications.settings_doc import aliases, routes
 from src.core.notifications.sources import open_checks
+from src.core.session_notification_policy import suppresses_type
 from src.core.sessions.agent_update_warn import warn_exc_once
 
 log = structlog.get_logger(__name__)
@@ -83,6 +84,12 @@ async def _migrate_routes(service: NotificationService) -> None:
         log.info("notification_routes_migrated", routes=written)
 
 
+def _type_is_quiet(manager: Any, session_id: Optional[str], session_uuid: Optional[str], type_id: str, asks_owner: bool = False) -> bool:
+    if session_id and suppresses_type(manager.notification_policy_for(session_id), type_id, needs_you=asks_owner):
+        return True
+    return bool(session_uuid) and bool(suppresses_type(manager.notification_policy_for_uuid(session_uuid), type_id, needs_you=asks_owner))
+
+
 async def install(app_state: Any, manager: Any) -> Installed:
     installed = Installed()
     try:
@@ -111,6 +118,7 @@ async def install(app_state: Any, manager: Any) -> Installed:
             sender_lookup=registry.sender_for,
             is_muted=lambda session_id: bool(manager.notification_policy_for(session_id).suppresses),
             is_uuid_muted=lambda session_uuid: bool(manager.notification_policy_for_uuid(session_uuid).suppresses),
+            is_type_quiet=lambda session_id, session_uuid, type_id, asks_owner: _type_is_quiet(manager, session_id, session_uuid, type_id, asks_owner),
             secrets_lookup=service.secrets.get,
             sms_state_dir=settings.get_state_dir(),
             link_base=link_base,

@@ -7,6 +7,7 @@
     var STABLE_POLL_MS = 40;
     var STABLE_POLLS = 5;
     var STABLE_MAX_POLLS = 20;
+    var pageSettled = false;
 
     function nextFrameOrTimeout(ms) {
         return new Promise(function (resolve) {
@@ -57,6 +58,7 @@
         }
 
         var settled = sized ? await waitForStableBox(container, o) : false;
+        if (settled && !timedOut) pageSettled = true;
 
         return {
             sized: sized,
@@ -70,13 +72,15 @@
     async function waitForStableBox(el, opts) {
         var o = opts || {};
         var gap = typeof o.stablePollMs === 'number' ? o.stablePollMs : STABLE_POLL_MS;
-        var need = typeof o.stablePolls === 'number' ? o.stablePolls : STABLE_POLLS;
+        var full = typeof o.stablePolls === 'number' ? o.stablePolls : STABLE_POLLS;
+        var need = pageSettled && typeof o.stablePolls !== 'number' ? 1 : full;
         var max = typeof o.stableMaxPolls === 'number' ? o.stableMaxPolls : STABLE_MAX_POLLS;
         var last = (el.offsetWidth | 0) + 'x' + (el.offsetHeight | 0);
         var same = 0;
         for (var i = 0; i < max; i++) {
             await new Promise(function (r) { setTimeout(r, gap); });
             var cur = (el.offsetWidth | 0) + 'x' + (el.offsetHeight | 0);
+            if (cur !== last) need = full;
             same = cur === last ? same + 1 : 0;
             last = cur;
             if (same >= need) return true;

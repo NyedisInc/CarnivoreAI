@@ -184,6 +184,7 @@ def test_e2e_github_pointer_and_upload_intake_with_unified_cplug_validate(tmp_pa
     reason="Darwin sandbox-exec and minisign required for live Check 3 + Check 5 E2E",
 )
 def test_e2e_all_five_warez_checks_clean_run_and_tier0_autopublish(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("AUTO_PUBLISH", "1")
     run_files = make_run_plugin_files("harborclock", version="1.0.0")
     tier0_files = make_tier0_plugin_files("tierzero", version="1.0.0")
     repo_run = create_signed_git_plugin_repo(
@@ -347,7 +348,8 @@ def test_e2e_all_five_warez_checks_clean_run_and_tier0_autopublish(tmp_path: Pat
         assert rec is not None and rec.commit_sha == repo_run.commit_sha
 
 
-def test_e2e_autopublish_flagged_warning_ack_and_blocked_override_only(tmp_path: Path):
+def test_e2e_autopublish_flagged_warning_ack_and_blocked_override_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("AUTO_PUBLISH", "1")
     if minisign_binary() is None:
         pytest.skip(SKIP_REASON)
 

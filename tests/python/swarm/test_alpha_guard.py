@@ -16,6 +16,7 @@ os.environ.setdefault("TOTP_SECRET", "testsecretnotreal")
 os.environ.setdefault("JWT_SECRET", "testjwtnotreal")
 
 # ruff: noqa: E402
+from src.core.approvals import dialog_gate
 from src.core.db import connect, db_path_for
 from src.core.db_migration import ensure_db_migrated
 from src.core.mcp import beast_mode, pane_only, tools, write_tools
@@ -218,7 +219,14 @@ def test_crosstalk_and_send_keys_record_a_data_row_before_delivery(env, monkeypa
     seen = []
 
     async def fake_resolved(app, target_id, epoch):
-        return SimpleNamespace(session_row_id=env.alpha_row, activity_status="idle", startup_gate="ready", tmux_session="carnivore_alpha")
+        return SimpleNamespace(session_row_id=env.alpha_row, activity_status="idle", startup_gate="ready", tmux_session="carnivore_alpha",
+                               session=SimpleNamespace(id="ses_alpha"), agent_type="claude", agent_family="claude", agent_family_source=None,
+                               host_key="local")
+
+    async def no_dialog(app_state, session_id, *, capture=None):
+        return dialog_gate.CLEAR
+
+    monkeypatch.setattr(dialog_gate, "dialog_verdict", no_dialog)
 
     class Manager:
         def tmux_name_for(self, session_id):

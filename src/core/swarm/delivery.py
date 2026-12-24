@@ -180,7 +180,7 @@ async def post_trust_card(agent: Dict[str, Any], wake_id: int, fingerprint: str)
 RETRY_S = 2.0
 QUEUE_S = 1800.0
 WAKE_PROMPT_S = 300.0
-_BUSY = frozenset({"pane_dialog_open", "session_rotating", "input_box_busy"})
+_BUSY = frozenset({"pane_dialog_open", "dialog_unreadable", "session_rotating", "input_box_busy"})
 
 _locks: Dict[int, "asyncio.Lock"] = {}
 _pending: Dict[int, int] = {}
@@ -236,14 +236,13 @@ async def _dialog(app_state: Any, session_id: str) -> Optional[Any]:
 def _dialog_prefix(dialog: Any) -> str:
     from src.core.approvals.extract import KIND_OTHER, KIND_TRUST
 
-    said = " ".join(f"{dialog.question} {dialog.body}".lower().split())
-    if dialog.kind == KIND_TRUST:
-        return TRUST_PREFIX
-    if "held message" in said:
+    if dialog.kind != KIND_OTHER or dialog.multi_select:
+        return TRUST_PREFIX if dialog.kind == KIND_TRUST else STUCK_PREFIX
+    if _option_label(dialog, "deliver") and _option_label(dialog, "deny"):
         return HELD_PREFIX
-    if "external" in said and "import" in said:
+    if _option_label(dialog, "yes, allow external") and _option_label(dialog, "no, disable external"):
         return IMPORT_PREFIX
-    if dialog.kind == KIND_OTHER and _option_label(dialog, "yes") and _option_label(dialog, "no") and len(dialog.rows) == 2:
+    if _option_label(dialog, "yes") and _option_label(dialog, "no") and len(dialog.rows) == 2:
         return CHOICE_PREFIX
     return STUCK_PREFIX
 
@@ -748,7 +747,7 @@ async def answer_trust(app_state: Any, swarm_ref: str, approve: bool) -> None:
     info = await body.live_info(app_state, agent) if agent else None
     dialog = await _dialog(app_state, info.session.id) if info else None
     label = _yes_label(dialog) if dialog is not None else None
-    if dialog is None and agent is not None:
+    if agent is not None and (dialog is None or _dialog_prefix(dialog) != TRUST_PREFIX):
         port = thread_port.get()
         if port is not None:
             await port.close_open_cards(agent["thread_key"], TRUST_PREFIX)
@@ -782,7 +781,7 @@ async def answer_dialog_card(app_state: Any, swarm_ref: str, approve: bool) -> N
     _dialog_posted.discard((int(raw_id), fingerprint))
     yes, no = (("deliver",), ("deny",)) if f"{prefix}:" == HELD_PREFIX else (("yes",), ("no",))
     label = _option_label(dialog, *(yes if approve else no)) if dialog is not None else None
-    if dialog is None or label is None or dialog.fingerprint != fingerprint:
+    if dialog is None or label is None or dialog.fingerprint != fingerprint or _dialog_prefix(dialog) != f"{prefix}:":
         if agent is not None and info is not None:
             await _maybe_dialog_card(app_state, agent, None, info)
         raise body.BodyError("the dialog changed or is gone; the card was posted again")

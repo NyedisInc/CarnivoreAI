@@ -299,6 +299,12 @@ per option, the footer's buttons, nothing else.</p>
         sentence of what is lost (<code>.leader-confirm__lost</code>, <code>.leader-confirm__list</code>), a mono field where the
         owner types the leader's exact name, <code>.modal-btn-secondary</code> cancel holding the default focus, and
         <code>.modal-btn-danger</code> disabled until the text matches (the base dims it). The server refuses the action without the name too.</dd>
+    <dt>LastSessionLead (#3597)</dt>
+    <dd><code>web/src/lib/last-session-lead/LastSessionLead.svelte</code>, opened by <code>askLastSessionLead</code>: the warning an archive shows
+        when the session is its project's only one and holds the lead seat. The leader-confirm chassis on its overlay: one sentence naming the
+        project (<code>.last-session-lead__text</code>), a quiet <code>.modal-btn-secondary</code> cancel holding the default focus, the
+        <code>.modal-btn-confirm</code> "sleep it instead", and two <code>.modal-btn-danger</code> choices (archive the project too, archive anyway).
+        The server refuses the archive without a choice too.</dd>
     <dt>ApprovalLinkModal</dt>
     <dd><code>web/src/lib/approval-link/</code> (card 1849, <code>docs/mcp-server.md</code>): the owner's decision for an approval ChatGPT showed,
         opened by a one-time <code>#approval-link/&lt;token&gt;</code> link once signed in. A plain <code>ModalShell</code> with the titlerow look:

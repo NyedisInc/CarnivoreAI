@@ -13,9 +13,14 @@ export interface Viewport {
 
 export const MIN_W = 240;
 export const MIN_H = 160;
+export const PHONE_MAX_W = 767;
 export const KEY_STEP = 20;
 export const EDGE_GAP = 12;
 export const STORAGE_KEY = 'carnivore.media_lightbox.rect';
+
+export function isPhoneViewport(vp: Viewport): boolean {
+  return vp.w <= PHONE_MAX_W;
+}
 
 export function clampRect(rect: LightboxRect, vp: Viewport): LightboxRect {
   const w = Math.round(Math.min(Math.max(rect.w, Math.min(MIN_W, vp.w)), vp.w));

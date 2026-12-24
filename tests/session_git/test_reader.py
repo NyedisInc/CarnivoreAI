@@ -112,6 +112,9 @@ def test_submodule_is_one_flagged_row(tmp_path: Path) -> None:
     g(r, "submodule", "add", "-q", str(inner), "mod")
     g(r, "commit", "-q", "-m", "sub")
     (r / "mod" / "dirty.txt").write_text("d")
+    assert read_session_git(r).files == []
+    g(r / "mod", "add", "dirty.txt")
+    g(r / "mod", "commit", "-q", "-m", "moved")
     st = read_session_git(r)
     rows = [f for f in st.files if f.path == "mod"]
     assert len(rows) == 1 and rows[0].submodule and not [f for f in st.files if f.path.startswith("mod/")]

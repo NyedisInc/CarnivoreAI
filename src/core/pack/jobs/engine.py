@@ -275,7 +275,7 @@ class Engine(engine_run.RunMixin, engine_agent.AgentMixin):
             work = workload.resolve(tag)
         except ValueError as exc:
             raise JobError("bad_request", str(exc), 422) from exc
-        est_rt = prof.p50_wall_s if prof is not None else workload.est_runtime_s(work.kind)
+        est_rt = precheck_learn.guess_runtime_s(req.command, prof, work.kind, req.time_cap_s)
         try:
             view = await asyncio.to_thread(self._view_for, root, uid)
         except JobError as exc:

@@ -46,6 +46,7 @@ def world(tmp_path, monkeypatch):
 
     for kind in m.TARGET_KINDS:
         monkeypatch.setitem(targets.RUNNERS, kind, _runner)
+    monkeypatch.setattr(targets, "VALIDATORS", {})
     clock = SimpleNamespace(now=BASE)
     announced: list = []
     store = AutomationStore(storage_for(tmp_path), clock=lambda: clock.now, notify=announced.append)

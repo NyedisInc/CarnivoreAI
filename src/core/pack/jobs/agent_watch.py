@@ -24,6 +24,9 @@ UNREADABLE_S = 300.0
 USAGE_EVERY_S = 30.0
 FINISHED_GRACE_S = 600.0
 RESULT_MAX = 16384
+SCREEN_LINES, SCREEN_CHARS = 8, 400
+_UNREADABLE_WAIT = "a readable state from the worker"
+_OWNER_WAIT = "the owner of that computer to answer a {} screen"
 TIME_CAP_CODE = 124
 ASK_KINDS = ("question", "plan_approval", "input")
 OWNER_KINDS = ("permission", "startup")
@@ -53,6 +56,8 @@ class Ending:
     detail: Optional[str] = None
     question: Optional[str] = None
     qkind: Optional[str] = None
+    stuck_on: Optional[str] = None
+    stuck_s: float = 0.0
 
 
 def _dialog_text(obs: Any, fallback: str) -> str:
@@ -240,6 +245,23 @@ def clip_result(text: Optional[str]) -> Optional[str]:
     return redact_text(text)[:RESULT_MAX]
 
 
+def reason_text(ending: Ending, screen: str) -> str:
+    from src.core.mcp.tools import redact_text
+
+    rows = [line.rstrip() for line in redact_text(screen).splitlines() if any(ch.isalnum() for ch in line)]
+    tail = "\n".join(rows[-SCREEN_LINES:])[-SCREEN_CHARS:]
+    said = f"the job ended after {int(ending.stuck_s)} s of waiting for {ending.stuck_on}. nothing was pressed there."
+    return f"{said} the worker's screen ended with:\n{tail}" if tail else f"{said} the worker's screen could not be read."
+
+
+def _blocked(row: HostJob, st: "_Streaks", now: float) -> Dict[str, Any]:
+    if row.state == HostState.PARKED and row.question_kind in OWNER_KINDS and row.parked_at:
+        return {"stuck_on": _OWNER_WAIT.format(row.question_kind), "stuck_s": now - row.parked_at}
+    if st.unreadable_since is not None:
+        return {"stuck_on": _UNREADABLE_WAIT, "stuck_s": now - st.unreadable_since}
+    return {}
+
+
 @dataclass
 class _Streaks:
 
@@ -300,7 +322,7 @@ class AgentWatch:
                 return
             now = self._clock()
             if row.started_at and now - row.started_at >= row.time_cap_s:
-                if await self._end(row, Ending(TIME_CAP_CODE, "time cap"), clip_result((await self._read_result(row)).text)):
+                if await self._end(row, Ending(TIME_CAP_CODE, "time cap", **_blocked(row, st, now)), clip_result((await self._read_result(row)).text)):
                     return
             look = classify(self._observe(row.worker_session_id or ""))
             st.count = st.count + 1 if look.kind == st.kind else 1
@@ -324,13 +346,15 @@ class AgentWatch:
             elif look.kind == "unreadable":
                 st.unreadable_since = now if st.unreadable_since is None else st.unreadable_since
                 if now - st.unreadable_since >= UNREADABLE_S:
-                    if await self._end(row, Ending(1, "worker status unreadable"), clip_result((await self._read_result(row)).text)):
+                    gave_up = Ending(1, "worker status unreadable", stuck_on=_UNREADABLE_WAIT, stuck_s=now - st.unreadable_since)
+                    if await self._end(row, gave_up, clip_result((await self._read_result(row)).text)):
                         return
             row = self.store.host_get(job_id) or row
             if row.state == HostState.PARKED and row.parked_at and now - row.parked_at >= PARK_S:
                 ask = row.question_kind in ASK_KINDS
                 if await self._end(row, Ending(0 if ask else 1, "question" if ask else f"the worker waited for this computer's owner ({row.question_kind})",
-                                               row.question, row.question_kind), clip_result((await self._read_result(row)).text) if ask else None):
+                                               row.question, row.question_kind, None if ask else _OWNER_WAIT.format(row.question_kind),
+                                               now - row.parked_at), clip_result((await self._read_result(row)).text) if ask else None):
                     return
             try:
                 await self._usage(row, st, now)

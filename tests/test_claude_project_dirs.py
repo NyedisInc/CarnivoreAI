@@ -114,8 +114,11 @@ def test_home_alias_scan_is_cached_and_invalidated(tmp_path, monkeypatch):
     os.symlink(home / "real", home / "link1")
 
     calls = []
-    real_listdir = os.listdir
-    monkeypatch.setattr(cpd.os, "listdir", lambda p: (calls.append(p), real_listdir(p))[1])
+    real_scandir = os.scandir
+    monkeypatch.setattr(cpd.os, "scandir", lambda p: (calls.append(p), real_scandir(p))[1])
+    looked = []
+    real_lstat = os.lstat
+    monkeypatch.setattr(cpd.os, "lstat", lambda p, **k: (looked.append(str(p)), real_lstat(p, **k))[1])
     clock = [1000.0]
     monkeypatch.setattr(cpd, "_alias_clock", lambda: clock[0])
 
@@ -133,3 +136,4 @@ def test_home_alias_scan_is_cached_and_invalidated(tmp_path, monkeypatch):
     clock[0] += cpd.HOME_ALIAS_TTL_SECONDS + 1
     cpd._home_dir_aliases(home=home)
     assert len(calls) == 3
+    assert not [p for p in looked if p.endswith(".txt")]

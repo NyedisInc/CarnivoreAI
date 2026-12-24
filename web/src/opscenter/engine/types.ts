@@ -19,6 +19,7 @@ export type CellId =
   | 'scheduled-tasks'
   | 'keep-awake'
   | 'machine-stats'
+  | 'cpu-monitor'
   | 'changes'
   | 'crosstalk'
   | 'tasks'

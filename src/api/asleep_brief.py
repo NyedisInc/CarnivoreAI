@@ -12,6 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from src.core import session_sleep
 from src.core.db_reuse.change_cache import HOT_READS
 from src.core.automations import plugin_schedules
+from src.core.listing_push.pass_timing import hop
 from src.core.session_roles import read as roles_read
 from src.plugins.sdk import ports
 from src.api.error_response import api_error
@@ -30,9 +31,9 @@ def read_asleep_rows(db_path: Path) -> List[Dict[str, Any]]:
 
     def load() -> List[Dict[str, Any]]:
         with closing(lend_pooled_or_raise(db_path)) as conn:
-            return session_sleep.asleep_rows(conn)
+            return session_sleep.asleep_rows(conn, ("session_uuid", "project_id", "title", "tmux_name"))
 
-    return [dict(row) for row in HOT_READS.fetch(db_path, ("asleep_rows",), load)]
+    return [row.copy() for row in HOT_READS.fetch(db_path, ("asleep_rows",), load)]
 
 
 async def asleep_brief() -> List[Dict[str, Any]]:
@@ -42,7 +43,7 @@ async def asleep_brief() -> List[Dict[str, Any]]:
     if not db_path.exists():
         return []
     try:
-        rows = await run_in_threadpool(read_asleep_rows, db_path)
+        rows = await run_in_threadpool(hop(read_asleep_rows), db_path)
     except DatastoreUnreadableError as exc:
         raise api_error(503, "datastore_unavailable", exc, step="asleep_brief") from exc
     return [brief_of(row) for row in rows]

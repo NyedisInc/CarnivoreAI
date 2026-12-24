@@ -39,7 +39,7 @@
       let preview = '';
       if (typeof data === 'string') { size = data.length; preview = data.slice(0, 120); }
       else if (data instanceof ArrayBuffer) { size = data.byteLength; preview = new TextDecoder().decode(data).slice(0, 120); }
-      else if (data && typeof data.byteLength === 'number') { size = data.byteLength; }
+      else if (data && typeof data.byteLength === 'number') { size = data.byteLength; preview = new TextDecoder().decode(data).slice(0, 120); }
       window.__wsLog.push({ t: performance.now(), dir: 'send', url: tag, size: size, preview: preview });
       return nativeSend(data);
     };
@@ -114,15 +114,19 @@
     const hit = window.__renderLog.find(function (r) { return needle === '' || countOccurrences(r.text, needle) > armedCount; });
     const sid = window.TerminalController && window.TerminalController._sessionId();
     const ownSocket = w => new URL(w.url).searchParams.get('session_id') === sid;
-    const sends = window.__wsLog.filter(w => w.dir === 'send' && ownSocket(w));
-    const recvs = window.__wsLog.filter(w => w.dir === 'recv' && w.binary && ownSocket(w));
+    const sent = window.__wsLog.find(w => w.dir === 'send' && w.preview === needle && ownSocket(w));
+    const recv = sent && window.__wsLog.find(w => w.dir === 'recv' && w.binary && w.t >= sent.t && ownSocket(w));
     return {
       dispatchAt: window.__keyDispatchAt,
       rendered: !!hit,
       renderAt: hit ? hit.t : null,
-      sentAt: sends.length ? sends[0].t : null,
-      recvAt: recvs.length ? recvs[0].t : null,
+      sentAt: sent ? sent.t : null,
+      recvAt: recv ? recv.t : null,
     };
+  };
+
+  window.__echoErased = function (needle) {
+    return countOccurrences(viewportText(window.TerminalController.term), needle) <= countOccurrences(window.__armedText || '', needle);
   };
 
   window.__visibleBox = function (selector) {
@@ -136,5 +140,20 @@
       && style.visibility !== 'hidden' && style.display !== 'none'
       && parseFloat(style.opacity || '1') > 0.01;
     return { visible: visible, width: rect.width, height: rect.height, t: performance.now() };
+  };
+
+  window.__armVisible = function (selector) {
+    const shown = () => { const b = window.__visibleBox(selector); return !!(b && b.visible); };
+    window.__visibleMs = null;
+    if (shown()) return false;
+    document.addEventListener('click', () => {
+      const t0 = performance.now();
+      (function frame() {
+        const ms = performance.now() - t0;
+        if (shown()) window.__visibleMs = ms;
+        else if (ms < 5000) requestAnimationFrame(frame);
+      })();
+    }, { capture: true, once: true });
+    return true;
   };
 })();

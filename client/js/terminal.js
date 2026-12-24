@@ -429,8 +429,8 @@ class Terminal {
             this._writeDrained = null;
             orphan();
         }
-        if (!this._writeInFlight) return Promise.resolve();
-        return new Promise((resolve) => { this._writeDrained = resolve; });
+        if (!this._writeInFlight) return window.TerminalHistoryGate?.drained(this) || Promise.resolve();
+        return Promise.all([new Promise((resolve) => { this._writeDrained = resolve; }), window.TerminalHistoryGate?.drained(this)]);
     }
 
     flush() {
@@ -454,7 +454,7 @@ class Terminal {
 
         this._queuedBytes = 0;
         window.TerminalFont?.observeOutput?.(merged);
-        this._writeInFlight = true;
+        this._writeInFlight = true; window.SwitchTiming?.mark('screen_ms', this);
         this.term.write(merged, () => {
             this.flushing = false;
             this._writeInFlight = false;
@@ -560,12 +560,12 @@ class Terminal {
         const { initialScrollbackB64 = '', fifoStartOffset = null } = opts;
         this._navToken = (ctx && ctx.nav != null) ? ctx.nav
             : (window.NavigationGeneration ? window.NavigationGeneration.current() : null);
-        this._beginConnection('connectToSession');
+        this._beginConnection('connectToSession'); const gen = this._connGen;
         console.log('Terminal: Connecting to session:', this._unwrapSession(session).id, {
             adopted: !!initialScrollbackB64,
             fifoStartOffset,
         });
-        const paintPlan = window.TerminalReconnectBuffer ? window.TerminalReconnectBuffer.planFor(this.term, this._unwrapSession(this._currentSession).id, this._unwrapSession(session).id, initialScrollbackB64) : 'replace';
+        const paintPlan = !this._historyPartial && window.TerminalReconnectBuffer ? window.TerminalReconnectBuffer.planFor(this.term, this._unwrapSession(this._currentSession).id, this._unwrapSession(session).id, initialScrollbackB64) : 'replace';
 
         if (this.ws) {
             try {
@@ -578,9 +578,9 @@ class Terminal {
         }
         if (this.term && paintPlan !== 'keep') {
             await this._releaseQueueForSwitch();
-            if (this._disposed || !this.term) return;
+            if (this._disposed || !this.term || this._connGen !== gen) return;
             try {
-                this.term.reset();
+                this.term.reset(); this._historyPartial = false;
             } catch (e) {
                 console.warn('Terminal: xterm reset failed:', e);
             }
@@ -605,7 +605,7 @@ class Terminal {
             this.term.writeln('\x1b[1;32m[Session created - connecting to WebSocket...]\x1b[0m');
         }
 
-        await this._connectWhenReady('scheduled connect');
+        if (this._connGen === gen) await this._connectWhenReady('scheduled connect');
     }
 
     async _connectWhenReady(what) {
@@ -626,8 +626,8 @@ class Terminal {
         console.log('Terminal: Reconnecting to existing session:', this._unwrapSession(session).id);
         this._navToken = (ctx && ctx.nav != null) ? ctx.nav
             : (window.NavigationGeneration ? window.NavigationGeneration.current() : null);
-        this._beginConnection('reconnectToExistingSession');
-        const paintPlan = window.TerminalReconnectBuffer ? window.TerminalReconnectBuffer.planFor(this.term, this._unwrapSession(this._currentSession).id, this._unwrapSession(session).id, session && session.initial_scrollback_b64) : 'replace';
+        this._beginConnection('reconnectToExistingSession'); const gen = this._connGen;
+        const paintPlan = !this._historyPartial && window.TerminalReconnectBuffer ? window.TerminalReconnectBuffer.planFor(this.term, this._unwrapSession(this._currentSession).id, this._unwrapSession(session).id, session && session.initial_scrollback_b64) : 'replace';
 
         if (this.ws) {
             try {
@@ -640,9 +640,9 @@ class Terminal {
         }
         if (this.term && paintPlan !== 'keep') {
             await this._releaseQueueForSwitch();
-            if (this._disposed || !this.term) return;
+            if (this._disposed || !this.term || this._connGen !== gen) return;
             try {
-                this.term.reset();
+                this.term.reset(); this._historyPartial = false;
             } catch (e) {
                 console.warn('Terminal: xterm reset failed:', e);
             }
@@ -670,7 +670,7 @@ class Terminal {
             window.TerminalHistoryGate.begin(this, session.initial_scrollback_pending);
         }
 
-        await this._connectWhenReady('scheduled reconnect');
+        if (this._connGen === gen) await this._connectWhenReady('scheduled reconnect');
     }
 
     async waitForFontsAndLayout(container) {
@@ -680,7 +680,7 @@ class Terminal {
 
     async connectWebSocket(opts = {}) {
         if (this._disposed || !this.term) return; window.TerminalPrimaryHold?.begun(this._sessionId());
-        const connectingTerm = this.term;
+        const connectingTerm = this.term, connectingGen = this._connGen;
         if (this.isReconnecting) {
             if (opts && opts.scheduled) {
                 this.isReconnecting = false;
@@ -711,7 +711,7 @@ class Terminal {
         const measured = window.TerminalReadiness
             ? await window.TerminalReadiness.measure(this)
             : { fitted: false, reason: 'no-readiness-module', attempts: 0, waitedMs: 0 };
-        if (this._disposed || this.term !== connectingTerm) return;
+        if (this._disposed || this.term !== connectingTerm || this._connGen !== connectingGen || !this.sessionActive) return; window.SwitchTiming?.mark('box_ms', this);
         console.log('Terminal size:', this.term.cols, 'x', this.term.rows,
             `measured=${measured.fitted} reason=${measured.reason} in ${measured.waitedMs}ms`);
 
@@ -720,7 +720,7 @@ class Terminal {
         const wsURL = window.API.getWebSocketURL(sessionId);
         console.log('Terminal: Connecting to WebSocket:', wsURL);
         if (window.TerminalPrimaryHold?.defer(sessionId, () => { if (this._sessionId() === sessionId && !this.ws) this.connectWebSocket(opts); })) return;
-        this._paneAlternate = null; this._paneMouseSgr = null; this.ws = window.API.openWebSocket(sessionId);
+        this._paneAlternate = null; this._paneMouseSgr = null; this._intentionalClose = false; this.ws = window.API.openWebSocket(sessionId);
         this.ws.binaryType = 'arraybuffer';
         this.setupWebSocketHandlers();
     }
@@ -787,7 +787,7 @@ class Terminal {
         };
 
         this.ws.onopen = () => {
-            if (!live('open')) return;
+            if (!live('open')) return; window.SwitchTiming?.mark('socket_ms', this);
             console.log('Terminal: WebSocket connected');
 
             // client/js/terminal-reconnect-policy.js.
@@ -884,7 +884,7 @@ class Terminal {
             console.log('Terminal: WebSocket closed', { code: closeCode });
             this.ws = null;
 
-            if (window.TerminalHistoryGate) window.TerminalHistoryGate.release(this, 'the socket closed');
+            if (window.TerminalHistoryGate) { if (this._historyGate?.on && !this._socketEverOpened) this._historyGate.unpainted = true; window.TerminalHistoryGate.release(this, 'the socket closed'); }
             if (this._m('TerminalInputBuffer')) {
                 this._m('TerminalInputBuffer').abandon(this, 'the socket closed, code ' + closeCode);
             }
@@ -1045,7 +1045,7 @@ class Terminal {
             return;
         }
 
-        this.isReconnecting = true;
+        this.isReconnecting = true; const gen = this._connGen;
         this._attemptsSinceProgress += 1;
         const delay = policy
             ? policy.backoffMs(this._attemptsSinceProgress)
@@ -1058,8 +1058,7 @@ class Terminal {
 
         this.reconnectTimeout = setTimeout(() => {
             this.reconnectTimeout = null;
-            // session nobody is looking at
-            if (!this._navCurrent('scheduled reconnect attempt')) {
+            if (this._connGen !== gen || !this._navCurrent('scheduled reconnect attempt')) {
                 this.stopReconnecting();
                 return;
             }
@@ -1105,7 +1104,7 @@ class Terminal {
     }
 
     async _attemptReconnectByName(boundTmuxName = null) {
-        const tmuxName = boundTmuxName || this._currentTmuxName();
+        const tmuxName = boundTmuxName || this._currentTmuxName(), gen = this._connGen;
         if (!tmuxName || !window.API || typeof window.API.listAttachableSessions !== 'function') {
             this.attemptReconnect();
             return;
@@ -1121,6 +1120,7 @@ class Terminal {
             stillAlive = Array.isArray(attachable) && attachable.some(s => s && s.name === tmuxName);
         } catch (err) {
             console.warn('Terminal: attachable lookup failed during 4404 recovery:', err);
+            if (this._connGen !== gen) return;
             this.isReconnecting = false;
             this.attemptReconnect();
             return;
@@ -1140,29 +1140,28 @@ class Terminal {
                 console.warn('Terminal: list-sessions lookup failed during 4404 recovery:', err);
             }
         }
-
+        if (this._connGen !== gen) return;
         this.isReconnecting = false;
 
         if (!stillAlive) {
             console.log('Terminal: 4404 recovery found no live tmux session named', tmuxName);
-            this.sessionActive = false;
-            this.stopReconnecting();
-            this.updateStatus('Session ended', 'error');
-            if (!window.TerminalPageOwner || !window.TerminalPageOwner.isPageOwner(this._role)) return;
-            window.dispatchEvent(new CustomEvent('cloude:primary-session-gone', { detail: { tmuxName } }));
+            window.TerminalPageOwner?.declareGone(this, tmuxName);
             return;
         }
 
+        let result = null;
         try {
             console.log('Terminal: re-adopting', tmuxName, 'after server restart');
             this._assertAdoptTargetUnchanged(tmuxName);
-            const result = await window.API.adoptSession(tmuxName, true, this);
+            result = await window.API.adoptSession(tmuxName, true, this);
+            if (this._connGen !== gen) return;
             const sessionWithScrollback = Object.assign(
                 {}, result.session, { initial_scrollback_b64: result.initial_scrollback_b64 }
             );
             await this.reconnectToExistingSession(sessionWithScrollback);
         } catch (err) {
             console.error('Terminal: re-adopt after 4404 failed:', err);
+            if (!result && this._connGen !== gen) return;
             this.attemptReconnect();
         }
     }
@@ -1191,13 +1190,15 @@ class Terminal {
         const watch = this._serverRestartWatch();
         const status = window.ServerRestartWatch.STATUS;
         const result = window.ServerRestartWatch.RESULT;
-        const boundTmuxName = this._currentTmuxName();
+        const boundTmuxName = this._currentTmuxName(), gen = this._connGen;
         const offlineAtClose = watch.isClientOffline();
         let outcome = null;
 
         this._restartWatchActive = true;
         try {
-            if (!offlineAtClose && await watch.probe()) {
+            const answering = !offlineAtClose && await watch.probe();
+            if (this._connGen !== gen) return;
+            if (answering) {
                 console.log('Terminal: server is answering, treating close as a transient blip');
                 if (this.sessionActive && !this.isReconnecting) {
                     this._restartWatchActive = false;
@@ -1220,7 +1221,7 @@ class Terminal {
 
             let showingOffline = offlineAtClose;
             outcome = await watch.waitForServer({
-                shouldAbort: () => !this.sessionActive,
+                shouldAbort: () => !this.sessionActive || this._connGen !== gen,
                 onAttempt: ({ attempt, elapsedMs, clientOffline }) => {
                     if (clientOffline !== showingOffline) {
                         showingOffline = clientOffline;
@@ -1237,7 +1238,7 @@ class Terminal {
         } finally {
             this._restartWatchActive = false;
         }
-
+        if (this._connGen !== gen) return;
         if (outcome === result.ABORTED || !this.sessionActive) {
             console.log('Terminal: outage wait aborted, session is no longer active');
             this.stopReconnecting();
@@ -1260,16 +1261,15 @@ class Terminal {
 
     async _handleAuthFailedClose(closeCode) {
         if (this.isReconnecting) return;
-        this.isReconnecting = true;
+        this.isReconnecting = true; const gen = this._connGen;
         this.updateStatus('Refreshing auth...');
 
         const recovery = window.SocketAuthRecovery;
         const outcome = recovery
             ? await recovery.resolveAfterUnopenedClose(recovery.defaultRefreshFn())
             : 'no-refresh-path';
-
-        this.isReconnecting = false;
-
+        if (this._connGen === gen) this.isReconnecting = false;
+        else if (outcome !== 'signed-out') return;
         if (outcome === 'refreshed') {
             console.log('Terminal: refresh ok after unopened close, reconnecting');
             this.attemptReconnect();

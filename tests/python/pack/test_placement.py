@@ -211,15 +211,17 @@ def test_throttle_puts_only_an_agent_tree_in_the_background_policy_and_clears_it
         now = [0.0]
         figures = [(9.0, 7.0, 10)]
         t = throttle.Throttle(measure=lambda: figures[0], roots=lambda: [parent.pid, os.getpid()], clock=lambda: now[0],
-                              argv_of=lambda pids: {parent.pid: ("claude",)})
+                              argv_of=lambda pids: {parent.pid: ("claude",)},
+                              ps=lambda: [throttle.process_tree.Proc(parent.pid, os.getpid(), 0.0, 1, 0),
+                                          throttle.process_tree.Proc(child, parent.pid, 100.0, 1, 1)])
         assert t.tick() == 1
         assert _pri(child) <= 4 < before
         assert _pri(parent.pid) == parent_before
         assert _pri(other.pid) == other_before
         figures[0] = (1.0, 7.0, 10)
-        now[0] = 30.0
+        now[0] = 29.0
         assert t.tick() == 1 and _pri(child) <= 4
-        now[0] = 100.0
+        now[0] = 30.0
         assert t.tick() == 0
         assert _pri(child) > 4
     finally:

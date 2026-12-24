@@ -15,6 +15,7 @@ from src.core.pipeline import plugin_db
 from src.core.transcript_manifest import constants as TM
 
 CACHE_SECONDS: float = 30.0
+CAUGHT_UP_SECONDS: float = 180.0
 
 _lock = threading.Lock()
 _cache: Dict[Tuple[str, str, str], Tuple[float, "Lag"]] = {}
@@ -64,19 +65,23 @@ def compute(state_dir: Path, db_path: Path, plugin: C.Plugin) -> Lag:
     return Lag(files_tracked=len(offsets), lag_bytes=sum(behind.values()), behind_conversations=len(behind))
 
 
+def _served(hit: Optional[Tuple[float, "Lag"]], moment: float) -> bool:
+    return hit is not None and moment - hit[0] < (CACHE_SECONDS if hit[1].lag_bytes else CAUGHT_UP_SECONDS)
+
+
 def lag_of(state_dir: Path, db_path: Path, plugin: C.Plugin, *, now: Optional[float] = None) -> Lag:
     key = (str(state_dir), str(db_path), plugin.id)
     moment = time.monotonic() if now is None else now
     with _lock:
         hit = _cache.get(key)
-        if hit is not None and moment - hit[0] < CACHE_SECONDS:
+        if _served(hit, moment):
             return hit[1]
         key_lock = _inflight_locks.setdefault(key, threading.Lock())
     with key_lock:
         check_now = time.monotonic() if now is None else now
         with _lock:
             hit = _cache.get(key)
-        if hit is not None and check_now - hit[0] < CACHE_SECONDS:
+        if _served(hit, check_now):
             return hit[1]
         found = compute(state_dir, db_path, plugin)
         with _lock:

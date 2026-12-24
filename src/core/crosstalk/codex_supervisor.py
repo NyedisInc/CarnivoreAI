@@ -1,7 +1,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import select
@@ -10,15 +9,16 @@ import socket
 import subprocess
 import sys
 import time
+import traceback
 import uuid
 from pathlib import Path
-
-import websockets
+from typing import Any, Callable, Coroutine
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from src.core.argent import codex_words  # noqa: E402
+from src.core.crosstalk.codex_socket import socket_path  # noqa: E402
 
 STARTUP_RPC_TIMEOUT_SECONDS = 30
 SOCKET_READY_TIMEOUT_SECONDS = 15
@@ -49,6 +49,8 @@ def _print_startup_log_tail(log_path: Path, max_bytes: int = STARTUP_LOG_TAIL_BY
 
 async def _bootstrap_thread(path: Path, model: str | None, name: str,
                             policy: dict | None = None) -> str:
+    import websockets
+
     from src.core.crosstalk.delivery.codex_appserver import _request
 
     async with websockets.unix_connect(str(path), open_timeout=5) as ws:
@@ -70,6 +72,8 @@ async def _bootstrap_thread(path: Path, model: str | None, name: str,
 
 async def _prepare_existing_thread(path: Path, command: str, source_id: str,
                                    model: str | None, policy: dict, cwd: str | None = None) -> str:
+    import websockets
+
     from src.core.crosstalk.delivery.codex_appserver import _request
 
     if str(uuid.UUID(source_id)) != source_id:
@@ -89,6 +93,37 @@ async def _prepare_existing_thread(path: Path, command: str, source_id: str,
         if str(uuid.UUID(target_id)) != target_id or (command == "resume" and target_id != source_id):
             raise ValueError("app-server returned an invalid thread id")
         return target_id
+
+
+def _prepared_in_child(what: str, prepare: Callable[[], Coroutine[Any, Any, str]]) -> str | None:
+    read_end, write_end = os.pipe()
+    child = os.fork()
+    if child == 0:
+        status = 1
+        try:
+            os.close(read_end)
+            for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                signal.signal(sig, signal.SIG_DFL)
+            import asyncio
+
+            import websockets
+
+            try:
+                os.write(write_end, asyncio.run(prepare()).encode("utf-8"))
+                status = 0
+            except (OSError, TimeoutError, websockets.WebSocketException, ValueError, KeyError, RuntimeError) as exc:
+                detail = str(exc).strip()[:200]
+                msg = f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
+                print(f"Codex thread {what} failed: {msg}", file=sys.stderr, flush=True)
+        except Exception:
+            traceback.print_exc()
+        finally:
+            os._exit(status)
+    os.close(write_end)
+    with os.fdopen(read_end, "rb") as answer:
+        thread_id = answer.read().decode("utf-8")
+    _, status = os.waitpid(child, 0)
+    return thread_id if status == 0 and thread_id else None
 
 
 def _requested_cwd(args: list[str]) -> str | None:
@@ -115,8 +150,6 @@ def _stop(proc: subprocess.Popen[bytes] | None) -> None:
 
 
 def run(spec: dict) -> int:
-    from src.core.crosstalk.delivery.codex_appserver import socket_path
-
     session_id = os.environ.get("CLOUDECODE_SESSION_ID", "")
     path = socket_path(session_id)
     path.parent.mkdir(mode=0o700, exist_ok=True)
@@ -174,24 +207,16 @@ def run(spec: dict) -> int:
         socket_inode = path.stat().st_ino
         tui_args = codex_words.expand_words(spec["tui"], os.environ)
         if spec.get("bootstrap") is not None:
-            try:
-                thread_id = asyncio.run(_bootstrap_thread(
-                    path, spec["bootstrap"]["model"], f"Carnivore {session_id}", spec.get("policy")))
-            except (OSError, TimeoutError, websockets.WebSocketException, ValueError, KeyError, RuntimeError) as exc:
-                detail = str(exc).strip()[:200]
-                msg = f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
-                print(f"Codex thread startup failed: {msg}", file=sys.stderr)
+            thread_id = _prepared_in_child("startup", lambda: _bootstrap_thread(
+                path, spec["bootstrap"]["model"], f"Carnivore {session_id}", spec.get("policy")))
+            if thread_id is None:
                 return 1
             tui_args = ["resume", thread_id, *tui_args]
         elif spec.get("policy") and len(tui_args) >= 2 and tui_args[0] in ("resume", "fork"):
-            try:
-                thread_id = asyncio.run(_prepare_existing_thread(
-                    path, tui_args[0], tui_args[1], spec.get("model"), spec["policy"],
-                    _requested_cwd(tui_args[2:]) or (os.getcwd() if tui_args[0] == "fork" else None)))
-            except (OSError, TimeoutError, websockets.WebSocketException, ValueError, KeyError, RuntimeError) as exc:
-                detail = str(exc).strip()[:200]
-                msg = f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
-                print(f"Codex thread posture failed: {msg}", file=sys.stderr)
+            thread_id = _prepared_in_child("posture", lambda: _prepare_existing_thread(
+                path, tui_args[0], tui_args[1], spec.get("model"), spec["policy"],
+                _requested_cwd(tui_args[2:]) or (os.getcwd() if tui_args[0] == "fork" else None)))
+            if thread_id is None:
                 return 1
             tui_args = ["resume", thread_id, *tui_args[2:]]
         tui = subprocess.Popen(["codex", "--remote", url, *tui_args], process_group=0)

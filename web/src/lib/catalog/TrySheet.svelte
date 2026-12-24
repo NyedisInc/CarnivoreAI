@@ -1,4 +1,4 @@
-
+<!-- starts a new session -->
 <script lang="ts">
     import ModalShell from '../dialog-frame/ModalShell.svelte';
     import { BROWSE_KEYS } from '../../../../client/js/labels/skill-browse.js';

@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, Iterator, Set
 
+from src.core.automations import unattended
 from src.plugins.sdk.storage import CplugStorage, StorageSpec
 
 DB_NAME = "automations.db"
@@ -74,6 +75,11 @@ MIGRATIONS = (
     ALTER TABLE runs ADD COLUMN title TEXT;
     ALTER TABLE runs ADD COLUMN summary TEXT;
     """,
+    """
+    ALTER TABLE automations ADD COLUMN unattended_ok INTEGER NOT NULL DEFAULT 0;
+    UPDATE automations SET unattended_ok = 1 WHERE CASE WHEN json_valid(target) THEN json_extract(target, '$.kind') = 'agent'
+        AND json_extract(target, '$.permission') = 'unattended' AND json_extract(target, '$.acknowledge_unattended') IS NOT NULL ELSE 0 END;
+    """,
 )
 STORAGE = StorageSpec(db=DB_NAME, migrations=MIGRATIONS)
 
@@ -89,8 +95,11 @@ def storage_for(state_dir: Path) -> CplugStorage:
 
 
 def automation_row(row: sqlite3.Row) -> Dict[str, Any]:
+    target = json.loads(row["target"])
+    if not row["unattended_ok"] and unattended.carries_phrase(target):
+        target = unattended.stamped(target, None)
     return {"automation_id": row["automation_id"], "name": row["name"], "enabled": bool(row["enabled"]),
-            "trigger": {"cron": row["cron"], "timezone": "local"}, "target": json.loads(row["target"]),
+            "trigger": {"cron": row["cron"], "timezone": "local"}, "target": target,
             "delivery": json.loads(row["delivery"]), "next_fire_at": row["next_fire_at"], "revision": row["revision"],
             "created_by": row["created_by"], "seed_key": row["seed_key"], "created_at": row["created_at"],
             "updated_at": row["updated_at"], "description": row["description"], "project_id": row["project_id"],

@@ -11,7 +11,7 @@
   import { restartSession } from '../launchpad/running-actions';
   import { browserRunningHost, type RespawnResult, type RunningHost } from '../launchpad/running-host';
   import type { RunningElsewhere } from './switch-model';
-  import { runningKey } from './reset-all';
+  import { farName, runningKey } from './reset-all';
   import {
     accountName,
     accountSwitch,
@@ -155,10 +155,18 @@
         {#each switchActivity.running as row (row.session_id)}
           <li class="asw-running-row">
             <span class="asw-running-name">
-              {t('account_switch.running.row', {
-                session: row.label || row.tmux_session,
-                account: accountName(row.account_id),
-              })}
+              {#if row.host_label}
+                {t('account_switch.running.row_on_host', {
+                  session: row.label || farName(row.tmux_session),
+                  host: row.host_label,
+                  account: accountName(row.account_id),
+                })}
+              {:else}
+                {t('account_switch.running.row', {
+                  session: row.label || row.tmux_session,
+                  account: accountName(row.account_id),
+                })}
+              {/if}
             </span>
             <Button
               data-asw-restart

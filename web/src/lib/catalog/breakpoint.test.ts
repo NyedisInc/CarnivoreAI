@@ -11,6 +11,8 @@ const DIR = path.join(ROOT, 'web/src/lib/catalog');
 /* the phone layout */
 const PHONE_BREAKPOINT = '767px';
 
+const PICTURE_CAP_ONLY: readonly string[] = ['ScreenshotLightbox.svelte'];
+
 const COMPONENTS = fs
     .readdirSync(DIR)
     .filter((name) => name.endsWith('.svelte'))
@@ -39,6 +41,10 @@ function phoneBlock(css: string, width: string = PHONE_BREAKPOINT): string {
     return '';
 }
 
+function withPhoneLayout(): string[] {
+    return COMPONENTS.filter((component) => styleOf(component).includes('max-width:') && !PICTURE_CAP_ONLY.includes(component));
+}
+
 describe('D1 - every component on this surface stacks at the same width', () => {
     test('the catalog authors more than a dozen components, so this is worth holding', () => {
         expect(COMPONENTS.length).toBeGreaterThan(12);
@@ -59,9 +65,7 @@ describe('D1 - every component on this surface stacks at the same width', () => 
 
     test('and the components that have a phone layout actually name it', () => {
         // NEGATIVE CONTROL for
-        const withPhoneRules = COMPONENTS.filter((component) =>
-            styleOf(component).includes('max-width:'),
-        );
+        const withPhoneRules = withPhoneLayout();
         expect(withPhoneRules.length).toBeGreaterThan(12);
         for (const component of withPhoneRules) {
             expect(styleOf(component), component).toContain(
@@ -71,8 +75,15 @@ describe('D1 - every component on this surface stacks at the same width', () => 
     });
 
     test('each one says where the number came from, so nobody re-picks it', () => {
-        for (const component of COMPONENTS.filter((name) => styleOf(name).includes('max-width:'))) {
+        for (const component of withPhoneLayout()) {
             expect(styleOf(component), component).toContain('--cat-bp');
+        }
+    });
+
+    test('a picture cap is a percentage of its box and nothing more', () => {
+        for (const component of PICTURE_CAP_ONLY) {
+            const caps = [...styleOf(component).matchAll(/max-width:\s*([^;)]+)/g)].map((match) => match[1]!.trim());
+            expect(caps, component).toEqual(['100%']);
         }
     });
 });

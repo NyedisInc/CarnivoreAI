@@ -363,7 +363,8 @@ def test_the_mesh_sync_row_runs_its_handler_with_a_record_store_running(env, mon
     from src.core.pack.meshdata.store import RecordStore  # noqa: PLC0415
 
     head = _bearer(_mint(env))
-    monkeypatch.setattr(gossip, "ACTIVE", SimpleNamespace(store=RecordStore(tmp_path / "records.db", C)))
+    monkeypatch.setattr(gossip, "ACTIVE", gossip.Gossip(RecordStore(tmp_path / "records.db", C), links_getter=lambda: None, signing=None, held_list=lambda: None,
+                                                        label=lambda: "c", app_version="1", own_iid=C))
     response = env.client.post("/api/v1/federation/pack/mesh/sync", json={}, headers=head)
     seen = (response.status_code, _code(response))
     assert response.status_code < 500 and _code(response) != REFUSED_CODE, seen

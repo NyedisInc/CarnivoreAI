@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import math
+import os
+import sqlite3
 import time
 from contextlib import closing
 
@@ -20,6 +22,12 @@ from src.core.mcp.protocol import BatchView
 from src.core.mcp.common import ToolError
 from src.core.crosstalk.spawn import SpawnRequest, _folder, _worktree
 from src.core.crosstalk.spawn_rules import peer_spawn_flags
+from src.config import settings
+from src.core.launch_profiles import self_started
+from src.core.pack.machines import config_state, restrictions
+from src.core.pack.span import body_host
+from src.core.session_project_binding import resolve_project_binding
+from src.core.sessions.project_placement import main_worktree
 
 router = APIRouter(prefix="/crosstalk", tags=["crosstalk"])
 
@@ -172,6 +180,37 @@ class PeerSpawn(SpawnRequest):
     beast: bool = False
 
 
+def _project_of(folder: str) -> tuple[str, str | None]:
+    path = os.path.expanduser(folder or "")
+    if not os.path.isabs(path):
+        return '', ''
+    folder = os.path.realpath(path)
+    try:
+        with closing(peer_auth.open_db()) as conn:
+            found = resolve_project_binding(conn, folder).project_id
+            main = main_worktree(folder) if found is None else None
+            if main:
+                found = resolve_project_binding(conn, main).project_id
+            row = conn.execute("SELECT p.uid, c.uid FROM projects p LEFT JOIN companies c ON c.id = p.company_id WHERE p.id = ?",
+                               (found,)).fetchone()
+    except (sqlite3.Error, OSError, RuntimeError):
+        return '', ''
+    return (row[0] or '', row[1]) if row else ('', '')
+
+
+async def may_host(folder: str) -> None:
+    rules = await asyncio.to_thread(config_state.default().restrictions)
+    project_uid, company_uid = (await asyncio.to_thread(_project_of, folder)
+                                if rules.allowed_projects or rules.allowed_companies else (None, None))
+    rule = restrictions.check(rules, restrictions.ACTION_HOST_AGENTS, project_uid=project_uid, company_uid=company_uid,
+                              live_agents=await asyncio.to_thread(body_host.hosted_count))
+    if rule:
+        refused = restrictions.refusal(rule)
+        refused.detail["detail"] = (f"the computer you asked does not take this agent (its own restriction {rule}); "
+                                    "change it on that computer or start the agent elsewhere")
+        raise refused
+
+
 @router.post('/peer-spawn')
 async def peer_spawn(body: PeerSpawn, request: Request,
                      principal: peer_auth.Principal = Depends(peer_auth.require_peer_sessions)) -> dict:
@@ -180,16 +219,15 @@ async def peer_spawn(body: PeerSpawn, request: Request,
         raise _refuse('peer_token_required', 403)
     if body.peer is not None or body.parent is not None:
         raise _refuse('not_local')
-    if body.provider == 'claude' and body.effort in ('xhigh', 'max'):
-        raise _refuse('invalid_effort')
     try:
         folder = await _folder(body, None)
+        await may_host(folder)
         target_dir = await _worktree(folder, body.name or body.provider) if body.worktree else folder
     except (ValueError, ToolError) as exc:
         text = str(exc)
         raise _refuse('working_dir_missing' if text == 'working_dir is not an existing directory' else text) from exc
     try:
-        made = await peer_create.create_pane(request, target_dir=target_dir, agent_type=body.provider,
+        made = await peer_create.create_pane(request, target_dir=target_dir, agent_type=self_started.for_settings(settings, body.provider),
                                              label=body.name, model=body.model, extra_args=peer_spawn_flags(body.provider, body.effort, body.beast))
     except peer_create.PeerCreateRefused as exc:
         raise _refuse(exc.code, exc.status) from exc

@@ -8,9 +8,13 @@ console.log('[NavigationGeneration Module] Loading...');
 
     var currentTarget = null;
 
+    var lastGesture = 0;
+
     function begin(target, options) {
         generation += 1;
+        if (options && options.gesture === true) lastGesture = generation;
         currentTarget = describeTarget(target);
+        if (window.SwitchTiming) window.SwitchTiming.begin(generation, currentTarget, !!(options && options.gesture === true));
         announceBegin(!!(options && options.gesture === true));
         return generation;
     }
@@ -28,6 +32,10 @@ console.log('[NavigationGeneration Module] Loading...');
 
     function isCurrent(token) {
         return typeof token === 'number' && token === generation;
+    }
+
+    function gestureSince(token) {
+        return typeof token === 'number' && lastGesture > token;
     }
 
     function keep(token, what) {
@@ -56,6 +64,7 @@ console.log('[NavigationGeneration Module] Loading...');
         begin: begin,
         current: current,
         isCurrent: isCurrent,
+        gestureSince: gestureSince,
         keep: keep
     };
 })();

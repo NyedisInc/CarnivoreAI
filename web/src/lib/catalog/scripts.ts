@@ -3,7 +3,7 @@ import type { InstallPreview, PreviewFile } from './types';
 
 export const SCRIPT_PREFIX = 'scripts/';
 const SCRIPT_PREFIXES = ['scripts/', 'hooks/', 'bin/', 'monitors/'] as const;
-const SCRIPT_EXT_RE = /\.(?:sh|bash|zsh|fish|py|js|mjs|cjs|ts|tsx|mts|cts|jsx|rb|pl|php|ps1|bat|cmd|lua|awk|command)$/i;
+const SCRIPT_EXT_RE = /\.(?:sh|bash|zsh|fish|py|js|mjs|cjs|ecma|es|ts|tsx|mts|cts|jsx|rb|pl|php|ps1|bat|cmd|lua|awk|command)$/i;
 
 export function isScriptFile(file: PreviewFile | null | undefined): boolean {
     if (!file) return false;

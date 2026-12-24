@@ -8,8 +8,10 @@ from src.core.work.work_ladder.w2 import W2
 from src.core.work.work_ladder.w3 import W3
 from src.core.work.work_ladder.w4 import W4
 from src.core.work.work_ladder.w5 import W5
+from src.core.work.work_ladder.w6 import W6
+from src.core.work.work_ladder.w7 import W7
 
-MIGRATIONS: Sequence[str] = (W1, W2, W3, W4, W5)
+MIGRATIONS: Sequence[str] = (W1, W2, W3, W4, W5, W6, W7)
 
 VERSION = len(MIGRATIONS)
 

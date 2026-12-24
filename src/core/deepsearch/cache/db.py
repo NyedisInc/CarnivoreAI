@@ -9,6 +9,7 @@ from typing import Iterator, Optional, Set
 
 import structlog
 
+from src.core.boot import quiet_gate
 from src.core.deepsearch import constants as K
 from src.core.deepsearch.cache import ddl
 
@@ -62,7 +63,14 @@ def ensure_checked(path: Path) -> None:
 
 
 def warm_in_background(state_dir: Path) -> threading.Thread:
-    thread = threading.Thread(target=ensure_checked, args=(cache_path(state_dir),), name="deepsearch-cache-check", daemon=True)
+    path = cache_path(state_dir)
+
+    def warm() -> None:
+        with quiet_gate.turn_sync() as run:
+            if run:
+                ensure_checked(path)
+
+    thread = threading.Thread(target=warm, name="deepsearch-cache-check", daemon=True)
     thread.start()
     return thread
 

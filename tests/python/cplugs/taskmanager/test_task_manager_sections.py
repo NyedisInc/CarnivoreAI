@@ -8,6 +8,7 @@ from src.plugins.taskmanager import lifecycle
 from src.plugins.taskmanager.rules import JOE
 from src.plugins.taskmanager.store import TaskManagerStore
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def set_view(manager, view: str) -> None:
@@ -38,7 +39,7 @@ def test_status_view_numbers_count_through_the_sections_and_area_view_through_th
     status = store(manager, lifecycle.VIEW_STATUS)
     ok, a = call(manager, "task_manager_add", {"list": "all", "text": "open one"})
     ok, b = call(manager, "task_manager_add", {"list": "all", "text": "done one"})
-    call(manager, "task_manager_update", {"item": b["id"], "state": "review"})
+    call(manager, "task_manager_update", {"item": b["id"], "state": "review", **REVIEW_TEXT})
     ok, c = call(manager, "task_manager_add", {"list": "all", "text": "ask one", "kind": "question"})
     by_area = {i["id"]: (i["number"], i["section"]) for i in area.list_items("all")["items"]}
     assert by_area == {c["id"]: (1, "question"), b["id"]: (2, "review"), a["id"]: (3, "open")}
@@ -56,7 +57,7 @@ def test_status_view_numbers_count_through_the_sections_and_area_view_through_th
 def test_an_mcp_read_answers_the_numbers_he_sees_after_the_read_moved_rows(manager):
     set_view(manager, lifecycle.VIEW_STATUS)
     ok, claude_item = call(manager, "task_manager_add", {"list": "all", "text": "claude's"})
-    call(manager, "task_manager_update", {"item": claude_item["id"], "state": "review"})
+    call(manager, "task_manager_update", {"item": claude_item["id"], "state": "review", **REVIEW_TEXT})
     joe_item = store(manager, lifecycle.VIEW_STATUS).add("all", "joe's", actor=JOE)
     before = {i["id"]: i["number"] for i in store(manager, lifecycle.VIEW_STATUS).list_items("all")["items"]}
     assert before == {claude_item["id"]: 1, joe_item["id"]: 2}

@@ -53,14 +53,14 @@ def test_probe_shell_function_runner_exception_is_not_found():
 def test_build_seed_wrappers_neither_detected():
     wrappers = build_seed_wrappers(False, False)
     ids = [w["id"] for w in wrappers]
-    assert ids == ["claude"]
+    assert ids == ["claude", "claude-skip-prompts"]
     assert wrappers[0]["default"] is True
 
 
 def test_build_seed_wrappers_cld_only():
     wrappers = build_seed_wrappers(True, False)
     ids = [w["id"] for w in wrappers]
-    assert ids == ["claude", "cld"]
+    assert ids == ["claude", "cld", "claude-skip-prompts"]
     by_id = {w["id"]: w for w in wrappers}
     assert by_id["cld"]["default"] is True
     assert by_id["claude"]["default"] is False
@@ -69,7 +69,7 @@ def test_build_seed_wrappers_cld_only():
 def test_build_seed_wrappers_both_detected():
     wrappers = build_seed_wrappers(True, True)
     ids = [w["id"] for w in wrappers]
-    assert ids == ["claude", "cld", "cldor"]
+    assert ids == ["claude", "cld", "cldor", "claude-skip-prompts"]
     by_id = {w["id"]: w for w in wrappers}
     assert by_id["cld"]["default"] is True
     assert by_id["cldor"]["default"] is False
@@ -89,7 +89,7 @@ def test_migrate_old_keys_only_seeds_wrappers_and_stamps_version():
     assert changed is True
     assert new_data["config_version"] == CURRENT_CONFIG_VERSION
     ids = [w["id"] for w in without_standard_seeds(new_data["agents"]["wrappers"])]
-    assert ids == ["claude", "cld", "cldor"]
+    assert ids == ["claude", "cld", "cldor", "claude-skip-prompts"]
     assert new_data["agents"]["codex_command"] == "codex"
     assert new_data["agents"]["hermes_command"] == "hermes"
     assert new_data["agents"]["openclaw_command"] == "openclaw tui"
@@ -111,7 +111,7 @@ def test_migrate_neither_cld_nor_cldor_detected_seeds_plain_claude_only():
     new_data, changed = migrate_config_dict(data, has_cld=False, has_cldor=False)
     assert changed is True
     ids = [w["id"] for w in without_standard_seeds(new_data["agents"]["wrappers"])]
-    assert ids == ["claude"]
+    assert ids == ["claude", "claude-skip-prompts"]
 
 
 
@@ -197,7 +197,7 @@ def test_migrate_config_file_writes_backup_and_migrates(tmp_path, monkeypatch):
 
     on_disk = json.loads(config_path.read_text())
     assert on_disk["config_version"] == CURRENT_CONFIG_VERSION
-    assert [w["id"] for w in without_standard_seeds(on_disk["agents"]["wrappers"])] == ["claude", "cld"]
+    assert [w["id"] for w in without_standard_seeds(on_disk["agents"]["wrappers"])] == ["claude", "cld", "claude-skip-prompts"]
     assert on_disk["agents"]["codex_command"] == "codex"
 
     tmp_file = config_path.with_suffix(".json.tmp")
@@ -311,7 +311,7 @@ def test_v0_runs_both_steps():
     assert changed is True
     assert new_data["config_version"] == CURRENT_CONFIG_VERSION
     by_id = {w["id"]: w for w in without_standard_seeds(new_data["agents"]["wrappers"])}
-    assert set(by_id) == {"claude", "cld", "cldor"}
+    assert set(by_id) == {"claude", "cld", "cldor", "claude-skip-prompts"}
     assert by_id["cldor"]["accepts_model"] is True
     assert by_id["cld"]["accepts_model"] is False
 

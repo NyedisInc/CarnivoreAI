@@ -5,7 +5,6 @@ import json
 import string
 import time
 from pathlib import Path
-from typing import Optional
 
 import pyotp
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -28,6 +27,7 @@ def click_tolerant(page, selector: str, timeout_ms: int = 5000) -> None:
 
 def install_instrumentation(context) -> None:
     context.add_init_script(INSTRUMENT_JS)
+    context.add_init_script("performance.setResourceTimingBufferSize(5000)")
 
 
 def login_via_ui(page, base_url: str, totp_secret: str, timeout_ms: int = 30000) -> float:
@@ -58,11 +58,7 @@ def inject_authenticated_session(page, base_url: str, token: str, timeout_ms: in
 
 
 def open_sidebar_control(page, timeout_ms: int = 5000) -> None:
-    claw = page.locator('[data-rail="claw"]')
-    if claw.count() and claw.is_visible():
-        click_tolerant(page, '[data-rail="claw"]', timeout_ms=timeout_ms)
-    else:
-        click_tolerant(page, "#session-sidebar-toggle", timeout_ms=timeout_ms)
+    click_tolerant(page, '#session-sidebar-rail [aria-label="agents"]', timeout_ms=timeout_ms)
 
 
 def ensure_sidebar_open(page, timeout_ms: int = 15000) -> None:
@@ -180,6 +176,7 @@ def measure_typing_echo(page, count: int = 20, settle_ms: int = 3000) -> dict:
             recv_to_render.append(max(0.0, render_at - recv_at))
         total.append(max(0.0, render_at - t_arm))
         page.keyboard.press("Backspace")
+        page.wait_for_function("(needle) => window.__echoErased(needle)", arg=ch, polling=5, timeout=settle_ms)
         time.sleep(0.02)
 
     return {
@@ -190,16 +187,12 @@ def measure_typing_echo(page, count: int = 20, settle_ms: int = 3000) -> dict:
     }
 
 
-def measure_visible_box(page, selector: str, action, settle_ms: int = 3000) -> Optional[float]:
-    t0 = page.evaluate("() => performance.now()")
+def measure_visible_box(page, selector: str, action, settle_ms: int = 3000) -> float:
+    if not page.evaluate("(sel) => window.__armVisible(sel)", selector):
+        raise AssertionError(f"{selector} was on screen before the click")
     action()
-    deadline = time.perf_counter() + (settle_ms / 1000.0)
-    while time.perf_counter() < deadline:
-        box = page.evaluate("(sel) => window.__visibleBox(sel)", selector)
-        if box and box.get("visible"):
-            return float(box["t"]) - float(t0)
-        time.sleep(0.004)
-    return None
+    page.wait_for_function("() => window.__visibleMs !== null", polling=5, timeout=settle_ms)
+    return float(page.evaluate("() => window.__visibleMs"))
 
 
 def measure_scroll_frame_times(page, container_selector: str, distance_px: int = 4000, steps: int = 40) -> list[float]:
@@ -207,7 +200,8 @@ def measure_scroll_frame_times(page, container_selector: str, distance_px: int =
         """
         async ({ sel, distance, steps }) => {
             const el = document.querySelector(sel);
-            if (!el) return [];
+            const range = el ? el.scrollHeight - el.clientHeight : 0;
+            if (range <= 0) throw new Error('nothing to scroll at ' + sel);
             const gaps = [];
             let last = null;
             function frame(ts) {
@@ -216,7 +210,7 @@ def measure_scroll_frame_times(page, container_selector: str, distance_px: int =
             }
             const perStep = Math.max(1, Math.floor(distance / steps));
             for (let i = 0; i < steps; i++) {
-                el.scrollTop = Math.min(el.scrollHeight, el.scrollTop + perStep);
+                el.scrollTop = (el.scrollTop + perStep) % range;  // back to the top at the end, so every frame scrolls
                 await new Promise((resolve) => requestAnimationFrame((ts) => { frame(ts); resolve(); }));
             }
             return gaps;

@@ -68,6 +68,7 @@
 
   function sawInput(): void {
     hand.touch(performance.now());
+    requestAnimationFrame(() => hand.drawn(performance.now()));
   }
 
   function showsEnd(): boolean {

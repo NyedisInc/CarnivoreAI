@@ -45,6 +45,16 @@ async function askStopSessions(ctx, copyDir) {
 }
 
 async function uninstallApp(ctx) {
+  if (process.platform === 'win32') {
+    await ctx.dialog.showMessageBox({
+      type: 'info',
+      title: 'Uninstall Carnivore on Windows',
+      message: 'Uninstall Carnivore from Windows Settings -> Installed Apps.',
+      detail: 'To also remove the WSL2 engine service, run in WSL: bash ~/carnivore-engine/scripts/linux/install-engine-unit.sh --uninstall',
+      buttons: ['OK'],
+    });
+    return;
+  }
   const confirmWindow = require('../../nuke-confirm');
   if (!(await confirmWindow.promptForUninstallConfirmation())) return;
   const source = uninstallScriptSource(ctx);
@@ -79,11 +89,22 @@ async function uninstallApp(ctx) {
   const log = ctx.fs.openSync(UNINSTALL_LOG_FILE, 'a');
   const spawn = ctx.spawn || childProcess.spawn;
   const child = spawn('/bin/bash', [copy, '--yes', ...extraArgs], { detached: true, stdio: ['ignore', log, log], env });
+  child.on('error', (err) => console.error('[uninstall] could not launch uninstall script:', err && err.message));
   child.unref();
   ctx.fs.closeSync(log);
 }
 
 async function nuke(ctx) {
+  if (process.platform === 'win32') {
+    await ctx.dialog.showMessageBox({
+      type: 'info',
+      title: 'Reset Carnivore on Windows',
+      message: 'Uninstall Carnivore from Windows Settings -> Installed Apps.',
+      detail: 'To also remove the WSL2 engine service, run in WSL: bash ~/carnivore-engine/scripts/linux/install-engine-unit.sh --uninstall',
+      buttons: ['OK'],
+    });
+    return;
+  }
   const confirmWindow = require('../../nuke-confirm');
   const confirmed = await confirmWindow.promptForNukeConfirmation('');
   if (!confirmed) return;

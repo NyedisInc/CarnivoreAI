@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createI18n } from '../../client/js/i18n/runtime.js';
 import { ensurePanel, panelInstance, unmountPanel } from './lib/mount';
@@ -112,13 +112,15 @@ describe('a cold-load fragment is applied after the legacy boot reset, not befor
         window.location.hash = '#catalog';
         await import('./main');
 
+        await import('./lib/catalog/CatalogScreen.svelte');
+        await new Promise((resolve) => setTimeout(resolve, 50));
         expect(catalogIsOpen()).toBe(false);
         expect(ledgerIsOpen()).toBe(false);
 
         legacyScreenReset();
         latch.announce();
 
-        expect(catalogIsOpen()).toBe(true);
+        await vi.waitFor(() => expect(catalogIsOpen()).toBe(true));
         expect(ledgerIsOpen()).toBe(false);
 
         (panelInstance(CATALOG_SCREEN_CONTAINER) as ScreenHandle).close?.();
@@ -128,7 +130,7 @@ describe('a cold-load fragment is applied after the legacy boot reset, not befor
 
         window.location.hash = '#ledger';
         window.dispatchEvent(new Event('hashchange'));
-        expect(ledgerIsOpen()).toBe(true);
+        await vi.waitFor(() => expect(ledgerIsOpen()).toBe(true));
         expect(catalogIsOpen()).toBe(false);
 
         window.location.hash = '';

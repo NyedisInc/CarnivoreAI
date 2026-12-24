@@ -128,14 +128,15 @@ def _recorded_home(socket: str, tmux_name: str) -> Optional[str]:
 
     from src.config import settings
     from src.config.provider_accounts import managed_dir_for
-    from src.core.db import connect, db_path_for
+    from src.core.db import db_path_for
+    from src.core.db_reuse.core_read import lend_pooled_or_raise
     from src.core.provider_ledger.relay_accounts import CODEX_RELAY_NAME_RE
 
     try:
         db_path = db_path_for(settings.get_state_dir())
         if not db_path.exists():
             return None
-        with closing(connect(db_path, create=False)) as conn:
+        with closing(lend_pooled_or_raise(db_path)) as conn:
             row = conn.execute(
                 "SELECT launch_record FROM sessions WHERE tmux_name = ? AND tmux_socket = ? "
                 "ORDER BY rowid DESC LIMIT 1", (tmux_name, socket)).fetchone()

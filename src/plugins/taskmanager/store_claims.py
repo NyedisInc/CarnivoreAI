@@ -7,7 +7,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 import structlog
 
 from src.plugins.taskmanager.cards import flow
-from src.plugins.taskmanager import actor_log, item_owner, lifecycle, status_lines, reply_send, rules, send_pick, sends, unread_sweep
+from src.plugins.taskmanager import actor_log, claim_expiry, item_owner, lifecycle, status_lines, reply_send, rules, send_pick, sends, unread_sweep
 from src.plugins.taskmanager.roles import claims
 from src.plugins.taskmanager.rules import CLAUDE, TaskManagerForbidden
 from src.plugins.taskmanager.wire import ITEM_COLS
@@ -96,6 +96,17 @@ class StoreClaims:
             self._commit_notify(key)
         return ids
 
+    def expire_idle_claims(self, now: Optional[float] = None) -> List[int]:
+        with self._immediate() as conn:
+            ids, keys = claim_expiry.expire(conn, self._clock() if now is None else now)
+        for key in sorted(keys):
+            self._commit_notify(key)
+        return ids
+
+    def next_claim_expiry(self) -> Optional[float]:
+        with closing(self._read_connection()) as conn:
+            return claim_expiry.next_due(conn)
+
     def sweep_stale_dots(self) -> List[int]:
         with self._immediate() as conn:
             ids, keys = unread_sweep.sweep_stale_dots(conn)
@@ -130,7 +141,7 @@ class StoreClaims:
         if current["state"] in rules.APPROVED_STATES:
             raise TaskManagerForbidden(ticked)
         if current["state"] in (rules.REVIEW, rules.WAITING):
-            current = self.update(item_id, actor=CLAUDE, state=rules.OPEN)
+            current = self.update(item_id, actor=CLAUDE, state=rules.OPEN, claim=True)
         with closing(self._connect(True)) as conn, conn:
             changed = conn.execute(
                 "UPDATE work_items SET claude_working = 1, claude_working_by = ?, claude_read_seq = MAX(claude_read_seq, joe_seq) "

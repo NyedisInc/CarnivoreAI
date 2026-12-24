@@ -16,6 +16,7 @@ from src.core.crate_format.reader import CrateReader
 from src.core.crate_import.enc import EncEntry
 from src.core.crate_import.model import COPY_ROLES
 from src.core.crate_import.env import ImportEnv
+from src.core.pack.transport import repo_guard
 from src.core.transcript_source.dataless import is_dataless_file
 
 CLASS_ABSENT = "absent"
@@ -68,6 +69,8 @@ def destination(record: FileRecord, env: ImportEnv, enc: Dict[str, EncEntry], *,
         return (ACT_SIDE_FOLDER, None, role) if include_project_files else (ACT_KEPT, None, "project_files_not_ticked")
     if role in DEFERRED_ROLES:
         return ACT_DEFERRED, None, role
+    if repo_guard.git_control(record.rel):
+        return ACT_KEPT, None, "off_allowlist"
     claude_home = claude_home or Path(env.claude_homes[0])
     if role in CONVERSATION_ROLES or role in ("memory", "project_note"):
         parsed = _split_projects_rel(record.rel) if record.home == HOME_CLAUDE else None

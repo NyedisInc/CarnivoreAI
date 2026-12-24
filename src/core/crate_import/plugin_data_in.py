@@ -23,6 +23,7 @@ from src.core.crate_import.env import BoardRelinkFailed, ImportEnv, StoreHome
 from src.core.crate_import.idmap import IdMap
 from src.core.crate_import.model import W_BOARD_UNLINKED, W_STORE_NO_FOLDER, W_STORE_PLUGIN_OFF, W_STORE_UNLOCATED, Collector
 from src.core.inventory.plugin_units import BOARD_SIDECAR, MAX_BOARD_DEPTH
+from src.core.pack.transport import repo_guard
 from src.core.work import folders as work_folders
 from src.plugins.sdk import task_folders
 
@@ -254,6 +255,8 @@ def preview(stores: List[Store], env: ImportEnv, request_ticked: bool) -> List[D
 def _put(reader: CrateReader, record: FileRecord, dest: Path, root: Path, out: PluginDataOutcome,
          log: Optional[UndoLog] = None, scope: Optional[Dict[str, Any]] = None) -> str:
     problem = files_place.contained(dest, root)
+    if problem is None and repo_guard.git_control(os.path.relpath(dest, root)):
+        problem = "git control files are never restored"
     if problem is not None:
         out.failed.append(f"{dest}: {problem}")
         return "failed"

@@ -31,6 +31,7 @@ from src.core.attention.transcript_facts import (
     read_transcript_facts,
 )
 from src.core.approvals import response_questions
+from src.core.listing_push.pass_timing import lap
 from src.core.session_status import STATUS_FINISHED_UNREAD, STATUS_IDLE, STATUS_QUESTION
 from src.core.timeline import fold_source as timeline_fold_source
 from src.core.timeline import hot as timeline_hot
@@ -264,8 +265,10 @@ def row_status_for_listing(
 ) -> Tuple[str, str, Optional[str], Optional[LightPaint]]:
     waiting_rq = bool(session_id) and response_questions.get_store().is_waiting(session_id)
     if observation is None:
+        lap("rows")
         status, source, hint = resolve_row_status_live(
             unread=unread, tmux_status=tmux_status, now=now, restarted_at=restart_floor(), **live_args)
+        lap("first_status")
         if waiting_rq and status in (STATUS_IDLE, STATUS_FINISHED_UNREAD):
             status = STATUS_QUESTION
         return status, source, hint, None

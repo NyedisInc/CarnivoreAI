@@ -123,6 +123,7 @@ const EXTRAS: Readonly<Record<CellId | CoreKind, CoreExtras>> = {
   notes: { category: 'tools', type: 'tool', capabilities: ['server-write'], scope: 'session' },
   files: { category: 'tools', type: 'tool', capabilities: ['navigate', 'server-write'], scope: 'session', settings: FILES_SETTINGS },
   changes: { category: 'tools', type: 'list', capabilities: [], scope: 'session' },
+  // the plugin's own
   'task-manager-mk2': { category: 'tools', type: 'feed', capabilities: ['server-write'], scope: 'session', views: viewsFor('task-manager-mk2'), remembers: TASK_MANAGER_REMEMBERS },
   'task-manager-mk2-all': { category: 'tools', type: 'feed', capabilities: ['server-write'], viewOf: 'core.task-manager-mk2', remembers: TASK_MANAGER_REMEMBERS },
   sessionchat: { category: 'tools', type: 'feed', capabilities: ['server-write'], scope: 'session', remembers: ['level'] },
@@ -138,6 +139,7 @@ const EXTRAS: Readonly<Record<CellId | CoreKind, CoreExtras>> = {
   developer: { category: 'tools', type: 'monitor', capabilities: [] },
   'scheduled-tasks': { category: 'monitoring', type: 'monitor', capabilities: [] },
   'machine-stats': { category: 'monitoring', type: 'monitor', capabilities: [] },
+  'cpu-monitor': { category: 'monitoring', type: 'monitor', capabilities: ['navigate'] },
   'keep-awake': { category: 'monitoring', type: 'monitor', capabilities: ['server-write'] },
   runs: { category: 'tools', type: 'list', capabilities: ['server-write', 'navigate'] },
   'session-contents': { category: 'tools', type: 'list', capabilities: [], scope: 'session' },

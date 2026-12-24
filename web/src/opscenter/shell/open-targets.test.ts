@@ -117,7 +117,7 @@ test('openTargets includes runtime popout:true tabs and active consented popout 
       },
     ],
   };
-  cplugEnablement.enabled = { huddle: false };
+  cplugEnablement.enabled = { taskmanager: false };
   cplugEnablement.read = true;
 
   setPanels(rows as unknown as readonly CplugRow[]);
@@ -183,7 +183,7 @@ test('openTargets gates popout slot tab entries on compiled plugin enablement an
   };
   setPluginTabs(rows as unknown as readonly CplugRow[]);
 
-  cplugEnablement.enabled = { reviewboard: false, huddle: false, flow: false };
+  cplugEnablement.enabled = { reviewboard: false, taskmanager: false, flow: false };
   cplugEnablement.read = true;
 
   let targets = openTargets();
@@ -194,7 +194,7 @@ test('openTargets gates popout slot tab entries on compiled plugin enablement an
   expect(targets.some((t) => t.id === 'plugin:linear-sync:pwn-private-tab')).toBe(false);
   expect(targets.some((t) => t.id === 'plugin:linear-sync:ok-runtime-tab')).toBe(true);
 
-  cplugEnablement.enabled = { reviewboard: true, huddle: true, flow: true, devwidgetlab: true };
+  cplugEnablement.enabled = { reviewboard: true, taskmanager: true, flow: true, devwidgetlab: true };
   targets = openTargets();
   expect(targets.some((t) => t.id === 'plugin:linear-sync:pwn-rb')).toBe(true);
   expect(targets.some((t) => t.id === 'plugin:linear-sync:pwn-huddle')).toBe(true);

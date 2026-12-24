@@ -109,9 +109,9 @@ under the header with one scrolling box, a header row, a capped and centred colu
         (the base button and the info tag, both carrying <code>data-asw</code>), or the words "needs one-time setup" in
         the ledger's warn colour (the same base button, <code>data-tone="setup"</code>), for an account signed in but not set up, which the server refuses to
         switch onto (#671). A refusal in words, never a disabled button: a click while another step runs says so.
-        <code>DrawerSwitchNote.svelte</code> (<code>.dsn</code>, <code>.dsn-line</code>, <code>.dsn-actions</code>) is the drawer's
-        answer to a switch click under the account row: the error in words, one line that it switched, and the running sessions
-        still on the old login with the panel's confirm box and bulk restart (#2914).
+        <code>DrawerSwitchNote.svelte</code> (<code>.dsn</code>) is the drawer's inline error block under the clicked
+        account row when a switch click fails or is refused (the switched/running-count/confirm-restart notice from #2914
+        was removed from the drawer; bulk restart stays on the Providers page).
         Auto sleep (#559) is two rows of the settings page now (a switch and the idle minutes). These are not mounted live
         here because they read and write real account settings.</dd>
     <dt>scopes and cost</dt>

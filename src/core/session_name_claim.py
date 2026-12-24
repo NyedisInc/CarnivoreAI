@@ -79,8 +79,12 @@ def claim_tmux_name(
     )
 
 
-TMUX_FORBIDDEN_CHARS = re.compile(r"[.:|\x00-\x08\x0e-\x1f\x7f]")
+TMUX_FORBIDDEN_CHARS = re.compile(r"[.:|#\x00-\x08\x0e-\x1f\x7f]")
 WHITESPACE_RUN = re.compile(r"\s+")
+
+
+class UnsafeSessionName(ValueError):
+    pass
 
 
 def sanitize_tmux_name(name: str) -> str:

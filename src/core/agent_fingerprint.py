@@ -26,6 +26,7 @@ AGENT_FINGERPRINTS: dict[str, list[Union[str, Pattern[str]]]] = {
     "claude": [
         "Claude Code'll be able to read, edit, and execute files",
         re.compile(r"^\s*❯\s*1\.\s*Yes, I trust this folder", re.M),
+        "Files here can run code without asking.",
         "Security guide",
         re.compile(r"^\s*╭[─\s]*Claude Code(?:\s+v[\d.]+)?\s*[─╮]", re.M),
         re.compile(r"▐▛███▜▌\s+Claude Code(?:\s+v[\d.]+)?"),

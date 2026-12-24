@@ -84,6 +84,7 @@ TABLE: Tuple[Rule, ...] = (
     _f("POST", "/sessions/{session_id}/rotate", _SID),
     _f("GET", "/sessions/{session_id}/rotate/{job_id}", _SID),
     _l("GET", "/sessions/data"),
+    _l("GET", "/sessions/same-title"),
     _l("GET", "/sessions/{session_id}/whoami"),
     _r("POST", "/sessions/{session_uuid}/send", "send to is the owner's own action on a session of this computer (#1653); a paired computer's row is sent from that computer"),
     _r("POST", "/sessions/{session_uuid}/send/check", "send to is the owner's own action on a session of this computer (#1653); a paired computer's row is sent from that computer"),

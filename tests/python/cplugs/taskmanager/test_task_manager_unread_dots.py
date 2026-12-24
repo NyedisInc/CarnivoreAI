@@ -10,6 +10,7 @@ import pytest
 from src.core.work.storage import WorkStorage
 from src.core.work.work_ladder import VERSION as WORK_VERSION
 from src.plugins.taskmanager.store import TaskManagerStore
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 DAILY = {"freq": "daily", "time": "09:00"}
 
@@ -38,7 +39,7 @@ def test_an_agent_task_born_with_a_question_a_review_or_a_notify_info_is_unread(
     asked = store.add("all", "asks", actor="claude")["id"]
     store.post(asked, "which one?", actor="claude", kind="question")
     reviewed = store.add("all", "reviews", actor="claude")["id"]
-    store.update(reviewed, actor="claude", state="review")
+    store.update(reviewed, actor="claude", state="review", review_fields=REVIEW_TEXT)
     told = store.add("all", "tells", actor="claude")["id"]
     store.post(told, "look at this", actor="claude", kind="info", notify=True)
     quiet = store.add("all", "quiet info", actor="claude")["id"]
@@ -54,7 +55,7 @@ def test_a_swarm_lane_item_keeps_its_born_unread_rule(store):
 def _repeating_review(store: TaskManagerStore) -> int:
     when = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
     item = store.add("12", "sweep", actor="joe", fire_at=when, repeat=DAILY)["id"]
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     assert dot(store, item) is True
     return item
 
@@ -67,7 +68,7 @@ def test_the_owners_tick_of_a_repeating_item_clears_its_dot(store):
 
 def test_the_owners_tick_clears_the_dot_of_a_plain_item(store):
     item = store.add("all", "work", actor="claude")["id"]
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     assert dot(store, item) is True
     assert store.update(item, actor="joe", approve=True)["unread"] is False
 
@@ -102,7 +103,7 @@ def test_the_startup_sweep_clears_only_dots_no_card_backs(store):
     unread_card = store.add("all", "has a card", actor="joe")["id"]
     store.post(unread_card, "look", actor="claude", kind="info", notify=True)
     review = store.add("all", "in review", actor="claude")["id"]
-    store.update(review, actor="claude", state="review")
+    store.update(review, actor="claude", state="review", review_fields=REVIEW_TEXT)
     swarm = store.add("all", "swarm", actor="claude", created_key="swarm")["id"]
     gone = store.add("all", "deleted", actor="joe")["id"]
     _stale(store, gone)

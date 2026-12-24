@@ -13,6 +13,7 @@ import NewGroupModal, { type NewGroupAnswer } from './NewGroupModal.svelte';
 import { drawList, loadLegacyDrawer, resetDrawer } from './legacy-fixture';
 import { buildListPlan, type CompanyPlan, type GroupsPlan, type PaintInput, type SectionPlan } from './plan';
 import type { LegacyDrawer, SidebarRow } from './legacy';
+import { setSleepingFolded } from '../drawer/sleep-fold.svelte';
 
 const source = vi.hoisted(() => ({
     companies: [
@@ -72,6 +73,8 @@ beforeEach(() => {
     resetDrawer();
     EmptySections.setEmptySectionsHidden(true);
     Store.load();
+    // Sleeping rows fold into one line by default (#3391); these cases are about the rows themselves, so every sleeper is shown.
+    setSleepingFolded(false);
     setQuery('');
     GroupStore.setRuleContext(EMPTY_CONTEXT);
 });

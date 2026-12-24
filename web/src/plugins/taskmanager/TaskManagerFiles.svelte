@@ -2,7 +2,7 @@
   /* token), so a */
   import { getContext, onDestroy } from 'svelte';
   import { Icon, buttonAttrs } from '../sdk/ui';
-  import { downloadBlob, openAttachmentLightbox, t } from '../sdk';
+  import { downloadBlob, noteFileViewed, openAttachmentLightbox, t } from '../sdk';
   import { fetchFileBlob } from './task-manager-files-api';
   import { sizeLabel } from './task-manager-files';
   import type { TaskManagerFile } from './huddle-model';
@@ -31,10 +31,12 @@
   });
 
   async function open(file: TaskManagerFile, button: HTMLElement): Promise<void> {
+    noteFileViewed(file.id);
     openAttachmentLightbox(await fetchFileBlob(itemId, file.id), file.name, button);
   }
 
   async function save(file: TaskManagerFile): Promise<void> {
+    noteFileViewed(file.id);
     downloadBlob(file.name, await fetchFileBlob(itemId, file.id));
   }
 </script>

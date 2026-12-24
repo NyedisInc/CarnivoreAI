@@ -4,6 +4,7 @@
 const scripts = require('./terminal-scripts');
 const terminalOpen = require('./terminal-open');
 const confirm = require('./terminal-confirm');
+const wslBridge = require('./engine-host/wsl-bridge');
 const { senderAllowed } = require('./desktop-settings');
 
 const CHANNEL = 'carnivore:open-in-terminal';
@@ -34,7 +35,12 @@ function validateAttachArgv(argv, deps, readOnly) {
     && target[0] === '-t' && target[1].startsWith('=') && scripts.isValidTmuxName(target[1].slice(1))
     && scripts.SOCKET_NAME_RE.test(socket);
   if (!shapeOk) return { ok: false, error: 'the attach command has an unexpected shape' };
-  if (!/(^|\/)tmux$/.test(tmux) || !terminalOpen.isSafeExecutable(tmux, deps)) {
+  if (process.platform === 'win32') {
+    // eslint-disable-next-line no-control-regex
+    if (!/^\/[A-Za-z0-9._/-]*\/tmux$/.test(tmux) || tmux.includes('..') || tmux.includes('\\') || /[\u0000-\u001f\u007f]/.test(tmux)) {
+      return { ok: false, error: 'the tmux program in the attach command is not a safe executable' };
+    }
+  } else if (!/(^|\/)tmux$/.test(tmux) || !terminalOpen.isSafeExecutable(tmux, deps)) {
     return { ok: false, error: 'the tmux program in the attach command is not a safe executable' };
   }
   return { ok: true, error: null };
@@ -164,6 +170,20 @@ function createOpenInTerminal(deps) {
         const readOnly = Boolean(options && options.readOnly);
         const found = await resolve(sessionId, readOnly);
         if (!found.argv) return found.failure;
+        if (process.platform === 'win32') {
+          const distro = wslBridge.resolveWslDistro();
+          if (!distro) return result(false, REASONS.failed, 'WSL2 distro not found');
+          if (found.argv.some((part) => part.includes(';'))) {
+            return result(false, REASONS.failed, 'session name contains a semicolon, which Windows Terminal treats as a command separator');
+          }
+          const pathMod = require('path');
+          const localApp = process.env.LOCALAPPDATA;
+          const wtCandidate = localApp ? pathMod.win32.join(localApp, 'Microsoft', 'WindowsApps', 'wt.exe') : '';
+          const wtExe = wtCandidate && found.live.fs.existsSync(wtCandidate) ? wtCandidate : 'wt.exe';
+          const wtArgs = ['-w', '0', 'new-tab', '--', wslBridge.resolveWslExe(), ...wslBridge.wslArgs(distro, found.argv)];
+          const ran = await runCustom(wtExe, wtArgs, { spawn: found.live.spawn });
+          return ran.opened ? result(true, REASONS.ok) : result(false, REASONS.failed, ran.error);
+        }
         const prefs = await readTerminalPrefs(found.api);
         if (!prefs) return result(false, REASONS.failed, 'the terminal setting could not be read');
         if (prefs.app === 'custom') return await openCustom(prefs, found.argv, found.live);

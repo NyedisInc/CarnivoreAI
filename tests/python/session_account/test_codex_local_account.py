@@ -228,3 +228,28 @@ def test_create_seam_records_followed_codex_account_when_active_pointer_is_unset
     monkeypatch.setattr(launch_env, "_config_path", lambda: config)
     add_local(config, root, "only-codex")
     assert create_seam.recorded_account_id("codex", None) == "only-codex"
+
+
+def test_rollout_home_yields_to_live_active_codex_pointer(world, monkeypatch):
+    from src.core.account_switch import store
+    from src.core.attention import codex_gather
+
+    root, config = world
+    monkeypatch.setattr(launch_env, "_config_path", lambda: config)
+    monkeypatch.setattr(codex_gather, "DEFAULT_CODEX_HOME", str(root / ".codex"))
+    monkeypatch.setattr(cph, "DEFAULT_CODEX_HOME", str(root / ".codex"))
+    old_home = add_local(config, root, "old-codex")
+    active_home = add_local(config, root, "active-codex")
+    tid = "01a26c94-5d77-7c81-93e0-a5e7ee6aa2a9"
+    rollout = Path(old_home) / "sessions" / "2026" / "12" / "11" / f"rollout-2026-12-11T23-39-33-{tid}.jsonl"
+    rollout.parent.mkdir(parents=True)
+    rollout.write_text("{}\n")
+
+    assert codex_follow.rollout_home(config, tid) == codex_follow.KeptHome("old-codex")
+
+    store.set_active(config, "codex", "active-codex")
+    assert codex_follow.rollout_home(config, tid) is None
+    env = asyncio.run(launch_env.respawn_pane_env(
+        {}, family="codex", pane=("s", "n"), read_profile=_pane(old_home), conversation_uuid=tid,
+    ))
+    assert env["CODEX_HOME"] == active_home

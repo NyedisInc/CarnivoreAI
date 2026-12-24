@@ -9,9 +9,11 @@ from types import SimpleNamespace
 from typing import Any, Dict, Optional
 
 from src.core.automations import models as m
-from src.core.automations import contract, schedule
+from src.core.automations import contract, schedule, unattended
 from src.core.mcp import pending
 from src.core.mcp.approvals import diff as approval_diff
+from src.core.mcp.approvals import wording
+from src.core.mcp.approvals.cut import cut, listed
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError, _ok
 from src.core.mcp.write_tools import _request, _via_route, park
@@ -51,8 +53,7 @@ def _text(args: dict, key: str) -> str:
 
 
 def _unattended_refusal(args: dict) -> Optional[dict]:
-    target = args.get("target")
-    if "acknowledge_unattended" in args or (isinstance(target, dict) and target.get("permission") == "unattended"):
+    if unattended.carries_phrase(args) or unattended.is_unattended(args.get("target")):
         return pending.refused_result("running with no permission prompts needs the owner to type the phrase in the app; it cannot be set over MCP")
     return None
 
@@ -86,6 +87,20 @@ async def _stored(manager: Any, automation_id: str, revision: Optional[int] = No
     if revision is not None and row["revision"] != revision:
         raise ToolError(f"revision_conflict: {automation_id} is at revision {row['revision']}; read it again (automation_get)")
     return row
+
+
+async def _run_words(manager: Any, run_id: str) -> str:
+    store = getattr(getattr(_request(manager).app, "state", None), "automation_store", None)
+    if store is None:
+        raise ToolError("automations_unavailable")
+    try:
+        row = await asyncio.to_thread(store.run, run_id)
+    except m.AutomationNotFound as exc:
+        raise ToolError(f"not_found: no run {run_id}") from exc
+    try:
+        return f"run {run_id} of automation {json.dumps((await asyncio.to_thread(store.get, row['automation_id']))['name'])}"
+    except m.AutomationNotFound:
+        return f"run {run_id} of a deleted automation"
 
 
 def _key(tool: str, args: dict) -> str:
@@ -205,10 +220,15 @@ async def automation_run_now(manager: Any, caller: AgentCaller, args: dict) -> d
     automation_id = _text(args, "automation_id")
     request = _mcp_request(manager, caller)
 
+    row = await _stored(manager, automation_id)
+    shown = {**args, "automation": row["name"], "revision": row["revision"], "target": row["target"]}
+
     async def run(approved: bool) -> dict:
+        await _stored(manager, automation_id, row["revision"])
         return _ok(await _via_route(automation_routes.run_automation_now(request, automation_id)))
 
-    return await park(manager, caller, "", "", "automation_run_now", f"run automation {automation_id} now", args, run,
+    return await park(manager, caller, "", "", "automation_run_now",
+                      f"run automation {json.dumps(row['name'])} now: it {wording.target_phrase(row['target'])}", shown, run,
                       dedupe_key=_key("automation_run_now", args))
 
 
@@ -222,7 +242,7 @@ async def automation_run_cancel(manager: Any, caller: AgentCaller, args: dict) -
     async def run(approved: bool) -> dict:
         return _ok(await _via_route(automation_run_routes.cancel_run(request, run_id)))
 
-    return await park(manager, caller, "", "", "automation_run_cancel", f"cancel run {run_id}", args, run,
+    return await park(manager, caller, "", "", "automation_run_cancel", f"cancel {await _run_words(manager, run_id)}", args, run,
                       dedupe_key=_key("automation_run_cancel", args))
 
 
@@ -237,7 +257,7 @@ async def automation_finding_fix(manager: Any, caller: AgentCaller, args: dict) 
         session = await _via_route(automation_run_routes.start_fix_session(request, run_id, finding_id))
         return _ok({"id": session.id, "working_dir": session.working_dir})
 
-    return await park(manager, caller, "", "", "automation_finding_fix", f"open a fix session for finding {finding_id} of run {run_id}",
+    return await park(manager, caller, "", "", "automation_finding_fix", f"open a fix session for finding {cut(finding_id)} of {await _run_words(manager, run_id)}",
                       args, run, dedupe_key=_key("automation_finding_fix", args))
 
 
@@ -252,7 +272,7 @@ async def automation_run_continue(manager: Any, caller: AgentCaller, args: dict)
         session = await _via_route(automation_run_routes.continue_run_in_session(request, run_id))
         return _ok({"id": session.id, "working_dir": session.working_dir})
 
-    return await park(manager, caller, "", "", "automation_run_continue", f"continue run {run_id} in a session", args, run,
+    return await park(manager, caller, "", "", "automation_run_continue", f"continue {await _run_words(manager, run_id)} in a session", args, run,
                       dedupe_key=_key("automation_run_continue", args))
 
 
@@ -319,12 +339,17 @@ async def automation_commands_set(manager: Any, caller: AgentCaller, args: dict)
     except (ValueError, command_allowlist.CommandListInvalid) as exc:
         raise ToolError(f"invalid commands: {str(exc)[:200]}") from exc
 
+    current = await asyncio.to_thread(command_allowlist.read)
+    added, removed = [c for c in wanted if c not in current], [c for c in current if c not in wanted]
+
     async def run(approved: bool) -> dict:
+        if await asyncio.to_thread(command_allowlist.read) != current:
+            raise ToolError("the command list changed since this was asked; read it again (automation_commands_get) and ask again")
         return _ok(await _via_route(automation_command_routes.put_commands(automation_command_routes.CommandList(commands=wanted))))
 
-    shown = "; ".join(wanted) if wanted else "none"
     return await park(manager, caller, "", "", "automation_commands_set",
-                      f"set the commands a schedule may run to: {shown}"[:400], {"commands": wanted}, run,
+                      f"change the commands a schedule may run: add {len(added)}, remove {len(removed)}. added: {listed(added)}. removed: {listed(removed)}",
+                      {"commands": wanted, "added": added, "removed": removed}, run,
                       dedupe_key=_key("automation_commands_set", {"commands": wanted}))
 
 

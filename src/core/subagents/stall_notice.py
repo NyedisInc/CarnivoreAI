@@ -87,7 +87,7 @@ def _raise(manager: Any, app_state: Any, send: Callable[[str, str], None],
     gate = resolve_raise(
         TOAST_KIND,
         policy_store_attached=getattr(manager, "_notification_policy_store", None) is not None,
-        policy=manager.notification_policy_stamp(session_id))
+        policy=manager.notification_policy_stamp(session_id), notify_type="session.agent_stalled")
     if not gate.raises_toast:
         logger.info(gate.log_event or "attention_toast_suppressed", session_id=session_id, **gate.log_fields)
         return None

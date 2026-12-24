@@ -7,6 +7,8 @@ import re
 from src.core import theme_script_consent
 
 
+OWNER_ONLY_FIELDS = frozenset({"theme_script_consent", "disabled_plugins", "desktop_terminal_app", "desktop_terminal_custom"})
+
 UI_PREFERENCES_KEY = "ui_preferences"
 """The top-level config.json key this block lives under."""
 

@@ -201,11 +201,23 @@ class API {
         });
     }
 
-    async getSession(sessionId = null, { includeScrollback = false, cols = null, rows = null, parallelHistory = false, scrollbackLines = null } = {}) {
+    async getSession(sessionId = null, { includeScrollback = false, cols = null, rows = null, parallelHistory = false, scrollbackLines = null, fresh = false } = {}) {
         if (parallelHistory && includeScrollback) {
-            const pending = this.getSession(sessionId, { includeScrollback, cols, rows, scrollbackLines })
-                .then((full) => (full && full.initial_scrollback_b64) || null, () => null);
-            const info = await this.getSession(sessionId);
+            const nav = window.NavigationGeneration?.current();
+            const known = fresh ? null : this._pushedRow(sessionId);
+            const was = known && { label: known.label, pinned_theme: known.pinned_theme };
+            const answer = this.getSession(sessionId, { includeScrollback, cols, rows, scrollbackLines: scrollbackLines || window.CloudeTerminal?.SCROLLBACK_ROWS });
+            if (known) answer.then((full) => window.AppScreenEntry?.catchUp(known, was, full, nav), () => {});
+            let refused = null;
+            const pending = answer
+                .then((full) => (full && full.initial_scrollback_b64) || null, (err) => {
+                    if (known && String(sessionId).startsWith('remote:') && [502, 503, 504].includes(err?.status)) refused = err;
+                    return known && err?.status === 404 ? { gone: err } : null;
+                });
+            const early = known && await Promise.race([pending, new Promise((r) => setTimeout(r, 150))]);
+            if (early?.gone || refused) throw early?.gone || refused;
+            const info = known || await this.getSession(sessionId);
+            window.SwitchTiming?.mark('details_ms', nav, sessionId);
             if (info && typeof info === 'object') {
                 Object.defineProperty(info, 'initial_scrollback_pending', { value: pending });
             }
@@ -252,6 +264,11 @@ class API {
         return push.rows(name);
     }
 
+    _pushedRow(sessionId) {
+        const row = sessionId && (this._pushed('list') || []).find((r) => r.session?.id === sessionId);
+        return row && !row.hop && (row.host_state || 'up') === 'up' ? row : null;
+    }
+
     async _listingRead(name, endpoint) {
         const live = this._pushed(name);
         if (live) return live;
@@ -294,6 +311,22 @@ class API {
                 throw err;
             }
             return await run(typed);
+        }
+    }
+
+    async _lastSessionSafe(run) {
+        try {
+            return await run(null);
+        } catch (err) {
+            const d = err && err.status === 409 && err.detail;
+            const ask = window.CloudeWeb && window.CloudeWeb.askLastSessionLead;
+            if (!d || d.code !== 'last_session_lead' || typeof ask !== 'function') throw err;
+            const choice = await ask({ project: d.project });
+            if (!choice) {
+                err.cancelled = true;
+                throw err;
+            }
+            return await run(choice);
         }
     }
 

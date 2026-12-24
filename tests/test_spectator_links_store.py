@@ -67,7 +67,7 @@ async def test_each_link_is_declared_under_its_own_tokens_digest(db_file):
         second = await store.mint("ses_other", 600)
 
         declared = {lid: (sid, digest)
-                    for lid, sid, digest, _nonce, _exp, _key in await store.live_relay_declarations()}
+                    for lid, sid, digest, _nonce, _exp, _key, _instance in await store.live_relay_declarations()}
         assert declared[first.link.id] == (SESSION, hash_token(first.token))
         assert declared[second.link.id] == ("ses_other", hash_token(second.token))
         assert hash_token("not-a-token") not in {d for _, d in declared.values()}
@@ -268,8 +268,8 @@ async def test_a_v2_mint_keeps_its_derived_id_and_nonce_and_an_old_table_gains_t
     try:
         minted = await store.mint(SESSION, 600, identity=("derivedLinkId0000000000", "bm9uY2U"))
         declared = await store.live_relay_declarations()
-        rows = {lid: nonce for lid, _s, _d, nonce, _e, _k in declared}
-        keys = {lid: key for lid, _s, _d, _n, _e, key in declared}
+        rows = {lid: nonce for lid, _s, _d, nonce, _e, _k, _i in declared}
+        keys = {lid: key for lid, _s, _d, _n, _e, key, _i in declared}
         assert minted.link.id == "derivedLinkId0000000000"
         assert rows == {"old": None, "derivedLinkId0000000000": "bm9uY2U"}
         assert keys["old"] is None and len(keys["derivedLinkId0000000000"]) == 32

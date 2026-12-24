@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from src.core.db_reuse.executor import Executor
 
@@ -13,6 +13,7 @@ from src.core.db import column_exists, table_exists
 from src.core.lineage.row import NOT_LINEAGE_SQL
 from src.core.hosts.ddl import LOCAL_HOST_KEY, host_scope
 from src.core.sessions import errors as session_errors
+from src.core.sessions.session_rows import select_sessions
 from src.core.db_models import (
     DEFAULT_TMUX_SOCKET,
     SESSION_ATTRIBUTION_UNKNOWN,
@@ -97,6 +98,9 @@ def list_sessions(
     include_lineage: bool = False,
     include_automated: bool = True,
     include_companions: bool = False,
+    columns: Optional[Iterable[str]] = None,
+    lifecycle_sources: Optional[Sequence[str]] = None,
+    excluded_lifecycle_sources: Sequence[str] = (),
 ) -> List[Dict[str, Any]]:
     if not sessions_table_ready(conn):
         return []
@@ -116,18 +120,14 @@ def list_sessions(
         companion = exclude_clause(conn, "s")
         if companion:
             clauses.append(companion[len(" AND "):])
-    project_ready = _project_join_ready(conn)
-    if project_ready:
-        query = (
-            "SELECT s.*, p.display_name AS project_name FROM sessions s "
-            "LEFT JOIN projects p ON p.id = s.project_id"
-        )
-    else:
-        query = "SELECT s.*, NULL AS project_name FROM sessions s"
-    if clauses:
-        query += " WHERE " + " AND ".join(clauses)
-    query += " ORDER BY s.id DESC"
-    return [dict(row) for row in conn.execute(query, values).fetchall()]
+    if lifecycle_sources is not None:
+        clauses.append(f"s.lifecycle_source IN ({','.join('?' for _ in lifecycle_sources)})")
+        values.extend(lifecycle_sources)
+    if excluded_lifecycle_sources:
+        marks = ",".join("?" for _ in excluded_lifecycle_sources)
+        clauses.append(f"(s.lifecycle_source IS NULL OR s.lifecycle_source NOT IN ({marks}))")
+        values.extend(excluded_lifecycle_sources)
+    return select_sessions(conn, columns, clauses, values, project_join=_project_join_ready(conn))
 
 
 def listable_sessions(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
@@ -440,7 +440,7 @@ def identity_for_instance(
         return None
     scope_sql, scope_params = host_scope(conn, host_key)
     row = conn.execute(
-        "SELECT id, parent_session_id, agent_type, agent_family, "
+        "SELECT id, parent_session_id, fork_kind, agent_type, agent_family, "
         "agent_family_source FROM sessions "
         f"WHERE tmux_socket = ?{scope_sql} AND tmux_name = ? AND tmux_created_epoch = ?",
         (socket, *scope_params, name, epoch),
@@ -450,6 +450,7 @@ def identity_for_instance(
     return {
         "id": int(row["id"]),
         "parent_session_id": row["parent_session_id"],
+        "fork_kind": row["fork_kind"],
         "agent_type": row["agent_type"],
         "agent_family": row["agent_family"],
         "agent_family_source": row["agent_family_source"],
@@ -465,7 +466,7 @@ def identity_for_live_name(
     if project_ready:
         scope_sql, scope_params = host_scope(conn, host_key, column="s.host_key")
         row = conn.execute(
-            "SELECT s.id, s.parent_session_id, s.agent_type, s.agent_family, "
+            "SELECT s.id, s.parent_session_id, s.fork_kind, s.agent_type, s.agent_family, "
             "s.agent_family_source, s.claude_session_uuid, s.launch_record, s.project_id, s.session_uuid, "
             "p.display_name AS project_name "
             "FROM sessions s "
@@ -478,7 +479,7 @@ def identity_for_live_name(
     else:
         scope_sql, scope_params = host_scope(conn, host_key)
         row = conn.execute(
-            "SELECT id, parent_session_id, agent_type, agent_family, "
+            "SELECT id, parent_session_id, fork_kind, agent_type, agent_family, "
             "agent_family_source, claude_session_uuid, launch_record, session_uuid "
             "FROM sessions "
             f"WHERE tmux_socket = ?{scope_sql} AND tmux_name = ? "
@@ -493,6 +494,7 @@ def identity_for_live_name(
     return {
         "id": int(row["id"]),
         "parent_session_id": row["parent_session_id"],
+        "fork_kind": row["fork_kind"],
         "agent_type": row["agent_type"],
         "agent_family": row["agent_family"],
         "agent_family_source": row["agent_family_source"],

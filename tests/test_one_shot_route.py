@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 
 # ruff: noqa: E402
 from fastapi import FastAPI
+import pytest
 from fastapi.testclient import TestClient
 
 from src.api import one_shot_routes
@@ -31,8 +32,10 @@ from src.core.tmux_one_shot import PasteNotSettledError
 from src.models import Session, SessionInfo
 from tests.helpers.one_shot_fakes import (  # noqa: F401
     ADOPTED_ID, CODEX_PANE_COMMAND, CREATED_ID, SHELL_PANE_COMMAND, TMUX_NAME, FakeBackend, FakeInfo, FakeManager,
-    FakeRegistry, _client, _session,
+    FakeRegistry, _client, _session, clear_screen,
 )
+
+pytestmark = pytest.mark.usefixtures("clear_screen")
 
 
 def _post(client: TestClient, text: str, session_id: str = CREATED_ID):
@@ -240,7 +243,7 @@ def test_the_dialog_rung_reads_the_state_live_on_every_request() -> None:
     manager = client.app.state.session_manager
     _post(client, "hello")
     _post(client, "hello again")
-    assert manager.info_calls == 6
+    assert manager.info_calls == 8
 
 
 

@@ -290,6 +290,17 @@ await test('a secondary search uses its own fit and scroll controller', async ()
     assert.equal(w.forcedToBottom, false);
 });
 
+await test('the pre-paint fit is asked for the real controller, so a window following another one keeps the grid it follows (#3659)', async () => {
+    const { w } = loadModules({ session: { initial_scrollback_b64: b64(CAPTURE_900) } });
+    const fitted = [];
+    w.TerminalMetrics = { guardedFit: (ctl) => { fitted.push(ctl); return { fitted: true, reason: 'ok' }; } };
+    const follower = { term: makeTerm({ contentRows: 12 }), _navToken: 7, _sizeMaster: 'other', _paneLimit: { cols: 79, rows: 33 },
+        fitAddon: { fit() {} }, _forceScrollToBottom() {} };
+    const result = await w.TerminalHistory.ensureLoaded(follower.term, 'ses', follower);
+    assert.equal(result.loaded, 'painted');
+    assert.ok(fitted.length > 0 && fitted.every((ctl) => ctl === follower));
+});
+
 await test('a disposed secondary refuses its capture even if primary never navigated', async () => {
     const { w } = loadModules();
     const term = makeTerm({ contentRows: 12 });

@@ -9,6 +9,7 @@ from tests.python.cplugs.taskmanager.test_task_manager_lifecycle import tell
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client, note, row  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_schedule import ITEMS, env, iso  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def moves(store, item_id):
@@ -22,13 +23,13 @@ def test_an_agent_move_past_an_uncleared_blocker_stops_in_waiting_and_joes_never
     store = huddle_store(manager)
     item = store.add("all", "split it", actor="joe")["id"]
     child = store.fork(item, actor="claude", parent_waits=True)["fork"]["id"]
-    ok, moved = call(manager, "task_manager_update", {"item": item, "state": "review"})
+    ok, moved = call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})
     assert ok and store.item(item)["state"] == "waiting"
     assert moves(store, item)[-1] == ("waiting", "waiting", "carnivore", "blocked")
     store.update(item, actor="joe", state="open")
     assert store.item(item)["state"] == "open" and "blockers" not in store.item(item)
     store.update(child, actor="joe", state="done")
-    ok, _ = call(manager, "task_manager_update", {"item": item, "state": "review"})
+    ok, _ = call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})
     assert ok and store.item(item)["state"] == "review"
 
 
@@ -59,7 +60,7 @@ def test_a_new_question_supersedes_the_open_one(manager):  # noqa: F811
 def test_an_answer_goes_to_open_and_a_cancel_goes_to_open_with_a_note(manager):  # noqa: F811
     store = huddle_store(manager)
     answered = store.add("all", "a", actor="joe")["id"]
-    call(manager, "task_manager_update", {"item": answered, "state": "review"})
+    call(manager, "task_manager_update", {"item": answered, "state": "review", **REVIEW_TEXT})
     call(manager, "task_manager_ask", {"item": answered, "text": "which one?"})
     assert store.post(answered, "the second", actor="joe")["item"]["state"] == "open"
     cancelled = store.add("all", "b", actor="joe")["id"]
@@ -86,14 +87,14 @@ def test_a_cancel_route_reopens_the_task(client, app):  # noqa: F811
 def test_the_owners_reply_on_a_review_opens_it_and_the_answer_returns_it_to_review(manager):  # noqa: F811
     store = huddle_store(manager)
     item = store.add("all", "work", actor="joe")["id"]
-    call(manager, "task_manager_update", {"item": item, "state": "review"})
+    call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})
     store.post(item, "why this approach?", actor="joe")
     assert store.item(item)["state"] == "open"
     assert moves(store, item)[-1] == ("review", "open", "owner", "joe replied")
     assert store.awaiting_answer([item]) == [item]
     ok, _ = call(manager, "task_manager_reply", {"item": item, "text": "because of the limit", "kind": "info", "changes": True})
     assert ok and store.item(item)["state"] == "open" and store.awaiting_answer([item]) == []
-    assert call(manager, "task_manager_update", {"item": item, "state": "review"})[0]
+    assert call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})[0]
     last = moves(store, item)[-1]
     assert last[:2] == ("open", "review") and last[2] != "owner" and last[3] == "answered, back to review"
 
@@ -101,12 +102,12 @@ def test_the_owners_reply_on_a_review_opens_it_and_the_answer_returns_it_to_revi
 def test_changes_keep_the_task_open_and_a_bare_review_is_refused_until_answered(manager):  # noqa: F811
     store = huddle_store(manager)
     item = store.add("all", "work", actor="joe")["id"]
-    call(manager, "task_manager_update", {"item": item, "state": "review"})
+    call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})
     store.post(item, "also rename it", actor="joe")
-    ok, text = call(manager, "task_manager_update", {"item": item, "state": "review"})
+    ok, text = call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})
     assert not ok and "unanswered" in text and store.item(item)["state"] == "open"
     assert call(manager, "task_manager_reply", {"item": item, "text": "renamed"})[0]
-    assert call(manager, "task_manager_update", {"item": item, "state": "review"})[0]
+    assert call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})[0]
     assert moves(store, item)[-1][3] == "answered, back to review"
 
 
@@ -150,7 +151,7 @@ def test_claude_parks_freely_and_joe_releases(manager):  # noqa: F811
 def test_untick_goes_back_to_the_state_before_the_close(manager):  # noqa: F811
     store = huddle_store(manager)
     item = store.add("all", "w", actor="joe")["id"]
-    call(manager, "task_manager_update", {"item": item, "state": "review"})
+    call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})
     store.update(item, actor="joe", approve=True)
     assert store.update(item, actor="joe", approve=False)["state"] == "review"
 
@@ -159,7 +160,7 @@ def test_ticking_a_repeating_task_returns_it_to_scheduled_and_a_one_time_one_goe
     from tests.python.cplugs.taskmanager.test_task_manager_recurring import DAILY, repeat_item
 
     repeating = repeat_item(client, env)
-    env.store.update(repeating["id"], actor="claude", state="review")
+    env.store.update(repeating["id"], actor="claude", state="review", review_fields=REVIEW_TEXT)
     ticked = client.patch(f"{ITEMS}/{repeating['id']}", json={"approved": True}).json()
     assert ticked["state"] == "open" and ticked["status"] == "scheduled" and ticked["start_trigger"]["repeat"] == DAILY
     assert moves(env.store, repeating["id"])[-1][2:] == ("owner", "repeat_tick")
@@ -188,7 +189,7 @@ def test_attention_counts_questions_plus_reviews_only(manager):  # noqa: F811
     store = huddle_store(manager)
     asked, reviewing, plain, parked = (store.add("all", t, actor="claude")["id"] for t in ("q", "r", "p", "t"))
     call(manager, "task_manager_ask", {"item": asked, "text": "which?"})
-    call(manager, "task_manager_update", {"item": reviewing, "state": "review"})
+    call(manager, "task_manager_update", {"item": reviewing, "state": "review", **REVIEW_TEXT})
     call(manager, "task_manager_update", {"item": parked, "state": "todo"})
     row_ = store.summary()["lists"]["all"]
     assert row_["attention"] == 2
@@ -200,7 +201,7 @@ def test_status_counts_feed_the_badge_menu(manager):  # noqa: F811
     store = huddle_store(manager)
     asked, reviewing, plain, parked, waiting = (store.add("all", t, actor="claude")["id"] for t in ("q", "r", "p", "t", "w"))
     call(manager, "task_manager_ask", {"item": asked, "text": "which?"})
-    call(manager, "task_manager_update", {"item": reviewing, "state": "review"})
+    call(manager, "task_manager_update", {"item": reviewing, "state": "review", **REVIEW_TEXT})
     call(manager, "task_manager_update", {"item": parked, "state": "todo"})
     store.update(waiting, actor="claude", state="waiting")
     counts = store.summary()["lists"]["all"]["status_counts"]

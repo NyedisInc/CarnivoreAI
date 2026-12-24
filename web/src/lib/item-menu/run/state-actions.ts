@@ -14,7 +14,7 @@ export async function runToggleMute(ctx: RowMenuCtx): Promise<void> {
     const env = runEnv();
     const menu = env.CloudeWeb && env.CloudeWeb.rowMenu;
     const was = !!ctx.muted;
-    const want = !was;
+    const want = ctx.quietHelper ? false : !was;
     if (menu) menu.setMuteOverride(ctx.name, want);
     const record = await recordFor(ctx.name);
     if (!record || !record.session_uuid) {

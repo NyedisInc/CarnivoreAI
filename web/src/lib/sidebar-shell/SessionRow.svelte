@@ -1,11 +1,13 @@
 
 <script lang="ts">
+    import { onMount } from 'svelte';
     import { kebabSvg } from './kebab';
     import LimitGauge from '../../opscenter/ui/LimitGauge.svelte';
     import SessionFace from '../sessions/SessionFace.svelte';
     import MessagingBadge from '../messaging/MessagingBadge.svelte';
     import BadgeSlot from '../session-badges/BadgeSlot.svelte';
     import { t } from '../i18n/index.svelte';
+    import { switchTiming } from '../switch-timing';
     import HeadingRenameEditor from './HeadingRenameEditor.svelte';
     import RowAvatar from './RowAvatar.svelte';
     import RowCozyBody from './RowCozyBody.svelte';
@@ -26,6 +28,8 @@
     import { buttonAttrs } from '../base/classes';
 
     let { p }: { p: SessionRowPlan } = $props();
+
+    onMount(() => switchTiming()?.mark('list_ms'));
 
     const editing = $derived(isRowEditing(p.attrs['data-name'] || '', p.attrs['data-band']));
     const rowName = $derived(p.attrs['data-name'] || '');

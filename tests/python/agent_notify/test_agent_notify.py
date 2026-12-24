@@ -246,7 +246,8 @@ def test_pipeline_matches_the_real_record_toast_and_the_registry_row():
     assert row.match.carrier == agent_message.TOAST_KIND
 
 
-def test_links_in_agent_text_are_defanged(env):
+def test_links_and_local_urls_in_agent_text_stay_intact(env):
     client, mgr, _, _ = env
-    assert _post(client, mgr, "open evil.click and https://x.example/a now").status_code == 201
-    assert mgr.toasts[-1]["body"] == "open evil[.]click and hxxps://x[.]example/a now"
+    msg = "reload http://localhost:5160. or http://127.0.0.1:5320 and https://x.example/a (engine.py)"
+    assert _post(client, mgr, msg).status_code == 201
+    assert mgr.toasts[-1]["body"] == msg

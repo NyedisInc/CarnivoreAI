@@ -17,6 +17,7 @@ export const GROUP_RULES = Object.freeze([
     [/^catalog\./, ['pages', 'skills-catalog']],
     [/^elite\./, ['pages', 'warez-board']],
     [/^sidebar\.row\./, ['sidebar', 'rows']],
+    [/^tab\.(prev|next)$/, ['terminal', 'tabs']],
     [/^terminal\.search\./, ['terminal', 'search']],
     [/^terminal\.zoom\./, ['terminal', 'zoom']],
     [/^terminal\.(copy|paste|newline)$/, ['terminal', 'text']],

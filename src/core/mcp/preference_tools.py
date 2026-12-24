@@ -5,8 +5,7 @@ from typing import Any
 
 from src.core.mcp import route_adapters as ra
 from src.core.mcp.common import ToolError
-
-OWNER_ONLY_FIELDS = frozenset({"theme_script_consent", "disabled_plugins", "desktop_terminal_app", "desktop_terminal_custom"})
+from src.core.ui_preferences.constants import OWNER_ONLY_FIELDS
 
 
 def _update(call: ra.Call) -> Any:

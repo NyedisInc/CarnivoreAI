@@ -20,7 +20,7 @@ CHECK_INTERVAL_SECONDS: float = 0.75
 CHECK_TAIL_LINES: int = 40
 
 STARTUP_PROMPT_WORDS: str = (
-    'reopened - waiting on the folder trust prompt: open it and choose "Yes, I trust this folder"'
+    'reopened - waiting on the folder trust prompt: open it and choose the row that starts with "Yes, I trust"'
 )
 
 

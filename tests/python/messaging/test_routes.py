@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 from src.api import messaging_agent_routes, messaging_routes, session_input_routes
 from src.api.agent_auth import require_agent
 from src.api.auth import require_auth
+from src.core.approvals import dialog_gate
+from src.core.claude_resume_argv import ProcessRow
 from src.core.mcp.caller import AgentCaller
 from src.core.messaging import store
 
@@ -119,9 +121,14 @@ def test_sessions_command_into_an_unreadable_agent_pane_is_409(world, command_cl
     assert world.manager.commands == []
 
 
-def test_sessions_command_into_a_clear_pane_or_a_plain_shell_still_works(world, command_client):
+def test_sessions_command_into_a_clear_pane_or_a_plain_shell_still_works(world, command_client, monkeypatch):
     assert command_client.post("/api/v1/sessions/command", json={"command": "ls"}).status_code == 200
-    world.manager.infos["ses_a"].agent_family = None
+    row, table = world.manager.infos["ses_a"], []
+    row.agent_family, row.session.pty_pid = None, 700
+    monkeypatch.setattr(dialog_gate, "list_process_table", lambda **_k: table)
     world.screens.pop("cloude_trader")
+    unproven = command_client.post("/api/v1/sessions/command", json={"command": "no"})
+    assert unproven.status_code == 409 and unproven.json()["detail"]["code"] == "dialog_unreadable"
+    table.append(ProcessRow(pid=700, ppid=1, command="-zsh"))
     assert command_client.post("/api/v1/sessions/command", json={"command": "pwd"}).status_code == 200
     assert world.manager.commands == ["ls", "pwd"]

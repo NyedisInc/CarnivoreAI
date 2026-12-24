@@ -98,7 +98,7 @@ class CapStore:
     def mint(self, *, device_row_id: str, type_id: str, kind: str, target: Dict[str, Any], actions: Dict[str, str],
              media_ids: Optional[List[str]] = None, card: Optional[Dict[str, Any]] = None, ask: bool = False,
              now: Optional[float] = None) -> Tuple[str, float]:
-        card_json = json.dumps(card or {}, separators=(",", ":"))
+        card_json = json.dumps(card or {}, separators=(",", ":"), ensure_ascii=False)
         if len(card_json.encode()) > MAX_CARD_BYTES:
             raise ValueError("card is larger than 64 KB")
         cap = base64.urlsafe_b64encode(secrets.token_bytes(CAP_BYTES)).rstrip(b"=").decode("ascii")

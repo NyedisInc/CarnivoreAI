@@ -1,4 +1,5 @@
 <script lang="ts">
+  /* the plugin's own */
   import type { Component } from 'svelte';
   import { t } from '../i18n/index.svelte';
   import { drawerResize } from '../menu-page/menu-page-resize';

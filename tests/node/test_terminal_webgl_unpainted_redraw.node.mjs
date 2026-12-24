@@ -309,6 +309,18 @@ test('a disposed terminal leaves the live count and is never re-armed', async ()
     assert.equal(sb.addons.length, 2 + cap - 1 + 1 + 1, 'one live pane fewer than the cap: the late pane re-armed');
 });
 
+test('a dispose frees the WebGL context even though the addon added its 2d link layer first (#3636)', () => {
+    const sb = makeSandbox();
+    let lost = 0;
+    const gl = { isContextLost: () => false, getExtension: () => ({ loseContext: () => { lost += 1; } }) };
+    const term = fakeTerm();
+    const canvases = [];
+    term.element.querySelectorAll = () => canvases;
+    term.loadAddon = () => canvases.push({ getContext: () => null }, { getContext: () => gl });
+    sb.TerminalAddons.loadWebgl(term, {}).dispose();
+    assert.equal(lost, 1);
+});
+
 test('a minimized desktop window withdraws its size vote, and restoring rejoins (visibilityState never leaves visible)', () => {
     const handlers = {};
     const fired = [];
@@ -358,4 +370,51 @@ test('a browser tab (no bridge) ignores the message; the preload and the host wi
     assert.match(host, /const hidden = win\.isMinimized\(\) \|\| !win\.isVisible\(\);[\s\S]*'carnivore:window-hidden', hidden/);
     for (const name of ['minimize', 'restore', 'hide', 'show']) assert.ok(host.includes(`'${name}'`), name);
     assert.match(fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8'), /desktop-window-hidden\.js/);
+});
+
+test('in-page tab reveal (no body mutation) clears stale cachedPainted and redraws via notifyPainted or next render', async () => {
+    const doc = {
+        visibilityState: 'visible',
+        body: {},
+        handlers: {},
+        addEventListener(type, fn) { (this.handlers[type] ||= []).push(fn); },
+        removeEventListener() {},
+    };
+    class FakeMutationObserver {
+        observe() {}
+        disconnect() {}
+    }
+    const addons = [];
+    class FakeAddon {
+        constructor() { this.disposed = 0; this.lossFns = []; addons.push(this); }
+        onContextLoss(fn) { this.lossFns.push(fn); }
+        dispose() { this.disposed += 1; }
+    }
+    const sb = {
+        console: { log() {}, warn() {}, error() {}, debug() {} },
+        setTimeout, clearTimeout,
+        document: doc,
+        Date: { now: () => 1_000_000 },
+        MutationObserver: FakeMutationObserver,
+        addEventListener() {},
+        removeEventListener() {},
+        WebglAddon: { WebglAddon: FakeAddon },
+    };
+    sb.window = sb;
+    vm.createContext(sb);
+    vm.runInContext(ADDONS_SRC, sb, { filename: 'terminal-addons.js' });
+
+    const term = fakeTerm();
+    term.element.ownerDocument = doc;
+    sb.TerminalAddons.loadWebgl(term);
+
+    term.element.painted = false;
+    term.render();
+    await sleep(sb.TerminalAddons.UNPAINTED_POLL_MS * 2);
+    assert.equal(term.refreshes.length, 0);
+
+    term.element.painted = true;
+    sb.TerminalAddons.notifyPainted(term);
+    await sleep(sb.TerminalAddons.UNPAINTED_POLL_MS * 3);
+    assert.deepEqual(term.refreshes, [[0, 23]], 'notifyPainted must invalidate cachedPainted and redraw dirty tab');
 });

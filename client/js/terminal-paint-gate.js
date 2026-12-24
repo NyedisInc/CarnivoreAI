@@ -35,6 +35,9 @@
     function release(ctl) {
         ctl._paintHeld = false;
         report(ctl, false);
+        if (ctl.term && global.TerminalAddons && typeof global.TerminalAddons.notifyPainted === 'function') {
+            global.TerminalAddons.notifyPainted(ctl.term);
+        }
         var held = ctl.queue && ctl.queue.length > 0;
         if (held && !ctl.flushing && ctl.term) {
             ctl.flushing = true;

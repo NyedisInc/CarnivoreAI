@@ -69,7 +69,10 @@ async def settle_tag(ctx: CplugContext, run: Runner, list_key: str, tag: str, it
     found = await route.resolve(ctx, tag)
     if found.ready:
         return [candidate_of(found.info, tag)]
-    return await hand_off(ctx, run, list_key, tag, item_ids, found.outcome, have)
+    outcome = await lost.judge(ctx, tag, found)
+    if outcome is None:
+        return []
+    return await hand_off(ctx, run, list_key, tag, item_ids, outcome, have)
 
 
 async def hand_off(ctx: CplugContext, run: Runner, list_key: str, lost_key: str, item_ids: List[int], outcome: str, have: set,

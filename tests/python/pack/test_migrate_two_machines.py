@@ -188,7 +188,7 @@ def test_a_project_move_stops_its_live_agents_itself_and_a_turn_that_never_ends_
     uid = seed(a)
     with closing(a.conn()) as conn:
         project = dict(conn.execute("SELECT * FROM projects WHERE uid = ?", (uid,)).fetchone())
-        for session_uuid, title, claude, lifecycle in (("sess-luigi", "luigi", "c-luigi", "running"), ("sess-mario", "kestrel", "c-mario", "running"), ("sess-peach", "peach", "c-peach", "stopped")):
+        for session_uuid, title, claude, lifecycle in (("sess-luigi", "luigi", "0198c8f0-1111-7222-8333-944445550001", "running"), ("sess-mario", "kestrel", "0198c8f0-1111-7222-8333-944445550002", "running"), ("sess-peach", "peach", "0198c8f0-1111-7222-8333-944445550003", "stopped")):
             conn.execute(
                 "INSERT INTO sessions (session_uuid, project_id, working_dir, tmux_name, tmux_created_epoch, origin, agent_type, agent_family, "
                 "agent_family_source, claude_session_uuid, claude_session_uuid_source, title, lifecycle, created_at, updated_at) "

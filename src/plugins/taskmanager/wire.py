@@ -6,13 +6,15 @@ from typing import Dict, Mapping, Sequence
 
 from src.plugins.taskmanager.cards.columns import CARD_COLS
 from src.plugins.taskmanager.cards.projection import WAITS_ON_COL
-from src.plugins.taskmanager import answers, artifacts, blockers, board, card_line, corrections, waits, files, fork, from_project, github_issue, inbox, item_marker, item_owner, kinds, lifecycle, nudges, quotes, review, review_checks, rich_ask, rules, schedule_offer, status_lines, structured, title as titles, triggers, wait_stuck_form
+from src.plugins.taskmanager import answers, artifacts, blockers, board, card_line, corrections, waits, files, fork, from_project, github_issue, inbox, item_marker, item_owner, kinds, lifecycle, nudges, quotes, review, review_checks, rich_ask, rules, schedule_offer, status_lines, structured, title as titles, triggers, wait_links, wait_stuck_form
 
+TOLD_SEQ_COL = "COALESCE((SELECT t.cursor FROM work_sends t WHERE t.list_key = work_items.list_key), 0) AS told_seq"
+SKIM_COLS = f"id, state, lane, position, group_id, swarm_ref, joe_seq, claude_read_seq, {TOLD_SEQ_COL}"
 ITEM_COLS = ("id, list_key, text, note, position, created_by, created_key, swarm_ref, state, claude_done, created_at, "
               "updated_at, revision, created_seq, seq, deleted, kind, attention_seq, seen_seq, joe_seq, claude_read_seq, "
               "claude_working, group_id, info_seq, call_seq, review_description, review_summary, review_link, review_where, review_action, review_checks, title, flag_color, flag_reason, github_issue, source_item_id, "
-              f"{item_owner.COLUMN}, {item_owner.TAG_COLUMN}, lane, perceived_ask, {blockers.SELECT_COL}, {waits.SELECT_COL}, "
-              "COALESCE((SELECT t.cursor FROM work_sends t WHERE t.list_key = work_items.list_key), 0) AS told_seq, "
+              f"{item_owner.COLUMN}, {item_owner.TAG_COLUMN}, lane, perceived_ask, {blockers.SELECT_COL}, {waits.SELECT_COL}, {wait_links.SELECT_COL}, "
+              f"{TOLD_SEQ_COL}, "
               f"(SELECT COUNT(*) FROM work_messages m WHERE m.item_id = work_items.id AND {kinds.unread_sql(kinds.INFO)}) AS info_unread, "
               f"(SELECT COUNT(*) FROM work_messages m WHERE m.item_id = work_items.id AND {kinds.unread_sql(kinds.ATTENTION)}) "
               "AS attention_unread, "
@@ -71,6 +73,7 @@ def item_dict(row: sqlite3.Row, asking: bool = False) -> dict:
         **item_owner.wire(row),
         **blockers.wire(row),
         **waits.wire(row),
+        **wait_links.wire(row),
     }
 
 

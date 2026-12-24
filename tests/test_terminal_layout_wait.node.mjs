@@ -128,6 +128,31 @@ await check('a box that never stops changing still lets the connect through', as
 });
 
 
+async function reads(api, box, moving) {
+    let n = 0;
+    const probe = {
+        get offsetWidth() { return box.offsetWidth; },
+        get offsetHeight() { n++; return box.offsetHeight + (moving && n === 2 ? 1 : 0); },
+    };
+    await api.waitForStableBox(probe, { stablePollMs: 1 });
+    return n;
+}
+
+await check('the page keeps the full wait until a painted connect settled, then takes one read', async () => {
+    const { api } = load({ painting: true });
+    assert.equal(await reads(api, el(900, 700)), 6, 'boot, reload and the first connect: five unchanged reads');
+    await api.waitForLayout(el(900, 700), { frameTimeoutMs: 500, stablePollMs: 1 });
+    assert.equal(await reads(api, el(640, 480)), 2, 'any terminal of the page, one unchanged read');
+    assert.equal(await reads(api, el(640, 480), true), 8, 'a box seen to move gets the five again');
+});
+
+await check('a connect settled in an UNPAINTED tab does not shorten the next one', async () => {
+    const { api } = load({ painting: false });
+    await api.waitForLayout(el(900, 700), { frameTimeoutMs: 5, stablePollMs: 1 });
+    assert.equal(await reads(api, el(900, 700)), 6);
+});
+
+
 await check('nextFrameOrTimeout reports which one won', async () => {
     const painted = load({ painting: true });
     assert.equal(await painted.api.nextFrameOrTimeout(500), true);

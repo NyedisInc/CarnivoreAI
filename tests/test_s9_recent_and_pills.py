@@ -434,6 +434,7 @@ def test_recent_route_defends_against_a_non_stopped_row_even_if_the_query_did_no
         lifecycle=None,
         include_archived=True,
         include_automated=True,
+        **_narrowing,
     ):
         return [
             {

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Awaitable, Callable, Optional, Union
 
@@ -23,6 +24,7 @@ from src.core.automations import scheduler as automation_scheduler
 from src.core.automations import seed as automation_seed
 from src.core.automations import seed_backup as automation_seed_backup
 from src.core.automations import wiring as automation_wiring
+from src.core.boot import quiet_gate
 from src.core.boot.steps import BootStep, StepFn, teardown_slot
 from src.core.boot.teardown import stop_task
 from src.core.hosts.identity import is_remote_backend
@@ -33,7 +35,7 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger()
 
-_LATE_WATCH_NAMES = ("git_status_watch", "session_tasks_watch", "machine_stats_watch", "server_log_watch", "stats_feed")
+_LATE_WATCH_NAMES = ("git_status_watch", "session_tasks_watch", "machine_stats_watch", "pack_cpu_watch", "server_log_watch", "stats_feed")
 
 
 @dataclass
@@ -152,7 +154,7 @@ def _start_listing_push(ctx: "BootContext", held: _Held) -> None:
                 dispatcher.on_startup_ready(session_id)
 
     listing_publisher = ListingPublisher(
-        listing_collections(app.state), app.state.event_hub.publish,
+        listing_collections(app.state), partial(app.state.event_hub.publish, refuse_oversize=True),
         lambda: app.state.event_hub.client_count,
         after_pass=after_pass,
         on_change=on_listing_change,
@@ -221,8 +223,14 @@ def _start_work_backfill(_ctx: "BootContext", held: _Held) -> None:
     from src.core.db import db_path_for as _work_db_path
     from src.core.session_work_backfill import run_boot_backfill
 
-    held.tasks["work_backfill"] = asyncio.create_task(asyncio.to_thread(
-        run_boot_backfill, _work_db_path(settings.get_state_dir())))
+    db_path = _work_db_path(settings.get_state_dir())
+
+    async def backfill() -> None:
+        async with quiet_gate.turn() as run:
+            if run:
+                await asyncio.to_thread(run_boot_backfill, db_path)
+
+    held.tasks["work_backfill"] = asyncio.create_task(backfill())
 
 
 async def _stop_work_backfill(_ctx: "BootContext", held: _Held) -> None:

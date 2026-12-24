@@ -17,7 +17,7 @@ DOTFILE_NAME = ".cc.theme"
 
 DOTFILE_MAX_BYTES = 1024
 
-_CACHE: Dict[Path, Tuple[Tuple[int, int, int], Optional[str]]] = {}
+_CACHE: Dict[str, Tuple[Tuple[int, int, int], Optional[str]]] = {}
 _CACHE_LOCK = threading.Lock()
 
 
@@ -60,11 +60,11 @@ def read_project_theme(working_dir) -> Optional[str]:
 
 
 def read_project_theme_cached(working_dir) -> Optional[str]:
-    path = project_theme_path(working_dir)
-    if path is None:
+    if not working_dir:
         return None
+    path = os.path.join(os.path.expanduser(str(working_dir)), DOTFILE_NAME)
     try:
-        info = os.stat(str(path))
+        info = os.stat(path)
     except FileNotFoundError:
         return None
     except OSError:
@@ -80,9 +80,9 @@ def read_project_theme_cached(working_dir) -> Optional[str]:
     return value
 
 
-def _forget(path: Path) -> None:
+def _forget() -> None:
     with _CACHE_LOCK:
-        _CACHE.pop(path, None)
+        _CACHE.clear()
 
 
 def write_project_theme(working_dir, theme_id: Optional[str]) -> None:
@@ -90,7 +90,7 @@ def write_project_theme(working_dir, theme_id: Optional[str]) -> None:
     if path is None:
         raise ValueError(f"Invalid working_dir: {working_dir!r}")
 
-    _forget(path)
+    _forget()
     parent = path.parent
     if not parent.exists():
         raise FileNotFoundError(f"working_dir does not exist: {parent}")

@@ -39,6 +39,7 @@ export function landRow(store: LayoutStore, row: GroupRow, target: CarryTarget, 
   landNow(store, row, target);
 }
 
+/* is what follows */
 function fixedTarget(row: GroupRow): string | undefined {
   return row.family && row.cell ? row.cell.slice(row.manifest.id.length + 1) : undefined;
 }

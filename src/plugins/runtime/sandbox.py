@@ -27,9 +27,17 @@ MIN_PYTHON_MINOR = 12
 FRAMEWORK_ROOTS = ("/opt/homebrew/Frameworks", "/usr/local/Frameworks", "/Library/Frameworks")
 PROBE_TIMEOUT_S = 20.0
 _BAD_CHARS = ('"', "\\", "\n", "\r", "\x00", "(", ")", ";")
+NO_LINUX_SANDBOX = (
+    "bubblewrap is not installed, so plugins cannot run sandboxed on this computer. "
+    "install it (sudo apt install bubblewrap) and try again."
+)
 
 
 class SandboxUnavailable(Exception):
+    pass
+
+
+class FilesFolderReplaced(OSError):
     pass
 
 
@@ -50,10 +58,11 @@ class Layout:
     plugin_id: str = ""
     run_mode: str = "rpc"
     pythonpath_extra: Tuple[Path, ...] = ()
+    files_name: str = "files"
 
     @property
     def files_dir(self) -> Path:
-        return self.data_dir / "files"
+        return self.data_dir / self.files_name
 
     @property
     def profile_path(self) -> Path:
@@ -78,7 +87,25 @@ def profile_path_for(data_dir: Path) -> Path:
     return data_dir.parent / PROFILES_DIR_NAME / f"{data_dir.name}.sb"
 
 
+def _own_path(files_dir: Path) -> Path:
+    return Path(os.path.realpath(files_dir.parent)) / files_dir.name
+
+
+def check_files_dir(files_dir: Path) -> None:
+    for entry in (files_dir.parent, files_dir):
+        if entry.is_symlink():
+            raise FilesFolderReplaced(f"{entry} is a link to another folder; put a real folder in its place or remove the plugin")
+
+
+def ready_files_dir(files_dir: Path) -> Path:
+    check_files_dir(files_dir)
+    files_dir.mkdir(parents=True, exist_ok=True)
+    check_files_dir(files_dir)
+    return files_dir
+
+
 def write_profile(layout: Layout) -> Path:
+    check_files_dir(layout.files_dir)
     path = layout.profile_path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(render_profile(layout), encoding="utf-8")
@@ -151,29 +178,30 @@ _PROBE_SCRIPT = (
 
 def probe(interpreter: Optional[Path] = None) -> ProbeResult:
     try:
-        interp = interpreter or find_interpreter()
+        interp = interpreter or _python_runtime()[0]
+        require_backend()
     except SandboxUnavailable as exc:
         return ProbeResult(Path(""), False, False, False, str(exc))
-    if sys.platform != "darwin" or not os.path.exists("/usr/bin/sandbox-exec"):
-        return ProbeResult(interp, False, False, False, "sandbox-exec is not available")
+    mac = sys.platform == "darwin"
     with tempfile.TemporaryDirectory(prefix="cplug-probe-") as raw:
         root = Path(os.path.realpath(raw))
         runtime, code, data = root / "runtime", root / "code", root / "data"
         for folder in (runtime, code, data / "files"):
             folder.mkdir(parents=True)
+        denied = data / "denied.txt"
+        denied.write_text("keep", encoding="utf-8")
         layout = Layout(interpreter=interp, stdlib_root=stdlib_root(interp), runtime_dir=runtime, code_dir=code, data_dir=data)
-        profile = write_profile(layout)
-        argv = ["/usr/bin/sandbox-exec", "-f", str(profile), str(interp), "-I", "-B", "-c", _PROBE_SCRIPT,
-                str(layout.files_dir), str(data / "denied.txt")]
+        cmd = [str(interp), "-I", "-B", "-c", _PROBE_SCRIPT, str(layout.files_dir), str(denied)]
         try:
+            argv = build_polyglot_command(layout, write_profile(layout) if mac else None, cmd)
             done = subprocess.run(argv, capture_output=True, text=True, timeout=PROBE_TIMEOUT_S, env=allow_env(layout), check=False)
-        except (OSError, subprocess.SubprocessError) as exc:
+        except (SandboxUnavailable, OSError, subprocess.SubprocessError) as exc:
             return ProbeResult(interp, False, False, False, f"{type(exc).__name__}: {exc}")
         try:
             seen = json.loads(done.stdout.strip().splitlines()[-1])
         except (IndexError, ValueError):
             return ProbeResult(interp, False, False, False, f"exit {done.returncode}: {done.stderr.strip()[-200:]}")
-        refused = bool(seen.get("denied_refused")) and not (data / "denied.txt").exists()
+        refused = denied.read_text(encoding="utf-8") == "keep" and (bool(seen.get("denied_refused")) or not mac)
         return ProbeResult(interp, True, refused, bool(seen.get("allowed_ok")))
 
 
@@ -368,7 +396,8 @@ def render_profile(layout: Layout) -> str:
     sock_python = _sock_python_for(layout) if layout.carnivore_bin is not None else None
     def rp(p: Path) -> Path:
         return Path(os.path.realpath(p))
-    reads = _dedupe_paths([rp(layout.stdlib_root), rp(layout.runtime_dir), rp(layout.code_dir), rp(layout.files_dir), *(rp(p) for p in layout.read_roots)])
+    files = _own_path(layout.files_dir)
+    reads = _dedupe_paths([rp(layout.stdlib_root), rp(layout.runtime_dir), rp(layout.code_dir), files, *(rp(p) for p in layout.read_roots)])
     bash_execs = [rp(p) for p in (Path("/bin/sh"), Path("/bin/bash"), Path("/usr/bin/env")) if p.exists()]
     execs = _dedupe_paths([
         rp(layout.interpreter),
@@ -408,9 +437,10 @@ def render_profile(layout: Layout) -> str:
         "(allow file-read-metadata " + " ".join(f"(literal {_quote(p)})" for p in meta) + ")",
     ]
     if layout.runtime_kind == "bun":
-        lines.append("(allow file-read-data " + " ".join(f"(literal {_quote(p)})" for p in ancestors(rp(layout.files_dir))) + ")")
+        lines.append("(allow file-read-data " + " ".join(f"(literal {_quote(p)})" for p in ancestors(files)) + ")")
     lines += [
-        f"(allow file-write* (subpath {_quote(rp(layout.files_dir))}))",
+        f"(allow file-write* (subpath {_quote(files)}))",
+        f"(deny file-write-create file-write-unlink (literal {_quote(files)}))",
         "(deny network*)",
     ]
     if layout.socket_path is not None:
@@ -419,6 +449,9 @@ def render_profile(layout: Layout) -> str:
     lines.extend([
         '(deny mach-lookup (global-name-prefix "com.apple.security"))',
         '(deny sysctl-read (sysctl-name-prefix "kern.proc."))',
+        "(deny process-info*)",
+        "(allow process-info* (target self))",
+        '(deny sysctl-read (sysctl-name-prefix "kern.procargs"))',
     ])
     return "\n".join(lines) + "\n"
 
@@ -457,23 +490,22 @@ def bwrap_available() -> bool:
 
 
 def unshare_prefix() -> Optional[List[str]]:
-    if not sys.platform.startswith("linux"):
+    if not sys.platform.startswith("linux") or os.geteuid() != 0:
         return None
-    exe = shutil.which("unshare")
-    if exe is None:
+    exe, setpriv = shutil.which("unshare"), shutil.which("setpriv")
+    if exe is None or setpriv is None:
         return None
-    if os.geteuid() == 0:
-        setpriv = shutil.which("setpriv")
-        if setpriv is None:
-            return None
-        prefix = [exe, "-n", setpriv, "--reuid", "65534", "--regid", "65534", "--clear-groups", "--no-new-privs"]
-    else:
-        prefix = [exe, "-rn"]
+    prefix = [exe, "-n", setpriv, "--reuid", "65534", "--regid", "65534", "--clear-groups", "--no-new-privs"]
     try:
         done = subprocess.run([*prefix, "true"], capture_output=True, timeout=5, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
     return prefix if done.returncode == 0 else None
+
+
+def require_backend() -> None:
+    if sys.platform != "darwin" and not bwrap_available() and unshare_prefix() is None:
+        raise SandboxUnavailable(NO_LINUX_SANDBOX)
 
 
 def landlock_available() -> bool:
@@ -547,7 +579,7 @@ def build_polyglot_command(layout: Layout, profile_path: Optional[Path], cmd: Se
     prefix = unshare_prefix()
     if prefix is not None:
         return [*prefix, *cmd]
-    raise SandboxUnavailable("no supported OS sandbox (macOS sandbox-exec, Linux bwrap, or unshare) is available")
+    raise SandboxUnavailable(NO_LINUX_SANDBOX)
 
 
 def _runner_cmd(layout: Layout, entry: str, fsize_bytes: int) -> List[str]:

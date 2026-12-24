@@ -7,7 +7,7 @@ from typing import List, Optional
 
 import structlog
 
-from src.plugins.taskmanager import fire_line, item_owner, lifecycle, lineage, rules, status_lines, triggers
+from src.plugins.taskmanager import agent_armed, fire_line, item_owner, lifecycle, lineage, rules, status_lines, triggers
 from src.plugins.taskmanager.rules import JOE
 from src.plugins.taskmanager.cards import flow
 from src.plugins.taskmanager.wire import ITEM_COLS
@@ -53,7 +53,8 @@ class StoreTriggers:
                         triggers.record_error(conn, item_id, why, now)
                         status_lines.note(conn, item_id, triggers.refusal_line(why), now)
                     continue
-                due.append({"id": row["id"], "list": row["list_key"], "title": row["title"], "text": row["text"]})
+                armer = agent_armed.armed_by(conn, item_id)
+                due.append({"id": row["id"], "list": row["list_key"], "title": row["title"], "text": row["text"], **({"armed_by": armer} if armer else {})})
         for key in sorted(touched):
             self._commit_notify(key)
         return due
@@ -85,6 +86,15 @@ class StoreTriggers:
             conn.execute("UPDATE work_items SET seq = ? WHERE id = ?", (self._next_seq(conn), item_id))
         self._commit_notify(row["list_key"])
         logger.warning("task_manager_trigger_failed", item=item_id, error=message[:200])
+
+    def clear_trigger_error(self, item_id: int) -> None:
+        with self._immediate() as conn:
+            row = conn.execute("SELECT list_key FROM work_items WHERE id = ? AND deleted = 0", (item_id,)).fetchone()
+            if row is None:
+                return
+            conn.execute("UPDATE work_item_triggers SET last_error = NULL, updated_at = ? WHERE item_id = ?", (self._clock(), item_id))
+            conn.execute("UPDATE work_items SET seq = ? WHERE id = ?", (self._next_seq(conn), item_id))
+        self._commit_notify(row["list_key"])
 
     def record_wake_target(self, item_id: int, label: str, is_lead: bool, fell_back: bool = False) -> None:
         with self._immediate() as conn:

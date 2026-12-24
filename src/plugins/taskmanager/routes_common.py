@@ -22,6 +22,12 @@ def refusal(exc: TaskManagerError) -> HTTPException:
     current = getattr(exc, "current", None)
     if current is not None:
         body["current"] = current
+    count = getattr(exc, "count", None)
+    if count is not None:
+        body["count"] = count
+    rule = getattr(exc, "rule", None)
+    if rule is not None:
+        body["rule"] = rule
     reason = getattr(exc, "reason", None)
     if reason is not None:
         body["reason"] = reason

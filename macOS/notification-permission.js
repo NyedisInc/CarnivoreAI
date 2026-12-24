@@ -10,7 +10,9 @@ const PROBE_ID = 'carnivore-banners-on';
 const DELIVERED = 'delivered ';
 const BLOCKED = 'blocked ';
 
-const SETTINGS_URL = 'x-apple.systempreferences:com.apple.Notifications-Settings.extension';
+const SETTINGS_URL = process.platform === 'win32'
+  ? 'ms-settings:notifications'
+  : 'x-apple.systempreferences:com.apple.Notifications-Settings.extension';
 
 function readState({ dir, fsImpl }) {
   const f = fsImpl || fs;

@@ -182,21 +182,6 @@ describe('the list', () => {
     expect(call).toEqual({ path: '/cplugs/huddle/items/2', method: 'PATCH', body: { approved: true, expected_revision: 1 } });
   });
 
-  test('a note is written and saved', async () => {
-    const host = await mountBody();
-    expand(host, 1);
-    host.querySelector<HTMLElement>('[data-task-manager-note-open="1"]')?.click();
-    flushSync();
-    const input = host.querySelector<HTMLTextAreaElement>('[data-task-manager-note-input="1"]');
-    expect(input).not.toBeNull();
-    input!.value = 'rename it first';
-    input!.dispatchEvent(new Event('input'));
-    flushSync();
-    host.querySelector<HTMLElement>('[data-task-manager-note-save="1"]')?.click();
-    await settle();
-    expect(server.calls.find((c) => c.method === 'PATCH')?.body).toEqual({ note: 'rename it first', expected_revision: 1 });
-  });
-
   test('the thread opens and a reply posts to the item', async () => {
     const host = await mountBody();
     expand(host, 3);

@@ -10,7 +10,7 @@ import httpx
 import pytest
 from fastapi import FastAPI, HTTPException
 
-from tests.python.computers.test_computers_runtime import _runtime
+from tests.python.computers.test_computers_runtime import _free_pair, _runtime
 from tests.python.computers.test_join_commit import JOIN, MAIN, Side, _join_prov, _main_prov, world  # noqa: F401
 
 # ruff: noqa: E402
@@ -138,7 +138,7 @@ async def test_view_direction_and_remove_on_main(world, monkeypatch):
 async def test_leave_cleans_a_member_and_a_non_member_is_refused(world, monkeypatch):
     main, join = world
     res = await _main_prov(main, join, "new")
-    await _join_prov(main, join, res, "new")
+    await _join_prov(main, join, res, "new", link_port=_free_pair())
     commit._write_marker(setup_state.joined_marker_path(join.config), MAIN, "2026-10-11T00:00:00Z")
     sentinel = join.config.parent / setup_state.PAIRED_SENTINEL_NAME
     sentinel.write_text("x")
@@ -217,4 +217,5 @@ async def test_mcp_invite_result_carries_no_code_and_only_one_way_is_open():
     with pytest.raises(ToolError):
         computers_tools._direction(ra.Call(route=route, request=None, args={"computer": "x", "direction": "both"}))
     writes = set(computers_tools.WRITE_TOOLS)
-    assert writes == {"computer_invite", "computer_remove", "computer_direction_set", "computer_leave", "computer_invite_delete", "computer_add"}
+    assert writes == {"computer_invite", "computer_remove", "computer_direction_set", "computer_leave", "computer_invite_delete", "computer_add",
+                      "computer_add_preview"}

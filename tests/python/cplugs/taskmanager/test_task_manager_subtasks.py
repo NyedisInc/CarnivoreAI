@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from src.core.mcp import tools
 from tests.python.cplugs.taskmanager.test_task_manager_focus import add, call, client, setup  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 def test_a_parent_read_lists_its_live_forks_with_title_status_and_owner(client, setup):
@@ -22,7 +23,7 @@ def test_a_parent_read_lists_its_live_forks_with_title_status_and_owner(client, 
 def test_an_agent_updates_a_subtask_by_its_own_id(client, setup):
     ok, parent = call(setup.manager, "task_manager_add", {"list": "all", "text": "ship the tabs"})
     ok, made = call(setup.manager, "task_manager_fork", {"item": parent["id"], "title": "write the test", "lean": False})
-    ok, done = call(setup.manager, "task_manager_update", {"item": made["fork"]["id"], "state": "review", "lean": False})
+    ok, done = call(setup.manager, "task_manager_update", {"item": made["fork"]["id"], "state": "review", **REVIEW_TEXT, "lean": False})
     assert ok and done["status"] == "review"
     ok, read = call(setup.manager, "task_manager_tasks_list", {"item": parent["id"]})
     assert [f["status"] for f in read["item"]["forks"]] == ["review"]

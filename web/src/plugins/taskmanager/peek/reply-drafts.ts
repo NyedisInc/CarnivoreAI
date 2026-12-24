@@ -3,6 +3,7 @@ export const MAX_DRAFTS = 20;
 
 const drafts = new Map<number, string>();
 const watchers = new Map<number, Set<(text: string) => void>>();
+const clearWatchers = new Map<number, Set<() => void>>();
 
 export function readDraft(id: number): string {
   return drafts.get(id) ?? '';
@@ -38,4 +39,16 @@ export function watchDraft(id: number, hear: (text: string) => void): () => void
   set.add(hear);
   watchers.set(id, set);
   return () => { set.delete(hear); if (set.size === 0) watchers.delete(id); };
+}
+
+export function forgetDraft(id: number): void {
+  drafts.delete(id);
+  clearWatchers.get(id)?.forEach((clear) => clear());
+}
+
+export function watchCleared(id: number, clear: () => void): () => void {
+  const set = clearWatchers.get(id) ?? new Set<() => void>();
+  set.add(clear);
+  clearWatchers.set(id, set);
+  return () => { set.delete(clear); if (set.size === 0) clearWatchers.delete(id); };
 }

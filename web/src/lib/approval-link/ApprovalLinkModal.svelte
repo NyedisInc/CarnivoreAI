@@ -5,6 +5,7 @@
     import { Button, Field } from '../base';
     import { ApiError } from '../../opscenter/api/auth.svelte';
     import { lookup, resolve, type LinkView } from './approval-link';
+    import { consequenceLines } from '../approvals/approval-display';
 
     interface Props {
         token: string;
@@ -51,8 +52,21 @@
     {#if done}
         <p class="al-line" role="status">{t('approval_link.done')}</p>
     {:else if view}
-        <p class="al-line">{view.agent ?? ''}{view.project ? ` / ${view.project}` : ''}</p>
+        <p class="al-line">{t('approval_link.asked_by', { who: view.agent ?? '' })}{view.project ? ` / ${view.project}` : ''}</p>
+        {#if view.target && view.target !== view.agent}
+            <p class="al-line">{t('approval_link.acts_on', { target: view.target })}</p>
+        {/if}
         <p class="al-q">{view.question}</p>
+        {#each view.display ? consequenceLines(view.display) : [] as line, i (i)}
+            <p class="al-line">{line}</p>
+        {/each}
+        {#if view.body}
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll box must take the keyboard) -->
+            <pre class="al-body" tabindex="0" aria-label={t('approval_link.body')}>{view.body}</pre>
+        {/if}
+        {#if view.cut}
+            <p class="al-error">{t('approval_link.cut')}</p>
+        {/if}
         {#if view.choices.some((c) => c.needs_text)}
             <Field id="al-text" label={t('approval_link.text')} maxlength={2000} bind:value={text} disabled={busy} />
         {/if}
@@ -89,6 +103,20 @@
   @layer components {
     .al-line { margin: 0 0 var(--oc-space-2); font-size: var(--oc-fs-body); }
     .al-q { margin: 0 0 var(--oc-space-3); font-size: var(--oc-fs-body); }
+    .al-body {
+      margin: 0 0 var(--oc-space-3);
+      padding: var(--oc-space-1-5) var(--oc-space-2);
+      max-height: 16em;
+      overflow: auto;
+      background: var(--oc-ground-field);
+      border-radius: var(--oc-radius-control);
+      box-shadow: inset 0 0 0 var(--oc-border) var(--oc-line-panel);
+      color: var(--oc-text-secondary);
+      font-family: var(--font-mono);
+      font-size: var(--oc-fs-label);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
     .al-choices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--oc-space-2); }
     .al-effect { margin-left: var(--oc-space-2); font-size: var(--oc-fs-body); }
     .al-error { margin: var(--oc-gap-parts) 0 0; font-size: var(--oc-fs-body); color: var(--oc-coral); }

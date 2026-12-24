@@ -86,7 +86,7 @@ class AutomationStore(ClaimMixin):
                enabled: bool = True, created_by: str = "app", seed_key: Optional[str] = None, description: str = "",
                project_id: Optional[int] = None, misfire: str = contract.MISFIRE_NEW_DEFAULT, retry_max: int = 0,
                retry_backoff_s: int = contract.RETRY_BACKOFF_DEFAULT_S, max_runtime_s: Optional[int] = None,
-               actor: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+               actor: Optional[Dict[str, Any]] = None, unattended_ok: bool = False) -> Dict[str, Any]:
         name = (name or "").strip()
         if not 1 <= len(name) <= 80:
             raise m.AutomationInvalid("name_invalid", "1 to 80 characters")
@@ -102,7 +102,7 @@ class AutomationStore(ClaimMixin):
         row = {"automation_id": automation_id, "name": name, "name_key": name.casefold(), "enabled": int(enabled), "cron": cron,
                "target": json.dumps(clean_target), "delivery": json.dumps(clean_delivery), "next_fire_at": fire, "revision": 1,
                "created_by": created_by, "seed_key": seed_key, "created_at": now, "updated_at": now, **values,
-               "created_actor": who, "updated_by": created_by, "updated_actor": who}
+               "created_actor": who, "updated_by": created_by, "updated_actor": who, "unattended_ok": int(unattended_ok)}
         with self._write(topics.AUTOMATIONS) as tx:
             try:
                 tx.execute(f"INSERT INTO automations ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
@@ -156,7 +156,7 @@ class AutomationStore(ClaimMixin):
             return changes.read(conn, automation_id, limit, before_seq)
 
     def update(self, automation_id: str, revision: Optional[int], *, actor: Optional[Dict[str, Any]] = None,
-               **fields: Any) -> Dict[str, Any]:
+               unattended_ok: bool = False, **fields: Any) -> Dict[str, Any]:
         unknown = set(fields) - _UPDATE_FIELDS
         if unknown:
             raise m.AutomationInvalid("field_unknown", ",".join(sorted(unknown)))
@@ -183,6 +183,8 @@ class AutomationStore(ClaimMixin):
                 "delivery": json.dumps(clean_delivery), "next_fire_at": fire, "updated_at": now, **values,
                 "updated_by": who["kind"], "updated_actor": json.dumps(who),
             }
+            if "target" in fields:
+                sets["unattended_ok"] = int(unattended_ok)
             if enabled != current["enabled"] or clean_target != current["target"] or values["retry_max"] < current["retry_max"] or values["retry_max"] == 0:
                 sets["retry_due_at"] = None
                 sets["retry_attempt"] = 0

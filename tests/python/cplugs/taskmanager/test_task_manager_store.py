@@ -14,6 +14,7 @@ from src.core.work.importer import ready
 from src.core.work.storage import WorkStorage
 from src.core.work.work_ladder import VERSION as WORK_VERSION
 from src.plugins.sdk import CplugSchemaError
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture
@@ -46,7 +47,7 @@ def test_add_appends_marks_the_author_and_pushes_the_list_topic(store, pushed):
 
 def test_claude_marks_done_and_joe_approves_with_and_without_a_note(store):
     item = store.add("all", "done: x", actor="claude")
-    item = store.update(item["id"], actor="claude", state="review")
+    item = store.update(item["id"], actor="claude", state="review", review_fields=REVIEW_TEXT)
     assert item["state"] == "review"
     item = store.update(item["id"], actor="joe", approve=True)
     assert item["state"] == "done"

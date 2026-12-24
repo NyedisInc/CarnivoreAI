@@ -60,6 +60,7 @@ class UpdateItemRequest(BaseModel):
     marker: Optional[str] = None
     flag_color: Optional[str] = None
     flag_reason: Optional[str] = None
+    confirm_open_questions: Optional[StrictBool] = None
     github_issue: Optional[str] = None
 
 
@@ -277,7 +278,7 @@ async def patch_item(item_id: int, body: UpdateItemRequest, ctx: CplugContext = 
         approve=body.approved, state=body.state, kind=body.kind,
         review_fields=body.model_dump(include=set(review.FIELDS)), title=body.title, fire_at=body.fire_at,
         repeat=body.repeat, paused=body.paused, marker=item_marker.from_args(body.marker, body.flag_color),
-        github_issue_url=body.github_issue, review_checks=body.review_checks))
+        github_issue_url=body.github_issue, review_checks=body.review_checks, guard_open_questions=not body.confirm_open_questions, close_anyway=bool(body.confirm_open_questions)))
     if body.approved is True:
         try:
             await decide_card(ctx, item, "approve")
@@ -613,5 +614,5 @@ async def send_lists(body: SendManyRequest, ctx: CplugContext = Ctx) -> Dict[str
     return {"results": results}
 
 
-from src.plugins.taskmanager import routes_actors, routes_artifacts, routes_ask, routes_closed, routes_closure_ops, routes_done, routes_files, routes_fork, routes_inbox, routes_lineage, routes_nudge, routes_schedule_offer, routes_sent, routes_send_queue, routes_skip, routes_wait  # noqa: E402,F401
+from src.plugins.taskmanager import routes_actors, routes_artifacts, routes_ask, routes_closed, routes_closure_ops, routes_done, routes_files, routes_fork, routes_inbox, routes_item_waits, routes_lineage, routes_nudge, routes_schedule_offer, routes_sent, routes_send_queue, routes_skip, routes_slipped, routes_toast_target, routes_viewed, routes_wait  # noqa: E402,F401
 from src.plugins.taskmanager.roles import routes_roles  # noqa: E402,F401

@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import shlex
 import shutil
@@ -91,11 +92,56 @@ async def test_unattributable_or_unmeasured_port_is_dropped_not_filed_under_focu
     with patch.object(ls_module, "port_is_listening", return_value=True):
         with patch.object(ls_module, "find_port_owner", return_value=None):
             await tracker._on_pattern_match(match)
+        tracker._unowned_until.clear()
         with patch.object(
             ls_module, "find_port_owner", side_effect=port_owner.MeasureError("x")
         ):
             await tracker._on_pattern_match(match)
     assert tracker.snapshot() == {}
+
+
+def _printing_tracker(port: int):
+    tracker = LocalServersTracker(socket_name="test")
+    tracker._log_monitor = SimpleNamespace(
+        pattern_detector=SimpleNamespace(extract_port=lambda text: port)
+    )
+    tracker._session_manager = object()
+    match = PatternMatch("localhost_server", f"http://localhost:{port}", (), 0)
+
+    async def burst(n: int) -> None:
+        await asyncio.gather(*(tracker._on_pattern_match(match) for _ in range(n)))
+
+    return tracker, burst
+
+
+@pytest.mark.asyncio
+async def test_prints_of_a_silent_port_start_no_lookup_and_the_server_is_found_once_up():
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        port = server.getsockname()[1]
+        tracker, burst = _printing_tracker(port)
+        with patch.object(ls_module, "find_port_owner", return_value="cloude_a") as lookup:
+            await burst(20)
+            assert lookup.call_count == 0
+            server.listen(8)
+            await burst(1)
+        assert [i.port for i in tracker.list_for_session("cloude_a")] == [port]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [{"return_value": None}, {"side_effect": port_owner.MeasureError("x")}])
+async def test_prints_of_an_unowned_port_start_one_lookup_per_thirty_seconds(answer):
+    clock = [1000.0]
+    _tracker, burst = _printing_tracker(5173)
+    with patch.object(ls_module, "port_is_listening", return_value=True), \
+            patch.object(ls_module, "time", SimpleNamespace(monotonic=lambda: clock[0])), \
+            patch.object(ls_module, "find_port_owner", **answer) as lookup:
+        await burst(20)
+        await burst(20)
+        assert lookup.call_count == 1
+        clock[0] += 30.0
+        await burst(20)
+        assert lookup.call_count == 2
 
 
 @pytest.mark.real_tmux

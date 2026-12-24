@@ -88,7 +88,15 @@ def resolve_fork_source(
     )
 
 
+class BadConversationId(ValueError):
+    pass
+
+
 def fork_arguments(claude_session_uuid: str) -> list:
+    from src.core.launch_profiles.agent_resume import valid_resume_id
+
+    if not valid_resume_id(claude_session_uuid):
+        raise BadConversationId("that conversation id is not a plain id; pick the conversation again from the list")
     return ["--resume", claude_session_uuid, "--fork-session"]
 
 

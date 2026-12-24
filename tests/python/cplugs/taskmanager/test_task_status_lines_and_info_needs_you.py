@@ -8,6 +8,7 @@ import pytest
 from src.plugins.taskmanager import lifecycle
 from src.plugins.taskmanager.store import TaskManagerStore
 from src.core.work.storage import WorkStorage
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture
@@ -35,14 +36,14 @@ def test_a_status_change_takes_the_item_out_of_needs_you_without_reading_the_inf
     item = store.add("all", "work", actor="joe")["id"]
     store.post(item, "fyi", actor="claude", kind="info")
     assert store.item(item)["needs_you"] is True
-    moved = store.update(item, actor="claude", state="review")
+    moved = store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     assert moved["needs_you"] is False
     assert moved["info_unread"] == 1
 
 
 def test_an_info_after_the_status_change_needs_him_again(store):
     item = store.add("all", "work", actor="joe")["id"]
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     store.update(item, actor="joe", state="open")
     store.post(item, "second fyi", actor="claude", kind="info")
     assert store.item(item)["needs_you"] is True
@@ -50,7 +51,7 @@ def test_an_info_after_the_status_change_needs_him_again(store):
 
 def test_the_status_line_is_never_unread_and_never_needs_him(store):
     item = store.add("all", "work", actor="joe")["id"]
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     now = store.item(item)
     assert now["needs_you"] is False and now["info_unread"] == 0 and now["attention_unread"] == 0
 
@@ -58,7 +59,7 @@ def test_the_status_line_is_never_unread_and_never_needs_him(store):
 def test_every_state_move_leaves_one_line_saying_who_from_to(store):
     item = store.add("all", "work", actor="joe")["id"]
     assert _lines(store.item(item)) == []
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     store.update(item, actor="joe", state="open")
     lines = _lines(store.item(item))
     assert len(lines) == 2
@@ -73,7 +74,7 @@ def test_an_owner_reply_that_reopens_a_review_logs_the_move_and_the_task_still_a
     from src.plugins.taskmanager import reply_return
 
     item = store.add("all", "work", actor="joe")["id"]
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     store.post(item, "one more thing", actor="joe")
     assert any("review to open" in t for t in _lines(store.item(item)))
     with closing(store._connect(False)) as conn:
@@ -101,10 +102,11 @@ def test_a_working_claim_and_a_question_marked_answered_leave_lines_too(store):
 def test_point_15_new_and_reopened_tasks_land_open_and_the_agent_moves_them_on(store):
     item = store.add("all", "work", actor="claude")["id"]
     assert store.item(item)["state"] == "open"
-    store.update(item, actor="claude", state="review")
+    store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     assert store.post(item, "one more thing", actor="joe")["item"]["state"] == "open"
     store.update(item, actor="joe", approve=True)
     assert store.update(item, actor="joe", approve=False)["state"] == "open"
+    store.post(item, "back on it", actor="claude")
     assert store.update(item, actor="claude", state="todo")["state"] == "todo"
     lines = _lines(store.item(item))
     assert any("to open by the owner" in t for t in lines) and any("to todo by an agent" in t for t in lines)

@@ -291,6 +291,24 @@ test('editing only the name keeps retry_backoff_s and max_runtime_s as stored (u
   expect(stub.updateAutomation.mock.calls[0]![2]).toMatchObject({ name: 'renamed', retry_backoff_s: 30, max_runtime_s: 90 });
 });
 
+test('an agent step with no permission prompts saves only once the phrase is typed, sent beside the target', async () => {
+  const step = { kind: 'agent', folder: '/x/site', prompt: 'look', permission: 'unattended', tools: ['Read'], max_turns: 3, max_budget_usd: 1, timeout_s: 600 };
+  const stored = {
+    automation_id: 'aut_9', name: 'old', enabled: true, revision: 4, trigger: { cron: '0 3 * * *', timezone: 'UTC' },
+    target: { kind: 'sequence', steps: [{ kind: 'command', command: '/usr/bin/git pull --ff-only', project_id: null }, step] },
+    delivery: { notify: true, notify_on: 'failure' }, description: '', project_id: null, misfire: 'skip', retry_max: 0, retry_backoff_s: 300, max_runtime_s: null,
+  };
+  stub.updateAutomation.mockResolvedValue(saved);
+  app = mount(AutomationEditor, { target: document.body, props: { automation: stored as never, targets: recipeTargets as never, projects, onDone: vi.fn(), onCancel: vi.fn() } });
+  await settle();
+  expect(q<HTMLButtonElement>('[data-editor-save]').disabled).toBe(true);
+  await type('[data-agent-phrase]', 'run unattended with no permission prompts');
+  expect(q<HTMLButtonElement>('[data-editor-save]').disabled).toBe(false);
+  q('[data-editor-save]').click();
+  await settle();
+  expect(stub.updateAutomation.mock.calls[0]![2]).toMatchObject({ acknowledge_unattended: 'run unattended with no permission prompts' });
+});
+
 test('the command form takes alert exit codes, sends them, and blocks a bad list (#2709)', async () => {
   await mountEditor();
   await type('[data-auto-field="name"]', 'urgent check');

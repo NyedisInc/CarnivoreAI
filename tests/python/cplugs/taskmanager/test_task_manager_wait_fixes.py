@@ -23,6 +23,7 @@ from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_s
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_schedule import env  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_waits import INSTALL, ROUTE, iso, park, question_of, runner_at, wait_row
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture(autouse=True)
@@ -244,10 +245,10 @@ def test_moving_a_task_open_and_parking_it_again_cannot_reset_the_one_extension(
     env.store.update(item, actor="claude", state="open")
     with pytest.raises(TaskManagerInvalid, match="parked 2 times"):
         park(env.store, item, extend_reason="and again")
-    env.store.update(item, actor="claude", state="review")
+    env.store.update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     other = env.add(client)["id"]
     park(env.store, other)
-    env.store.update(other, actor="claude", state="review")
+    env.store.update(other, actor="claude", state="review", review_fields=REVIEW_TEXT)
     assert park(env.store, other)["wait"]["extended"] == 0
 
 

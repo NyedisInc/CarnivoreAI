@@ -15,6 +15,7 @@ export interface OverlayHost {
     unmount(): boolean;
     open(options?: Record<string, unknown>): boolean;
     close(): boolean;
+    preload(): Promise<boolean>;
     isHash(hash: string | null | undefined): boolean;
     wireDeepLink(target?: Window | null): () => void;
 }
@@ -132,5 +133,5 @@ export function createOverlayHost(
         };
     }
 
-    return { mount, unmount: () => unmountPanel(containerId), open, close, isHash, wireDeepLink };
+    return { mount, unmount: () => unmountPanel(containerId), open, close, preload: async () => (await ensureLoaded()) !== null, isHash, wireDeepLink };
 }

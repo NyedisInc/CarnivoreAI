@@ -60,7 +60,7 @@ describe('pluginGuideEntries', () => {
     test('finds the shipped slices by folder, each row inside its own plugin folder', () => {
         const { rows, prose } = pluginGuideEntries();
         expect(Object.keys(rows).length).toBeGreaterThan(20);
-        expect(Object.keys(rows).every((k) => /^web\/src\/cplugs\/[a-z0-9]+\//.test(k))).toBe(true);
+        expect(Object.keys(rows).every((k) => /^web\/src\/plugins\/[a-z0-9]+\//.test(k))).toBe(true);
         const plugins = new Set(prose.map((p) => p.plugin));
         for (const id of ['flow', 'reviewboard', 'save', 'share']) expect(plugins.has(id)).toBe(true);
         expect(prose.every((p) => /^\d+[a-z]?-[a-z-]+\.html$/.test(p.file) && p.html.length > 0)).toBe(true);

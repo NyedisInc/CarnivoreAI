@@ -21,7 +21,7 @@
   import { provideFrameHeader, provideTitlelessHost, type FrameHeader } from '../../opscenter/shell/frame-header.svelte';
   import { viewport } from '../../opscenter/engine/viewport.svelte';
   import { HEADER_OPTION, placementHeaderShown, type MenuSlot } from '../../opscenter/shell/widget-head';
-  import { terminalLayout } from '../../opscenter/engine/layout.svelte';
+  import { takeOutKey } from '../widgets-page/bar-run';
   import { t } from '../i18n/index.svelte';
   import State from '../base/State.svelte';
   import { useHomeTerminal } from './home-terminal.svelte';
@@ -75,6 +75,7 @@
   const resolved = $derived(resolvePlacement({ widget, view, target: home.target ?? target ?? (home.pending || home.failed ? 'pending' : null), instance: copy }));
   const manifest = $derived(resolved?.cell ?? widget);
   const slot = $derived((resolved?.slot ?? (widget.id.startsWith('core.') ? widget.id.slice('core.'.length) : widget.id)) as SlotId);
+  const family = $derived(manifest.instancing !== 'singleton');
   const entry = $derived(entryFor(slot));
   const meta = $derived.by(() => {
     try {
@@ -123,7 +124,8 @@
   }
 
   function remove(): void {
-    if (source?.remove(placementKey) && look.announceRemoved) terminalLayout.announce(t('session_rail.announce.removed', { title }));
+    if (look.undoRemoved) void takeOutKey(edge, placementKey, title, t);
+    else source?.remove(placementKey);
   }
 
   const declared = $derived(placementOptionsFor(widget.id) ?? null);

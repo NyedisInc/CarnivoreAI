@@ -1,3 +1,4 @@
+import { INDEX_KIND_CPLUG } from '../../catalog/kind-display';
 
 export class FakeApiError extends Error {
     payload: unknown;
@@ -34,7 +35,7 @@ export function reset(): void {
     server.sideloads = [];
 }
 
-export function loadedAnswer(id: string, kind = 'cplug'): Record<string, unknown> {
+export function loadedAnswer(id: string, kind: string = INDEX_KIND_CPLUG): Record<string, unknown> {
     const body = { id, item_id: `local/${id}`, kind, tier: 'local', unverified: true, needs_approval: false, warning: 'unreviewed code' };
     return { id: 'act_1', status: 'approved', result: { content: [{ type: 'text', text: JSON.stringify(body) }] } };
 }

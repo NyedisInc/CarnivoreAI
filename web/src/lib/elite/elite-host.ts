@@ -9,6 +9,8 @@ const host = createOverlayHost(ELITE_SCREEN_CONTAINER, { load: () => import('./E
 
 export const openEliteScreen = (options: { direct?: boolean } = {}): boolean => (inNativeShell() ? false : host.open({ ...options }));
 
+export const preloadEliteScreen = (): Promise<boolean> => (inNativeShell() ? Promise.resolve(false) : host.preload());
+
 export const closeEliteScreen = (): boolean => host.close();
 
 export const wireEliteDeepLink = (target?: Window | null): (() => void) => host.wireDeepLink(target);

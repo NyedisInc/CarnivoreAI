@@ -15,16 +15,16 @@ real installation, never the live ``cloude`` tmux socket:
   - session entry (launchpad row -> interactive terminal)
   - session switching, cold and warm, unchanged geometry
   - launch (create -> interactive terminal)
-  - a menu (the session sidebar's real slide-out panel)
-  - settings (the real settings panel)
+  - a menu (the session sidebar's real slide-out panel, hidden and opened again)
+  - settings (the real settings page)
+  - what the first page load fetches: files, bytes, API calls
   - notifications, hook-to-visible-toast (via the app's own documented
     canonical synthetic-toast entry point - see ``PerfClient.create_toast``
     for exactly what is and is not measured by that substitution)
-  - archive-scrolling frame times, proxied by the launchpad's own running-
-    sessions list at N=50 (see the module docstring section below, "ABOUT
-    THE ARCHIVE PROXY", for why)
+  - archive-scrolling frame times, proxied by the home page's own
+    scrolling content (see "ABOUT THE ARCHIVE PROXY" below for why)
   - startup, cold (real TOTP login, fresh browser context) and warm
-    (reload with a token already held)
+    (the home address again, token already held)
   - idle CPU and memory of the server process itself, at each session count
 
 WHY EVERY SESSION IS ``agent_type="shell"``. The plan explicitly requires
@@ -79,9 +79,9 @@ ingester against fabricated transcript files - either one a correctness
 risk to take on inside a performance harness, and out of proportion to
 what this file's fence and time budget allow. What is measured instead is
 frame-timing (``requestAnimationFrame`` deltas) while programmatically
-scrolling the launchpad's OWN real, currently-rendered running-sessions
-list at N=50 - real CSS, real DOM, real paint, just not the archive's own
-virtualization code. This is reported as a proxy, explicitly, and a real
+scrolling the home page's OWN real, currently-rendered content - real
+CSS, real DOM, real paint, just not the archive's own virtualization
+code. This is reported as a proxy, explicitly, and a real
 archive-scroll measurement is named as a follow-up in the baseline doc
 rather than silently stood in for.
 
@@ -206,6 +206,7 @@ def run_for_session_count(n_sessions: int, quick: bool = False) -> dict:
         result["boot_seconds"] = server.boot_seconds
         client = PerfClient(server.base_url, server.totp_secret)
         client.login()
+        client.mark_account_welcome_seen()
         result["idle_at_zero_sessions"] = _idle_sample(server.pid, seconds=IDLE_WINDOW_S)
         _start_background_sessions(server, client, n_sessions, run_tag)
         result["idle_at_n_sessions"] = _idle_sample(server.pid, seconds=IDLE_WINDOW_S)
@@ -301,9 +302,9 @@ def build_report(all_results: list[dict]) -> tuple[str, str]:
         ("settings open, cold", "settings_open_cold_ms"),
         ("settings open, warm", "settings_open_warm_ms"),
         ("notification: hook to visible toast", "notification_toast"),
-        ("archive-scroll proxy: frame gap (launchpad list, requestAnimationFrame)", "scroll_frame_gaps_ms"),
+        ("archive-scroll proxy: frame gap (home page, requestAnimationFrame)", "scroll_frame_gaps_ms"),
         ("startup, cold (real TOTP login)", "startup_cold_ms"),
-        ("startup, warm (reload, token held)", "startup_warm_ms"),
+        ("startup, warm (home address again, token held)", "startup_warm_ms"),
     ]:
         lines.append(full_row(label, key_path))
     lines.append("")
@@ -337,6 +338,15 @@ def build_report(all_results: list[dict]) -> tuple[str, str]:
             v = (r.get(key) or {}).get("rss_kb")
             cells.append(f"{v / 1024.0:.1f} MB" if v is not None else "n/a")
         lines.append(f"| {label} | " + " | ".join(cells) + " |")
+    for label, key, scale in [
+        ("first page load: files", "files", 1),
+        ("first page load: files, KB over the wire", "file_wire_bytes", 1024),
+        ("first page load: files, KB unpacked", "file_bytes", 1024),
+        ("first page load: API calls", "api_calls", 1),
+        ("cold login attempts (over 1: startup, cold ran on a filled browser cache)", "login_attempts", 1),
+    ]:
+        cells = [f"{r['first_load'][key] / scale:.0f}" for r in all_results]
+        lines.append(f"| {label} | " + " | ".join(cells) + " |")
     cells = []
     for r in all_results:
         v = r.get("db_read_ms_at_n")
@@ -349,7 +359,7 @@ def build_report(all_results: list[dict]) -> tuple[str, str]:
     todo_lines = [f"### Performance baseline, {stamp}"]
     for r in all_results:
         typing_p95 = summarize(r.get("typing_warm", {}).get("total") or []).p95
-        switch_p95 = summarize([r.get("session_switch_warm_ms")] if r.get("session_switch_warm_ms") is not None else []).p95
+        switch_p95 = summarize(r.get("session_switch_warm_ms") or []).p95
         toast_p95 = summarize(r.get("notification_toast") or []).p95
         todo_lines.append(
             f"- N={r['n_sessions']}: typing echo warm p95 {fmt_ms(typing_p95)}, "

@@ -11,8 +11,10 @@ import structlog
 from src.core.message_model_secrets import (
     DETECTOR_PEM_PRIVATE_KEY,
     SecretFinding,
+    scan_text,
 )
 from src.core.stream_redactor_ansi import (
+    REDACTION_CHAR,
     PlainView,
     plain_view,
     redact_osc,
@@ -22,9 +24,9 @@ from src.core.stream_redactor_detect import (
     CONTEXT_CHARS,
     _StarredSpan,
     _carry_spans,
+    _Detected,
     _detect,
     bridged_detectors,
-    _scan_windows,
     _stand_in,
 )
 from src.core.stream_redactor_wrap import (
@@ -91,6 +93,7 @@ class _Pass:
     osc_open: bool
     word_boundary: Optional[bool]
     context: str
+    context_gaps: Tuple[int, ...]
 
 
 def _process(
@@ -106,6 +109,7 @@ def _process(
     at_word_start: bool,
     context: str = "",
     starred_spans: Tuple[_StarredSpan, ...] = (),
+    context_gaps: Tuple[int, ...] = (),
 ) -> _Pass:
     view = plain_view(raw, in_osc=in_osc)
     plain, index_map = view.text, view.index_map
@@ -113,11 +117,15 @@ def _process(
     original = context + plain
     full, standing = _stand_in(original, starred_spans)
 
-    def scan(text: str, bridged: bool = False) -> List[SecretFinding]:
-        wanted = bridged_detectors(detectors) if bridged else detectors
-        return _scan_windows(text, wanted, tail_bytes) if text else []
+    gaps = [*context_gaps, *[lead + at for at in view.gaps]]
 
-    found = _detect(full, original, lead, scan)
+    def scan(text: str, bridged: bool = False, only: Optional[Tuple[str, ...]] = None) -> List[SecretFinding]:
+        wanted = bridged_detectors(detectors) if bridged else detectors
+        if only is not None:
+            wanted = tuple(name for name in only if wanted is None or name in wanted)
+        return scan_text(text, wanted, trust_vendor_marker=True) if text else []
+
+    found = _detect(full, original, lead, scan, gaps)
     region_ranges: List[Tuple[int, int]] = []
     still_open: List[Tuple[str, int]] = []
 
@@ -140,8 +148,11 @@ def _process(
         else:
             region_ranges.append((start, end))
 
+    keep = _unfinished_from(
+        original, lead, found, lead + _word_floor(raw, view))
     release = _release_point(
         raw, view,
+        keep=None if keep is None else max(0, keep - lead),
         tail_bytes=tail_bytes,
         max_buffer=max_buffer,
         region_open=bool(still_open),
@@ -165,8 +176,18 @@ def _process(
 
     cut = view.osc_payload_at
     osc_open = cut is not None and release > cut
-    spans = found.spans + [(start, end, frozenset()) for start, end in region_ranges]
-    findings = found.findings
+    scanned, findings = found.spans, found.findings
+    if keep is not None:
+        later = max(keep, lead + plain_release)
+        scanned = [
+            span for span in scanned
+            if span[0] < later or REDACTION_CHAR in original[span[0]:span[1]]
+        ]
+        findings = [hit for hit in findings if hit.offset < later]
+    row = max(full.rfind("\n"), full.rfind("\r")) + 1
+    cut_at = max(row, lead + plain_release)
+    spans = [(start, min(end, cut_at) if start < row else end, skip) for start, end, skip in scanned]
+    spans += [(start, end, frozenset()) for start, end in region_ranges]
     text = raw
     if spans or view.osc or osc_open:
         chars = list(raw)
@@ -183,14 +204,16 @@ def _process(
     out_plain = "".join(text[index_map[p]] for p in range(
         max(0, plain_release - CONTEXT_CHARS), plain_release))
     next_context = (context + out_plain)[-CONTEXT_CHARS:]
+    shift = len(next_context) - lead - plain_release
     return _Pass(
         text, findings, region,
-        _carry_spans(full, found.spans + [
+        _carry_spans(full, scanned + [
             carried for carried in standing
             if not any(carried[0] < end and start < carried[1]
-                       for start, end, _ in found.spans)
-        ], len(next_context) - lead - plain_release),
+                       for start, end, _ in scanned)
+        ], shift),
         release, osc_open, boundary, next_context,
+        tuple(at + shift for at in gaps[bisect.bisect_right(gaps, -shift):bisect.bisect_right(gaps, lead + plain_release)]),
     )
 
 
@@ -209,6 +232,37 @@ def _outside_escape(view: PlainView, release: int, *, forward: bool) -> int:
     return release
 
 
+FLOOR_JUMPS: int = 3
+
+
+def _word_floor(raw: str, view: PlainView) -> int:
+    jumps = 0
+    for start, end in reversed(view.escapes):
+        if raw[end - 1] in "Hfd" and raw.startswith("\x1b[", start):
+            jumps += 1
+            if jumps == FLOOR_JUMPS:
+                return bisect.bisect_left(view.index_map, end)
+    return 0
+
+
+def _unfinished_from(
+    read: str, lead: int, found: _Detected, floor: int = 0,
+) -> Optional[int]:
+    pending = pending_bridge(read, len(read))
+    if pending is not None and read[pending:].rstrip(" ").endswith(("$", "#", "%")):
+        pending = None
+    edge = len(read) if pending is None else pending
+    starts = [start for start, end, _ in found.spans if end >= edge]
+    if not starts and not any("eyJ" in view.text for view in found.joined):
+        return None
+    loose = found.joined[0].removed
+    head = max(floor, _word_start(read, edge, loose))
+    if edge - head <= WORD_HOLD_CHARS or (not starts and "eyJ" not in "".join(
+            read[at] for at in range(head, edge) if at not in loose)):
+        return None
+    return min([head, *starts])
+
+
 def _release_point(
     raw: str,
     view: PlainView,
@@ -222,6 +276,7 @@ def _release_point(
     read: str = "",
     lead: int = 0,
     bridged: Sequence[FrozenSet[int]] = (frozenset(),),
+    keep: Optional[int] = None,
 ) -> int:
     held = len(raw)
     index_map = view.index_map
@@ -235,14 +290,16 @@ def _release_point(
         pending = pending_bridge(text, stop)
         if pending is not None:
             head = _word_start(text, pending, loose)
-            if any(carries_marker(text, head, pending, reading)
-                   for reading in bridged):
+            if (sum(1 for q in range(head, len(text)) if q not in loose) <= WORD_HOLD_CHARS
+                    and any(carries_marker(text, head, pending, reading) for reading in bridged)):
                 stop = head
         begins_here = stop > 0 or at_word_start
         size = sum(1 for q in range(stop, len(text)) if q not in loose)
         held_from = max(0, stop - lead)
         if begins_here and 0 < size <= WORD_HOLD_CHARS and held_from < len(index_map):
             release = min(release, index_map[held_from])
+        if keep is not None and keep < len(index_map):
+            release = min(release, index_map[keep])
         return release
 
     release = _outside_escape(
@@ -252,6 +309,8 @@ def _release_point(
             0, bisect.bisect_left(index_map, release) - REGION_GUARD_CHARS
         )
         release = index_map[guarded] if guarded < len(index_map) else release
+    if keep is not None and keep < len(index_map):
+        release = min(release, index_map[keep])
 
     if held - release > max_buffer:
         forced = held - max_buffer

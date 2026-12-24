@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.core.perf_hooks import call_counter
+from src.core.perf_hooks.executors import InteractivePool, interactive_max_workers
 
 TOP_ROWS = 25
 
@@ -45,7 +46,7 @@ def _record(kind: str, name: str, cpu: float) -> None:
         row[1] += cpu
 
 
-class _CountingExecutor(ThreadPoolExecutor):
+class _CountingExecutor(InteractivePool):
 
     def submit(self, fn, /, *args, **kwargs):  # noqa: D401
         if not call_counter.is_active():
@@ -98,8 +99,6 @@ def attach(loop: asyncio.AbstractEventLoop) -> bool:
     if id(loop) in _saved_factories:
         return False
     if id(loop) not in _installed_loops:
-        from src.core.perf_hooks.executors import interactive_max_workers  # noqa: PLC0415
-
         old = getattr(loop, "_default_executor", None)
         loop.set_default_executor(_CountingExecutor(max_workers=interactive_max_workers(), thread_name_prefix="counted"))
         if isinstance(old, ThreadPoolExecutor):

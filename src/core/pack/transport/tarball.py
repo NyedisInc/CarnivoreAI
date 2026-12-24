@@ -7,13 +7,13 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import unicodedata
 from pathlib import Path
 from typing import IO, List, Optional, Sequence
 
 import structlog
 
 from src.config import settings
+from src.core.pack.transport import repo_guard
 
 logger = structlog.get_logger()
 
@@ -88,16 +88,12 @@ def list_members(archive: str) -> List[str]:
     return [ln for ln in tar.stdout.decode("utf-8", "replace").splitlines() if ln]
 
 
-def _norm_component(part: str) -> str:
-    return unicodedata.normalize("NFC", part).casefold().rstrip(". ")
-
-
 def unsafe_member(name: str) -> bool:
     parts = Path(name).parts
-    if name.startswith("/") or ".." in parts or any(_norm_component(p) == ".git" for p in parts):
+    if name.startswith("/") or ".." in parts or repo_guard.git_control(name):
         return True
     clean = [p for p in parts if p != "."]
-    return bool(clean) and _norm_component(clean[0]) == ".gitmodules"
+    return bool(clean) and repo_guard.norm_component(clean[0]) == ".gitmodules"
 
 
 def _refuse_member(m: tarfile.TarInfo) -> Optional[str]:
@@ -158,6 +154,7 @@ def extract_tarball(archive: str, dest: str, *, max_bytes: Optional[int] = None,
     os.makedirs(dest, exist_ok=True)
     zst = subprocess.Popen([_zstd(), "-dc", "-q", archive], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     count = 0
+    names: List[str] = []
     try:
         with tarfile.open(fileobj=_CountingReader(zst.stdout, limit), mode="r|") as tar:
             for m in tar:
@@ -168,6 +165,10 @@ def extract_tarball(archive: str, dest: str, *, max_bytes: Optional[int] = None,
                 if _through_link(dest, m.name, is_link=m.issym()):
                     raise TarballError("unsafe_archive", "the archive writes through a link")
                 tar.extract(m, dest, set_attrs=False, filter="data")
+                names.append(m.name + "/" if m.isdir() else m.name)
+        found = repo_guard.bare_folders(names)
+        if found:
+            raise TarballError("unsafe_archive", repo_guard.refusal(found[0]))
     except (tarfile.TarError, OSError, ValueError) as exc:
         _clean(dest, made)
         raise TarballError("tar_failed", "the archive could not be unpacked") from exc

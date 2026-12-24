@@ -20,6 +20,8 @@
 
     const offered = $derived<Example[]>(offeredExamples(rows));
     const found = $derived(Array.from(new Set<Harness>(rows.filter((r) => r.installed !== false && (r.harness === 'claude' || r.harness === 'codex')).map((r) => r.harness))));
+    const defaultClaude = $derived(rows.find((r) => r.harness === 'claude' && r.default) ?? rows.find((r) => r.harness === 'claude'));
+    const showSkipNote = $derived(rows.some((r) => r.id === 'claude-skip-prompts') && defaultClaude?.permissions === 'ask');
     const taken = $derived(new Set(rows.map((r) => r.id)));
 
     onMount(() => void load());
@@ -65,6 +67,7 @@
         {found.length > 0 ? t('first_run.profiles.found', { agents: found.join(', ') }) : t('first_run.profiles.none_found')}
     </p>
     <p class="first-run__text">{t('first_run.profiles.body')}</p>
+    {#if showSkipNote}<p class="first-run__text" data-first-run="profiles-skip-note">{t('first_run.profiles.skip_note')}</p>{/if}
     <LaunchProfileExamples examples={offered} {used} open t={t} actionKey="first_run.profiles.add" doneKey="first_run.profiles.added" disabled={busy} onUse={(id) => void add(id)} />
     {#if problem}<p class="first-run__problem" role="alert" data-first-run="profiles-error">{problem}</p>{/if}
     <div class="first-run__actions">

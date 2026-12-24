@@ -12,6 +12,7 @@ from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_s
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_schedule import env  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_waits import INSTALL, ROUTE, fresh_rate_limit, park, told  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 HOLD = {"wait_kind": "children"}
 
@@ -105,7 +106,7 @@ def test_an_agents_move_of_a_held_parent_stays_waiting_says_why_and_the_stop_is_
     store = huddle_store(manager)
     parent = store.add("all", "t", actor="joe")["id"]
     fork_held(store, parent)
-    ok, answer = call(manager, "task_manager_update", {"item": parent, "state": "review"})
+    ok, answer = call(manager, "task_manager_update", {"item": parent, "state": "review", **REVIEW_TEXT})
     assert ok and answer["state"] == "waiting" and answer["blocked"].startswith("held by its forked tasks (1 still open")
     stop = lineage_of(store, parent)[-1]
     assert (stop["from"], stop["to"], stop["by"], stop["detail"]) == ("waiting", "waiting", "carnivore", "blocked")
@@ -118,7 +119,7 @@ def test_a_hold_with_no_holding_child_left_is_cleared_at_the_check_and_the_move_
     parent = store.add("all", "t", actor="joe")["id"]
     child = fork_held(store, parent)["id"]
     store.update(child, actor="joe", state="done")
-    moved = store.update(parent, actor="claude", state="review")
+    moved = store.update(parent, actor="claude", state="review", review_fields=REVIEW_TEXT)
     assert moved["state"] == "review" and "blockers" not in moved and hold_rows(store, parent)[0]["cleared_by"] == "carnivore"
 
 
@@ -141,7 +142,7 @@ def test_the_owners_reply_keeps_the_hold_and_his_tick_waits_for_the_forks(manage
 def test_the_last_child_finishing_hands_the_parent_back_open_once_and_tells_its_agent(client, env, told):  # noqa: F811
     parent = env.add(client)["id"]
     first, second = fork_held(env.store, parent)["id"], fork_held(env.store, parent)["id"]
-    env.store.update(first, actor="claude", state="review")
+    env.store.update(first, actor="claude", state="review", review_fields=REVIEW_TEXT)
     assert release(env) == 0 and env.store.item(parent)["state"] == "waiting"
     env.store.update(second, actor="joe", state="todo")
     assert release(env) == 1 and release(env) == 0

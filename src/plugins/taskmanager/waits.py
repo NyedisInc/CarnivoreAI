@@ -21,6 +21,9 @@ logger = structlog.get_logger()
 
 INSTALL, SESSION, PERSON, VENDOR, OTHER = "install", "session", "person", "vendor", "other"
 KINDS = (INSTALL, SESSION, PERSON, VENDOR, OTHER)
+SESSION_NEEDS_CHECK = ("a wait on another agent's work names what it watches (rule session_wait_needs_check): add wait_check "
+                       "{kind: item_state, item: <that task's id>, state: review} so this task opens by itself when that task reaches the state "
+                       "and both rows link to each other, or {kind: session_idle, session: <id>} when it waits on a session going quiet.")
 DEFAULT_EXPECT_S: Mapping[str, int] = {INSTALL: 3600, SESSION: 3 * 3600, PERSON: 24 * 3600, VENDOR: 24 * 3600}
 GRACE_FRACTION = 0.5
 MIN_GRACE_S = 15 * 60
@@ -40,7 +43,11 @@ SKIPPED = "skipped"
 REOPENABLE = (CLEARED, FAILED, SKIPPED, EXPIRED)
 SELECT_COL = ("(SELECT json_object('waiting_on', w.waiting_on, 'kind', w.kind, 'set_at', w.set_at, 'expect_by', w.expect_by, 'deadline', w.deadline, "
               "'extended', w.extended, 'extend_reason', w.extend_reason, 'check_kind', w.check_kind, 'check_result', w.check_result, "
-              "'status', w.status, 'legacy', w.legacy) FROM work_item_waits w WHERE w.item_id = work_items.id AND w.legacy = 0 AND w.status IN ('active', 'escalated') "
+              "'status', w.status, 'legacy', w.legacy, 'check_next_at', w.check_next_at, "
+              "'check_item', CASE WHEN w.check_kind = 'item_state' THEN json_extract(w.check_json, '$.item') END, "
+              "'check_state', CASE WHEN w.check_kind = 'item_state' THEN json_extract(w.check_json, '$.state') END, "
+              "'check_item_title', CASE WHEN w.check_kind = 'item_state' THEN (SELECT COALESCE(NULLIF(t.title, ''), t.text) FROM work_items t "
+              "WHERE t.id = json_extract(w.check_json, '$.item') AND t.deleted = 0) END) FROM work_item_waits w WHERE w.item_id = work_items.id AND w.legacy = 0 AND w.status IN ('active', 'escalated') "
               "ORDER BY w.id DESC LIMIT 1) AS wait_json")
 FIELD = "wait"
 TOKEN_KEY = "wait_token"
@@ -221,6 +228,8 @@ def prepare_park(conn: sqlite3.Connection, row: Mapping[str, Any], args: Mapping
     if plan["blocked"]:
         raise TaskManagerInvalid(plan["blocked"])
     spec = clean_spec(args, now, extending=plan["extending"])
+    if spec.kind == SESSION and spec.check is None:
+        raise TaskManagerInvalid(SESSION_NEEDS_CHECK, rule="session_wait_needs_check")
     return Park(spec, set_by, plan["in_place"])
 
 
@@ -279,6 +288,17 @@ class WaitStore:
                                (status, status, now if status == EXPIRED else None, status, now + ESCALATION_BACKSTOP_S, wait["id"], now))
             return status if cur.rowcount == 1 else ""
 
+    def due_nudges(self, now: float) -> List[Dict[str, Any]]:
+        with closing(self._store._read_connection()) as conn:
+            rows = conn.execute("SELECT w.* FROM work_item_waits w JOIN work_items i ON i.id = w.item_id WHERE w.status = 'active' AND w.nudged_at IS NULL AND i.deleted = 0 "
+                                "AND w.expect_by <= ? AND w.deadline > ? ORDER BY w.expect_by", (now, now)).fetchall()
+        return [{k: r[k] for k in r.keys() if k != "token_hash"} for r in rows]
+
+    def claim_nudge(self, wait_id: int, now: float) -> bool:
+        with closing(self._store._connect(True)) as conn, conn:
+            cur = conn.execute("UPDATE work_item_waits SET nudged_at = ? WHERE id = ? AND status = 'active' AND nudged_at IS NULL", (now, wait_id))
+            return cur.rowcount == 1
+
     def claim_backstop(self, wait: Mapping[str, Any], now: float) -> bool:
         with closing(self._store._connect(True)) as conn, conn:
             cur = conn.execute("UPDATE work_item_waits SET deadline = ? WHERE id = ? AND status = 'escalated' AND deadline <= ?",
@@ -324,7 +344,9 @@ class WaitStore:
         with closing(self._store._read_connection()) as conn:
             row = conn.execute("SELECT MIN(deadline) AS d FROM work_item_waits WHERE status IN ('active', 'escalated')").fetchone()
             check = conn.execute("SELECT MIN(check_next_at) AS c FROM work_item_waits WHERE status = 'active' AND check_json != '' AND check_next_at IS NOT NULL").fetchone()
-        times = [t for t in (row["d"], check["c"] if include_checks else None) if t is not None]
+            nudge = conn.execute("SELECT MIN(w.expect_by) AS n FROM work_item_waits w JOIN work_items i ON i.id = w.item_id "
+                                 "WHERE w.status = 'active' AND w.nudged_at IS NULL AND i.deleted = 0").fetchone()
+        times = [t for t in (row["d"], check["c"] if include_checks else None, nudge["n"]) if t is not None]
         return min(times) if times else None
 
 

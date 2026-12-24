@@ -21,6 +21,7 @@ if str(ROOT) not in sys.path:
 
 # ruff: noqa: E402
 from src.core.upload_sweeper import UploadSweeper  # noqa: E402
+from tests.helpers.structlog_defaults import default_structlog  # noqa: E402,F401
 
 BUCKET_NAMES = (".carnivore_uploads", ".cloude_uploads")
 UPLOAD_DIR_NAME = BUCKET_NAMES[0]
@@ -126,7 +127,7 @@ async def test_sweeper_handles_missing_uploads_dir(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_sweeper_run_loop_cancellation(tmp_path, capfd):
+async def test_sweeper_run_loop_cancellation(tmp_path, default_structlog, capfd):  # noqa: F811
     sweeper = _make_sweeper(
         [str(tmp_path)],
         ttl_seconds=60,
@@ -145,7 +146,7 @@ async def test_sweeper_run_loop_cancellation(tmp_path, capfd):
 
 
 @pytest.mark.asyncio
-async def test_sweeper_per_base_error_does_not_kill_loop(tmp_path, monkeypatch, capfd):
+async def test_sweeper_per_base_error_does_not_kill_loop(tmp_path, monkeypatch, default_structlog, capfd):  # noqa: F811
     good = tmp_path / "good"
     good.mkdir()
     target = _seed_file(good, "good.png", age_seconds=999_999)

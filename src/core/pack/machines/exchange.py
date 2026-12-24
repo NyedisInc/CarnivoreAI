@@ -65,6 +65,10 @@ def agents_signature(agents: Dict[str, Any]) -> Any:
             int(((agents.get("machine") or {}).get("cpu_pct") or 0) // 10), int(((agents.get("carnivore") or {}).get("rss_mb") or 0) // 256))
 
 
+class StandInAlpha(ValueError):
+    pass
+
+
 class PackMachines:
 
     def __init__(self, *, install_id: str, label: str, app_version: str, state: ConfigState, collector: Any,
@@ -394,6 +398,8 @@ class PackMachines:
 
     def edit_settings(self, changes: Dict[str, Any]) -> settings_doc.PackSettings:
         held_alpha = self.custody.settings().master_install_id
+        if held_alpha == self.install_id and changes.get("master_install_id", held_alpha) != held_alpha and self.custody.stand_in():
+            raise StandInAlpha("this computer stands in for the alpha, so it cannot name another one")
         doc = self.custody.mint(changes, strict=True)
         if held_alpha == self.install_id and doc.master_install_id != self.install_id:
             self.custody.hand_over_roster(doc)

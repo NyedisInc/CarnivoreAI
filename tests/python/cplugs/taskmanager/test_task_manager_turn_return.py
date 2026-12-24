@@ -11,6 +11,7 @@ from src.plugins.taskmanager import lineage, turn_return
 from tests.python.cplugs.taskmanager.roles_rig import BASE
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client, note, pasted  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_tags import World, add, store_of  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture
@@ -40,7 +41,7 @@ def history(world, item: int) -> list:
 
 def review_item(client, world) -> int:
     item = add(client)
-    store_of(world.app).update(item, actor="claude", state="review")
+    store_of(world.app).update(item, actor="claude", state="review", review_fields=REVIEW_TEXT)
     return item
 
 

@@ -11,14 +11,17 @@ import structlog
 from src.api.catalog_required_routes import run_required_pass
 from src.config import settings
 from src.core import resource_push
+from src.core.boot import quiet_gate
 from src.core.boot.steps import BootStep, StepFn, teardown_slot
 from src.core.boot.teardown import stop_task
 from src.core.browsers.manager import BrowserManager
 from src.core.catalog import theme_migration
 from src.core.catalog.index_refresher import IndexRefresher
 from src.core.pipe_prune import PipePruner
+from src.core.product_identity import test_mode_enabled
 from src.core.retention.scheduler import run_forever as run_retention
 from src.core.resource_push import topics as resource_topics
+from src.core.shared_helpers.pool import HELPERS
 from src.core.skills.auto_update import after_refresh_hook, run_auto_update_pass
 from src.core.skills.journal_recovery import recover_pending
 from src.core.skills.project_scope import ProjectPathRefused, known_project_roots
@@ -38,6 +41,15 @@ logger = structlog.get_logger()
 class _Tasks:
 
     by_name: dict[str, "asyncio.Task[object]"] = field(default_factory=dict)
+
+
+def _start_quiet_gate(_ctx: "BootContext", _tasks: _Tasks) -> None:
+    if not test_mode_enabled():
+        quiet_gate.arm()
+
+
+def _stop_quiet_gate(_ctx: "BootContext", _tasks: _Tasks) -> None:
+    quiet_gate.disarm()
 
 
 def _start_browsers(ctx: "BootContext", tasks: _Tasks) -> None:
@@ -148,14 +160,13 @@ def _start_auto_update(ctx: "BootContext", tasks: _Tasks) -> None:
 
     async def _boot_auto_update() -> None:
         await asyncio.wait({skill_journal_task})
-        from src.core.product_identity import test_mode_enabled
-
-        if not test_mode_enabled():
-            await asyncio.sleep(15.0)
-        await run_required_pass(app)
-        await run_adoption_pass(services)
-        await run_catalog_move_pass(services, settings.get_state_dir())
-        await run_auto_update_pass(services)
+        async with quiet_gate.turn() as run:
+            if not run:
+                return
+            await run_required_pass(app)
+            await run_adoption_pass(services)
+            await run_catalog_move_pass(services, settings.get_state_dir())
+            await run_auto_update_pass(services)
 
     catalog_index_refresher = IndexRefresher(services.catalog.index_cache, services=services)
     catalog_index_refresher.start()
@@ -190,6 +201,10 @@ async def _stop_retention(_ctx: "BootContext", tasks: _Tasks) -> None:
     await stop_task(tasks.by_name.get("retention"))
 
 
+async def _stop_shared_helpers(_ctx: "BootContext", _tasks: _Tasks) -> None:
+    await HELPERS.stop_all()
+
+
 def steps() -> list[BootStep]:
     tasks = _Tasks()
 
@@ -197,6 +212,8 @@ def steps() -> list[BootStep]:
         return lambda ctx: fn(ctx, tasks)
 
     return [
+        BootStep(name="boot_quiet_gate", order=5, start=bind(_start_quiet_gate), stop=bind(_stop_quiet_gate),
+                 stop_order=teardown_slot(0)),
         BootStep(name="browsers", order=360, stop_parts=("browser_sweep_task", "browser_manager"), start=bind(_start_browsers), stop=bind(_stop_browsers),
                  stop_order=teardown_slot(44)),
         BootStep(name="upload_sweeper", order=370, stop_parts=("upload_sweeper_task",), start=bind(_start_upload_sweeper), stop=bind(_stop_upload_sweeper),
@@ -213,4 +230,5 @@ def steps() -> list[BootStep]:
                  stop=bind(_stop_turn_checkpoints), stop_order=teardown_slot(30)),
         BootStep(name="retention", order=416, stop_name="retention_task", start=bind(_start_retention), stop=bind(_stop_retention),
                  stop_order=teardown_slot(50)),
+        BootStep(name="shared_helpers", order=417, stop=bind(_stop_shared_helpers), stop_order=teardown_slot(51)),
     ]

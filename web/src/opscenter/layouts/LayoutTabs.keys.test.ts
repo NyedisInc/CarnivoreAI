@@ -7,7 +7,8 @@ const saved = vi.hoisted(() => [
   { layout_uuid: 'b', name: 'bravo', colour: '', gradient: null },
   { layout_uuid: 'c', name: 'charlie', colour: '', gradient: 'ember' },
 ]);
-vi.mock('../../lib/layouts-bridge/api.svelte', () => ({
+vi.mock('../../lib/layouts-bridge/api.svelte', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/layouts-bridge/api.svelte')>()),
   layouts: { data: saved },
   layoutByUuid: (uuid: string) => saved.find((one) => one.layout_uuid === uuid) ?? null,
 }));

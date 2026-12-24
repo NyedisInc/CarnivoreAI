@@ -88,22 +88,22 @@ describe('what is torn out', () => {
     expect(tabTearOffTarget('widget:my-plug.panel@panel-12345678')).toBeNull();
     expect(tabTearOffTarget('widget:my-plug.open')).toBeNull();
 
-    cplugEnablement.enabled = { huddle: true };
+    cplugEnablement.enabled = { taskmanager: true };
     cplugEnablement.read = true;
     expect(cellTearOffTarget('huddle.chat:agent:7')).toEqual({ kind: 'widget', id: 'huddle.chat:agent:7' });
     expect(tabTearOffTarget('widget:huddle.chat@agent-7')).toEqual({ kind: 'widget', id: 'huddle.chat:agent-7' });
-    cplugEnablement.enabled = { huddle: false };
+    cplugEnablement.enabled = { taskmanager: false };
     expect(cellTearOffTarget('huddle.chat:agent:7')).toBeNull();
     expect(tabTearOffTarget('widget:huddle.chat@agent-7')).toBeNull();
 
-    cplugEnablement.enabled = { reviewboard: false, huddle: false, flow: false };
+    cplugEnablement.enabled = { reviewboard: false, taskmanager: false, flow: false };
     cplugEnablement.read = true;
     expect(tabTearOffTarget('reviewboard')).toBeNull();
-    expect(tabTearOffTarget('huddle')).toBeNull();
+    expect(tabTearOffTarget('huddle')).toBeNull(); // the Task Manager
     expect(tabTearOffTarget('flow')).toBeNull();
     expect(tabTearOffTarget('devwidgetlab')).toBeNull();
 
-    cplugEnablement.enabled = { reviewboard: true, huddle: true, flow: true, devwidgetlab: true };
+    cplugEnablement.enabled = { reviewboard: true, taskmanager: true, flow: true, devwidgetlab: true };
     expect(tabTearOffTarget('reviewboard')).toEqual({ kind: 'tab', id: 'reviewboard' });
     expect(tabTearOffTarget('huddle')).toEqual({ kind: 'tab', id: 'huddle' });
     expect(tabTearOffTarget('flow')).toEqual({ kind: 'tab', id: 'flow' });

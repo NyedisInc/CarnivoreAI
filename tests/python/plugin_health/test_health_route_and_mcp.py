@@ -37,7 +37,7 @@ def served(tmp_path, client, owner_jwt, key_store):  # noqa: F811
 
 def test_the_owner_reads_the_report_and_an_api_key_cannot(served):
     refused = served.client.get(URL, headers=served.key)
-    assert refused.status_code == 403 and refused.json()["detail"] == {"reason": "api_key_forbidden"}
+    assert refused.status_code == 403 and refused.json()["detail"]["reason"] == "api_key_forbidden"
 
     r = served.client.get(URL, headers=served.owner)
     assert r.status_code == 200, r.text

@@ -179,7 +179,8 @@ async def _wait_far_text(rig, text: str) -> None:
         if any(text in p.read_text(errors="replace") for p in pipes.glob("*.pipe")):
             return
         await asyncio.sleep(0.1)
-    raise AssertionError(f"{text!r} never reached the far pane")
+    held = {p.name: p.read_text(errors="replace")[-600:] for p in pipes.glob("*.pipe")}
+    raise AssertionError(f"{text!r} never reached the far pane's output file: {held!r}")
 
 
 def _app(mgr) -> FastAPI:

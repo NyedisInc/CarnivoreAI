@@ -152,3 +152,19 @@ test('the CSS uses 4 mitered GPU linear-gradient ribbon strips with zero @proper
   expect(frame.style.getPropertyValue('--oc-comet-aspect')).toBe('');
   expect(frame.querySelector(':scope > .comet-ribbon-ring')).toBeNull();
 });
+
+test('a comet on a host that draws nothing leaves the clock, and joins again when it is shown', () => {
+  const calls: string[] = [];
+  (globalThis as { AmbientTicker?: unknown }).AmbientTicker = { registerComet: () => calls.push('on'), unregisterComet: () => calls.push('off') };
+  const frame = document.createElement('div');
+  let box = { width: 200, height: 100 };
+  frame.getBoundingClientRect = () => box as DOMRect;
+  applyComet(frame, 'unread', comet.lap);
+  box = { width: 0, height: 0 };
+  applyComet(frame, 'unread', comet.lap);
+  box = { width: 200, height: 100 };
+  applyComet(frame, 'unread', comet.lap);
+  applyComet(frame, null, comet.lap);
+  delete (globalThis as { AmbientTicker?: unknown }).AmbientTicker;
+  expect(calls).toEqual(['on', 'off', 'on', 'off']);
+});

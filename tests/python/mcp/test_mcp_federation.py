@@ -125,8 +125,9 @@ def test_a_bare_tmux_name_never_names_a_peer_session(peer):
                                          ("session_send_keys", {"text": "yes", "keys": ["Enter"]})])
 def test_peer_writes_wait_in_the_inbox_even_with_the_setting_off_and_approve_runs_them(peer, action, args):
     peer.cfg.gate_cross_session_actions = False
+    peer.fake.answers[("GET", "/sessions/carnivore_api/dialog")] = (200, {"dialog": None})
     answer = json.loads(_text(_call(peer.http, peer.mgr, action, {"target": peer.wire, **args})))
-    assert answer["status"] == "pending" and not peer.fake.calls and len(peer.sent) == 0
+    assert answer["status"] == "pending" and not [c for c in peer.fake.calls if c[0] != "GET"] and len(peer.sent) == 0
     row = peer.http.get("/api/v1/agent-actions").json()["items"][0]
     assert row["args_summary"].startswith("on studio:") and row["target_session_id"] == peer.wire
     assert peer.http.post(f"/api/v1/agent-actions/{answer['id']}/approve").status_code == 200

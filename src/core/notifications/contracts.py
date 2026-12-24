@@ -37,6 +37,7 @@ class NotifyEvent:
     origin: str = ORIGIN_LOCAL
     details: Optional[str] = None
     open_item: bool = False
+    asks_owner: bool = False
     session_uuid: Optional[str] = None
     copy_variant: str = ""
     copy_fields: tuple = ()

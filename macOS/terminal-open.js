@@ -43,6 +43,7 @@ function isSafeExecutable(candidate, deps) {
   if (!isAbsolutePath(candidate)) return false;
   try {
     const st = deps.fs.statSync(candidate);
+    if (process.platform === 'win32') return st.isFile();
     const ownerOk = st.uid === 0 || st.uid === deps.uid;
     return st.isFile() && ownerOk && (st.mode & 0o111) !== 0 && (st.mode & 0o022) === 0;
   } catch (error) {
@@ -193,7 +194,7 @@ function liveDeps() {
     execFile: require('child_process').execFile,
     spawn: require('child_process').spawn,
     tmpdir: os.tmpdir(),
-    uid: process.getuid(),
+    uid: typeof process.getuid === 'function' ? process.getuid() : 0,
     home: info.homedir,
     userShell: info.shell || null,
     payload: resolvePayload(process.resourcesPath || ''),

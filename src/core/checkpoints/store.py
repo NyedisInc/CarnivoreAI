@@ -110,6 +110,11 @@ class CheckpointStore:
         with closing(self._connect()) as conn:
             return [r[0] for r in conn.execute("SELECT DISTINCT session_uuid FROM turn_checkpoints").fetchall()]
 
+    def refs(self, shadow: Path) -> set:
+        with closing(self._connect()) as conn:
+            return {r[0] for r in conn.execute("SELECT ref FROM turn_checkpoints WHERE shadow LIKE ?",
+                                               (f"%{shadow.name}",)).fetchall()}
+
     def pinned_prompts(self, session_uuid: str) -> set:
         with closing(self._connect()) as conn:
             try:

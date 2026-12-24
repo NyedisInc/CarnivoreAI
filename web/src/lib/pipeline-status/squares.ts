@@ -1,3 +1,4 @@
+/* the plugin's own */
 import { compact, elapsed } from '../../opscenter/lib/format';
 import { agoWords } from '../../opscenter/lib/run-chart';
 import type { Lag, PipelineState, PipelineStatus, PluginStatus } from './api';

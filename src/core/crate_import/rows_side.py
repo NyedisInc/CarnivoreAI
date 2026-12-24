@@ -144,7 +144,8 @@ def _automations(conn: sqlite3.Connection, ctx: _Ctx, sanitized: Dict[str, List[
             row["target"] = json.dumps(target)
         except (TypeError, ValueError):
             counts.reasons["target_unreadable"] = counts.reasons.get("target_unreadable", 0) + 1
-        row.update(enabled=0, next_fire_at=None, retry_due_at=None, retry_attempt=0, seed_key=None)
+        row.update(enabled=0, next_fire_at=None, retry_due_at=None, retry_attempt=0, seed_key=None,
+                   unattended_ok=0)
         row["name"], row["name_key"] = _free_name(conn, str(row.get("name") or row.get("automation_id")))
         _insert(conn, "automations", _own(conn, "automations", row))
         counts.inserted += 1

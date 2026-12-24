@@ -2,8 +2,11 @@ import UIKit
 @preconcurrency import UserNotifications
 
 final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
+    private var lockCover: LockCover?
+
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        lockCover = LockCover(lock: .shared)
         UNUserNotificationCenter.current().delegate = self
         PushKeyStore.migrateAccessibility()
         Self.excludeSensitiveDirectoriesFromBackup()

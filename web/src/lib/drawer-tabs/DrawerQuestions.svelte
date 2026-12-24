@@ -5,7 +5,7 @@
   import { t } from '../i18n/index.svelte';
   import { sessions } from '../../opscenter/api';
   import ApprovalCard from '../approvals/ApprovalCard.svelte';
-  import { approvals } from '../approvals/approvals.svelte';
+  import { approvals, noRepeatClicks } from '../approvals/approvals.svelte';
   import { createdMs, oldestFirst, type ApprovalItem } from '../approvals/approvals-model';
   import { jumpToApproval } from '../approvals/mount-approvals.svelte';
   import { activeFlyout, closeFlyout } from '../sidebar-widgets/flyout.svelte';
@@ -106,7 +106,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<ul class="dq-list" bind:this={list} aria-label={t('drawer.questions.list')} data-drawer-questions onkeydown={onKeydown}>
+<ul class="dq-list" bind:this={list} aria-label={t('drawer.questions.list')} data-drawer-questions onkeydown={onKeydown} use:noRepeatClicks>
   {#each items as item (item.id)}
     <li
       class="dq-cell pledger"

@@ -5,7 +5,7 @@ import json
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List
 
-from src.plugins.devwidgetlab.drafts import store
+from src.plugins.devwidgetlab.drafts import css_rules, store
 from src.plugins.devwidgetlab.errors import DraftInvalid, DraftNotFound
 
 MAX_BYTES = 512 * 1024
@@ -60,6 +60,7 @@ def write_file(folder: Path, rel: str, content: str) -> Dict[str, Any]:
     data = content.encode("utf-8")
     if len(data) > MAX_BYTES:
         raise DraftInvalid(f"a file is at most {MAX_BYTES} bytes")
+    css_rules.check_text(rel, content)
     if rel.endswith(".json"):
         try:
             if not isinstance(json.loads(content), dict):

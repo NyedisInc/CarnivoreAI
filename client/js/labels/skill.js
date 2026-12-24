@@ -384,6 +384,7 @@ export const REFUSAL_CODES = new Set([
     'mod_validate_unavailable',
     'mod_report_changed',
     'mod_never_auto_updates',
+    'plugin_never_auto_updates',
     'review_blocked',
     'settings_unparseable',
     'settings_changed',

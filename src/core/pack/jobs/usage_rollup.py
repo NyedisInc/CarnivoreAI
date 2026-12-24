@@ -43,13 +43,13 @@ def delegated_for(session_id: Optional[str], session_uuid: Optional[str], *, sta
     try:
         with closing(connect_readonly(db_file, timeout=5)) as conn:
             rows = conn.execute(
-                f"SELECT usage_json, account_label FROM jobs WHERE body = 'agent' AND usage_json IS NOT NULL AND caller_session IN ({marks})",
+                f"SELECT usage_json, account_label FROM jobs WHERE body = 'agent' AND usage_json IS NOT NULL AND caller_session IN ({marks}) ORDER BY +rowid",
                 keys).fetchall()
             placed = conn.execute(
-                f"SELECT peer_label FROM jobs WHERE peer_install_id IS NOT NULL AND caller_session IN ({marks})", keys).fetchall()
+                f"SELECT peer_label FROM jobs WHERE peer_install_id IS NOT NULL AND caller_session IN ({marks}) ORDER BY +rowid", keys).fetchall()
             live = conn.execute(
                 f"SELECT peer_label FROM jobs WHERE peer_install_id IS NOT NULL AND state IN ({','.join('?' for _ in RUNNING_ON_PEER)}) "
-                f"AND caller_session IN ({marks})", (*RUNNING_ON_PEER, *keys)).fetchall()
+                f"AND caller_session IN ({marks}) ORDER BY +rowid", (*RUNNING_ON_PEER, *keys)).fetchall()
     except sqlite3.Error as exc:
         logger.info("pack_jobs_usage_rollup_unreadable", error_type=type(exc).__name__)
         return None

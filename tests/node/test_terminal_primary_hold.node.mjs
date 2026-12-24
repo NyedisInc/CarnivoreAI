@@ -37,7 +37,7 @@ function controller(P, id) {
         _wiring: {}, _pageChrome: {}, _host: null, _m: P._m, _chrome: P._chrome, _containerEl: P._containerEl,
         ws: null, isReconnecting: false, _currentSession: { id }, term: { cols: 80, rows: 24 }, fitAddon: { fit() {} },
         updateStatus() {}, waitForFontsAndLayout: () => Promise.resolve(), setupWebSocketHandlers() {},
-        connectWebSocket: P.connectWebSocket, _sessionId: P._sessionId, _unwrapSession: P._unwrapSession,
+        connectWebSocket: P.connectWebSocket, _sessionId: P._sessionId, _unwrapSession: P._unwrapSession, sessionActive: true,
     };
 }
 

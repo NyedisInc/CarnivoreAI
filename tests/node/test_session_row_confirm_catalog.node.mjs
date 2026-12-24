@@ -53,7 +53,7 @@ test('the close dialog says exactly what #1768 shipped', async () => {
         'this session is open in carnivore right now, and that terminal will disconnect. '
             + '1 tmux client is attached to it right now and will be detached. '
             + 'this cannot be undone. the running process is terminated, '
-            + "the project's uploads folder is deleted with every file in it, "
+            + "the project's uploads folder is erased with every file in it, "
             + 'including files other sessions in that folder uploaded. '
             + 'the transcript is kept and stays under ~/.claude/projects.',
         'close',
@@ -71,7 +71,7 @@ test('the remove dialog says exactly what #1768 shipped', async () => {
         'remove "old-thing"?',
         '3 tmux clients are attached to it right now and will be detached. '
             + 'this cannot be undone. this session already exited, so no running '
-            + "process is stopped, but the project's uploads folder is deleted "
+            + "process is stopped, but the project's uploads folder is erased "
             + 'with every file in it, including files other sessions in that folder '
             + 'uploaded. the leftover tmux shell is cleared and carnivore forgets the '
             + 'entry. the transcript is kept and stays under ~/.claude/projects.',

@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from src.core.mcp import route_adapters as ra
+from src.core.mcp.approvals.cut import cut
 
 _RUN_ID = {"run_id": {"type": "string", "maxLength": 32, "description": "the run id (run_ plus 12 hex), from runs_list or run_create"}}
 _START = {
@@ -31,24 +32,24 @@ SPECS = (
                     "session list or history, reaped a minute after the command ends, and recorded in the run log (exit "
                     "code and a redacted output tail). Answers the run id and the session id a viewer attaches to.",
         properties=_START, required=("command", "working_dir"), invoke=_start,
-        summary=lambda args, _target: f"run `{str(args.get('command'))[:80]}` in {str(args.get('working_dir'))[:120]}",
+        summary=lambda args, _target: f"run {cut(args.get('command'), 200, '`')} in {cut(args.get('working_dir'), 120)}",
         example={"command": "make test", "working_dir": "/Users/me/project"},
     ),
     ra.RouteTool(
         name="run_stop", route="src.api.run_routes:stop_run", gate=ra.ACT,
         description="Stop a live run terminal now; its last screen is kept in the run log as stopped.",
         properties=_RUN_ID, required=("run_id",), invoke=lambda call: call.route(call.request, call.args["run_id"]),
-        summary=lambda args, _target: f"stop the run {str(args.get('run_id'))[:32]}", example={"run_id": "run_ab12cd34ef56"},
+        summary=lambda args, _target: f"stop the run {cut(args.get('run_id'), 32)}", example={"run_id": "run_ab12cd34ef56"},
     ),
     ra.RouteTool(
-        name="runs_list", route="src.api.run_routes:list_runs", gate=ra.READ,
+        name="runs_list", route="src.api.run_routes:list_runs", gate=ra.READ, redact=True,
         description="List the run log, newest first: who started each run, the command, folder, computer, start and end, "
                     "exit code and outcome (running, exited, stopped, gone, failed).",
         properties=_LIST,
         invoke=lambda call: call.route(call.request, limit=call.args.get("limit", 50), started_by=call.args.get("started_by")),
     ),
     ra.RouteTool(
-        name="run_get", route="src.api.run_routes:get_run", gate=ra.READ,
+        name="run_get", route="src.api.run_routes:get_run", gate=ra.READ, redact=True,
         description="One run from the run log, with its redacted output tail and whether its terminal can be viewed now.",
         properties=_RUN_ID, required=("run_id",), invoke=lambda call: call.route(call.request, call.args["run_id"]),
         example={"run_id": "run_ab12cd34ef56"},

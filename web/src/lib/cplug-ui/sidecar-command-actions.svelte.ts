@@ -1,3 +1,4 @@
+/* the plugin's own */
 import { resource, type Resource } from '../../opscenter/api/poll.svelte';
 import { authFetch } from '../../opscenter/api/auth.svelte';
 import { registerCommandAction, unregisterCommandAction, type CommandAction } from '../../plugins/sdk/command-actions';

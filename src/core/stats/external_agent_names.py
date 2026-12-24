@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
+import time
 from pathlib import Path
-from typing import Dict, Mapping, Optional, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Set, Tuple
 from urllib.parse import unquote, urlparse
 
 import structlog
@@ -17,11 +19,13 @@ MAX_TITLE_CHARS = 56
 _MAX_SCAN_LINES = 32
 _MAX_SCAN_BYTES = 65_536
 _MAX_FILE_CACHE = 4096
+CURSOR_CACHE_SECONDS = 300.0
 
 _cache_lock = threading.Lock()
 _claude_file_cache: Dict[str, Tuple[int, int, Optional[str]]] = {}
 _codex_home_cache: Dict[str, Tuple[Tuple[Tuple[str, int, int], ...], Dict[str, str]]] = {}
 _agy_home_cache: Dict[str, Tuple[Tuple[int, int], Dict[str, str], Dict[str, str]]] = {}
+_cursor_cache: Dict[str, Tuple[float, int, List[Tuple[str, str, str]]]] = {}
 
 
 def forget() -> None:
@@ -29,6 +33,32 @@ def forget() -> None:
         _claude_file_cache.clear()
         _codex_home_cache.clear()
         _agy_home_cache.clear()
+        _cursor_cache.clear()
+
+
+_SLASH_CMD_RE = re.compile(r"^/[a-zA-Z0-9_-]+(?:\s|$)")
+_BRACKET_DISPATCH_RE = re.compile(r"^\[[A-Z0-9_ -]{3,}\]")
+
+
+def _is_prompt_like(raw: Optional[str]) -> bool:
+    if not raw or not isinstance(raw, str):
+        return False
+    first_line = raw.strip().splitlines()[0].strip() if raw.strip() else ""
+    if not first_line:
+        return False
+    return (
+        first_line.startswith("<")
+        or first_line.startswith("# ")
+        or first_line.startswith("## ")
+        or bool(_SLASH_CMD_RE.match(first_line))
+        or bool(_BRACKET_DISPATCH_RE.match(first_line))
+    )
+
+
+def _clean_title(raw: Optional[str]) -> Optional[str]:
+    if _is_prompt_like(raw):
+        return None
+    return _clean_label(raw)
 
 
 def _clean_label(raw: Optional[str]) -> Optional[str]:
@@ -94,17 +124,13 @@ def _read_codex_home_titles(codex_home: Path) -> Dict[str, str]:
             cols = {r[1] for r in conn.execute("PRAGMA table_info(threads)").fetchall()}
             if "id" not in cols:
                 continue
-            select_cols = [c for c in ("id", "name", "title", "cwd") if c in cols]
+            select_cols = [c for c in ("id", "name", "cwd") if c in cols]
             for row in conn.execute(f"SELECT {', '.join(select_cols)} FROM threads").fetchall():
                 rec = dict(zip(select_cols, row))
                 tid = rec.get("id")
                 if not tid:
                     continue
-                cand = _clean_label(rec.get("name"))
-                if not cand:
-                    raw_title = (rec.get("title") or "").strip()
-                    if raw_title and not raw_title.startswith("<"):
-                        cand = _clean_label(raw_title.splitlines()[0])
+                cand = _clean_title(rec.get("name"))
                 if not cand and rec.get("cwd"):
                     cand = _clean_label(Path(str(rec["cwd"])).name)
                 if cand:
@@ -125,7 +151,7 @@ def _read_codex_home_titles(codex_home: Path) -> Dict[str, str]:
                     except ValueError:
                         continue
                     tid = obj.get("id")
-                    tname = _clean_label(obj.get("thread_name"))
+                    tname = _clean_title(obj.get("thread_name"))
                     if tid and tname:
                         titles[str(tid)] = tname
         except OSError as exc:
@@ -178,7 +204,7 @@ def _read_agy_home(agy_home: Path) -> Tuple[Dict[str, str], Dict[str, str]]:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(conversation_summaries)").fetchall()}
         if "conversation_id" not in cols:
             return titles, parents
-        wanted = [c for c in ("conversation_id", "title", "agent_name", "preview", "workspace_uris", "parent_conversation_id") if c in cols]
+        wanted = [c for c in ("conversation_id", "title", "agent_name", "workspace_uris", "parent_conversation_id") if c in cols]
         for row in conn.execute(f"SELECT {', '.join(wanted)} FROM conversation_summaries").fetchall():
             rec = dict(zip(wanted, row))
             cid = rec.get("conversation_id")
@@ -187,10 +213,7 @@ def _read_agy_home(agy_home: Path) -> Tuple[Dict[str, str], Dict[str, str]]:
             parent = (rec.get("parent_conversation_id") or "").strip()
             if parent:
                 parents[str(cid)] = parent
-            cand = _clean_label(rec.get("title")) or _clean_label(rec.get("agent_name"))
-            if not cand and rec.get("preview"):
-                first_line = str(rec["preview"]).strip().splitlines()[0] if str(rec["preview"]).strip() else ""
-                cand = _clean_label(first_line)
+            cand = _clean_title(rec.get("title")) or _clean_title(rec.get("agent_name"))
             if not cand and rec.get("workspace_uris"):
                 try:
                     uris = json.loads(rec["workspace_uris"])
@@ -243,7 +266,7 @@ def _claude_title_from_file(path_str: str) -> Optional[str]:
                     continue
                 if not isinstance(obj, dict):
                     continue
-                cand = _clean_label(obj.get("customTitle")) or _clean_label(obj.get("agentName")) or _clean_label(obj.get("summary"))
+                cand = _clean_title(obj.get("customTitle")) or _clean_title(obj.get("agentName")) or _clean_title(obj.get("summary"))
                 if cand:
                     best = cand
                     break
@@ -269,19 +292,28 @@ def _claude_title_from_file(path_str: str) -> Optional[str]:
     return result
 
 
-def _cursor_rows(store: StatsStoreLike) -> list[Tuple[str, str, str]]:
+def _cursor_rows(store: StatsStoreLike, *, now: Optional[float] = None) -> List[Tuple[str, str, str]]:
+    key = str(store.state_dir)
+    clock = time.monotonic() if now is None else now
+    with _cache_lock:
+        hit = _cursor_cache.get(key)
     try:
         conn = store.connect(readonly=True)
     except (OSError, sqlite3.Error):
         return []
     try:
-        return [(str(cid), str(path), str(fam)) for cid, path, fam in
-                conn.execute("SELECT conversation_id, path, family FROM plugin_cursors").fetchall()
-                if cid and path]
+        top = int(conn.execute("SELECT MAX(rowid) FROM plugin_cursors").fetchone()[0] or 0)
+        read_at, seen, rows = hit if hit is not None and clock - hit[0] < CURSOR_CACHE_SECONDS and top >= hit[1] else (clock, 0, [])
+        if top > seen:
+            rows = rows + [(str(cid), str(path), str(fam)) for cid, path, fam in conn.execute(
+                "SELECT conversation_id, path, family FROM plugin_cursors WHERE rowid > ?", (seen,)).fetchall() if cid and path]
     except sqlite3.Error:
         return []
     finally:
         conn.close()
+    with _cache_lock:
+        _cursor_cache[key] = (read_at, top, rows)
+    return rows
 
 
 def resolve_external_parents(store: StatsStoreLike) -> Dict[str, str]:

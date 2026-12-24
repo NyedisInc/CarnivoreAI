@@ -11,7 +11,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional
 import structlog
 from fastapi import HTTPException
 
-from src.plugins.taskmanager import blockers, kinds, lineage, question_toasts, rules, service, wait_checks, wait_copy, waits
+from src.plugins.taskmanager import blockers, item_tell, kinds, lineage, question_toasts, rules, service, wait_checks, wait_copy, waits
 from src.plugins.taskmanager.answer_writer import AnswerWriter
 from src.plugins.taskmanager.roles import ask, port as roles_port, unstick, wait_stuck
 from src.plugins.taskmanager.rules import TaskManagerError, TaskManagerStale
@@ -22,6 +22,7 @@ logger = structlog.get_logger()
 PASS_LIMIT, CONCURRENCY = 20, 4
 CHECK_TIMEOUT_S = 15.0
 REOPEN_RETRY_S = 300.0
+NUDGE_TITLE_CHARS = 80
 
 RUN_ERRORS = (OSError, RuntimeError, ValueError, LookupError, AttributeError, subprocess.SubprocessError, HTTPException)
 EXPIRED_DETAIL, CLEARED_DETAIL, FAILED_DETAIL, SKIPPED_DETAIL = "wait_expired", "wait_cleared", "wait_failed", "wait_skipped"
@@ -140,6 +141,22 @@ class WaitRunner:
                 logger.warning("task_manager_wait_expiry_failed", item=wait["item_id"], wait=wait["id"], error=str(exc)[:200])
         return acted
 
+    async def nudge_due(self) -> int:
+        store, now = self._store(), self._clock()
+        sent = 0
+        for wait in await _run(lambda: waits.WaitStore(store).due_nudges(now)):
+            if not await _run(lambda w=wait: waits.WaitStore(store).claim_nudge(w["id"], now)):
+                continue
+            sent += 1
+            try:
+                item = await _run(lambda w=wait: store.item(w["item_id"]))
+                title = (item.get("title") or item.get("text") or "").strip().replace("\n", " ")
+                outcome = await item_tell.tell_item(roles_port.session_ctx(self._ctx), wait["item_id"], wait_copy.nudge(title[:NUDGE_TITLE_CHARS], wait["expect_by"]))
+                logger.info("task_manager_wait_nudged", item=wait["item_id"], wait=wait["id"], outcome=outcome)
+            except (*RUN_ERRORS, TaskManagerError) as exc:
+                logger.warning("task_manager_wait_nudge_failed", item=wait["item_id"], wait=wait["id"], error_type=type(exc).__name__, error=str(exc)[:200])
+        return sent
+
     async def _backstop(self, wait: Mapping[str, Any], now: float) -> int:
         store = self._store()
         if not await _run(lambda: waits.WaitStore(store).claim_backstop(wait, now)):
@@ -239,4 +256,4 @@ class WaitRunner:
         return cleared
 
     async def run_pass(self, *, events: bool = True, checks: bool = True) -> int:
-        return await self.expire_due() + (await self.run_checks() if checks else 0) + (await self.run_events() if events else 0)
+        return await self.expire_due() + await self.nudge_due() + (await self.run_checks() if checks else 0) + (await self.run_events() if events else 0)

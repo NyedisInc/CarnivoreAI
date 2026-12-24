@@ -6,6 +6,7 @@
     import Select from '../base/Select.svelte';
     import Tag from '../base/Tag.svelte';
     import type { CardView } from '../catalog/card';
+    import { INDEX_KIND_CPLUG } from '../catalog/kind-display';
     import type { CatalogHost } from '../catalog/catalog';
     import FlaggedWarningBox from '../catalog/FlaggedWarningBox.svelte';
     import { flaggedMetaFromSheet } from '../catalog/permission-diff';
@@ -347,7 +348,7 @@
         if (existing) return toCplugItem(existing, t);
         return {
             id: `cplug:${cplugId}`,
-            kind: 'cplug',
+            kind: INDEX_KIND_CPLUG,
             cplugId,
             name: card?.headline || card?.name || cplugId,
             brief: null,

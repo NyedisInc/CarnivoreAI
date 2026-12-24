@@ -8,6 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.api.auth import require_auth
+from src.core.api_keys import gate as api_key_gate
+from src.core.ui_preferences.constants import OWNER_ONLY_FIELDS
 from src.core import ui_preferences_store
 from src.core.preferences_push.broadcast import broadcast_changed
 
@@ -80,6 +82,7 @@ async def update_preferences(
     Output: dict - the committed values and the revision, so the client
       confirms persistence from the response rather than assuming it.
     Raises:
+      HTTPException 403: an API key writing an owner-only field.
       HTTPException 400: a field failed validation. The detail is a
         plain sentence and never quotes a refused value.
       HTTPException 409: the expected revision is stale. The body
@@ -90,6 +93,8 @@ async def update_preferences(
         PATCH {"changes": {"sidebar_density": "compact"},
                "expected_revision": 4}
     """
+    if api_key_gate.is_key_request(request) and OWNER_ONLY_FIELDS & set(body.changes):
+        raise api_key_gate.forbidden()
     store = _store(request)
 
     try:

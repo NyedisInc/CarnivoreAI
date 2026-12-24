@@ -99,6 +99,6 @@ describe.each([
       expect(seam(cards[at]!, cards[at + 1]!)).toEqual({ lines: 1, gap: 0 });
     }
     expect(drawn(getComputedStyle(cards[0]!).borderTopWidth)).toBe(true);
-    expect(drawn(getComputedStyle(cards[2]!).borderBottomWidth)).toBe(true);
+    expect(drawn(getComputedStyle(cards[2]!).borderBottomWidth)).toBe(widgets[2] !== 'core.ledger');
   });
 });

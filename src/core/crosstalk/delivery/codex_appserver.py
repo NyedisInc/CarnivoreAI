@@ -2,17 +2,16 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import os
 import re
 import time
-from pathlib import Path
 from typing import Any
 
 import structlog
 import websockets
 
+from src.core.crosstalk.codex_socket import socket_path
 from src.core.crosstalk.delivery.identity import conversation_id
 from src.models.activity_status import blocked_on_owner
 
@@ -22,13 +21,6 @@ _THREAD_ID = re.compile(r"^[0-9a-fA-F-]{36}$")
 
 def _open_dialog(status: dict) -> bool:
     return bool({'waitingOnApproval', 'waitingOnUserInput'} & set(status.get('activeFlags') or ()))
-
-
-def socket_path(session_id: str) -> Path:
-    if not session_id or len(session_id) > 256:
-        raise ValueError("invalid session id for Codex socket")
-    digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()[:24]
-    return Path("/tmp") / f"carnivore-codex-{os.getuid()}" / f"{digest}.sock"
 
 
 class RpcError(RuntimeError):

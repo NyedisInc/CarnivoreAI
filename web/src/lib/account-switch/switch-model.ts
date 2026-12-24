@@ -34,6 +34,7 @@ export interface RunningElsewhere {
   provider: string;
   account_id: string;
   active_account_id: string;
+  host_label?: string | null;
 }
 
 export interface AccountActivated {

@@ -127,6 +127,21 @@ class RotationState:
         now = self._clock()
         return {a for a, until in self._all().get(CAPS_KEY, {}).items() if float(until) > now}
 
+    def cap_until(self, account_id: str) -> Optional[float]:
+        raw = self._all().get(CAPS_KEY, {}).get(account_id)
+        if raw is None:
+            return None
+        val = float(raw)
+        return val if val > self._clock() else None
+
+    def clear_cap(self, account_id: str) -> bool:
+        caps = self._all().get(CAPS_KEY)
+        if not isinstance(caps, dict) or account_id not in caps:
+            return False
+        del caps[account_id]
+        self._save()
+        return True
+
     def baselined(self) -> bool:
         return bool(self._all().get(BASELINE_KEY, {}).get("done"))
 

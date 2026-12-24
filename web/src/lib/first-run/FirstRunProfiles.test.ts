@@ -33,6 +33,24 @@ describe('first run launch profile step', () => {
         expect(onContinue).not.toHaveBeenCalled();
     });
 
+    test('names the prompt-skipping claude profile in one line, only when one is seeded (issue #3604)', async () => {
+        authFetch.mockResolvedValue({ revision: 1, profiles: [{ ...row('claude', true), permissions: 'ask' }, { id: 'claude-skip-prompts', harness: 'claude', installed: true, permissions: 'skip_all' }] });
+        await render();
+        expect(q('[data-first-run="profiles-skip-note"]')!.textContent).toBe(t('first_run.profiles.skip_note'));
+        for (const c of mounted.splice(0)) await unmount(c);
+        document.body.replaceChildren();
+        authFetch.mockResolvedValue({ revision: 1, profiles: [{ ...row('claude', true), permissions: 'skip_all' }] });
+        await render();
+        expect(q('[data-first-run="profiles-skip-note"]')).toBeNull();
+        for (const c of mounted.splice(0)) await unmount(c);
+        document.body.replaceChildren();
+        authFetch.mockResolvedValue({ revision: 1, profiles: [{ ...row('claude', true), id: 'claude', permissions: 'ask', default: false },
+            { id: 'cld', harness: 'claude', installed: true, permissions: 'harness_default', default: true },
+            { id: 'claude-skip-prompts', harness: 'claude', installed: true, permissions: 'skip_all', default: false }] });
+        await render();
+        expect(q('[data-first-run="profiles-skip-note"]')).toBeNull();
+    });
+
     test('adding an example posts the profile to the create route with the read revision, then marks it added', async () => {
         authFetch.mockImplementation(async (url: string, init?: RequestInit) => {
             if (init?.method === 'POST') return { revision: 2, profile: {} };

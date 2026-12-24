@@ -20,6 +20,8 @@ export interface AttachmentLightboxOptions {
     kind?: 'image' | 'video';
     detail?: string;
     poster?: string;
+    initialFullscreen?: boolean;
+    shareUrl?: string;
 }
 
 export function openAttachmentLightbox(
@@ -46,6 +48,8 @@ export function openAttachmentLightbox(
         kind: opts?.kind,
         poster: opts?.poster,
         detail: opts?.detail,
+        initialFullscreen: opts?.initialFullscreen,
+        shareUrl: opts?.shareUrl,
         onClose: () => void closeAttachmentLightbox(),
     });
     if (mounted === null) closeAttachmentLightbox();

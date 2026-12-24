@@ -66,7 +66,7 @@ async def run(ctx: Any, automation: Dict[str, Any], run_row: Dict[str, Any]) -> 
             if placement == placement_store.AUTO and not member.host_key:
                 outcome = await _launch_by_auto(request, ctx, index, member, root)
             else:
-                outcome = await steps.launch_member(request, index, member, root, {}, None, None, existing=None)
+                outcome = await steps.launch_member(request, index, _self_started(member), root, {}, None, None, existing=None)
             if outcome.state != "launched" or outcome.session is None:
                 code = outcome.problem.code if outcome.problem else ""
                 failure = R_NEEDS_CONSENT if code == "consent_required" else R_LAUNCH_FAILED
@@ -100,6 +100,14 @@ async def _placement_of(automation_id: str) -> str:
         return placement_store.HERE
 
 
+def _self_started(member: Any) -> Any:
+    from src.config import settings  # noqa: PLC0415
+    from src.core.launch_profiles import self_started  # noqa: PLC0415
+
+    family = self_started.for_settings(settings, member.family)
+    return member if family == member.family else member.model_copy(update={"family": family})
+
+
 class _LocalDone(Exception):
 
     def __init__(self, outcome: Any) -> None:
@@ -117,7 +125,7 @@ async def _launch_by_auto(request: Any, ctx: Any, index: int, member: Any, root:
     from src.models import CreateSessionRequest  # noqa: PLC0415
 
     async def here() -> Any:
-        return await steps.launch_member(request, index, member, root, {}, None, None, existing=None)
+        return await steps.launch_member(request, index, _self_started(member), root, {}, None, None, existing=None)
 
     try:
         check_supported(member)

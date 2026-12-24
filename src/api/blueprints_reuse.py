@@ -55,7 +55,7 @@ def _asleep_rows() -> List[Dict[str, Any]]:
     from src.core import session_sleep
 
     with closing(connect(db_path_for(settings.get_state_dir()), create=False)) as conn:
-        found = session_sleep.asleep_rows(conn)
+        found = session_sleep.asleep_rows(conn, ("id", "session_uuid", "tmux_name", "title", "working_dir"))
     return [{
         "row_id": int(r["id"]), "session_uuid": str(r["session_uuid"]), "id": str(r["session_uuid"]),
         "tmux_session": r.get("tmux_name"), "asleep": True,

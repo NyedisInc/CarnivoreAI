@@ -11,6 +11,7 @@
 .pp-st[data-shape="slash"] .pp-st__mark { border: 1.5px solid var(--oc-coral); background: linear-gradient(to top right, transparent calc(50% - 1px), var(--oc-coral) calc(50% - 1px), var(--oc-coral) calc(50% + 1px), transparent calc(50% + 1px)); }
 .pp-st[data-shape="tri"] .pp-st__mark { background: var(--oc-yellow); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .pp-st[data-shape="dot"] .pp-st__mark { width: 7px; height: 7px; border-radius: 50%; background: var(--oc-text-dim); }
+/* marks */
 .pp-marks { display: inline-flex; flex-wrap: wrap; gap: var(--oc-space-1) var(--oc-space-1-5); align-items: center; }
 .pp-mark { padding: 0 var(--oc-space-1-5); border: 1px solid var(--oc-line-surface); border-radius: 2px; font-size: var(--oc-fs-micro); letter-spacing: .6px; text-transform: uppercase; color: var(--oc-text-muted); white-space: nowrap; }
 .pp-mark[data-mark="alpha"] { border-color: var(--oc-orange); color: var(--oc-text-bright); } .pp-mark[data-mark="dup"] { border-color: var(--oc-yellow); color: var(--oc-yellow); text-transform: none; letter-spacing: 0; }

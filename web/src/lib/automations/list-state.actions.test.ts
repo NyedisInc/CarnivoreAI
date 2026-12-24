@@ -42,6 +42,14 @@ test('a copy of an unattended agent opens the new editor instead of a create the
   expect(data.seed?.target).not.toHaveProperty('acknowledge_unattended');
 });
 
+test('a copy of a sequence whose last step is an unattended agent asks for the phrase again too', async () => {
+  const step = { kind: 'agent', prompt: 'go', permission: 'unattended', acknowledge_unattended: 'I accept' };
+  await duplicate({ ...base, target: { kind: 'sequence', steps: [{ kind: 'command', command: '/usr/bin/true' }, step] } } as never);
+  expect(stub.createAutomation).not.toHaveBeenCalled();
+  expect(data.paneMode).toBe('new');
+  expect((data.seed?.target as { steps: object[] }).steps[1]).not.toHaveProperty('acknowledge_unattended');
+});
+
 const run = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
   run_id: id, number: 1, status, reason: null, trigger: 'schedule', slot_at: 1, started_at: 1, ended_at: 2, has_report: true,
   report: { summary: 'x' }, ...extra,

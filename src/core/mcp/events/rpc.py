@@ -91,6 +91,8 @@ async def handle_event_rpc(
 
     principal_id = principal_id_for(caller)
     principal_name = caller.token_name or caller.tmux_name or principal_id
+    if caller.scope == "read":
+        return _err(msg_id, UNAUTHORIZED_FILTER, "MCP events need a write token. ask the owner for one in settings, then connect with it")
     if not disp._principal_active(principal_id):
         return _err(msg_id, UNAUTHORIZED_FILTER, "caller is no longer authorized for MCP events")
 

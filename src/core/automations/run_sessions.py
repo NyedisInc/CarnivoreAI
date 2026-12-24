@@ -76,6 +76,10 @@ async def _sleep(app_state: Any, store: Any, row: Dict[str, Any]) -> bool:
     except sleep_ops.SLEEP_ERRORS as exc:
         logger.info("automation_run_sleep_failed", run_id=row["run_id"], error_type=type(exc).__name__)
         return False
+    if result.code == session_sleep.REFUSED_KEEP_AWAKE:
+        if not row["slept_at"]:
+            await asyncio.to_thread(store.mark_run_session, row["run_id"], row["session_uuid"], slept=True)
+        return False
     if result.status != "asleep":
         logger.info("automation_run_sleep_refused", run_id=row["run_id"], code=result.code)
         return False

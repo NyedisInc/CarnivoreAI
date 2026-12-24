@@ -18,6 +18,7 @@ PURPOSE_SPAN, PURPOSE_MOVE = "span", "move"
 GITHUB_HOST = "github.com"
 _REMOTE_VERBS = frozenset({"push", "pull", "clone", "ls-remote", "remote", "submodule"})
 DEFAULT_TIMEOUT = 120.0
+NO_FOLDER_PROGRAMS = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false")
 
 
 class AirGapViolation(Exception):
@@ -113,7 +114,7 @@ def https_url(remote: str) -> str:
 
 
 def clone_args(remote: str, dest: str, helper_config: Sequence[Tuple[str, str]]) -> List[str]:
-    argv: List[str] = ["git"]
+    argv: List[str] = ["git", *NO_FOLDER_PROGRAMS]
     for key, value in helper_config:
         argv += ["-c", f"{key}={value}"]
     return argv + ["clone", "--", https_url(remote), dest]

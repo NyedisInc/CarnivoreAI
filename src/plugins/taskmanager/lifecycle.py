@@ -159,10 +159,12 @@ def _col(row: Mapping, name: str) -> int:
 def status(row: Mapping, asking: bool) -> str:
     state = row["state"]
     sent = sent_seq(row)
+    if state in rules.APPROVED_STATES and asking:
+        return QUESTION
     if state in rules.APPROVED_STATES:
         return WAITING_TO_SEND if row["joe_seq"] > sent else state
     if state == rules.TODO:
-        return TODO
+        return SCHEDULED if triggers.is_pending(row) and not triggers.repeats(row) else TODO
     if asking or (row["kind"] == rules.QUESTION and row["created_by"] == rules.CLAUDE and not row["joe_seq"]):
         return QUESTION
     if state == rules.OPEN and not row["claude_working"] and triggers.is_pending(row):
@@ -182,12 +184,16 @@ def note_waiting(row: Mapping, item_status: str) -> bool:
     return item_status in (TODO, QUESTION) and row["joe_seq"] > sent_seq(row)
 
 
+OPEN_QUESTION_COUNTS_SQL = f"i.state NOT IN ({', '.join(repr(s) for s in sorted(rules.APPROVED_STATES))}) OR m.closed_open = 1"
+
+
 def asking_ids(conn: sqlite3.Connection, item_ids: Sequence[int]) -> Set[int]:
     if not item_ids:
         return set()
     marks = ",".join("?" * len(item_ids))
     return {r[0] for r in conn.execute(
-        f"SELECT DISTINCT item_id FROM work_messages WHERE kind = 'question' AND answered = 0 AND item_id IN ({marks})",
+        "SELECT DISTINCT m.item_id FROM work_messages m JOIN work_items i ON i.id = m.item_id WHERE m.kind = 'question' AND m.answered = 0 "
+        f"AND ({OPEN_QUESTION_COUNTS_SQL}) AND m.item_id IN ({marks})",
         list(item_ids))}
 
 

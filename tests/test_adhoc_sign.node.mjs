@@ -540,6 +540,7 @@ function runWithStubSecurity(scenario) {
     fs.writeFileSync(path.join(bin, 'security'), [
         '#!/bin/bash',
         'case "$1" in',
+        '  -i) cat > /dev/null ;;',
         '  list-keychains) if [ "$3" = "-s" ]; then shift 3; printf "%s\\n" "$@" > "$STUB_STATE"; else cat "$STUB_STATE"; fi ;;',
         '  find-identity) [ -n "$STUB_NO_IDENTITY" ] || echo "  1) ' + 'B'.repeat(40) + ' \\"Carnivore Development\\""; ;;',
         'esac', 'exit 0', ''].join('\n'), { mode: 0o755 });

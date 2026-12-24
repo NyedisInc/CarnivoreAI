@@ -594,9 +594,18 @@ async def get_running_elsewhere(request: Request) -> List[RunningElsewhere]:
     """Running sessions whose account is not their provider's active one.
 
     What the providers page offers "restart to switch" for. A session whose
-    account cannot be read is left out rather than guessed at.
+    account cannot be read is left out rather than guessed at. The owner's
+    read also lists each paired computer's own rows, named with the
+    computer (#3626); a paired computer's call never fans out again.
     """
-    return await _running_elsewhere(request)
+    from src.api import peer_auth
+    from src.core.account_switch import running_peers
+    from src.core.federation import peer_fanout
+
+    rows = await _running_elsewhere(request)
+    if peer_fanout.is_peer_call(request):
+        return rows
+    return rows + [RunningElsewhere(**row) for row in await running_peers.peer_rows(peer_auth.open_db)]
 
 
 @router.post(

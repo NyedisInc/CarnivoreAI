@@ -133,7 +133,7 @@ class FeedFanout:
         if scrub_targets:
             from src.core.mcp import tools as mcp_tools  # noqa: PLC0415
 
-            scrubbed_text = mcp_tools.redact_text(mcp_tools.strip_ansi(text))
+            scrubbed_text = mcp_tools.strip_ansi(mcp_tools.redact_text(text))
             scrub_payload = {"session_id": session_id, "text": scrubbed_text}
             for plugin_id in scrub_targets:
                 try:

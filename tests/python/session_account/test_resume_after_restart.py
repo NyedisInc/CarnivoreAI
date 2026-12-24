@@ -48,12 +48,14 @@ def wired(monkeypatch):
 
 def test_waits_past_the_startup_screens_then_types_resume_once_with_a_fresh_screen_check(wired):
     assert asyncio.run(rar.resume_when_ready(object(), "carnivore_x", settle=0, retry=0, step=0)) is True
-    assert wired == [("ses_carnivore_x", "resume", True)]
+    assert wired == [("ses_carnivore_x", "continue", True)]
 
 
-def test_beast_off_schedules_nothing(monkeypatch):
-    monkeypatch.setattr(rar, "beast_enabled", lambda: False)
-    assert rar.schedule(object(), "carnivore_x") is False
+def test_schedules_continue_with_no_beast_mode_check(monkeypatch):
+    scheduled: list = []
+    monkeypatch.setattr(rar, "schedule_text", lambda state, name, text: scheduled.append((name, text)))
+    assert rar.schedule(object(), "carnivore_x") is True
+    assert scheduled == [("carnivore_x", "continue")]
 
 
 def test_a_resume_that_gives_up_tells_the_owner_instead_of_only_logging(monkeypatch):

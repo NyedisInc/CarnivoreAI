@@ -103,11 +103,21 @@ class ServerManager {
     this.pythonPath = this.findPython();
     this.payload = resolvePayload(this.appResourcesPath);
     if (this.payload) this.pythonPath = this.payload.python;
+    this.wslMeta = null;
+    if (process.platform === 'win32') {
+      const wslBridge = require('./engine-host/wsl-bridge');
+      this.wslMeta = wslBridge.readWslEngineMeta();
+      if (this.wslMeta && this.wslMeta.uncDir && fs.existsSync(this.wslMeta.uncDir)) {
+        this.baseDir = this.wslMeta.uncDir;
+      }
+    }
     const logDir = path.join(app.getPath('userData'), 'logs');
     if (!fs.existsSync(logDir)) {
       fs.mkdirSync(logDir, { recursive: true });
     }
-    this.logFile = path.join(logDir, 'server.log');
+    this.logFile = (this.wslMeta && this.wslMeta.uncLogFile && fs.existsSync(path.dirname(this.wslMeta.uncLogFile)))
+      ? this.wslMeta.uncLogFile
+      : path.join(logDir, 'server.log');
     this.state = 'stopped';
     this.startTime = null;
 
@@ -463,14 +473,16 @@ class ServerManager {
       return;
     }
 
-    try {
-      await this.ensureServerFiles();
-      await this.ensureVenv();
-      await this.ensureCloudflared();
-    } catch (error) {
-      console.error('Setup failed:', error);
-      this.state = 'stopped';
-      throw error;
+    if (process.platform !== 'win32') {
+      try {
+        await this.ensureServerFiles();
+        await this.ensureVenv();
+        await this.ensureCloudflared();
+      } catch (error) {
+        console.error('Setup failed:', error);
+        this.state = 'stopped';
+        throw error;
+      }
     }
 
     const validation = this.validateEnvFile();
@@ -498,7 +510,7 @@ class ServerManager {
       const health = this.getCachedHealth(1500, port) || await this.getHealth(port);
       if (health) {
         const holders = await portTrust.listenersStrict(port, { execFile });
-        const foreign = portTrust.holderRefusal(holders, process.getuid());
+        const foreign = portTrust.holderRefusal(holders, portTrust.effectiveUid());
         if (foreign) {
           this.state = 'stopped';
           this.startBlockedReason = `holder-${foreign.reason}`;
@@ -560,6 +572,15 @@ class ServerManager {
         refusal.port = port;
         throw refusal;
       }
+    }
+
+    if (process.platform === 'win32') {
+      this.state = 'stopped';
+      const distro = (this.wslMeta && this.wslMeta.distro) || 'WSL2';
+      throw new Error(
+        `Carnivore engine is not answering on port ${port} from ${distro}. ` +
+        'Start carnivore-engine.service inside WSL2 (`systemctl --user start carnivore-engine.service`) and click Start Server.'
+      );
     }
 
     console.log('Starting Carnivore server...');
@@ -747,12 +768,12 @@ class ServerManager {
     }
 
     console.log(`Taking over port ${port} from PID ${pid} (user approved)...`);
-    const result = await terminateProcess(pid, { graceMs: 5000 });
-    if (!result.terminated) {
-      throw new Error(
-        `Could not stop the process on port ${port} (PID ${pid}): ` +
-          `${result.outcome}. Nothing was started.`
-      );
+    if (process.platform === 'win32') {
+      const wslRes = await require('./engine-host/wsl-bridge').execWsl(['/bin/kill', '-TERM', String(pid)], { execFile });
+      if (!wslRes.ok) throw new Error(`Could not stop WSL process on port ${port} (PID ${pid}): ${wslRes.code}`);
+    } else {
+      const result = await terminateProcess(pid, { graceMs: 5000 });
+      if (!result.terminated) throw new Error(`Could not stop the process on port ${port} (PID ${pid}): ${result.outcome}. Nothing was started.`);
     }
 
     if (!(await this.waitForPortFree(port))) {
@@ -776,6 +797,9 @@ class ServerManager {
     }
     return this.findPortHolderPid(port).then((pid) => {
       if (pid === null) return 'another process';
+      if (process.platform === 'win32') {
+        return portTrust.processIdentity(pid, { execFile }).then((id) => (id && id.exe ? `PID ${pid} (${id.exe.split('/').pop()})` : `PID ${pid}`));
+      }
       return new Promise((resolve) => {
         exec(`ps -p ${pid} -o comm=`, (psErr, psOut) => {
           const name = String(psOut || '').trim();

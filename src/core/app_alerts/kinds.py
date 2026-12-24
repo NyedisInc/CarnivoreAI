@@ -82,6 +82,7 @@ def _src(name: str, icon: str) -> Source:
 SOURCES: Dict[str, Source] = {
     "backup_health": _src("backup_health", "database"),
     "account_notice": _src("account", "star"),
+    "sign_in": _src("sign_in", "globe"),
     "phone_link": _src("phone_link", "cloud"),
     "notifications": _src("notifications", "bell"),
     "self_check": _src("self_check", "wrench"),
@@ -114,11 +115,14 @@ BY_TITLE: Dict[str, Declared] = {
     f"{_P}backup_health.vault_mass_gone.title": Declared(NEEDS_YOU, (_recheck(), _link("open_backups", _BACKUPS))),
     f"{_P}backup_health.vault_frozen.title": Declared(NEEDS_YOU, (clear_freeze_action(), _recheck(), _link("open_backups", _BACKUPS))),
     f"{_P}backup_health.transcripts_gone_unprotected.title": Declared(NEEDS_YOU, (_recheck(), _link("open_backups", _BACKUPS))),
+    f"{_P}backup_health.conversation_not_saved.title": Declared(NEEDS_YOU, (_recheck(), _privacy(), _link("open_backups", _BACKUPS))),
+    f"{_P}backup_health.conversation_not_saved.probe.title": Declared(NEEDS_YOU, (_recheck(), _privacy(), _link("open_backups", _BACKUPS))),
     **{f"{_P}backup_health.{name}.title": Declared(NEEDS_YOU, (_recheck(), _link("open_backups", _BACKUPS)))
        for name in ("vault_purge_unverified", "vault_scrub_damaged", "vault_restore_failed", "vault_ledger_unreadable", "vault_held_newer")},
     f"{_P}notifications.destination_disabled.title": Declared(NEEDS_YOU, (_link("open_notification_settings", "#settings/notifications"),)),
     f"{_P}notifications.migration_skipped.title": Declared(NEEDS_YOU, (_link("open_notification_settings", "#settings/notifications"),)),
     f"{_P}account.signed_out.title": Declared(NEEDS_YOU, (_link("sign_in", "#account"),)),
+    f"{_P}sign_in.guessing.title": Declared(FYI, (), f"{_P}sign_in.guessing.detail"),
     **{f"{_P}login_expiring.{stage}.title": Declared(NEEDS_YOU, (), f"{_P}login_expiring.{stage}.detail") for stage in ("soon", "urgent")},
     f"{_P}login_expiring.tomorrow.title": Declared(NEEDS_YOU, (), f"{_P}login_expiring.soon.detail"),
     f"{_P}phone_link.repair.title": Declared(NEEDS_YOU, (_link("pair_device", "#settings/remote"),)),
@@ -181,7 +185,7 @@ BY_TITLE: Dict[str, Declared] = {
     f"{_P}sessions.unsent_uncertain.title": Declared(NEEDS_YOU, (), f"{_P}sessions.unsent_uncertain.detail"),
     f"{_P}session_chat.waiting.title": Declared(NEEDS_YOU, (), f"{_P}session_chat.waiting.detail"),
     **{f"{_P}cplug_runtime.{name}.title": Declared(NEEDS_YOU, (_link("open_plugins", "#plugins"),))
-       for name in ("crash_loop", "revoked", "integrity", "index_expired", "safe_mode", "plugin_alert", "sandbox")},
+       for name in ("crash_loop", "revoked", "integrity", "files_replaced", "index_expired", "safe_mode", "plugin_alert", "sandbox")},
     f"{_P}cplug_runtime.removed.title": Declared(FYI, (), f"{_P}cplug_runtime.removed.detail_catalog"),
 }
 

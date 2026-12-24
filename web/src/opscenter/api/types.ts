@@ -154,6 +154,7 @@ export interface SessionInfo {
   origin_label?: string | null;
   origin_install_id?: string | null;
   parent_session_id?: number | null;
+  fork_kind?: string | null;
   agent_update?: AgentUpdateInfo | null;
   automation?: AutomationMark | null;
   messaging?: MessagingMark | null;

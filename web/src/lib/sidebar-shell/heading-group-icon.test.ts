@@ -49,13 +49,13 @@ describe('a group heading\'s picked icon', () => {
         expect(html).toContain(own.innerHTML);
         expect(html).toMatch(/data-group-icon="flask" aria-hidden="true"/);
     });
-    it('collapsed: chevron, then the light, then the icon, then the title', () => {
+    it('collapsed: chevron, then the icon, then the light, then the title', () => {
         const html = heading('flask', true);
         const chevron = at(html, 'session-sidebar-group__chevron');
         const led = at(html, 'session-sidebar-group__project-led');
         const icon = at(html, 'data-group-icon="flask"');
         const label = at(html, 'session-sidebar-group__label');
-        expect(chevron < led && led < icon && icon < label).toBe(true);
+        expect(chevron < icon && icon < led && led < label).toBe(true);
     });
     it('the icon strokes currentColor, so it wears the heading\'s color', () => {
         const html = heading('bolt', false);

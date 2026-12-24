@@ -59,6 +59,7 @@ class StreamRedactor:
         self._osc_open = False
         self._at_word_start = True
         self._context = ""
+        self._context_gaps: Tuple[int, ...] = ()
         self._starred_spans: Tuple[_StarredSpan, ...] = ()
         self._chunks_in = 0
         self._findings = 0
@@ -76,9 +77,11 @@ class StreamRedactor:
         return "".join(out)
 
     def flush(self, *, end: bool = False) -> str:
-        if not self._buf:
-            return ""
-        return self._run(final=True, hold_word=not end)
+        out = self._run(final=True, hold_word=not end) if self._buf else ""
+        if end:
+            self._context, self._context_gaps, self._starred_spans = "", (), ()
+            self._at_word_start, self._osc_open = True, False
+        return out
 
     @property
     def stats(self) -> RedactionStats:
@@ -101,12 +104,14 @@ class StreamRedactor:
             at_word_start=self._at_word_start,
             context=self._context,
             starred_spans=self._starred_spans,
+            context_gaps=self._context_gaps,
         )
         if result.word_boundary is not None:
             self._at_word_start = result.word_boundary
         self._region = result.open_region
         self._osc_open = result.osc_open
         self._context = result.context
+        self._context_gaps = result.context_gaps
         self._starred_spans = result.starred_spans
         self._record(result.findings)
         out = result.text[:result.release]

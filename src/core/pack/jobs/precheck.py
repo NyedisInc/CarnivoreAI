@@ -136,8 +136,7 @@ def _sized_workload(store, project_uid: str, command: str, command_shape: Option
     if prof is not None and prof.p75_ram_gb is not None:
         tag["est_ram_gb"] = prof.p75_ram_gb
     work = workload.resolve(tag)
-    est_rt = prof.p50_wall_s if prof is not None else workload.est_runtime_s(kind)
-    return work, est_rt
+    return work, precheck_learn.guess_runtime_s(command, prof, kind)
 
 
 def _count_event(store, outcome: str) -> None:

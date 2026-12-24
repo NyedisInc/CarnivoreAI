@@ -239,6 +239,7 @@ class AutoSleeper:
         swarm_names = {m.tmux_name for m in members.by_row.values()}
         if swarm_names:
             await self._park_startup_bodies(manager, swarm_names, now)
+        swarm_names -= {m.tmux_name for m in members.by_row.values() if swarm_rule.is_lead(m.session_uuid, members)}
         due = [
             sid for sid in self._clock.idle_ids()
             if self._idle_long_enough(sid, now, settings, self._clock.is_unread(sid))
@@ -344,9 +345,11 @@ class AutoSleeper:
             if info.activity_status not in RESTING and not parked_at_startup(info):
                 return self._keep(session_id, "not_idle", tmux)
             idle_for = self._clock.sleep_seconds(session_id, self._now(), unread=False)
-            if swarm_cfg is None or idle_for is None or idle_for < swarm_cfg.auto_sleep_idle_minutes * 60:
+            minutes = (settings.idle_minutes if swarm_rule.is_lead(swarm.session_uuid, members)
+                       else getattr(swarm_cfg, "auto_sleep_idle_minutes", None))
+            if minutes is None or idle_for is None or idle_for < minutes * 60:
                 return self._keep(session_id, "idle_waiting", tmux, idle_since=self._clock.idle_since(session_id, unread=False),
-                                  threshold_minutes=getattr(swarm_cfg, "auto_sleep_idle_minutes", None))
+                                  threshold_minutes=minutes)
         elif unread:
             if settings.unread_blocks_sleep:
                 return self._keep(session_id, "unread", tmux)
@@ -358,7 +361,8 @@ class AutoSleeper:
             return self._keep(session_id, "idle_waiting", tmux, idle_since=self._clock.idle_since(session_id, unread=unread),
                               threshold_minutes=settings.unread_idle_minutes if unread else settings.idle_minutes)
         since = self._clock.idle_since(session_id, unread=False if swarm is not None else unread)
-        minutes = swarm_cfg.auto_sleep_idle_minutes if swarm is not None else settings.idle_minutes
+        if swarm is None:
+            minutes = settings.idle_minutes
         if info.session_row_id is None:
             return self._keep(session_id, "no_record", tmux)
         try:

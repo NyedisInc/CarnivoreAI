@@ -415,7 +415,7 @@ def test_a_v2_mint_uses_the_link_id_derived_for_this_device(client, auth, store)
     assert minted["id"] == "derivedLinkIdForDevice"
     assert minted["url"].startswith("https://relay.example.test/s/derivedLinkIdForDevice#v2.")
     rows = client.portal.call(store.live_relay_declarations)
-    assert [(lid, nonce) for lid, _s, _d, nonce, _e, _k in rows] == [
+    assert [(lid, nonce) for lid, _s, _d, nonce, _e, _k, _i in rows] == [
         ("derivedLinkIdForDevice", "bm9uY2Vub25jZW5vbmNlAA")]
     token = minted["url"].split("#v2.", 1)[1]
     keys = derive_link_keys(token, "derivedLinkIdForDevice")

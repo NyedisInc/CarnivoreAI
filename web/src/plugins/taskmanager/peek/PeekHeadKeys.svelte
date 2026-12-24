@@ -1,16 +1,17 @@
 <script lang="ts">
   /* the Task Manager */
   import { getContext, tick } from 'svelte';
-  import { Button, Checkbox } from '../../sdk/ui';
-  import { t } from '../../sdk';
+  import { Button, Checkbox, IconButton } from '../../sdk/ui';
+  import { openTaskLargeView, t } from '../../sdk';
   import { mdPlain } from '../task-manager-markdown';
   import { tickItem } from '../task-manager-tick-confirm.svelte';
   import { placeOf } from '../tick-place';
   import { reopenTask, retractionNotice, undoTask } from '../task-manager-design/closed-actions';
   import { PEEK_CONTEXT, type PeekContext } from './peek-context';
+  import { closeActivePeek } from './peek-active';
   import type { PeekItem } from './peek-feed.svelte';
 
-  let { item, closed }: { item: PeekItem; closed: boolean } = $props();
+  let { item, closed, showLarge = true }: { item: PeekItem; closed: boolean; showLarge?: boolean } = $props();
 
   const place = placeOf();
   const peek = getContext<PeekContext | undefined>(PEEK_CONTEXT);
@@ -55,6 +56,11 @@
       peek?.reread();
     } finally { inFlight = false; }
   }
+
+  function openLarge(): void {
+    closeActivePeek();
+    void openTaskLargeView(item.list, item.id);
+  }
 </script>
 
 <span class="pk" data-task-manager-peek-keys>
@@ -65,9 +71,10 @@
       <Checkbox aria-label={t('opscenter.cell.task_manager_tasks.close_named', { title })} checked={pending} onchange={() => void close()} data-task-manager-peek-tick={item.id} />
     {/if}
   </span>
-  {#if canUndo}
-    <span class="pk-undo"><Button size="sm" aria-label={t('opscenter.cell.task_manager_closed.undo_named', { title })} data-task-manager-peek-undo={item.id} onclick={() => void undo()}>{t('opscenter.cell.task_manager_closed.undo')}</Button></span>
-  {/if}
+  <span class="pk-end">
+    {#if canUndo}<Button size="sm" aria-label={t('opscenter.cell.task_manager_closed.undo_named', { title })} data-task-manager-peek-undo={item.id} onclick={() => void undo()}>{t('opscenter.cell.task_manager_closed.undo')}</Button>{/if}
+    {#if showLarge}<IconButton variant="quiet" icon="expand" iconSize={14} label={t('cplug.taskmanager.large.open')} tooltip={t('cplug.taskmanager.large.open_tip')} data-task-manager-peek-large={item.id} onclick={openLarge} />{/if}
+  </span>
   {#if line}<p class="pk-line" role="status" data-task-manager-peek-undo-line>{line}</p>{/if}
 </span>
 
@@ -75,7 +82,7 @@
   @layer components {
     .pk { display: contents; }
     .pk-check { grid-column: 1; grid-row: 1; display: flex; align-items: center; }
-    .pk-undo { grid-column: 3; grid-row: 1; }
+    .pk-end { display: flex; grid-column: 3; grid-row: 1; gap: var(--oc-space-2); align-items: center; }
 
     .pk-line {
       grid-column: 1 / -1;

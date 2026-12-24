@@ -1,6 +1,6 @@
 import { serverKey } from './huddle-model';
 import { sendLists } from './huddle-send-many.svelte';
-import { setApproved } from './huddle.svelte';
+import { setApproved, type ApproveOptions } from './huddle.svelte';
 import type { HuddleItem } from './huddle-model';
 
 /* the server did not answer */
@@ -11,6 +11,6 @@ export async function submitNow(list: string, save: () => Promise<boolean | 'kep
   return sendLists([serverKey(list)], { queue: options.immediate !== true });
 }
 
-export function approveNow(item: HuddleItem, approved: boolean): Promise<boolean> {
-  return submitNow(item.list, () => setApproved(item, approved));
+export function approveNow(item: HuddleItem, approved: boolean, options: ApproveOptions = {}): Promise<boolean> {
+  return submitNow(item.list, () => setApproved(item, approved, options));
 }

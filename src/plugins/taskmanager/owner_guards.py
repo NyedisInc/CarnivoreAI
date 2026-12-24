@@ -10,14 +10,34 @@ from src.plugins.taskmanager import actor_log, answers, board, fork as forks, ki
 from src.plugins.taskmanager.cards import flow, state_log
 from src.plugins.taskmanager.rules import CLAUDE, JOE, QUESTION, TaskManagerInvalid
 
-_AGENT_OWN_SQL = "author = 'claude' AND COALESCE(author_key, '') NOT IN (?, ?, ?) AND COALESCE(category, '') = ''"
-_SYSTEM_KEYS = (rules.CARNIVORE_KEY, rules.SWARM_KEY, rules.NUDGE_KEY)
+_AGENT_OWN_SQL = "author = 'claude' AND COALESCE(author_key, '') NOT IN (?, ?, ?, ?) AND COALESCE(category, '') = ''"
+_SYSTEM_KEYS = rules.SYSTEM_AUTHOR_KEYS
 WITHDRAWN = "review withdrawn"
 STORED_AS_ANSWER_TO = "stored_as_answer_to"
 GUARD_NOTE = "owner_guard"
 NOT_READY = "not ready for review (review means ready to be closed): "
 REFUSED = "refused: "
 FILES_ONLY_QUOTE = "(the owner's attached files)"
+
+
+SAY_WHAT_CHANGED = "say_what_changed"
+REVIEW_TEXT_NEEDED = "review_text_needed"
+_REVIEW_TEXT_FIELDS = ("review_summary", "review_description")
+
+
+class _RuleReason(str):
+
+    rule: Optional[str] = None
+
+
+def missing_review_text(row: Mapping[str, Any]) -> Optional[str]:
+    missing = [f for f in _REVIEW_TEXT_FIELDS if not str(row[f] or "").strip()]
+    if not missing:
+        return None
+    reason = _RuleReason(f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} empty: set {' and '.join(missing)} in the same "
+                         "task_manager_update, a line for the card and what to look at, because the owner reads them to close the item")
+    reason.rule = REVIEW_TEXT_NEEDED
+    return reason
 
 
 class ReplyPlan(NamedTuple):
@@ -61,6 +81,34 @@ def unanswered_owner_message(conn: sqlite3.Connection, item_id: int) -> Optional
     return None if handed is not None else owner
 
 
+def unacknowledged_owner_message(conn: sqlite3.Connection, item_id: int) -> Optional[sqlite3.Row]:
+    owner = conn.execute("SELECT id, parts, created_at FROM work_messages WHERE item_id = ? AND author = ? AND kind != ? ORDER BY id DESC LIMIT 1",
+                         (item_id, JOE, kinds.COMMENT)).fetchone()
+    if owner is None or board.round_wire(owner["parts"] or "") is not None:
+        return None
+    if _is_form_submit(owner["parts"]) and _answers_carnivore(conn, owner["parts"]):
+        return None
+    said = conn.execute(f"SELECT 1 FROM work_messages WHERE item_id = ? AND {_AGENT_OWN_SQL} AND id > ? LIMIT 1", (item_id, *_SYSTEM_KEYS, owner["id"])).fetchone()
+    return None if said is not None else owner
+
+
+def check_said(conn: sqlite3.Connection, row: Mapping[str, Any], actor: str, *, act: Optional[Any] = None, decided: Optional[Any] = None, changing: bool) -> None:
+    if not changing or _exempt(row, actor, act, decided):
+        return
+    owner = unacknowledged_owner_message(conn, int(row["id"]))
+    if owner is not None:
+        raise TaskManagerInvalid(
+            f"say what you did first: the owner's message {owner['id']} has no reply from you yet, so post task_manager_reply (kind answer, quote {owner['id']}) "
+            "saying what you will change or did, then make this write", rule=SAY_WHAT_CHANGED)
+
+
+def require_said(store: Any, item_id: int) -> None:
+    with closing(store._read_connection()) as conn:
+        row = conn.execute("SELECT id, lane, swarm_ref FROM work_items WHERE id = ?", (item_id,)).fetchone()
+        if row is not None:
+            check_said(conn, row, CLAUDE, changing=True)
+
+
 def plan_reply(store: Any, item_id: int, kind: Optional[str], notify: bool, *, quote: Optional[int] = None, quote_text: str = "",
                has_files: bool = False) -> ReplyPlan:
     unchanged = ReplyPlan(kind, quote, quote_text, notify, {})
@@ -97,6 +145,9 @@ def review_blockers(conn: sqlite3.Connection, row: Mapping[str, Any], *, op: str
     stuck = review_lock.review_subtasks(conn, item_id)
     if stuck:
         reasons.append(review_lock.subtasks_sentence(stuck, "in review or done") + " (finish each and set it to review)")
+    no_text = missing_review_text(row)
+    if no_text is not None:
+        reasons.append(no_text)
     reasons.extend(write_guards.reasons(conn, row, op=op, state_after=rules.REVIEW, written=written, texts=write_guards.item_texts(row)))
     return reasons
 
@@ -111,7 +162,8 @@ def _refuse(reasons: List[str], stuck: Optional[List[Dict[str, Any]]] = None, *,
     message = opening + "; ".join(reasons)
     if stuck:
         raise review_lock.locked(stuck, [], message)
-    raise TaskManagerInvalid(message)
+    rule = next((r.rule for r in reasons if isinstance(r, _RuleReason) and r.rule), None)
+    raise TaskManagerInvalid(message, rule=rule)
 
 
 def _written(row: Mapping[str, Any], incoming: Mapping[str, Any]) -> Tuple[str, ...]:
@@ -164,5 +216,5 @@ def after_agent_post(conn: sqlite3.Connection, row: Mapping[str, Any], kind: str
     return bool(found) and withdraw_review(conn, row, seq=seq, now=now, why="; ".join(found))
 
 
-__all__ = ["GUARD_NOTE", "NOT_READY", "REFUSED", "ReplyPlan", "STORED_AS_ANSWER_TO", "WITHDRAWN", "after_agent_post", "check_fork_parent", "check_write",
-           "plan_reply", "review_blockers", "unanswered_owner_message", "withdraw_review"]
+__all__ = ["GUARD_NOTE", "NOT_READY", "REFUSED", "REVIEW_TEXT_NEEDED", "SAY_WHAT_CHANGED", "check_said", "require_said", "unacknowledged_owner_message", "ReplyPlan", "STORED_AS_ANSWER_TO", "WITHDRAWN", "after_agent_post", "check_fork_parent", "check_write",
+           "missing_review_text", "plan_reply", "review_blockers", "unanswered_owner_message", "withdraw_review"]

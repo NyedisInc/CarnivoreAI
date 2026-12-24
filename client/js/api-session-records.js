@@ -1,5 +1,12 @@
 
 extendPrototype(API, {
+    _archiveQuery(confirmName, choice) {
+        const parts = [];
+        if (confirmName) parts.push('confirm_name=' + encodeURIComponent(confirmName));
+        if (choice) parts.push('lead_choice=' + encodeURIComponent(choice));
+        return parts.length ? '?' + parts.join('&') : '';
+    },
+
     async renameSession(sessionId, newName) {
         return await this.call(
             `/sessions/${encodeURIComponent(sessionId)}/name`,
@@ -76,17 +83,18 @@ extendPrototype(API, {
     },
 
     async killAsleepSession(sessionUuid) {
-        return await this._leaderSafe((confirmName) => this.call(
-            `/sessions/${encodeURIComponent(sessionUuid)}/asleep${confirmName ? '?confirm_name=' + encodeURIComponent(confirmName) : ''}`,
+        return await this._lastSessionSafe((choice) => this._leaderSafe((confirmName) => this.call(
+            `/sessions/${encodeURIComponent(sessionUuid)}/asleep${this._archiveQuery(confirmName, choice)}`,
             { method: 'DELETE' }
-        ));
+        )));
     },
 
     /* could not be reached */
-    async deleteSessionRecord(sessionUuid) {
-        return await this._leaderSafe((confirmName) => this.call(
-            `/sessions/records/${encodeURIComponent(sessionUuid)}${confirmName ? '?confirm_name=' + encodeURIComponent(confirmName) : ''}`,
+    async deleteSessionRecord(sessionUuid, leadChoice) {
+        const run = (choice) => this._leaderSafe((confirmName) => this.call(
+            `/sessions/records/${encodeURIComponent(sessionUuid)}${this._archiveQuery(confirmName, choice)}`,
             { method: 'DELETE' }
         ));
+        return leadChoice ? await run(leadChoice) : await this._lastSessionSafe(run);
     },
 }, 'api-session-records.js');

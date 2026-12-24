@@ -1,5 +1,5 @@
 (() => {
-  const feed = (window.__chatFeed = { cfg: { delay: 400, paras: 6, turns: 60, first: 12, older: 20, shortTurns: 2 }, names: { ses_billingapi: 'billing-api', ses_docssite: 'docs-site' }, log: [] });
+  const feed = (window.__chatFeed = { cfg: { delay: 400, paras: 6, turns: 60, first: 12, older: 20, shortTurns: 2 }, names: { ses_billingapi: 'billing-api', ses_docssite: 'docs-site' }, log: [], open: 0 });
   const LONG = 'ses_billingapi';
   const iso = (o) => new Date(Date.parse('2026-12-10T14:00:00Z') + o * 1000).toISOString();
   const event = (conv, o, kind) => ({
@@ -30,7 +30,9 @@
       return { session_uuid: `uuid-${session}`, conv, file_key: 'main', events: page, next: `${conv}:main:${last}:serial-${last}`, next_before: rest > 0 ? page[0].turn : null, end: true, reset: null, indexing: null, size: last, chips: [] };
     }
     const offset = decodeURIComponent(tail).split(':')[2] ?? '0';
+    feed.open += 1;
     await pause(feed.cfg.delay);
+    feed.open -= 1;
     feed.log.push(offset);
     const text = bodyText(offset);
     return { session_uuid: `uuid-${session}`, body: text, truncated: false, bytes: text.length, withheld: null };

@@ -8,7 +8,7 @@ import { META, metaFor } from '../opscenter/engine/meta';
 import { PRESETS } from '../opscenter/viz/presets';
 import { VIZ_SPECS } from '../opscenter/viz/specs';
 import { PLUGIN_VIEW_KIND } from '../opscenter/cells/plugin-view/constants';
-import { FIXTURE_SLOT } from './plugin-view-fixture';
+import { FIXTURE_FITS, FIXTURE_SLOT } from './plugin-view-fixture';
 import { fixtureChartId } from '../opscenter/widgets/fixtures/ids';
 import type { SlotId } from '../opscenter/engine/types';
 import type { FitZone } from '../opscenter/widgets/types';
@@ -42,7 +42,7 @@ function slotFor(manifestId: string): SlotId | null {
 }
 
 function entry(key: string, manifest: string, slot: SlotId, floor?: { width: number; height: number }, onlyZones?: readonly FitZone[]): HarnessWidget | null {
-  const declared = fitsForSlot(slot);
+  const declared = fitsForSlot(slot) ?? (slot === FIXTURE_SLOT ? FIXTURE_FITS : null);
   if (!declared) return null;
   const record = metaFor(slot, META);
   const meta = floor ? { ...record, minPx: Math.max(record.minPx, floor.width), minHeight: Math.max(record.minHeight, floor.height) } : record;
@@ -78,7 +78,8 @@ export function harnessWidgets(): HarnessWidget[] {
       continue;
     }
     const slot = slotFor(id);
-    const one = slot ? entry(id, id, slot) : null;
+    const floor = slot === FIXTURE_SLOT ? { width: FIXTURE_FITS.min.w * SIZE_UNIT_PX.w, height: FIXTURE_FITS.min.h * SIZE_UNIT_PX.h } : undefined;
+    const one = slot ? entry(id, id, slot, floor) : null;
     if (one) out.push(one);
   }
   for (const draft of DRAFT_ENTRIES) {

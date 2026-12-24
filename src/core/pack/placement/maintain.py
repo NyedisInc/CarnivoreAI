@@ -182,8 +182,10 @@ async def run(app_state: Any, wired: Any, throttle: throttle_mod.Throttle, *, ti
     while True:
         await asyncio.sleep(tick)
         try:
+            covered = 0.0
             for each in (throttle, *extra):
-                await asyncio.to_thread(each.tick)
+                await asyncio.to_thread(each.tick, covered)
+                covered += each.parked_cores
             if gauge is not None:
                 await asyncio.to_thread(gauge.tick)
             if zombie is not None:

@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 from src.core import static_asset_keys as keys
 
 CLIENT_DIR = Path(__file__).resolve().parent.parent / "client"
+WEB_DIR = CLIENT_DIR.parent / "web"
+MODULE_URL = re.compile(r"/static/dist/@[0-9a-f]{12}/(app|popout|style-guide)\.js")
 
 
 @pytest.fixture(autouse=True)
@@ -157,7 +159,7 @@ def test_the_real_shell_keys_every_static_url_it_references() -> None:
     unkeyed = [
         u
         for u in keys.iter_static_urls(out)
-        if "?v=" not in u and u not in keys.UNKEYED_MODULE_ENTRIES
+        if "?v=" not in u and not MODULE_URL.fullmatch(u)
     ]
     assert unkeyed == [], f"unkeyed static URLs survived the rewrite: {unkeyed}"
 
@@ -166,7 +168,7 @@ def test_the_real_shell_still_loads_exactly_the_same_assets() -> None:
     html = (CLIENT_DIR / "index.html").read_text(encoding="utf-8")
     before = list(keys.iter_static_urls(html))
     after = [
-        u.split("?", 1)[0]
+        re.sub("/@[0-9a-f]{12}/", "/", u.split("?", 1)[0])
         for u in keys.iter_static_urls(keys.render(html, CLIENT_DIR))
     ]
     assert before == after
@@ -179,12 +181,14 @@ _REL_IMPORT = re.compile(r"""(?:from|import)\s*\(?\s*["'](\.{1,2}/[^"']+)["']"""
 
 def module_entry_mismatches(client_dir: Path) -> list[str]:
     imported: dict[str, int] = {}
+    problems: list[str] = []
     for js in (client_dir / "dist").rglob("*.js"):
         url = "/static/" + js.relative_to(client_dir).as_posix()
-        for rel in _REL_IMPORT.findall(js.read_text(encoding="utf-8", errors="ignore")):
+        text = js.read_text(encoding="utf-8", errors="ignore")
+        problems += [f"{js.name}: names /static/dist/{e} outright" for e in keys.MODULE_FAMILIES if f"/static/dist/{e}" in text]
+        for rel in _REL_IMPORT.findall(text):
             target = posixpath.normpath(posixpath.join(posixpath.dirname(url), rel))
             imported[target] = imported.get(target, 0) + 1
-    problems: list[str] = []
     for name in ("index.html", *keys.KEYED_PAGE_NAMES):
         page = client_dir / name
         if not page.is_file():
@@ -216,20 +220,78 @@ def test_the_module_entry_check_goes_red_on_a_keyed_entry(
     (tmp_path / "index.html").write_text(
         '<script type="module" src="/static/dist/entry.js"></script>'
     )
-    monkeypatch.setattr(keys, "UNKEYED_MODULE_ENTRIES", frozenset(), raising=False)
+    monkeypatch.setattr(keys, "MODULE_FAMILIES", {})
     assert module_entry_mismatches(tmp_path) != []
     keys.reset_for_tests()
-    monkeypatch.setattr(
-        keys, "UNKEYED_MODULE_ENTRIES", frozenset({"/static/dist/entry.js"}), raising=False
-    )
+    monkeypatch.setattr(keys, "MODULE_FAMILIES", {"entry.js": "chunk-"})
     assert module_entry_mismatches(tmp_path) == []
+    (tmp_path / "dist" / "chunk-b.js").write_text('import"/static/dist/entry.js";')
+    assert module_entry_mismatches(tmp_path) != []
 
 
-def _client() -> TestClient:
+@pytest.fixture()
+def bundle(tmp_path: Path) -> Path:
+    dist = tmp_path / "dist"
+    (dist / "widget-lab").mkdir(parents=True)
+    (dist / "app.js").write_text('import("./chunk-a.js");')
+    (dist / "chunk-a.js").write_text('import"./app.js";export const a=1;')
+    (dist / "popout-chunk-a.js").write_text("export const p=1;")
+    (dist / "widget-lab" / "index.html").write_text("<p>lab</p>")
+    return tmp_path
+
+
+def _module_prefix(client_dir: Path) -> str:
+    out = keys.render('<script type="module" src="/static/dist/app.js"></script>', client_dir)
+    return _MODULE_TAG.findall(out)[0].removesuffix("/app.js")
+
+
+def test_every_module_under_the_build_key_is_cached_until_any_of_them_changes(bundle: Path) -> None:
+    with _client(bundle) as client:
+        first = _module_prefix(bundle)
+        assert MODULE_URL.fullmatch(f"{first}/app.js")
+        for name in ("app.js", "chunk-a.js"):
+            answer = client.get(f"{first}/{name}")
+            assert (answer.status_code, answer.headers["cache-control"]) == (200, keys.IMMUTABLE), name
+        assert client.get(f"{first}/popout-chunk-a.js").headers["cache-control"] == keys.REVALIDATE
+
+        (bundle / "dist" / "chunk-a.js").write_text('import"./app.js";export const a=22;')
+        assert client.get(f"{first}/chunk-a.js").headers["cache-control"] == keys.REVALIDATE
+        second = _module_prefix(bundle)
+        assert second != first
+        assert client.get(f"{second}/chunk-a.js").headers["cache-control"] == keys.IMMUTABLE
+
+        for url in (f"{first}/chunk-a.js", f"{first}/app.js", "/static/dist/chunk-a.js", "/static/dist/app.js"):
+            answer = client.get(url)
+            assert (answer.status_code, answer.headers["cache-control"]) == (200, keys.REVALIDATE), url
+        assert "a=22" in client.get(f"{first}/chunk-a.js").text
+
+
+def test_the_build_key_opens_no_second_address_for_anything_else(bundle: Path) -> None:
+    with _client(bundle) as client:
+        prefix = _module_prefix(bundle)
+        assert client.get("/static/dist/widget-lab/index.html").status_code == 200
+        for path in (f"{prefix}/widget-lab/index.html", f"{prefix}/%2e%2e/dist/app.js", "/static/@0123456789ab/dist/app.js"):
+            assert client.get(path).status_code == 404, path
+
+
+def test_a_family_that_cannot_be_read_whole_keeps_the_plain_address(
+    bundle: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = keys.content_key
+    monkeypatch.setattr(keys, "content_key", lambda path, **kw: None if path.name == "chunk-a.js" else real(path, **kw))
+    assert _module_prefix(bundle) == "/static/dist"
+
+
+@pytest.mark.parametrize("config", ["vite.config.ts", "vite.popout.config.ts", "vite.style-guide.config.ts"])
+def test_the_bundles_build_no_absolute_address_of_their_own(config: str) -> None:
+    assert re.findall(r"^    base: '(.*)',$", (WEB_DIR / config).read_text(encoding="utf-8"), re.M) == ["./"]
+
+
+def _client(client_dir: Path = CLIENT_DIR) -> TestClient:
     from src.api.shell.static import NoCacheStaticFiles
 
     app = FastAPI()
-    app.mount("/static", NoCacheStaticFiles(directory=str(CLIENT_DIR)), name="static")
+    app.mount("/static", NoCacheStaticFiles(directory=str(client_dir)), name="static")
     return TestClient(app)
 
 
@@ -307,7 +369,7 @@ def test_hand_written_pages_get_keyed_links_and_never_immutable(page: str) -> No
     unkeyed = [
         u
         for u in keys.iter_static_urls(html.text)
-        if "?v=" not in u and u not in keys.UNKEYED_MODULE_ENTRIES
+        if "?v=" not in u and not MODULE_URL.fullmatch(u)
     ]
     assert not unkeyed, unkeyed[:3]
     raw = _client().get("/static/css/layers.css")

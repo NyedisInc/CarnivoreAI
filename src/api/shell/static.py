@@ -44,6 +44,7 @@ class NoCacheStaticFiles(StaticFiles):
         return static_asset_keys.cache_control_for(candidate, requested)
 
     async def get_response(self, path: str, scope: Scope) -> Response:
+        path, build = static_asset_keys.split_module_path(path)
         bundled = shell_bundle.serve_bundle(path, scope, Path(self.directory))
         if bundled is not None:
             return bundled
@@ -52,7 +53,9 @@ class NoCacheStaticFiles(StaticFiles):
             return keyed
         response = await super().get_response(path, scope)
         if path.lower().endswith(self._NO_CACHE_SUFFIXES):
-            response.headers["Cache-Control"] = self._cache_control_for(path, scope)
+            response.headers["Cache-Control"] = (
+                static_asset_keys.module_cache_control(path, build, Path(self.directory))
+                if build else self._cache_control_for(path, scope))
             response = await maybe_gzip_file_response(response, scope)
         return response
 

@@ -69,6 +69,7 @@ class ClaudeCredential:
     rate_limit_tier: Optional[str]
     source: str
     has_refresh_token: bool = False
+    login_ended: Optional[str] = None
 
     def __repr__(self) -> str:
         return (
@@ -76,7 +77,8 @@ class ClaudeCredential:
             f"source={self.source!r}, expires_at={self.expires_at!r}, "
             f"refresh_token_expires_at={self.refresh_token_expires_at!r}, "
             f"scopes={self.scopes!r}, subscription_type={self.subscription_type!r}, "
-            f"rate_limit_tier={self.rate_limit_tier!r}, access_token=<hidden>)"
+            f"rate_limit_tier={self.rate_limit_tier!r}, login_ended={self.login_ended!r}, "
+            "access_token=<hidden>)"
         )
 
 
@@ -126,24 +128,48 @@ def _parse_claude_blob(raw: str, *, source: str) -> Optional[ClaudeCredential]:
         return None
 
     token = oauth.get("accessToken")
-    if not isinstance(token, str) or not token:
-        logger.debug("claude_credential_without_access_token", source=source)
-        return None
-
+    expires_at = epoch_millis_to_datetime(oauth.get("expiresAt"))
+    refresh_token_expires_at = epoch_millis_to_datetime(
+        oauth.get("refreshTokenExpiresAt")
+    )
+    login_ended = optional_str(oauth.get("loginEnded"))
     raw_scopes = oauth.get("scopes")
     scopes = tuple(str(s) for s in raw_scopes) if isinstance(raw_scopes, list) else ()
 
+    if not isinstance(token, str) or not token:
+        ended_login = bool(login_ended) or (
+            refresh_token_expires_at is not None and oauth.get("expiresAt") == 0
+        )
+        if not ended_login:
+            logger.debug("claude_credential_without_access_token", source=source)
+            return None
+        ended_expires_at = (
+            expires_at
+            or refresh_token_expires_at
+            or datetime.fromtimestamp(0, tz=timezone.utc)
+        )
+        return ClaudeCredential(
+            access_token="",
+            expires_at=ended_expires_at,
+            refresh_token_expires_at=refresh_token_expires_at,
+            scopes=scopes,
+            subscription_type=optional_str(oauth.get("subscriptionType")),
+            rate_limit_tier=optional_str(oauth.get("rateLimitTier")),
+            source=source,
+            has_refresh_token=bool(oauth.get("refreshToken")),
+            login_ended=login_ended or "expired",
+        )
+
     return ClaudeCredential(
         access_token=token,
-        expires_at=epoch_millis_to_datetime(oauth.get("expiresAt")),
-        refresh_token_expires_at=epoch_millis_to_datetime(
-            oauth.get("refreshTokenExpiresAt")
-        ),
+        expires_at=expires_at,
+        refresh_token_expires_at=refresh_token_expires_at,
         scopes=scopes,
         subscription_type=optional_str(oauth.get("subscriptionType")),
         rate_limit_tier=optional_str(oauth.get("rateLimitTier")),
         source=source,
         has_refresh_token=bool(oauth.get("refreshToken")),
+        login_ended=login_ended,
     )
 
 
@@ -233,6 +259,10 @@ def _sendable_as_header(credential: AnyCredential) -> bool:
 def credential_state_for(credential: Optional[AnyCredential], now: datetime) -> str:
     if credential is None:
         return "missing"
+    if isinstance(credential, ClaudeCredential) and (
+        credential.login_ended or not credential.access_token
+    ):
+        return "expired"
     if credential.expires_at is not None and credential.expires_at <= now:
         return "expired"
     if not _sendable_as_header(credential):

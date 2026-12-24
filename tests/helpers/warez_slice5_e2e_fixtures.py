@@ -927,6 +927,7 @@ def make_runner_for_review_json(
             "summary": summary,
             "warnings": warnings,
             "digest": digest,
+            "coverage": {"complete": True},
             "model": "test-deterministic-reviewer",
             "reviewed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }

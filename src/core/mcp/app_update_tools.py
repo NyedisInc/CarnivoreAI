@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from src.core.mcp import route_adapters as ra
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.common import ToolError
 
 _PEER = {"peer": {"type": "string", "maxLength": 64,
@@ -40,7 +41,7 @@ async def _act(call: ra.Call) -> Any:
 
 
 def _summary(args: dict, _target: Any) -> str:
-    where = f"on {str(args.get('peer'))[:64]}" if args.get("peer") else "on this computer"
+    where = f"on {cut(args.get('peer'), 64)}" if args.get("peer") else "on this computer"
     if args.get("action") == "set_auto":
         return f"turn automatic app updates {'on' if args.get('enabled') else 'off'} {where}"
     return f"{args.get('action')} the Carnivore app update {where}"

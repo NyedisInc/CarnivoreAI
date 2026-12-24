@@ -15,6 +15,7 @@ from src.core.automations.timer_status import TimerStatus
 from src.core.db import DatastoreUnreadableError
 from src.core.hosts.ddl import LOCAL_HOST_KEY
 from src.core.hosts.identity import REMOTE_ID_PREFIX
+from src.core.listing_push.pass_timing import lap
 from src.models import SessionInfo
 from src.models.session_marks import ScheduledMark
 
@@ -83,6 +84,7 @@ async def mark_automation_timers(app_state: Any, infos: Iterable[Any], asleep: O
     if store is not None:
         try:
             snapshot = await asyncio.to_thread(read_snapshot, store)
+            lap("automations")
         except (OSError, sqlite3.Error, DatastoreUnreadableError) as exc:
             logger.warning("listing.automation_timers.unreadable", error=type(exc).__name__)
     schedules: Optional[Dict[str, List[Dict[str, Any]]]] = None

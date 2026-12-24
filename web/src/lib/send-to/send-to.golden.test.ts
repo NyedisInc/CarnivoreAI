@@ -20,7 +20,7 @@ function onShell(name: string): string {
   const { frame, children: [title = '', recorded = '', foot = ''] } = recordedParts(recording(name));
   const verdict = '  <div class="stm-verdict" data-send="verdict" data-state="ready" role="status">\n    <p class="stm-verdict-text">\n      "ready to send to studio"\n';
   const body = recorded.replace(/( *)<div class="stm-body">\n/, (m) => m + verdict);
-  return `${reframed(frame, FRAME)}  <div class="modal-content popup-focus stm" data-oc-base="">\n${indent(title, 2)}`
+  return `${reframed(frame, FRAME)}  <div class="modal-content modal-content--capped popup-focus stm" data-oc-base="">\n${indent(title, 2)}`
     + `    <div class="modal-body">\n${indent(body, 3)}    <div class="modal-footer">\n${indent(foot, 3)}`;
 }
 import type { PackMachine } from '../pack-machines/pack-machines-store.svelte';

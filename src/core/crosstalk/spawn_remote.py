@@ -5,7 +5,7 @@ import asyncio
 import os
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Optional
 
 from src.core.crosstalk import bus, spawn_peer_folder as peer_folder, spawn_rules
@@ -13,6 +13,7 @@ from src.core.federation import mesh_peers, peer_links
 from src.core.flow_data import spawn_links
 from src.core.federation.peer_client import PeerRefused, PeerUnreachable
 from src.core.hosts.identity import remote_session_id
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError
 
@@ -67,12 +68,11 @@ async def prepare_auto(view: Any, caller: AgentCaller, body: Any, folder: str) -
     from src.core.mcp import place_args
     from src.core.pack.session_place import same_file
 
-    stays = ('a new worktree stays on this computer' if body.worktree
-             else 'an effort setting stays on this computer' if body.effort else None)
+    stays = 'a new worktree stays on this computer' if body.worktree else None
     if stays is None:
         stays = await same_file.reason_for(folder, f"{body.task}\n{body.name or ''}")
     starter = await place_args.starter_for(view.app, caller, model=body.model)
-    req = place_args.place_request(folder, body.provider, body.needs)
+    req = replace(place_args.place_request(folder, body.provider, body.needs), effort=body.effort)
     return AutoPlan(await place_args.plan_for(view.app, req, stays), starter, req, folder, uuid.uuid4().hex)
 
 
@@ -90,7 +90,8 @@ async def _placed_create(view: Any, caller: AgentCaller, body: Any, auto: AutoPl
 
     async def local(create_body: Any) -> Any:
         flags = spawn_rules.agent_cli_flags(body.provider, body.effort, beast_mode.approval_skip('agent_spawn'))
-        return await write_tools._via_route(create_session_with_extra(write_tools._request(fresh), create_body, agent_extra_args=flags))
+        return await write_tools._via_route(create_session_with_extra(write_tools._request(fresh), write_tools._self_started(create_body),
+                                                                      agent_extra_args=flags))
 
     try:
         placed = await create_mod.create_placed(view.app, auto.req, auto.starter, request, local_create=local, request_id=auto.rid, approved=auto.plan)
@@ -131,10 +132,10 @@ async def spawn(view: Any, caller: AgentCaller, body: Any, *, owner_approved: bo
     parent_epoch = parent.session.tmux_created_epoch
     task = spawn_rules.task_with_report_back(body.task, body.report_back)
     spawn_rules.validate_paste_text(task)
-    summary = f'on {peer.label}: spawn {body.provider} in {body.working_dir or body.project} for: {body.task[:160]}'
+    summary = f'on {peer.label}: spawn {body.provider} in {body.working_dir or body.project} for: {cut(body.task, 160)}'
     shown = body.model_dump(exclude_none=True, exclude=None if auto else {'placement', 'needs'})
     if auto is not None:
-        summary = place_args.summary_of(auto.plan, f'spawn {body.provider} in {auto.folder} for: {body.task[:160]}')
+        summary = place_args.summary_of(auto.plan, f'spawn {body.provider} in {auto.folder} for: {cut(body.task, 160)}')
         shown = place_args.card_args(auto.plan, auto.starter, shown)
 
     async def run(_approved: bool) -> dict:

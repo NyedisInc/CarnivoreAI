@@ -35,6 +35,17 @@ def remember_hint(toast_id: str, hint: Optional[Mapping[str, Any]]) -> None:
 CARD_HINT: contextvars.ContextVar[Optional[Mapping[str, Any]]] = contextvars.ContextVar("notify_card_hint", default=None)
 
 
+ASKS_OWNER: contextvars.ContextVar[bool] = contextvars.ContextVar("notify_asks_owner", default=False)
+_ASKS_OWNER_IDS: "OrderedDict[str, bool]" = OrderedDict()
+
+
+def mark_asks_owner(toast_id: str) -> None:
+    _ASKS_OWNER_IDS[toast_id] = True
+    _ASKS_OWNER_IDS.move_to_end(toast_id)
+    while len(_ASKS_OWNER_IDS) > MAX_HINTS:
+        _ASKS_OWNER_IDS.popitem(last=False)
+
+
 def attention_notify_type(kind: str, reason: Optional[str]) -> str:
     if kind == EVENT_NOTIFICATION:
         return "session.attention"
@@ -93,7 +104,7 @@ def build_event(manager: Any, toast: Any, fields: Optional[dict] = None) -> Opti
         type_id=type_id, kind=toast.kind, title=toast.title, ts=time.time(),
         severity=contracts.SEVERITY_WARN if needs_you else contracts.SEVERITY_INFO,
         instance_key=f"toast:{toast.id}:{toast.version}", toast_id=toast.id, toast_version=toast.version, details=toast.body,
-        open_item=needs_you, card_hint=CARD_HINT.get() or _HINTS.get(toast.id), **{**fields, "session_ref": toast.session_label or fields.get("session_ref", "")},
+        open_item=needs_you, asks_owner=ASKS_OWNER.get() or toast.id in _ASKS_OWNER_IDS, card_hint=CARD_HINT.get() or _HINTS.get(toast.id), **{**fields, "session_ref": toast.session_label or fields.get("session_ref", "")},
     )
 
 

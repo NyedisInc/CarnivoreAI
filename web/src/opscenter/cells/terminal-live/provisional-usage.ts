@@ -1,6 +1,14 @@
 import type { AccountUsage, LedgerSnapshot, SessionInfo, SessionTokenUsage, TokenUsageFamily } from '../../api/types';
 
-const PROVISIONAL_FAMILIES = new Set<string>(['claude', 'codex']);
+const PROVISIONAL_FAMILIES = new Set<string>(['claude', 'codex', 'agy']);
+
+function resolveUsageFamily(row: SessionInfo): TokenUsageFamily | null {
+  const family = (row.agent_family ?? '').toLowerCase();
+  if (PROVISIONAL_FAMILIES.has(family)) return family as TokenUsageFamily;
+  const agentType = (row.agent_type ?? '').toLowerCase();
+  if (agentType === 'antigravity' || agentType === 'agy') return 'agy';
+  return null;
+}
 
 function matchAccount(row: SessionInfo, ledgerSnap: LedgerSnapshot | null | undefined): AccountUsage | null {
   const accounts = ledgerSnap?.accounts;
@@ -16,8 +24,8 @@ export function provisionalUsage(
   ledgerSnap: LedgerSnapshot | null | undefined,
 ): SessionTokenUsage | null {
   if (!row) return null;
-  const family = (row.agent_family ?? '').toLowerCase();
-  if (!PROVISIONAL_FAMILIES.has(family)) return null;
+  const family = resolveUsageFamily(row);
+  if (!family) return null;
 
   const account = matchAccount(row, ledgerSnap);
   const usedPct = typeof row.running_context_used_pct === 'number' && Number.isFinite(row.running_context_used_pct)
@@ -29,7 +37,7 @@ export function provisionalUsage(
 
   return {
     state: 'ok',
-    family: family as TokenUsageFamily,
+    family,
     model,
     model_display_name: model,
     model_cost_tier: row.running_model_tier ?? null,

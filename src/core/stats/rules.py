@@ -5,11 +5,11 @@ import os
 import re
 import stat
 import subprocess
-from src.core.dev_tools import git_guard
 import time
 from pathlib import Path
 from typing import Any
 
+from src.core.swarm.gitrun import run_git
 from .config import add_observed_annotation
 from .plugin.extract import project_key
 
@@ -39,12 +39,7 @@ def initialize(store: Any) -> None:
 
 
 def _git(cwd: Path, args: list[str]) -> str:
-    if not git_guard.git_available():
-        return ''
-    result = subprocess.run(['git', '--no-pager', '-C', str(cwd), *args],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            text=True, timeout=3, check=False,
-                            env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'})
+    result = run_git(cwd, *args, timeout=3, optional_locks=False, untrusted_repo=True)
     return result.stdout if result.returncode == 0 else ''
 
 

@@ -6,6 +6,7 @@ import { hostWindow } from '../sessions/env';
 export const NOTIFY_TOAST_PARAM = 'notify_toast';
 export const NOTIFY_MEDIA_PARAM = 'notify_media';
 export const NOTIFY_SESSION_PARAM = 'notify_session';
+export const NOTIFY_FULLSCREEN_PARAM = 'notify_fullscreen';
 
 const ID_RX = /^[A-Za-z0-9_:.-]{1,200}$/;
 const HEX32_RX = /^[0-9a-f]{32}$/;
@@ -15,6 +16,7 @@ export interface NotifyCardMediaResponse {
     type?: string;
     title?: string;
     body?: string;
+    remote_origin?: string | null;
     card?: {
         strip?: string[];
         agent?: string;
@@ -31,6 +33,8 @@ export interface NotifyCardMediaResponse {
         w?: number;
         h?: number;
         dur?: number;
+        name?: string;
+        source_path?: string;
     };
 }
 
@@ -41,6 +45,53 @@ export interface NotifyMediaTicketResponse {
     mime?: string;
     bytes?: number;
     expires_in?: number;
+    remote_origin?: string | null;
+}
+
+function isLocalOrigin(origin: string): boolean {
+    try {
+        const parsed = new URL(origin);
+        const h = parsed.hostname.toLowerCase();
+        if (parsed.protocol !== 'https:') return true;
+        return (
+            h === 'localhost'
+            || h === '127.0.0.1'
+            || h === '::1'
+            || h.endsWith('.local')
+            || h.startsWith('10.')
+            || h.startsWith('192.168.')
+            || /^172\.(1[6-9]|2\d|3[01])\./.test(h)
+        );
+    } catch {
+        return true;
+    }
+}
+
+export function buildReviewMediaUrl(opts: {
+    remoteOrigin?: string | null;
+    toastId?: string | null;
+    mediaId?: string | null;
+    sessionId?: string | null;
+    fullscreen?: boolean;
+}): string | null {
+    const toastId = typeof opts.toastId === 'string' && ID_RX.test(opts.toastId) ? opts.toastId : '';
+    const mediaId = typeof opts.mediaId === 'string' && HEX32_RX.test(opts.mediaId) ? opts.mediaId : '';
+    const sessionId = typeof opts.sessionId === 'string' && ID_RX.test(opts.sessionId) ? opts.sessionId : '';
+    if (!toastId && !mediaId) return null;
+
+    const currentOrigin = hostWindow()?.location?.origin ?? '';
+    const remote = typeof opts.remoteOrigin === 'string' && /^https:\/\/[^/\s]+$/i.test(opts.remoteOrigin.trim())
+        ? opts.remoteOrigin.trim()
+        : '';
+    const origin = (currentOrigin && !isLocalOrigin(currentOrigin)) ? currentOrigin : (remote || currentOrigin);
+    if (!origin) return null;
+
+    const params = new URLSearchParams();
+    if (toastId) params.set(NOTIFY_TOAST_PARAM, toastId);
+    if (mediaId) params.set(NOTIFY_MEDIA_PARAM, mediaId);
+    if (sessionId) params.set(NOTIFY_SESSION_PARAM, sessionId);
+    if (opts.fullscreen !== false) params.set(NOTIFY_FULLSCREEN_PARAM, '1');
+    return `${origin}/?${params.toString()}`;
 }
 
 export interface OpenNotifyMediaDeps {
@@ -106,7 +157,7 @@ export function formatNotifyMediaMeta(
 }
 
 export async function openNotifyMedia(
-    opts: { toastId?: string; mediaId?: string; returnFocus?: HTMLElement | null },
+    opts: { toastId?: string; mediaId?: string; fullscreen?: boolean; returnFocus?: HTMLElement | null },
     deps: OpenNotifyMediaDeps = {},
 ): Promise<boolean> {
     const toastId = typeof opts.toastId === 'string' && ID_RX.test(opts.toastId) ? opts.toastId : '';
@@ -136,13 +187,21 @@ export async function openNotifyMedia(
         ticket = await readTicket(mediaId);
     }
 
+    const remoteOrigin = data?.remote_origin ?? ticket?.remote_origin ?? null;
+    const shareUrl = remoteOrigin
+        ? buildReviewMediaUrl({ remoteOrigin, toastId: toastId || undefined, mediaId, fullscreen: true })
+        : null;
+
     if (ticket && typeof ticket.url === 'string' && ticket.url.startsWith('/')) {
         const mime = String(ticket.mime || data?.media?.mime || '').toLowerCase();
         const kind: 'image' | 'video' =
             ticket.kind === 'video' || data?.kind === 'video' || mime.startsWith('video/') ? 'video' : 'image';
         const { title, detail } = formatNotifyMediaMeta(kind, data);
         const poster = typeof ticket.poster_url === 'string' && ticket.poster_url.startsWith('/') ? ticket.poster_url : undefined;
-        return show(ticket.url, title, opts.returnFocus ?? null, { kind, detail, poster });
+        const lightboxOpts: AttachmentLightboxOptions = { kind, detail, poster };
+        if (opts.fullscreen) lightboxOpts.initialFullscreen = true;
+        if (shareUrl) lightboxOpts.shareUrl = shareUrl;
+        return show(ticket.url, title, opts.returnFocus ?? null, lightboxOpts);
     }
 
     let blob: Blob;
@@ -156,12 +215,15 @@ export async function openNotifyMedia(
     const kind: 'image' | 'video' =
         data?.kind === 'video' || mime.startsWith('video/') ? 'video' : 'image';
     const { title, detail } = formatNotifyMediaMeta(kind, data);
-    return show(blob, title, opts.returnFocus ?? null, { kind, detail });
+    const lightboxOpts: AttachmentLightboxOptions = { kind, detail };
+    if (opts.fullscreen) lightboxOpts.initialFullscreen = true;
+    if (shareUrl) lightboxOpts.shareUrl = shareUrl;
+    return show(blob, title, opts.returnFocus ?? null, lightboxOpts);
 }
 
 export function wireNotifyMediaOpeners(
     go: (target: NavTarget) => Promise<boolean> = goTo,
-    opener: (opts: { toastId?: string; mediaId?: string }) => Promise<boolean> = openNotifyMedia,
+    opener: (opts: { toastId?: string; mediaId?: string; fullscreen?: boolean }) => Promise<boolean> = openNotifyMedia,
 ): void {
     const win = hostWindow();
     if (!win || (win as { __notifyMediaOpenersWired?: boolean }).__notifyMediaOpenersWired) return;
@@ -171,19 +233,26 @@ export function wireNotifyMediaOpeners(
         const rawToast = url.searchParams.get(NOTIFY_TOAST_PARAM) || '';
         const rawMedia = url.searchParams.get(NOTIFY_MEDIA_PARAM) || '';
         const rawSession = url.searchParams.get(NOTIFY_SESSION_PARAM) || '';
+        const rawFs = url.searchParams.get(NOTIFY_FULLSCREEN_PARAM) || '';
         const toastId = ID_RX.test(rawToast) ? rawToast : '';
         const mediaId = HEX32_RX.test(rawMedia) ? rawMedia : '';
         const sessionId = ID_RX.test(rawSession) ? rawSession : '';
+        const fullscreen = rawFs === '1' || rawFs === 'true';
         if (!toastId && !mediaId && !sessionId) return;
 
         url.searchParams.delete(NOTIFY_TOAST_PARAM);
         url.searchParams.delete(NOTIFY_MEDIA_PARAM);
         url.searchParams.delete(NOTIFY_SESSION_PARAM);
+        url.searchParams.delete(NOTIFY_FULLSCREEN_PARAM);
         win.history.replaceState(null, '', url.pathname + url.search + url.hash);
 
         const launch = (): void => {
             if (sessionId) void go({ kind: 'session', id: sessionId, tmuxName: '' });
-            if (toastId || mediaId) void opener({ toastId, mediaId });
+            if (toastId || mediaId) {
+                const openOpts: { toastId?: string; mediaId?: string; fullscreen?: boolean } = { toastId, mediaId };
+                if (fullscreen) openOpts.fullscreen = true;
+                void opener(openOpts);
+            }
         };
 
         const auth = (win as unknown as { Auth?: { isAuthenticated?: () => boolean } }).Auth;

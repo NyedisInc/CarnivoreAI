@@ -10,7 +10,7 @@
     "POST /v1/submissions/{id}/revocation-published"
   ],
   "area": "skills-catalog",
-  "description": "Admins signed in with a passkey review submissions by status. Opening a row shows the stored gate report, code files and sizes, two-sentence AI summary and findings with scan coverage, GitHub provenance, and the diff against the published version. Clean and Flagged plugins auto-publish immediately while Blocked submissions require an explicit maintainer override quoting the report digest. Reject and an AI-only override ask for a written reason; override covers skills, themes and both plugin runtimes. Missing scans and integrity failures cannot be overridden. The publish worker signs and publishes approved submissions; 1-click revoke takes a submission or all active versions of an item back immediately.",
+  "description": "Admins signed in with a passkey review submissions by status. Opening a row shows the stored gate report, code files and sizes, two-sentence AI summary and findings with scan coverage, GitHub provenance, and the diff against the published version. Every submission that passes waits for an admin's approval (it publishes without one only if the operator set AUTO_PUBLISH to exactly 1 and the AI review read every file), and Blocked submissions require an explicit maintainer override quoting the report digest. Reject and an AI-only override ask for a written reason; override covers skills, themes and both plugin runtimes. Missing scans and integrity failures cannot be overridden. The publish worker signs and publishes approved submissions; 1-click revoke takes a submission or all active versions of an item back immediately.",
   "docs": [
     "docs/catalog.md",
     "docs/warez/02-submission-pipeline.md"

@@ -1,11 +1,12 @@
 {
   "name": "cloude-code-menubar",
-  "version": "1.16.13",
+  "version": "1.16.14",
   "description": "macOS menu bar app for Carnivore remote control",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --mac",
+    "build:win": "electron-builder --win --x64 --publish never",
     "package": "electron-builder --mac --publish never",
     "package:e2e": "bash scripts/e2e/build-e2e-app.sh"
   },
@@ -231,6 +232,33 @@
       "description": "carnivore runs your claude code sessions on this computer and lets you watch and answer them from your phone. needs ubuntu 24.04 or newer on x86_64.",
       "icon": "assets/AppIcon-1024.png"
     },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "executableName": "Carnivore",
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Carnivore",
+      "artifactName": "Carnivore-Setup-${version}-${arch}.${ext}"
+    },
     "deb": {
       "packageName": "carnivore",
       "artifactName": "carnivore_${version}_amd64.deb",
@@ -248,7 +276,8 @@
         "libasound2t64 | libasound2",
         "libsecret-tools",
         "lsof",
-        "rsync"
+        "rsync",
+        "bubblewrap"
       ],
       "recommends": [
         "gnome-keyring",

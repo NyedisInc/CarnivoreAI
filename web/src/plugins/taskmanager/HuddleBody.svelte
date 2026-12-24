@@ -40,9 +40,7 @@
   import { MULTILINE_ROWS, createAddRow } from './task-manager-add-row.svelte';
   import { baseField } from './task-manager-base-field';
   import { BODY_OPTIONS, DEFAULT_BODY_OPTIONS, type BodyOptions } from './task-manager-body-options';
-  import { createScrollKeeper, isKeeperScroll } from './task-manager-scroll-keep';
-  import { applyHold, takeSnapshot } from './task-manager-view-hold';
-  import { createViewHold } from './task-manager-view-hold.svelte';
+  import { createScrollKeeper } from './task-manager-scroll-keep';
   import { noticeClickable, noticeKey, settleNotice } from './task-manager-notice-line.svelte';
   import TaskManagerScheduleEditor from './TaskManagerScheduleEditor.svelte';
   import TaskManagerArtifactDialog from './TaskManagerArtifactDialog.svelte';
@@ -100,17 +98,14 @@
       ? [{ list: viewList, heading: null, items: huddle.body.items, named: huddle.body.groups ?? [], inbox: huddle.body.inbox ?? [] }] : [];
   });
   const filtering = $derived(viewFilterActive());
-  const looking = createViewHold();
-  $effect(() => () => looking.release());
-  const holdSignature = $derived(JSON.stringify([viewList, taskManagerPrefs.view, taskManagerPrefs.hideCompleted, taskManagerPrefs.showEmptyGroups, hiddenKeys, viewFilter.query, viewFilter.chip ?? null, viewFilter.markers, viewFilter.status]));
-  const groups = $derived(allGroups.map((g) => {
-    const live = filterView(withoutSections(g.items, hiddenKeys));
-    const scoped = bodyOptions.holdWhileLooking ? applyHold(looking.snapshot, holdSignature, g.list, live) : live;
-    const items = visibleItems(scoped, taskManagerPrefs.hideCompleted);
+  const lives = $derived(allGroups.map((g) => [g.list, filterView(withoutSections(g.items, hiddenKeys))] as const));
+  const groups = $derived(allGroups.map((g, at) => {
+    const live = lives[at]?.[1] ?? [];
+    const items = visibleItems(live, taskManagerPrefs.hideCompleted);
     const named = taskManagerPrefs.showEmptyGroups && !filtering ? g.named : g.named.filter((n) => items.some((i) => i.group === n.id));
     const doneAll = taskManagerPrefs.hideCompleted || hiddenKeys.includes('done') || filtering ? 0 : doneCount(g.list);
     const done = Math.max(0, doneAll - g.items.filter((i) => sectionOf(i) === 'done').length);
-    return { ...g, all: g.items, scoped, items, done, doneAll, inbox: filtering ? [] : g.inbox, named: filtering ? named.map((n) => ({ ...n, folded: false })) : named };
+    return { ...g, all: g.items, scoped: live, items, done, doneAll, inbox: filtering ? [] : g.inbox, named: filtering ? named.map((n) => ({ ...n, folded: false })) : named };
   }));
   const filterItems = $derived(allGroups.flatMap((g) => g.items));
   const doneLeftTotal = $derived(groups.reduce((n, g) => n + g.done, 0));
@@ -235,19 +230,6 @@
     void tick().then(() => requestAnimationFrame(() => host.querySelector<HTMLElement>(`[data-huddle-item="${target}"]`)?.scrollIntoView?.({ block: 'nearest' })));
   });
 
-  function lookAtList(e?: Event): void {
-    if (e?.type === 'scroll' && e.currentTarget instanceof HTMLElement && isKeeperScroll(e.currentTarget)) return;
-    if (bodyOptions.holdWhileLooking) looking.look(() => takeSnapshot(holdSignature, groups.map((g) => [g.list, g.scoped] as const)), e?.type === 'pointermove');
-  }
-
-  function ownerActed(): void {
-    if (bodyOptions.holdWhileLooking) looking.act();
-  }
-
-  function ownerKey(event: KeyboardEvent): void {
-    if (event.key === 'Enter') ownerActed();
-  }
-
   function touched(): void {
     if (taskManagerFocus.focus) void clearFocus();
   }
@@ -314,7 +296,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="hd" bind:this={root} data-task-manager-body data-popout={popout ? 'on' : undefined}
-     onpointerdowncapture={touched} onkeydowncapture={(event) => { touched(); ownerKey(event); }} onpointerupcapture={ownerActed}>
+     onpointerdowncapture={touched} onkeydowncapture={touched}>
   {#if pinnedList === null && !swarmOn}
   <div class="hd-bar">
     <label class="hd-pick-label" for="task-list-pick">{t('cplug.taskmanager.list.label')}</label>
@@ -348,7 +330,7 @@
 
   {#if shown > 0}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="hd-scroll" class:hd-scroll--stack={stacked} data-task-manager-accordion-stack={stacked ? 'on' : undefined} bind:this={scrollBox} onpointermove={lookAtList} onpointerleave={() => looking.leave()} onscroll={lookAtList} onfocusin={lookAtList} style="{PROJECT_HEAD_HEIGHT_VAR}: {PROJECT_HEAD_HEIGHT_PX}px" data-task-manager-scroll>
+    <div class="hd-scroll" class:hd-scroll--stack={stacked} data-task-manager-accordion-stack={stacked ? 'on' : undefined} bind:this={scrollBox} style="{PROJECT_HEAD_HEIGHT_VAR}: {PROJECT_HEAD_HEIGHT_PX}px" data-task-manager-scroll>
       {#each drawnProjects as group, at (group.list)}
         {@const fold = projectFoldKey(group.list)}
         {@const projectFolded = projectFoldedOf(group)}

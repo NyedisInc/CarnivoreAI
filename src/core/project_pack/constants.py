@@ -37,7 +37,6 @@ FREE_SPACE_MARGIN_BYTES = 2 * 1024 ** 3
 HASH_CHUNK = 1024 * 1024
 
 GIT_TIMEOUT_SECONDS = 30
-GIT_ENV = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
 
 GIT_SKIP_DIRS: Tuple[str, ...] = ("node_modules", ".venv", "venv", "site-packages", "__pycache__")
 

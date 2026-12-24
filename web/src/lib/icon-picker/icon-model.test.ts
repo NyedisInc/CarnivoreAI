@@ -44,8 +44,13 @@ describe('the registry', () => {
         }
     });
 
-    test('no pickable glyph sets a colour: every stroke and fill is currentColor or none', () => {
-        for (const icon of PICKABLE_ICONS) {
+    test('no pickable glyph sets a colour but the antigravity brand mark: every other stroke and fill is currentColor or none', () => {
+        const BRAND = 'logo-antigravity';
+        expect(PICKABLE_ICONS.filter((icon) => icon.glyph === BRAND)).toHaveLength(1);
+        expect((glyphs[BRAND] ?? []).map((element) => [element.stroke, element.fill])).toEqual([
+            ['#3186ff', undefined], ['#00b95c', undefined], ['#ffe432', undefined], ['#fc413d', undefined],
+        ]);
+        for (const icon of PICKABLE_ICONS.filter((one) => one.glyph !== BRAND)) {
             for (const element of glyphs[icon.glyph] ?? []) {
                 for (const attr of ['stroke', 'fill']) {
                     if (element[attr] !== undefined) {

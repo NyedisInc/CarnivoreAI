@@ -16,11 +16,14 @@ from src.core.hosts.ddl import HOST_STATE_UP, LOCAL_HOST_KEY
 from src.core.hosts.identity import REMOTE_ID_PREFIX
 from src.core.project_lineage.creator_parents import read_creator_parents
 from src.core.project_lineage.parents import parent_project_ids
+from src.core.sessions.session_rows import ROW_STATE_COLUMNS
 from src.core.worktrees.store import WorktreeStore
 from src.models import SessionInfo
 
 StampDetail = Tuple[str, Optional[str], Optional[str], Optional[int]]
 ProjectUids = Tuple[Optional[str], Optional[str], Optional[str]]
+_PEER_ASLEEP_COLUMNS = ROW_STATE_COLUMNS + (
+    "id", "host_key", "origin", "project_id", "session_uuid", "title", "agent_family_source", "last_work_at")
 
 
 def owned_rows(infos: List[SessionInfo]) -> List[SessionInfo]:
@@ -107,6 +110,11 @@ def _caller_withheld(conn: sqlite3.Connection, caller_install_id: Optional[str])
     return direction.contained(caller_install_id) or not direction.inbound_allowed(conn, caller_install_id)
 
 
+def withheld(open_db: Callable[[], sqlite3.Connection], caller_install_id: str) -> bool:
+    with closing(open_db()) as conn:
+        return _caller_withheld(conn, caller_install_id)
+
+
 def serve_to_peer(
     infos: List[SessionInfo],
     open_db: Callable[[], sqlite3.Connection],
@@ -147,7 +155,7 @@ def serve_asleep_to_peer(
             return []
         install_id = get_meta(conn, META_INSTALL_ID)
         swarm_roles = _swarm_agent_roles(conn)
-        rows = session_sleep.asleep_rows(conn)
+        rows = session_sleep.asleep_rows(conn, _PEER_ASLEEP_COLUMNS)
         kept = [
             r for r in rows
             if r.get("host_key", LOCAL_HOST_KEY) == LOCAL_HOST_KEY

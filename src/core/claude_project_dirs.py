@@ -63,16 +63,13 @@ def _home_dir_aliases(home: Optional[Path] = None) -> List[tuple]:
 def _scan_home_aliases(base: Path) -> Optional[List[tuple]]:
     out: List[tuple] = []
     try:
-        entries = sorted(os.listdir(base))
+        with os.scandir(str(base)) as entries:
+            links = sorted(entry.path for entry in entries if entry.is_symlink())
     except OSError as exc:
         logger.debug("claude_project_dir_home_scan_failed", home=str(base), error=str(exc))
         return None
-    for name in entries:
-        link = os.path.join(str(base), name)
-        try:
-            if not os.path.islink(link) or not os.path.isdir(link):
-                continue
-        except OSError:
+    for link in links:
+        if not os.path.isdir(link):
             continue
         target = _real(link)
         if target and target != link:

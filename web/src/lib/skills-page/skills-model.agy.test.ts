@@ -77,3 +77,12 @@ describe('agy locations', () => {
         expect(toItems(inventoryOf({ name: 'automation', locations: [live] }), GLOBAL, t)[0]?.status?.label).toBe('skills.status.on');
     });
 });
+
+describe('card picture', () => {
+    it('asks for the small copy, with the picture revision when there is one', () => {
+        const pathOf = (rev: string | null) =>
+            toItems(inventoryOf({ name: 'art', locations: [loc({ name: 'art', card_art: { id: 'a1', rev } })] }), GLOBAL, t)[0]?.imagePath;
+        expect(pathOf('17')).toBe('/skills/card-art/a1?size=card&rev=17');
+        expect(pathOf(null)).toBe('/skills/card-art/a1?size=card');
+    });
+});

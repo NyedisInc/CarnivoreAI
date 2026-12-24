@@ -24,7 +24,7 @@
   setContext<Mk2ViewHolder>(MK2_VIEW, untrack(() => view));
   setContext<TaggedOpener>(TAGGED_OPEN, openTagged);
   setContext<Mk2StatusFilter>(MK2_STATUSES, { get hidden() { return hiddenStatuses; }, showAll: () => onShowAll() });
-  setContext<BodyOptions>(BODY_OPTIONS, { get taskState() { return effectiveState(taskState, viewFilter.chip); }, completedKeys: false, sendInAddRow: true, issueLink: false, tabbedDetail: true, replySplit: true, subtasks: false, drawerIcons: true, taskWrapper: true, baseFields: true, holdWhileLooking: true, scheduleBlocks: false, get hiddenStatuses() { return hiddenStatuses; } });
+  setContext<BodyOptions>(BODY_OPTIONS, { get taskState() { return effectiveState(taskState, viewFilter.chip); }, completedKeys: false, sendInAddRow: true, issueLink: false, tabbedDetail: true, replySplit: true, subtasks: false, drawerIcons: true, taskWrapper: true, baseFields: true, scheduleBlocks: false, get hiddenStatuses() { return hiddenStatuses; } });
 </script>
 
 <div class="mk2-frame" data-mk2-frame data-base-fields data-mk2-project-colors={projectColors ? 'on' : 'off'} data-mk2-status-bar={statusBar ? 'on' : 'off'}>

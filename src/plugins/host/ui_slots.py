@@ -11,6 +11,7 @@ from typing import Any, Callable, Deque, Dict, List, Mapping, Optional, Sequence
 
 from src.core.resource_push import topics
 from src.plugins.host import activity_log, inspector_telemetry, risk, state as owner_state, ui_doc
+from src.plugins.host.item_records import ITEM_RECORDS_SLOT, MAX_ITEM_RECORDS, validate_item_records, validate_label_entry
 from src.plugins.host.menu_badge import MENU_BADGE_SLOT, validate_menu_badge_items
 from src.plugins.host.sidecar_registry import SidecarDefinition
 from src.plugins.sdk._manifest_v2_sections import MAX_SLOTS
@@ -28,6 +29,7 @@ CORE_UI_SLOTS = frozenset({
     "project_panels",
     "popout",
     MENU_BADGE_SLOT,
+    ITEM_RECORDS_SLOT,
 })
 
 SLOT_ALIASES: Dict[str, str] = {
@@ -294,6 +296,8 @@ class UiSlotRegistry:
     def _validate_items(self, d: Any, slot: str, raw_items: Sequence[Any]) -> Tuple[Dict[str, Any], ...]:
         if slot == MENU_BADGE_SLOT:
             return validate_menu_badge_items(raw_items, path=f"/ui/contribute/{slot}")
+        if slot == ITEM_RECORDS_SLOT:
+            return validate_item_records(raw_items, path=f"/ui/contribute/{slot}")
         routes, tools, macros = _declared_actions(d)
         cleaned: List[Dict[str, Any]] = []
         for idx, item in enumerate(raw_items):
@@ -394,9 +398,10 @@ class UiSlotRegistry:
                 raise UiSlotError(429, "rate_limited", f"too many ui slot updates for {plugin_id}")
             hits.append(ts)
 
-        if not isinstance(items, (list, tuple)) or len(items) > MAX_SLOTS:
+        cap = MAX_ITEM_RECORDS if canon == ITEM_RECORDS_SLOT else MAX_SLOTS
+        if not isinstance(items, (list, tuple)) or len(items) > cap:
             self._audit(host, d, method="ui.slot.publish", slot=canon, status="invalid:bad_slots", allowed=False, detail="bad_slots")
-            raise UiSlotError(422, "bad_slots", f"slot {canon} requires a list of at most {MAX_SLOTS} items")
+            raise UiSlotError(422, "bad_slots", f"slot {canon} requires a list of at most {cap} items")
 
         try:
             validated = self._validate_items(d, canon, items)
@@ -485,6 +490,8 @@ class UiSlotRegistry:
                             })
                     continue
                 if canon == MENU_BADGE_SLOT:
+                    continue
+                if canon == ITEM_RECORDS_SLOT:
                     continue
                 for declared_slot, raw_items in contrib_by_canon[canon]:
                     if not isinstance(raw_items, (list, tuple)):

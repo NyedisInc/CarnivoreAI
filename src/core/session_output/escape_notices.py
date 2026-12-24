@@ -139,7 +139,7 @@ class TerminalNotices:
             return
         gate = resolve_raise("Notification",
                              policy_store_attached=getattr(manager, "_notification_policy_store", None) is not None,
-                             policy=manager.notification_policy_stamp(session_id))
+                             policy=manager.notification_policy_stamp(session_id), notify_type=NOTIFY_TYPE)
         if not gate.raises_toast:
             return
         toast = manager.record_toast(session_id=session_id, kind="Notification", title=title, body=body,

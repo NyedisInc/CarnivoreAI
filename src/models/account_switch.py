@@ -83,7 +83,9 @@ class RunningElsewhere(BaseModel):
 
     Fields: session_id (the app's id; not a tmux name); tmux_session;
       label (None when the session has none); status (its light); provider;
-      account_id (the account the pane runs on); active_account_id.
+      account_id (the account the pane runs on); active_account_id;
+      host_label (the paired computer's name for a far row, whose ids are
+      ``remote:<host_key>:<tmux name>``; None for this computer's own, #3626).
     """
 
     session_id: str
@@ -93,6 +95,7 @@ class RunningElsewhere(BaseModel):
     provider: str
     account_id: str
     active_account_id: str
+    host_label: Optional[str] = None
 
 
 class AccountActivated(BaseModel):

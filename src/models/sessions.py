@@ -217,6 +217,10 @@ class SessionInfo(BaseModel):
         None,
         description="sessions.id this one was forked from; None = not a fork",
     )
+    fork_kind: Optional[str] = Field(
+        None,
+        description="How this child row was created (e.g. 'spawn', 'fork', 'clear'); None when not a child",
+    )
     claude_session_uuid: Optional[str] = Field(
         None,
         description="Conversation id the session resumes; None = not known",

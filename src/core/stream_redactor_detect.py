@@ -1,8 +1,10 @@
 
 from __future__ import annotations
 
+import bisect
+import re
 from dataclasses import dataclass
-from typing import Callable, FrozenSet, List, Optional, Tuple
+from typing import Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from src.core.message_model_secret_redaction import (
     SPAN_MARKER_RE,
@@ -10,25 +12,71 @@ from src.core.message_model_secret_redaction import (
 )
 from src.core.message_model_secrets import (
     ALL_DETECTORS,
+    DETECTOR_API_KEY_HEADER,
+    DETECTOR_ASSIGNED_CREDENTIAL,
+    DETECTOR_BEARER_TOKEN,
     DETECTOR_HIGH_ENTROPY_ASSIGNMENT,
     DETECTOR_MINISIGN_SECRET_KEY,
     DETECTOR_PEM_PRIVATE_KEY,
     SecretFinding,
-    scan_text,
 )
 from src.core.stream_redactor_ansi import REDACTION_CHAR
 from src.core.stream_redactor_wrap import (
+    Cut,
     Joined,
     bridge_gaps,
     join,
     pending_bridge,
+    read,
+    row_cuts,
+    spaced,
     unjoined,
 )
+from src.core.secret_scanning import redaction_only
+
+SPACED_DETECTORS: Dict[str, Tuple[str, ...]] = {
+    DETECTOR_BEARER_TOKEN: ("bearer",),
+    DETECTOR_API_KEY_HEADER: ("x-api-key", "upstream-key"),
+    redaction_only.DETECTOR_BASIC_AUTH: ("basic",),
+    redaction_only.DETECTOR_COOKIE_HEADER: ("cookie",),
+    redaction_only.DETECTOR_PASSWORD_FIELD: ("passw", "passphrase"),
+    redaction_only.DETECTOR_COMMAND_PASSWORD: redaction_only.COMMAND_HINTS,
+    redaction_only.DETECTOR_PROVIDER_API_KEY: ("rt_",),
+    redaction_only.DETECTOR_GOOGLE_OAUTH_TOKEN: ("1//0",),
+    redaction_only.DETECTOR_TELEGRAM_BOT_TOKEN: tuple(f"{digit}:" for digit in range(10)),
+    DETECTOR_ASSIGNED_CREDENTIAL: ("secret=", "token=", "password=", "passwd=", "key=", "credential=", "credentials="),
+    DETECTOR_HIGH_ENTROPY_ASSIGNMENT: ("token", "secret", "key", "passw"),
+}
+
+ROW_DETECTORS: FrozenSet[str] = frozenset((
+    DETECTOR_BEARER_TOKEN, DETECTOR_API_KEY_HEADER, redaction_only.DETECTOR_BASIC_AUTH, redaction_only.DETECTOR_COOKIE_HEADER,
+    redaction_only.DETECTOR_PASSWORD_FIELD, redaction_only.DETECTOR_COMMAND_PASSWORD, redaction_only.DETECTOR_PROVIDER_API_KEY,
+    redaction_only.DETECTOR_GOOGLE_OAUTH_TOKEN,
+))
 
 REGION_DETECTORS: Tuple[str, ...] = (
     DETECTOR_PEM_PRIVATE_KEY,
     DETECTOR_MINISIGN_SECRET_KEY,
 )
+
+
+_OPENERS: Tuple[str, ...] = ("-----BEGIN", "untrusted comment")
+_OPENER_RE = re.compile("-----BEGIN|untrusted ?comment")
+
+
+def _key_openers(views: List[Joined], original: str) -> FrozenSet[int]:
+    kept: set = set()
+    for view in views:
+        for match in _OPENER_RE.finditer(view.text):
+            kept.update(view.positions[match.start():match.end()])
+        for opener in _OPENERS:
+            size = next((n for n in range(len(opener) - 1, 0, -1) if view.text.endswith(opener[:n])), 0)
+            if not size:
+                continue
+            first = view.positions[len(view.text) - size]
+            if opener[0] == "-" or not (first and original[first - 1].isalnum()):
+                kept.update(view.positions[len(view.text) - size:])
+    return frozenset(kept)
 
 
 def bridged_detectors(
@@ -38,35 +86,6 @@ def bridged_detectors(
         name for name in (ALL_DETECTORS if detectors is None else detectors)
         if name != DETECTOR_HIGH_ENTROPY_ASSIGNMENT
     )
-
-
-MIN_SCAN_WINDOW: int = 2048
-
-
-def _scan_windows(
-    plain: str, detectors: Optional[Tuple[str, ...]], tail_bytes: int,
-) -> List[SecretFinding]:
-    window = max(2 * tail_bytes, MIN_SCAN_WINDOW)
-    if len(plain) <= window:
-        return scan_text(plain, detectors, trust_vendor_marker=True)
-    step = window - tail_bytes
-    seen: set[Tuple[str, int, int]] = set()
-    found: List[SecretFinding] = []
-    for base in range(0, len(plain), step):
-        for hit in scan_text(
-            plain[base:base + window], detectors, trust_vendor_marker=True,
-        ):
-            key = (hit.detector, base + hit.offset, hit.length)
-            if key not in seen:
-                seen.add(key)
-                found.append(SecretFinding(
-                    hit.detector, base + hit.offset, hit.length,
-                    hit.value_sha256,
-                ))
-        if base + window >= len(plain):
-            break
-    found.sort(key=lambda item: item.offset)
-    return found
 
 
 CONTEXT_CHARS: int = 1024
@@ -122,7 +141,8 @@ def _detect(
     text: str,
     original: str,
     lead: int,
-    scan: Callable[[str, bool], List[SecretFinding]],
+    scan: Callable[[str, bool, Optional[Tuple[str, ...]]], List[SecretFinding]],
+    gaps: Sequence[int] = (),
 ) -> _Detected:
     loose_gaps, tight_gaps = bridge_gaps(text)
     plain_reading = unjoined(text)
@@ -133,20 +153,22 @@ def _detect(
         if tight_gaps != loose_gaps:
             views.append(join(text, tight_gaps))
 
+    openers = _key_openers(views, original)
     counted: List[SecretFinding] = []
     seen: List[Tuple[int, int]] = []
     spans: List[Tuple[int, int, FrozenSet[int]]] = []
     regions: List[Tuple[str, int, int]] = []
 
     def note(detector: str, start: int, end: int, digest: str) -> None:
-        if any(start < s_end and s_start < end for s_start, s_end in seen):
+        at = bisect.bisect_left(seen, (end,))
+        if at and seen[at - 1][1] > start:
             return
-        seen.append((start, end))
+        seen.insert(at, (start, end))
         if original[start] != REDACTION_CHAR:
             counted.append(SecretFinding(detector, start, end - start, digest))
 
     for view in views:
-        for hit in scan(view.text, view is not plain_reading):
+        for hit in scan(view.text, view is not plain_reading, None):
             start, end = view.span(hit.offset, hit.length)
             if hit.detector in REGION_DETECTORS:
                 if view is not plain_reading or not loose_gaps:
@@ -155,9 +177,37 @@ def _detect(
                 continue
             if end <= lead:
                 continue
-            spans.append((start, end, view.removed))
+            spans.append((start, end, view.removed | openers))
             note(hit.detector, start, end, hit.value_sha256)
+    lowered = "\n".join(view.text for view in views[1:] or views).lower()
+    names = tuple(name for name, hints in SPACED_DETECTORS.items() if any(hint in lowered for hint in hints))
+    gaps = [gap for gap in gaps if 0 < gap < len(text) and not (text[gap - 1].isspace() or text[gap].isspace())] if names else []
+    readings: List[Tuple[Sequence[Cut], bool, Tuple[str, ...]]] = []
+    if gaps:
+        bridges = [[], loose_gaps, tight_gaps][:len(views)]
+        readings += [([(*bridge, "") for bridge in glued], bool(glued), names) for glued in bridges]
+    by_row = tuple(name for name in names if name in ROW_DETECTORS)
+    if by_row:
+        readings += [(cuts, True, by_row) for cuts in row_cuts(text, loose_gaps, tight_gaps, gaps)]
+    chars = spaced(text, gaps) if readings else []
+    for cuts, bridged, wanted in readings:
+        reading = read(chars, text, cuts, gaps)
+        for hit in scan(reading.text, bridged, wanted):
+            start, end, left_out = reading.span(hit.offset, hit.length)
+            if end > lead:
+                spans.append((start, end, left_out | openers))
+                note(hit.detector, start, end, hit.value_sha256)
     return _Detected(counted, spans, regions, views[1:] or views)
+
+
+def _token_shape(token: str) -> str:
+    shape = [
+        "." if char == "." else STAND_IN_BODY[at % len(STAND_IN_BODY)]
+        for at, char in enumerate(token)
+    ]
+    for opener in re.finditer(r"(?:\A|(?<=\.))eyJ|\ASG", token):
+        shape[opener.start():opener.end()] = opener.group()
+    return "".join(shape)
 
 
 def _carry_spans(
@@ -177,8 +227,12 @@ def _carry_spans(
         positions = [q for q in range(start, end) if q not in skip]
         head = "".join(text[q] for q in positions[:32])
         marker = SPAN_MARKER_RE.match(head)
+        if head.startswith(("eyJ", "SG.")):
+            stand_in = _token_shape("".join(text[q] for q in positions))
+        else:
+            stand_in = marker.group() if marker else ""
         carried.append(_StarredSpan(
-            marker.group() if marker else "",
+            stand_in,
             tuple(q + shift for q in positions),
             0 if waiting is None else sum(1 for q in positions if q >= waiting),
         ))

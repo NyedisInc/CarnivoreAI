@@ -32,6 +32,7 @@ CARD_DEALS = "work_card_deals"
 CARD_SUGGESTIONS = "work_card_suggestions"
 HELD_SENDS = "work_held_sends"
 IMPORTS = "work_imports"
+VIEWED = "work_viewed"
 
 ALL: Tuple[str, ...] = (
     ITEMS, MESSAGES, META, READS, CALLERS, TELLS, TELL_PICKS, ITEM_GROUPS, ITEM_TRIGGERS, ITEM_NUDGES, LIST_PREFS, SESSION_PREFS,
@@ -39,7 +40,9 @@ ALL: Tuple[str, ...] = (
     CARD_DEALS, CARD_SUGGESTIONS, HELD_SENDS,
 )
 
-STORED: Tuple[str, ...] = ALL + (IMPORTS,)
+LADDER_ONLY: Tuple[str, ...] = (VIEWED,)
+
+STORED: Tuple[str, ...] = ALL + (IMPORTS,) + LADDER_ONLY
 
 _RENAMED = {TELLS: "tells", TELL_PICKS: "tell_picks", META: "meta", HELD_SENDS: "held_tells"}
 LEGACY_NAMES: Mapping[str, str] = MappingProxyType({name: _RENAMED.get(name, name[len(PREFIX):]) for name in ALL})

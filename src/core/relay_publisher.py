@@ -11,12 +11,15 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 import structlog
 
 from src.api.attach_settle import read_pane_geometry
-from src.api.ws_startup_paint import paint_on_attach
+from src.api.ws_startup_paint import _CLEAR_AND_HOME, paint_on_attach
 from src.config.relay import viewer_base_url
 from src.core import relay_link_framer as framing
 from src.core import relay_protocol as proto
 from src.core import spectator_redaction, viewer_fanout
 from src.core.bounded_stream import BoundedStream
+from src.core.hosts.identity import is_remote_backend
+from src.core.spectator.instance import InstanceGate, needs_instance
+from src.core.spectator.paint import capture_history_and_screen
 from src.core.relay_identity import publish_auth
 from src.core.relay_identity.device_key import key_loader_for
 from src.core.relay_identity.session import (
@@ -356,10 +359,12 @@ class RelayPublisher:
             repaint = asyncio.Event()
             repaint.set()
             session_id = decl.session_id
+            gate = (InstanceGate(decl.link_id, decl.instance or "")
+                    if needs_instance(session_id) else None)
             task = asyncio.create_task(_pump(
                 decl.link_id, stream, scrubber, outbox,
                 lambda sid=session_id: self._registry.get_backend(sid), repaint,
-                framer=framer))
+                framer=framer, gate=gate))
             pumps[decl.link_id] = _Pump(task, stream, session_id, repaint, framer)
         return [d for d in live if d.link_id in pumps]
 
@@ -417,7 +422,10 @@ class _ScrubbedPaint:
 async def _paint(
     link_id: str, backend: Any, scrubber: spectator_redaction.SpectatorScrubber,
     outbox: BoundedStream, framer: framing.LinkFramer,
+    gate: Optional[InstanceGate] = None,
 ) -> Optional[Tuple[int, int]]:
+    if gate is not None and not await gate.holds(backend, fresh=True):
+        return None
     geometry = await read_pane_geometry(backend)
     if geometry is None:
         logger.info("relay_link_size_unreadable", link_id=link_id)
@@ -425,9 +433,21 @@ async def _paint(
         return None
     _offer(outbox, framer.grid(*geometry))
     sink = _ScrubbedPaint(lambda data: _offer(outbox, framer.paint(data)), scrubber)
-    await paint_on_attach(sink, backend)
-    if sink.failure is not None:
-        raise sink.failure
+    if backend is not None and is_remote_backend(backend):
+        try:
+            await backend.ensure_streaming()
+        except OSError as exc:
+            logger.warning("relay_link_remote_stream_failed", link_id=link_id, error=str(exc))
+    captured = await asyncio.to_thread(capture_history_and_screen, backend)
+    if captured is None:
+        await paint_on_attach(sink, backend)
+        if sink.failure is not None:
+            raise sink.failure
+        return geometry
+    history, screen = captured
+    if screen and (gate is None or await gate.holds(backend, fresh=True)):
+        painted = await scrubber.scrub_off_loop(_CLEAR_AND_HOME + screen, hidden=history, repaint=True)
+        _offer(outbox, framer.paint(painted))
     return geometry
 
 
@@ -439,6 +459,7 @@ async def _pump(
     backend_for: Callable[[], Any],
     repaint: asyncio.Event,
     framer: Optional[framing.LinkFramer] = None,
+    gate: Optional[InstanceGate] = None,
 ) -> None:
     shape: framing.LinkFramer = framer or framing.PlainFramer(link_id)
 
@@ -466,7 +487,7 @@ async def _pump(
                     getter = None
                 while stream.queued_items and not stream.closed:
                     await stream.get()
-                sent_size = await _paint(link_id, backend_for(), scrubber, outbox, shape)
+                sent_size = await _paint(link_id, backend_for(), scrubber, outbox, shape, gate)
                 painted_at = loop.time()
                 next_probe = loop.time() + GEOMETRY_POLL_SECONDS
             elif loop.time() >= next_probe:
@@ -497,7 +518,7 @@ async def _pump(
                                 overflowed=stream.overflowed)
                     return
                 quiet_since = loop.time()
-                if frame.kind == viewer_fanout.FRAME_PTY:
+                if frame.kind == viewer_fanout.FRAME_PTY and (gate is None or await gate.holds(backend_for())):
                     raw = frame.payload if isinstance(frame.payload, bytes) else base64.b64decode(frame.payload)
                     offer(await scrubber.scrub_off_loop(raw))
             elif (scrubber.pending
@@ -537,8 +558,9 @@ def start_if_enabled(
     async def declarations() -> List[proto.LinkDeclaration]:
         rows = await store.live_relay_declarations()
         return [proto.LinkDeclaration(link_id=lid, token_sha256=digest, session_id=sid,
-                                      nonce=nonce, expires_at=expires_at, content_key=key)
-                for lid, sid, digest, nonce, expires_at, key in rows]
+                                      nonce=nonce, expires_at=expires_at, content_key=key,
+                                      instance=instance)
+                for lid, sid, digest, nonce, expires_at, key, instance in rows]
 
     publisher = RelayPublisher(
         url=config.url, credentials=credentials, registry=registry,

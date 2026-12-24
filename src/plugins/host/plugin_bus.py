@@ -381,6 +381,7 @@ class PluginBus:
                 "denied": "approval.denied",
                 "refused": "approval.refused",
                 "withdrawn": "approval.withdrawn",
+                "superseded": "approval.withdrawn",
             }
             ev_name = ev_map.get(status)
             if ev_name is None:

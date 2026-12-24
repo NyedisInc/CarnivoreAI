@@ -17,33 +17,37 @@ enum AppLockTimeout: Int, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum OwnerCheck: Equatable, Sendable {
+    case confirmed
+    case noPasscode
+    case refused(String)
+}
+
 @MainActor
 final class AppLockManager: ObservableObject {
+    static let shared = AppLockManager()
+
     private static let enabledKey = "security.applock.enabled.v1"
     private static let timeoutKey = "security.applock.timeout.v1"
 
-    @Published var isEnabled: Bool {
-        didSet {
-            defaults.set(isEnabled, forKey: Self.enabledKey)
-            if !isEnabled { isLocked = false }
-        }
-    }
-
-    @Published var timeout: AppLockTimeout {
-        didSet {
-            defaults.set(timeout.rawValue, forKey: Self.timeoutKey)
-        }
-    }
-
+    @Published private(set) var isEnabled: Bool
+    @Published private(set) var timeout: AppLockTimeout
     @Published private(set) var isLocked: Bool = false
     @Published private(set) var isAuthenticating: Bool = false
     @Published private(set) var lastError: String?
 
     private let defaults: UserDefaults
-    private var backgroundedAt: Date?
+    private let askOwner: @MainActor (String) async -> OwnerCheck
+    private let now: () -> ContinuousClock.Instant
+    private var backgroundedAt: ContinuousClock.Instant?
+    private var askWhenActive = true
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard,
+         now: @escaping () -> ContinuousClock.Instant = { .now },
+         askOwner: @escaping @MainActor (String) async -> OwnerCheck = AppLockManager.askPhone) {
         self.defaults = defaults
+        self.now = now
+        self.askOwner = askOwner
         let runningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         let enabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
         let rawTimeout = defaults.object(forKey: Self.timeoutKey) as? Int ?? AppLockTimeout.immediate.rawValue
@@ -80,87 +84,91 @@ final class AppLockManager: ObservableObject {
         }
     }
 
-    func handleScenePhase(_ phase: ScenePhase) {
-        switch phase {
-        case .background:
-            backgroundedAt = Date()
-            if isEnabled && timeout == .immediate {
-                isLocked = true
-            }
-        case .active:
-            guard isEnabled else {
-                isLocked = false
-                return
-            }
-            if let left = backgroundedAt {
-                backgroundedAt = nil
-                if Date().timeIntervalSince(left) >= TimeInterval(timeout.rawValue) {
-                    isLocked = true
-                }
-            }
-            if isLocked {
-                Task { await unlock() }
-            }
-        case .inactive:
-            break
-        @unknown default:
-            break
-        }
+    func setEnabled(_ on: Bool) async {
+        if isEnabled && !on { guard await mayLoosen() else { return } }
+        isEnabled = on
+        defaults.set(on, forKey: Self.enabledKey)
+    }
+
+    func setTimeout(_ new: AppLockTimeout) async {
+        if new.rawValue > timeout.rawValue { guard await mayLoosen() else { return } }
+        timeout = new
+        defaults.set(new.rawValue, forKey: Self.timeoutKey)
+    }
+
+    func didEnterBackground() {
+        if backgroundedAt == nil { backgroundedAt = now() }
+        askWhenActive = true
+        if timeout == .immediate { lockNow() }
+    }
+
+    func didBecomeActive() {
+        if let left = backgroundedAt, left.duration(to: now()) >= .seconds(timeout.rawValue) { lockNow() }
+        backgroundedAt = nil
+        guard isLocked, askWhenActive else { return }
+        askWhenActive = false
+        Task { await unlock() }
     }
 
     func lockNow() {
-        guard isEnabled else { return }
+        guard isEnabled, !isLocked else { return }
+        lastError = nil
         isLocked = true
     }
 
     func unlock() async {
-        guard isEnabled else {
-            isLocked = false
-            return
-        }
-        guard !isAuthenticating else { return }
+        guard isLocked, await confirmOwner(reason: Strings.appLockReasonOpen) else { return }
+        isLocked = false
+    }
+
+    private func mayLoosen() async -> Bool {
+        guard !isLocked else { return false }
+        return await confirmOwner(reason: Strings.appLockReasonChange) && !isLocked
+    }
+
+    private func confirmOwner(reason: String) async -> Bool {
+        guard !isAuthenticating else { return false }
         isAuthenticating = true
         lastError = nil
         defer { isAuthenticating = false }
+        switch await askOwner(reason) {
+        case .confirmed:
+            Haptics.success()
+            return true
+        case .noPasscode:
+            lastError = Strings.appLockNoPasscode
+            return true
+        case .refused(let message):
+            Haptics.error()
+            lastError = message
+            return false
+        }
+    }
 
+    static func askPhone(reason: String) async -> OwnerCheck {
         let context = LAContext()
-        context.localizedCancelTitle = "Cancel"
+        context.localizedCancelTitle = Strings.appCancel
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            #if targetEnvironment(simulator)
-            isLocked = false
-            return
-            #else
-            lastError = error?.localizedDescription ?? "Device passcode not configured."
-            return
-            #endif
+            if let error, error.domain == LAError.errorDomain, error.code == LAError.passcodeNotSet.rawValue { return .noPasscode }
+            return .refused(error?.localizedDescription ?? Strings.appLockNotConfirmed)
         }
         do {
-            let ok = try await context.evaluatePolicy(
-                .deviceOwnerAuthentication,
-                localizedReason: "Unlock Carnivore terminal sessions and approvals"
-            )
-            if ok {
-                Haptics.success()
-                isLocked = false
-            }
+            let ok = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            return ok ? .confirmed : .refused(Strings.appLockNotConfirmed)
         } catch {
-            Haptics.error()
-            lastError = "Authentication cancelled or failed."
+            return .refused(Strings.appLockNotConfirmed)
         }
     }
 }
 
 struct PrivacyShieldView: View {
-    let locked: Bool
-    let biometricLabel: String
-    let biometricIcon: String
-    let error: String?
-    let onUnlock: () -> Void
-    @EnvironmentObject private var theme: ThemeStore
+    @ObservedObject var lock: AppLockManager
+    @ObservedObject private var theme = ThemeStore.shared
 
     var body: some View {
         let p = theme.palette
+        let locked = lock.isLocked
         ZStack {
             p.page.ignoresSafeArea()
             VStack(spacing: 0) {
@@ -196,11 +204,11 @@ struct PrivacyShieldView: View {
                         .multilineTextAlignment(.center)
 
                     if locked {
-                        Button(action: onUnlock) {
+                        Button { Task { await lock.unlock() } } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: biometricIcon)
+                                Image(systemName: lock.biometricIcon)
                                     .font(.system(size: 14, weight: .medium))
-                                Text(Strings.fill(Strings.appUnlockWith, ["label": biometricLabel]))
+                                Text(Strings.fill(Strings.appUnlockWith, ["label": lock.biometricLabel]))
                                     .font(.system(size: 13, weight: .semibold, design: .monospaced))
                             }
                             .foregroundStyle(p.success)
@@ -212,7 +220,7 @@ struct PrivacyShieldView: View {
                         .buttonStyle(.plain)
                     }
 
-                    if let error {
+                    if locked, let error = lock.lastError {
                         Text(error)
                             .font(.system(size: 12, design: .monospaced))
                             .foregroundStyle(p.danger)
@@ -229,5 +237,6 @@ struct PrivacyShieldView: View {
             .overlay(RoundedRectangle(cornerRadius: 2).stroke(p.line, lineWidth: 1))
             .padding(.horizontal, 20)
         }
+        .preferredColorScheme(p.isDark ? .dark : .light)
     }
 }

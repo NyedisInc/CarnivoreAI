@@ -26,6 +26,7 @@ router = APIRouter(prefix="/federation/pack", tags=["federation"])
 capabilities.register(owner_side.CAP_CREDENTIALS)
 capabilities.register(owner_side.CAP_CREDENTIALS_CODEX)
 capabilities.register(owner_side.CAP_CREDENTIALS_USE)
+capabilities.register(owner_side.CAP_CREDENTIALS_FOLLOW)
 _require_credentials = require_peer("credentials")
 _NO_STORE = {"Cache-Control": "no-store"}
 
@@ -139,7 +140,7 @@ async def receive_credential(request: Request, principal: Principal = Depends(_r
     except target_side.RelayRefused as exc:
         raise HTTPException(exc.status, {"code": exc.code, "detail": "the credential was not written"}) from None
     if body.use_for_new_sessions:
-        await asyncio.to_thread(adopt_active.adopt, "claude", body.account_key, principal.grant.peer_install_id)
+        await asyncio.to_thread(adopt_active.follow, "claude", body.account_key, principal.grant.peer_install_id)
     _tell_ledger()
     out: Dict[str, Any] = {"ok": True, "profile": body.profile, "expires_at": expiry}
     return JSONResponse(out, headers=_NO_STORE)
@@ -202,9 +203,41 @@ async def receive_codex_credential(request: Request, principal: Principal = Depe
     except target_side.RelayRefused as exc:
         raise HTTPException(exc.status, {"code": exc.code, "detail": "the credential was not written"}) from None
     if body.use_for_new_sessions:
-        await asyncio.to_thread(adopt_active.adopt, "codex", body.account_key, principal.grant.peer_install_id)
+        await asyncio.to_thread(adopt_active.follow, "codex", body.account_key, principal.grant.peer_install_id)
         _tell_ledger()
     return JSONResponse({"ok": True, "profile": body.profile, "expires_at": expiry}, headers=_NO_STORE)
+
+
+_FOLLOW_KEYS = frozenset({"provider", "account_key"})
+
+
+@router.post("/credentials/follow")
+async def follow_switch(request: Request, principal: Principal = Depends(_require_credentials),
+                        _allowed: None = Depends(restrictions_mod.require_peer_allowed(
+                            restrictions_mod.ACTION_RECEIVE_CREDENTIALS))) -> JSONResponse:
+    """The sender's own new sessions moved to another account (#3626): point this computer's new sessions at the sender's relayed copy
+    of it, unless the pick here is this computer's own (``adopt_active.follow``). Carries no token. Body ``{provider, account_key}``."""
+    if not principal.is_peer or principal.grant is None:
+        raise HTTPException(403, {"code": "peer_token_required", "detail": "only a paired computer asks this computer to follow"})
+    try:
+        raw = await request.json()
+    except ValueError:
+        raw = None
+    provider = raw.get("provider") if isinstance(raw, dict) else None
+    account_key = raw.get("account_key") if isinstance(raw, dict) else None
+    if not isinstance(raw, dict) or set(raw) - _FOLLOW_KEYS or provider not in owner_side.PROVIDERS \
+            or not isinstance(account_key, str) or not account_key or len(account_key) > 64:
+        raise HTTPException(422, {"code": "bad_follow", "detail": "the follow body is not valid"})
+    sender = principal.grant.peer_install_id
+    consent = await asyncio.to_thread(config_state.default().relay_consent)
+    if not consent_mod.accepts(consent, sender, account_key):
+        raise HTTPException(403, {"code": owner_side.NOT_ACCEPTED,
+                                  "detail": "this computer's owner has not accepted that account from that computer"})
+    outcome = await asyncio.to_thread(adopt_active.follow, provider, account_key, sender)
+    if outcome == adopt_active.FOLLOWED:
+        _tell_ledger()
+    logger.info("pack_relay_follow_answered", sender=sender, provider=provider, account=account_key, outcome=outcome)
+    return JSONResponse({"ok": True, "outcome": outcome}, headers=_NO_STORE)
 
 
 @router.delete("/credentials/codex/{account_key}")

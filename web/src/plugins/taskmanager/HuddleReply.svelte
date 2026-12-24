@@ -15,7 +15,7 @@
   import { dragOverFiles, dropFiles, pasteFiles } from './task-manager-file-transfer';
   import { uploadFile } from './task-manager-files-api';
   import { replacePeekNotice } from './peek/peek-notices.svelte';
-  import { readDraft, refusedWords, restoreDraft, saveDraft, watchDraft } from './peek/reply-drafts';
+  import { forgetDraft, readDraft, refusedWords, restoreDraft, saveDraft, watchCleared, watchDraft } from './peek/reply-drafts';
   import { noticeLine, setNotice } from './ask/ask-notice.svelte';
   import { PEEK_CONTEXT, type PeekContext } from './peek/peek-context';
   import { focusStillHere } from './focus-scope';
@@ -34,9 +34,16 @@
     { value: 'comment', label: t('cplug.taskmanager.thread.comment') },
   ]);
 
-  let draft = $state(untrack(() => (keepDraft ? readDraft(item.id) : '')));
-  $effect(() => { if (keepDraft) saveDraft(untrack(() => item.id), draft); });
-  $effect(() => (keepDraft ? watchDraft(untrack(() => item.id), (text) => { if (!draft.startsWith(text)) draft = draft ? `${text}\n${draft}` : text; }) : undefined));
+  let draft = $state(untrack(() => readDraft(item.id)));
+  let draftOf = untrack(() => item.id);
+  $effect.pre(() => {
+    const id = item.id;
+    if (id === draftOf) return;
+    untrack(() => { saveDraft(draftOf, draft); draft = readDraft(id); draftOf = id; });
+  });
+  $effect(() => { saveDraft(untrack(() => draftOf), draft); });
+  $effect(() => watchDraft(item.id, (text) => { if (!draft.startsWith(text)) draft = draft ? `${text}\n${draft}` : text; }));
+  $effect(() => watchCleared(item.id, () => { draft = ''; }));
   const peek = getContext<PeekContext | undefined>(PEEK_CONTEXT);
   let form = $state<HTMLFormElement | undefined>();
   let box = $state<HTMLTextAreaElement | undefined>();
@@ -60,13 +67,13 @@
     const hadFocus = !!form?.contains(document.activeElement);
     const refocus = async (): Promise<void> => { await tick(); if (hadFocus && box && !box.disabled && focusStillHere(document.activeElement, form)) box.focus(); };
     const save = async (): Promise<boolean | 'kept'> => {
-      if (ids.length === 0) { draft = ''; sent.flash(); void refocus(); }
+      if (ids.length === 0) { draft = ''; forgetDraft(item.id); sent.flash(); void refocus(); }
       const ok = await reply(item, text, ids, !noSend, quiet, keepDraft ? (answer) => peek?.landed(answer) : undefined);
-      if (ok && ids.length > 0) { draft = ''; attached.clear(); sent.flash(); }
+      if (ok && ids.length > 0) { draft = ''; forgetDraft(item.id); attached.clear(); sent.flash(); }
       if (!ok && ids.length === 0) {
         draft = draft ? `${text}\n${draft}` : text;
-        const back = keepDraft ? restoreDraft(item.id, text) : 'none';
-        if (back !== 'none') {
+        const back = restoreDraft(item.id, text);
+        if (keepDraft && back !== 'none') {
           const line = `${noticeLine()} ${t('cplug.taskmanager.peek.draft_back', { words: refusedWords(text) })}`.trim();
           setNotice(line, item.id);
           replacePeekNotice(item.id, line);

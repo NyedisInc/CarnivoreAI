@@ -41,18 +41,26 @@ export const HAND_MS = 400;
 
 export class Hand {
   private until = 0;
+  private undrawn = false;
 
   touch(now: number): void {
     this.until = now + HAND_MS;
+    this.undrawn = true;
+  }
+
+  drawn(now: number): void {
+    if (this.undrawn) this.until = now + HAND_MS;
+    this.undrawn = false;
   }
 
   scrolled(now: number): boolean {
-    const on = now <= this.until;
+    const on = this.undrawn || now <= this.until;
     if (on) this.until = now + HAND_MS;
     return on;
   }
 
   clear(): void {
     this.until = 0;
+    this.undrawn = false;
   }
 }

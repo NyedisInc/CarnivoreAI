@@ -135,9 +135,9 @@ def test_upper_rank_settings_accept_child_crosstalk_and_a_recreate_rewrites_them
     assert not launch.settings_path(tmp_path, 999).exists()
 
 
-def _dialog(question: str, labels: list, fingerprint: str, body_text: str = "") -> Dialog:
+def _dialog(question: str, labels: list, fingerprint: str, body_text: str = "", kind: str = "permission") -> Dialog:
     rows = tuple(Row(label, ROLE_OPTION, None, label.lower()) for label in labels)
-    return Dialog(family="claude", kind="permission", question=question, body=body_text, rows=rows, cursor=0,
+    return Dialog(family="claude", kind=kind, question=question, body=body_text, rows=rows, cursor=0,
                   multi_select=False, fingerprint=fingerprint)
 
 
@@ -166,7 +166,7 @@ def pane(world, monkeypatch):
 
 
 def test_held_message_dialog_is_one_card_and_approve_sends_deliver(world, pane):
-    pane.dialog = _dialog("Held message from another session", ["Deliver", "Deny"], "fp-held", "from Hekla (feature agent)")
+    pane.dialog = _dialog("Held message from another session", ["Deliver", "Deny"], "fp-held", "from Hekla (feature agent)", "other")
 
     async def go():
         for _ in range(3):
@@ -188,7 +188,7 @@ def test_a_refused_paste_at_a_dialog_posts_the_card_and_a_changed_dialog_is_not_
         raise HTTPException(status_code=409, detail={"code": "pane_dialog_open"})
 
     monkeypatch.setattr(one_shot, "paste_through_gates", refuse)
-    pane.dialog = _dialog("Allow external CLAUDE.md file imports?", ["Yes, allow external imports", "No, disable external imports"], "fp-imp")
+    pane.dialog = _dialog("Allow external CLAUDE.md file imports?", ["Yes, allow external imports", "No, disable external imports"], "fp-imp", kind="other")
     state, code = asyncio.run(delivery._attempt(pane.app_state, pane.agent["id"], "hi", "crosstalk", "data", "x:1", None))
     assert (state, code) == ("retry", "pane_dialog_open")
     (card,) = pane.cards()

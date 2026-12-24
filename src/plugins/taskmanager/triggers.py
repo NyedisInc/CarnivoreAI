@@ -10,7 +10,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 import structlog
 
-from src.plugins.taskmanager import recurrence, rules
+from src.plugins.taskmanager import agent_armed, recurrence, rules
 from src.plugins.taskmanager.rules import TaskManagerInvalid
 
 logger = structlog.get_logger()
@@ -205,6 +205,10 @@ def is_pending(row: sqlite3.Row) -> bool:
     return not row["trigger_error"]
 
 
+def repeats(row: sqlite3.Row) -> bool:
+    return "trigger_repeat" in row.keys() and bool(row["trigger_repeat"])
+
+
 def refuses(state: str) -> Optional[str]:
     if state in rules.APPROVED_STATES:
         return "an approved item is done; it cannot be scheduled"
@@ -259,10 +263,17 @@ def plan(conn: sqlite3.Connection, item_id: int, new_state: str, fire_at: Option
     return Plan(fire_at=stamp, repeat=rule if repeat is not None else UNSET, paused=new_paused)
 
 
+def arms(change: Optional[Plan]) -> bool:
+    return change is not None and not change.cancel and not change.paused
+
+
 def apply(conn: sqlite3.Connection, item_id: int, change: Plan, now: float) -> None:
     if change.cancel:
         cancel(conn, item_id)
+        agent_armed.record(conn, item_id, "", now)
         return
+    if arms(change):
+        agent_armed.record(conn, item_id, agent_armed.acting_armer(), now)
     row = conn.execute("SELECT fire_at, repeat_rule, paused FROM work_item_triggers WHERE item_id = ?", (item_id,)).fetchone()
     fire_at = change.fire_at if change.fire_at is not None else (row["fire_at"] if row else None)
     rule_text = (row["repeat_rule"] if row else None) if change.repeat is UNSET else recurrence.dumps(change.repeat)

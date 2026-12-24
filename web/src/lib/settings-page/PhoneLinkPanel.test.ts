@@ -479,10 +479,10 @@ describe('PhoneLinkPanel', () => {
         expect(q('[data-pl="problem"]')?.textContent).toContain('Dns01Error');
     });
 
-    test('on a pack member, the panel tells the owner to pair on the main computer and hides switch/pair/custom domain', async () => {
+    test('on a pack member, the panel tells the owner to pair on the alpha computer and hides switch/pair/custom domain', async () => {
         await render({ ...STATUS, enabled: false, running: false, tunnel: 'stopped', cert: null, pack_member: true } as any, []);
         expect(q('[data-pl="pack-member"]')?.textContent).toContain('pack member');
-        expect(q('[data-pl="pack-member"]')?.textContent).toContain('main computer');
+        expect(q('[data-pl="pack-member"]')?.textContent).toContain('alpha computer');
         expect(q('[data-pl="switch"]')).toBeNull();
         expect(q('[data-pl="pair"]')).toBeNull();
     });

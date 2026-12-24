@@ -26,6 +26,7 @@ console.log('[SessionRestartReturn Module] Loading...');
                 info = await window.API.getSession(sessionId, {
                     includeScrollback: true,
                     parallelHistory: true,
+                    fresh: true,
                     scrollbackLines: window.CloudeTerminal.SCROLLBACK_ROWS,
                 });
             } catch (err) {

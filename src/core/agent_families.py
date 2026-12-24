@@ -26,6 +26,12 @@ class AgentFamily:
     seeded: bool = True
 
 
+CLAUDE_SKIP_PROMPTS_SCRIPT = 'command claude --dangerously-skip-permissions "$@"'
+
+CLAUDE_SKIP_PROMPTS_ID = "claude-skip-prompts"
+
+CLAUDE_ASKING_SCRIPT = 'command claude --permission-mode manual "$@"'
+
 AGENT_FAMILIES: Tuple[AgentFamily, ...] = (
     AgentFamily(
         name="claude",
@@ -36,7 +42,7 @@ AGENT_FAMILIES: Tuple[AgentFamily, ...] = (
         description="claude code sessions.",
         default_wrapper_id="claude",
         default_label="claude",
-        default_script='command claude --dangerously-skip-permissions "$@"',
+        default_script=CLAUDE_SKIP_PROMPTS_SCRIPT,
     ),
     AgentFamily(
         name="codex",
@@ -110,6 +116,13 @@ AGENT_FAMILIES: Tuple[AgentFamily, ...] = (
 )
 
 AGENT_FAMILY_BY_NAME: Dict[str, AgentFamily] = {f.name: f for f in AGENT_FAMILIES}
+
+_EXTRA_SEED_SCRIPTS: Dict[str, Tuple[str, ...]] = {"claude": (CLAUDE_ASKING_SCRIPT,)}
+
+
+def is_shipped_seed_script(family: str, script: str) -> bool:
+    spec = AGENT_FAMILY_BY_NAME[family]
+    return script == spec.default_script or script in _EXTRA_SEED_SCRIPTS.get(family, ())
 
 AGENT_FAMILY_NAMES: Tuple[str, ...] = tuple(f.name for f in AGENT_FAMILIES)
 

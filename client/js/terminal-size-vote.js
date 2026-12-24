@@ -20,6 +20,7 @@ console.log('[TerminalSizeVote Module] Loading...');
         if (ctl) {
             ctl._paneLimit = null;
             ctl._sizeMaster = undefined;
+            ctl._needsGrowRepaint = false;
             if (ctl._repaintTimer) clearTimeout(ctl._repaintTimer);
             ctl._repaintTimer = null;
         }
@@ -47,11 +48,21 @@ console.log('[TerminalSizeVote Module] Loading...');
             return;
         }
         var paintFollows = !!(message && message.paint_follows === true);
-        if (paintFollows && ctl && ctl._repaintTimer) {
-            clearTimeout(ctl._repaintTimer);
-            ctl._repaintTimer = null;
+        if (paintFollows && ctl) {
+            ctl._needsGrowRepaint = false;
+            if (ctl._repaintTimer) {
+                clearTimeout(ctl._repaintTimer);
+                ctl._repaintTimer = null;
+            }
         }
-        if (setPaneLimit(ctl, message) && showGrid(ctl) && !paintFollows) scheduleRepaint(ctl);
+        if (setPaneLimit(ctl, message)) {
+            var moved = showGrid(ctl);
+            var growRepaint = !!(ctl && ctl._needsGrowRepaint);
+            if ((moved || growRepaint) && !paintFollows) {
+                if (ctl) ctl._needsGrowRepaint = false;
+                scheduleRepaint(ctl);
+            }
+        }
         if (!paintsNotice(ctl)) return;
         var host = web();
         if (!host) return;
@@ -112,9 +123,22 @@ console.log('[TerminalSizeVote Module] Loading...');
         var master = global.TerminalSizeMaster;
         if (master) master.applyScale(ctl, master.scaleFor(voteGrid(ctl), g, showsPane(ctl) || !!(lim && lim.measured)));
         if (t.cols === g.cols && t.rows === g.rows) return false;
+        var buf = t.buffer && t.buffer.active;
+        var prevRows = t.rows;
+        var isNormal = !buf || buf.type === 'normal';
+        var hasScrollback = !!(buf && typeof buf.baseY === 'number' && buf.baseY > 0);
+        var wasPinned = !buf || typeof buf.viewportY !== 'number' || typeof buf.baseY !== 'number' || buf.viewportY >= buf.baseY;
         try {
             if (global.TerminalProvider) global.TerminalProvider.wrap(t).clearRenderer();
             t.resize(g.cols, g.rows);
+            var scroll = (ctl && typeof ctl._m === 'function' ? ctl._m('TerminalScroll') : null) || global.TerminalScroll;
+            var gesture = !!(scroll && typeof scroll.isGestureActive === 'function' && scroll.isGestureActive());
+            if (wasPinned && !gesture && typeof t.scrollToBottom === 'function') {
+                t.scrollToBottom();
+            }
+            if (isNormal && g.rows > prevRows && hasScrollback && !isFrozen(ctl)) {
+                ctl._needsGrowRepaint = true;
+            }
         } catch (err) {
             console.warn('[TERM-RESIZE] pane grid not applied', err);
             return false;
@@ -124,14 +148,27 @@ console.log('[TerminalSizeVote Module] Loading...');
 
     function setPaneLimit(ctl, message) {
         if (!ctl || !message || !(message.cols > 0) || !(message.rows > 0)) return false;
-        ctl._paneLimit = { cols: message.cols, rows: message.rows, lone: message.clients === 1, measured: message.measured === true };
+        var measured = message.measured === true;
+        var fit = voteGrid(ctl);
+        if (measured && !showsPane(ctl) && fit && message.cols === fit.cols && message.rows === fit.rows) {
+            ctl._paneLimit = { cols: message.cols, rows: message.rows, lone: true, measured: false };
+            return true;
+        }
+        ctl._paneLimit = { cols: message.cols, rows: message.rows, lone: message.clients === 1, measured: measured };
         return true;
     }
 
     function fitTo(ctl, proposal) {
         if (!ctl || !proposal) return;
+        var prevFit = ctl._fitGrid;
+        var boxChanged = !!(prevFit && (prevFit.cols !== proposal.cols || prevFit.rows !== proposal.rows));
+        if (boxChanged && !showsPane(ctl) && ctl._paneLimit && ctl._paneLimit.measured) {
+            ctl._paneLimit = null;
+        }
         ctl._fitGrid = { cols: proposal.cols, rows: proposal.rows };
-        showGrid(ctl);
+        if (showGrid(ctl) && ctl._needsGrowRepaint) {
+            scheduleRepaint(ctl);
+        }
     }
 
     function scheduleRepaint(ctl) {

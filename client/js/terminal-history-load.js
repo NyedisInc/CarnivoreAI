@@ -158,6 +158,7 @@
         return {
             term: term,
             fitAddon: ctl ? ctl.fitAddon : null,
+            _sizedBy: ctl && ctl.term === term ? ctl : null,
             _forceScrollToBottom: function () {
                 try { return restore(); } finally { if (written) written(); }
             }

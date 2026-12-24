@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 import structlog
 
 from src.core.argent import store, writeback
+from src.core.swarm.gitrun import run_git
 
 logger = structlog.get_logger()
 
@@ -109,9 +110,8 @@ def scan_lines(lines: Iterable[bytes], agent_id: str, pending: Dict[str, _Call],
 
 
 def _git(cwd: str, *args: str) -> Optional[str]:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
     try:
-        done = subprocess.run(["git", "-c", "core.quotepath=false", *args], cwd=cwd, capture_output=True, text=True, timeout=GIT_TIMEOUT, env=env, check=False)
+        done = run_git(Path(cwd), "-c", "core.quotepath=false", *args, timeout=GIT_TIMEOUT, optional_locks=False, untrusted_repo=True)
     except (OSError, subprocess.SubprocessError) as exc:
         logger.info("argent_commits_git_failed", error_type=type(exc).__name__)
         return None

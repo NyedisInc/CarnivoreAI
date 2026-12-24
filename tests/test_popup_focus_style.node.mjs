@@ -169,12 +169,15 @@ test('no terminal frame wears the shared look: which pane holds input is the act
     assert.ok(ruleBody(svelteStyle(FRAME), '.oc-frame:not(.popup-focus)'), 'the ground moves to the not-active rule');
 });
 
-test('a terminal never stacks the old focus ring under the shared look', () => {
+test('the focus ring sits on its own empty element, and a terminal never draws one', () => {
+    const src = read(FRAME);
     const css = svelteStyle(FRAME);
-    const ring = [...css.matchAll(/([^{}]*)::before\s*\{/g)].map((m) => m[1].trim())
-        .filter((sel) => sel.includes('[data-oc-focus]'));
-    assert.ok(ring.length >= 1, 'population check: the non-terminal ring still exists');
-    for (const sel of ring) assert.match(sel, /:not\(\.oc-frame-terminal\)/, `${sel} must exclude terminals`);
+    assert.match(src, /\{#if !terminal\}[\s\S]{0,240}<span class="oc-frame-focusring" aria-hidden="true"><\/span>\s*\{\/if\}/,
+        'an empty element, drawn for non-terminal cells only');
+    assert.match(ruleBody(css, '.oc-frame-focusring'), /animation:\s*amb-join-terminal-ring/, 'the clock writes on the ring itself');
+    const joins = [...css.matchAll(/([^{}]*)\{[^}]*amb-join-terminal-ring/g)].map((m) => m[1].trim());
+    assert.deepEqual(joins, ['.oc-frame-focusring']);
+    assert.doesNotMatch(css, /\.oc-frame\[data-oc-focus\][^{};]*::before/, 'no rule is left aimed at the old pseudo ring');
 });
 
 for (const [name, fn] of queue) {

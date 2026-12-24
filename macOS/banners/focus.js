@@ -4,7 +4,16 @@
 const FOCUS_URL = 'x-apple.systempreferences:com.apple.Focus-Settings.extension';
 const NOTIFICATIONS_URL = 'x-apple.systempreferences:com.apple.Notifications-Settings.extension';
 
-async function openFocusSettings(shell) {
+async function openFocusSettings(shell, platform = process.platform) {
+  if (platform === 'win32') {
+    try {
+      await shell.openExternal('ms-settings:quiethours');
+      return 'focus';
+    } catch (_err) {
+      await shell.openExternal('ms-settings:notifications');
+      return 'notifications';
+    }
+  }
   try {
     await shell.openExternal(FOCUS_URL);
     return 'focus';

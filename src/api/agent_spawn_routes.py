@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from src.api.error_response import api_error
 from src.api.auth import require_auth
 from src.core.crosstalk import spawn
-from src.core.crosstalk.spawn_peer_folder import SpawnReason
+from src.core.crosstalk.spawn_peer_folder import shown_reason
 from src.core.crosstalk.spawn_remote import CreatedUnconfirmed
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError
@@ -22,10 +22,9 @@ async def spawn_for_caller(request: Request, body: spawn.SpawnRequest,
         return await spawn.spawn(view, caller, body, owner_approved=owner_approved)
     except CreatedUnconfirmed as exc:
         raise api_error(409, 'spawn_created_unconfirmed', exc, extra={'created_session': exc.session_id}, session=caller.session_id) from exc
-    except SpawnReason as exc:
-        raise api_error(409, 'spawn_refused', exc, extra={'reason': str(exc)}, session=caller.session_id) from exc
     except ToolError as exc:
-        raise api_error(409, 'spawn_refused', exc, session=caller.session_id) from exc
+        reason = shown_reason(exc)
+        raise api_error(409, 'spawn_refused', exc, extra={'reason': reason} if reason else None, session=caller.session_id) from exc
 
 
 @router.post('/agents/spawn')

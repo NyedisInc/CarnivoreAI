@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from src.core.mcp import route_adapters as ra
+from src.core.mcp.approvals.cut import cut
 
 
 def _list(call: ra.Call) -> Any:
@@ -27,7 +28,7 @@ SPECS = (
                     "Always waits for the owner.",
         properties={"key_id": {"type": "string", "maxLength": 64, "description": "the key id, key_ plus 12 hex characters"}},
         required=("key_id",), invoke=_revoke,
-        summary=lambda args, _t: f"revoke api key {str(args.get('key_id'))[:64]}",
+        summary=lambda args, _t: f"revoke api key {cut(args.get('key_id'), 64)}",
         example={"key_id": "key_000000000000"},
     ),
 )

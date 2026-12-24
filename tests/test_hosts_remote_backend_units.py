@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import threading
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 import pytest
 
@@ -32,6 +32,7 @@ class FakeHost:
     def __init__(self, loop: Optional[asyncio.AbstractEventLoop] = None) -> None:
         self.loop = loop
         self.sent: List[Tuple[str, ...]] = []
+        self.lists: List[List[str]] = []
         self.down = False
         self.delay = 0.0
 
@@ -41,14 +42,16 @@ class FakeHost:
     def mirror_path(self, slug: str) -> Path:
         return Path("/nonexistent") / slug
 
-    async def command(self, verb: str, *args: str, timeout: Optional[float] = None) -> ControlReply:
+    async def command_list(self, commands: Sequence[Sequence[str]], *, timeout: Optional[float] = None) -> List[ControlReply]:
         if self.down:
             raise RemoteHostUnavailable("host fakehost: " + str(ControlChannelDown("channel_closed")))
-        command_line(verb, args)
-        self.sent.append((verb, *args))
+        for words in commands:
+            command_line(words[0], words[1:])
+        self.sent.extend(tuple(words) for words in commands)
+        self.lists.append([words[0] for words in commands])
         if self.delay:
             await asyncio.sleep(self.delay)
-        return ControlReply(ok=True, lines=(), number=len(self.sent))
+        return [ControlReply(ok=True, lines=(), number=n) for n in range(len(commands))]
 
 
 def test_escape_expanded_escapes_exactly_the_expanded_positions() -> None:
@@ -88,7 +91,7 @@ def test_split_commands_and_tail_script() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_batch_is_one_line_per_command_and_expanded_args_are_escaped() -> None:
+async def test_a_batch_is_one_command_list_and_expanded_args_are_escaped() -> None:
     host = FakeHost(asyncio.get_running_loop())
     backend = make_remote_backend(host, "ses_1", Path("/far/home"), session_name="carnivore_x")
     rc, _, _ = await backend._run_tmux("set-option", "-g", "mouse", "on", ";",
@@ -96,6 +99,7 @@ async def test_a_batch_is_one_line_per_command_and_expanded_args_are_escaped() -
     assert rc == 0
     assert host.sent == [("set-option", "-g", "mouse", "on"),
                          ("rename-session", "-t", "carnivore_x", "##(id)")]
+    assert host.lists == [["set-option", "rename-session"]]
     rc, _, err = await backend._run_tmux("run-shell", "id", check=False)
     assert rc == 1 and b"not a command" in err and host.sent[-1][0] != "run-shell"
 

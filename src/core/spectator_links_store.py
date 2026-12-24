@@ -139,6 +139,9 @@ class SpectatorLinksStore:
         if "link_nonce" not in columns:
             await self._conn.execute(
                 "ALTER TABLE spectator_links ADD COLUMN link_nonce TEXT")
+        if "tmux_instance" not in columns:
+            await self._conn.execute(
+                "ALTER TABLE spectator_links ADD COLUMN tmux_instance TEXT")
         await self._conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_spectator_links_session "
             "ON spectator_links(session_id)"
@@ -197,6 +200,7 @@ class SpectatorLinksStore:
         async with self._lock:
             await self._sweep_expired_tokens(int(time.time()))
             await self._revoke_keyless_v2_links()
+            await self._revoke_unbound_adopted_links()
 
     async def _revoke_keyless_v2_links(self) -> None:
         assert self._conn is not None and self._tokens is not None
@@ -223,6 +227,24 @@ class SpectatorLinksStore:
         await self._conn.commit()
         await self._forget_tokens(stale)
         logger.info("spectator_links_revoked_pre_e2ee", revoked=len(stale))
+
+    async def _revoke_unbound_adopted_links(self) -> None:
+        assert self._conn is not None
+        now = int(time.time())
+        cur = await self._conn.execute(
+            "SELECT id FROM spectator_links WHERE (session_id LIKE 'adopted:%' OR session_id LIKE 'remote:%') "
+            "AND tmux_instance IS NULL AND revoked_at IS NULL AND expires_at > ?",
+            (now,))
+        stale = [str(row[0]) for row in await cur.fetchall()]
+        await cur.close()
+        if not stale:
+            return
+        await self._conn.execute(
+            f"UPDATE spectator_links SET revoked_at = ? WHERE id IN ({','.join('?' for _ in stale)})",
+            (now, *stale))
+        await self._conn.commit()
+        await self._forget_tokens(stale)
+        logger.info("spectator_links_revoked_unbound", revoked=len(stale))
 
     async def close(self) -> None:
         async with self._lock:
@@ -263,6 +285,7 @@ class SpectatorLinksStore:
         ttl_seconds: int = DEFAULT_TTL_SECONDS,
         label: Optional[str] = None,
         identity: Optional[Tuple[str, str]] = None,
+        instance: Optional[str] = None,
     ) -> MintedLink:
         assert self._conn is not None, "SpectatorLinksStore.init() not called"
         token = secrets.token_urlsafe(TOKEN_BYTES)
@@ -305,7 +328,7 @@ class SpectatorLinksStore:
                 await self._conn.execute(
                     "INSERT INTO spectator_links "
                     "(id, session_id, token_sha256, label, created_at, expires_at, "
-                    "link_nonce) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "link_nonce, tmux_instance) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         link.id,
                         link.session_id,
@@ -314,6 +337,7 @@ class SpectatorLinksStore:
                         link.created_at,
                         link.expires_at,
                         nonce,
+                        instance,
                     ),
                 )
                 await self._conn.commit()
@@ -448,12 +472,12 @@ class SpectatorLinksStore:
 
     async def live_relay_declarations(
         self,
-    ) -> List[Tuple[str, str, str, Optional[str], int, Optional[bytes]]]:
+    ) -> List[Tuple[str, str, str, Optional[str], int, Optional[bytes], Optional[str]]]:
         assert self._conn is not None, "SpectatorLinksStore.init() not called"
         now = int(time.time())
         async with self._lock:
             cur = await self._conn.execute(
-                "SELECT id, session_id, token_sha256, link_nonce, expires_at "
+                "SELECT id, session_id, token_sha256, link_nonce, expires_at, tmux_instance "
                 "FROM spectator_links "
                 "WHERE revoked_at IS NULL AND expires_at > ? ORDER BY id",
                 (now,),
@@ -463,7 +487,7 @@ class SpectatorLinksStore:
             await self._sweep_expired_tokens(now)
             keys = await self._content_keys()
         return [(str(r[0]), str(r[1]), str(r[2]), None if r[3] is None else str(r[3]),
-                 int(r[4]), keys.get(str(r[0])))
+                 int(r[4]), keys.get(str(r[0])), None if r[5] is None else str(r[5]))
                 for r in rows]
 
     async def _content_keys(self) -> Dict[str, bytes]:

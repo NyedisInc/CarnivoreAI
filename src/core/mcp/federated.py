@@ -5,7 +5,7 @@ import asyncio
 import json
 from contextlib import closing
 from types import SimpleNamespace
-from typing import Any, Optional
+from typing import Any, Awaitable, Callable, Optional, Sequence
 from urllib.parse import urlencode
 
 import structlog
@@ -76,7 +76,7 @@ async def _send(peer: Any, rule: peer_forward.Rule, path: str, body: Any) -> dic
     raise ToolError(_message(data, response.status_code))
 
 
-async def forward(info: Any, method: str, template: str, body: Any = None) -> dict:
+async def forward(info: Any, method: str, template: str, body: Any = None, *, query: Sequence[tuple[str, str]] = ()) -> dict:
     rule = peer_forward.RULES[(method, template)]
     target = await asyncio.to_thread(_target, info.session.id)
     if target is None:
@@ -87,7 +87,7 @@ async def forward(info: Any, method: str, template: str, body: Any = None) -> di
     if value is None:
         raise ToolError(f"{target.peer.label} has not listed this session yet")
     where, name, _ = rule.ref  # type: ignore[misc]
-    path, sent = peer_forward.build_request(rule, value, {name: info.session.id} if where == "path" else {}, [], body)
+    path, sent = peer_forward.build_request(rule, value, {name: info.session.id} if where == "path" else {}, list(query), body)
     return await _send(target.peer, rule, path, sent)
 
 
@@ -153,6 +153,8 @@ async def _screen_socket(info: Any, query: dict, action: Any) -> Any:
 
     try:
         return await asyncio.wait_for(run(), SOCKET_SECONDS)
+    except ToolError:
+        raise
     except proxy.PeerUnavailable:
         raise ToolError(f"{target.peer.label} did not accept a terminal connection") from None
     except (asyncio.TimeoutError, OSError) as exc:
@@ -187,12 +189,13 @@ async def read_screen(info: Any) -> bytes:
     return await _screen_socket(info, {"observer": "1"}, action)
 
 
-async def send_input(info: Any, data: bytes) -> None:
+async def send_input(info: Any, data: bytes, check: Callable[[], Awaitable[None]]) -> None:
     async def action(upstream: Any) -> None:
         while True:
             frame = await upstream.recv()
             if isinstance(frame, str) and '"terminal.ready"' in frame:
                 break
+        await check()
         await upstream.send(data)
 
     await _screen_socket(info, {"observer": "1", "interactive": "1"}, action)

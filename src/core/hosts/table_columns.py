@@ -7,6 +7,8 @@ import threading
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, FrozenSet, Iterator, List, Tuple
 
+from src.core.db_reuse import one_step
+
 _MAX_ENTRIES = 1024
 
 _LOCK = threading.Lock()
@@ -19,8 +21,7 @@ def _quote(name: str) -> str:
 
 
 def _direct(conn: sqlite3.Connection, schema: str, table: str) -> FrozenSet[str]:
-    rows = conn.execute(f"PRAGMA {_quote(schema)}.table_info({_quote(table)})")
-    return frozenset(str(row[1]) for row in rows)
+    return frozenset(one_step.table_columns(conn, table, schema))
 
 
 def _schema_columns(

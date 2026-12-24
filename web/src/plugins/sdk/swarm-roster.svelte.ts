@@ -1,4 +1,4 @@
-/* the Task Manager */
+/* the Task Manager the plugin's own */
 
 export interface SwarmRosterAgent {
   id: number;

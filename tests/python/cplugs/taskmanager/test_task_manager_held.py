@@ -145,6 +145,7 @@ def test_the_hold_bound_is_a_plugin_setting_with_a_default():
     assert held.minutes(SimpleNamespace(settings={held.SETTING: 5})) == 5
     assert held.BUSY_CODES == {
         "pane_dialog_open",
+        "dialog_unreadable",
         "paste_not_settled",
         "agent_waking",
         "restore_offer_open",

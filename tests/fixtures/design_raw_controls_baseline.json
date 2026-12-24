@@ -442,8 +442,7 @@
    "buttons": 2
   },
   "web/src/plugins/taskmanager/TaskManagerRow.svelte": {
-   "buttons": 6,
-   "fields": 1
+   "buttons": 3
   },
   "web/src/plugins/taskmanager/TaskManagerSchedule.svelte": {
    "buttons": 1
@@ -548,10 +547,10 @@
   }
  },
  "totals": {
-  "buttons": 273,
+  "buttons": 270,
   "checkbox": 7,
   "exempt": 49,
-  "fields": 60,
+  "fields": 59,
   "radio": 4
  }
 }

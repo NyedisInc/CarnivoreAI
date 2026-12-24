@@ -2,6 +2,7 @@ import {
   announceFailure,
   authFetch,
   authFetchBlob,
+  downloadBlob,
   familyOf,
   fetchNotifyCard,
   resourcePush,
@@ -127,7 +128,8 @@ function parseCardPreview(data: NotifyCardMediaResponse | null): ReviewDropPrevi
     mediaId: rawMediaId,
     mime: typeof data?.media?.mime === 'string' ? data.media.mime : typeof card['mime'] === 'string' ? card['mime'] : null,
     bytes: typeof data?.media?.bytes === 'number' ? data.media.bytes : typeof card['bytes'] === 'number' ? card['bytes'] : null,
-    fileName: typeof card['name'] === 'string' ? card['name'] : null,
+    fileName: typeof data?.media?.name === 'string' ? data.media.name : typeof card['name'] === 'string' ? card['name'] : null,
+    sourcePath: typeof data?.media?.source_path === 'string' && data.media.source_path.startsWith('/') ? data.media.source_path : null,
     url: safeExternalUrl(rawUrl),
     host: typeof card['host'] === 'string' ? card['host'] : null,
     linkTitle: typeof card['title'] === 'string' ? card['title'] : null,
@@ -135,6 +137,7 @@ function parseCardPreview(data: NotifyCardMediaResponse | null): ReviewDropPrevi
     caption: typeof card['caption'] === 'string' ? card['caption'] : typeof data?.body === 'string' ? data.body : null,
     thumbUrl: null,
     videoUrl: null,
+    remoteOrigin: typeof data?.remote_origin === 'string' ? data.remote_origin : null,
   };
 }
 
@@ -224,6 +227,41 @@ export async function replyReviewDrop(
     const reason = detail?.message || detail?.reason || detail?.code || (err instanceof Error ? err.message : t('cplug.reviewboard.widget.reply_failed'));
     console.warn('reviewboard: reply review drop failed', { toastId, error: reason });
     return { ok: false, error: reason };
+  }
+}
+
+export async function downloadReviewMedia(mediaId: string, fileName?: string | null): Promise<boolean> {
+  if (!mediaId) return false;
+  const fallbackName = fileName || `review-${mediaId.slice(0, 12)}`;
+  try {
+    const ticket = await authFetch<{ url?: string; filename?: string }>(
+      `/notifications/media/${encodeURIComponent(mediaId)}/download-ticket`,
+      {
+        method: 'POST',
+        body: JSON.stringify(fileName ? { filename: fileName } : {}),
+      },
+    );
+    if (ticket && typeof ticket.url === 'string' && ticket.url.startsWith('/api/v1/notifications/media/download/')) {
+      const a = document.createElement('a');
+      a.href = ticket.url;
+      a.download = ticket.filename || fallbackName;
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return true;
+    }
+  } catch {
+  }
+  try {
+    const blob = await authFetchBlob(`/notifications/media/${encodeURIComponent(mediaId)}`);
+    downloadBlob(fallbackName, blob);
+    return true;
+  } catch (err) {
+    console.warn('reviewboard: direct media download failed', { mediaId, error: err instanceof Error ? err.message : String(err) });
+    announceFailure(t('cplug.reviewboard.modal.file_failed'));
+    return false;
   }
 }
 

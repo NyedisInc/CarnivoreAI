@@ -7,9 +7,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Optional, Tuple
 
+from src.plugins.host import item_records
+from src.plugins.host.ui_doc import UiDocError
+
 HOOKS_PERMISSION = "taskmanager.hooks"
 GUIDE_SLOT = "taskmanager.guide"
 COMMAND_ACTION_SLOT = "taskmanager.command_action"
+ITEM_RECORDS_SLOT = item_records.ITEM_RECORDS_SLOT
 REVIEW_GUARD_SERVICE = "taskmanager.review_guard.v1"
 COMMAND_ACTION_SERVICE = "taskmanager.command_action.v1"
 REVIEW_GUARD_METHOD = "check"
@@ -141,11 +145,19 @@ def _provided(services_provides: Tuple[Mapping[str, Any], ...], where: str) -> f
 def parse_task_manager(ui_contribute: Mapping[str, Any], services_provides: Tuple[Mapping[str, Any], ...], permissions: Tuple[str, ...],
                        where: str) -> Optional[TaskManagerDecl]:
     contribute = ui_contribute if isinstance(ui_contribute, Mapping) else {}
-    unknown = sorted(str(k) for k in contribute if str(k).startswith(_NAMESPACE) and k not in (GUIDE_SLOT, COMMAND_ACTION_SLOT))
+    known = (GUIDE_SLOT, COMMAND_ACTION_SLOT, ITEM_RECORDS_SLOT)
+    unknown = sorted(str(k) for k in contribute if str(k).startswith(_NAMESPACE) and k not in known)
     if unknown:
-        raise TaskManagerDeclError(f"{where}: {unknown[0][:64]} is not a Task Manager slot (only {GUIDE_SLOT} and {COMMAND_ACTION_SLOT})")
+        raise TaskManagerDeclError(f"{where}: {unknown[0][:64]} is not a Task Manager slot (only {', '.join(known)})")
     provided = _provided(services_provides, where)
-    if GUIDE_SLOT not in contribute and COMMAND_ACTION_SLOT not in contribute and not provided:
+    records = ITEM_RECORDS_SLOT in contribute
+    if records:
+        entries = contribute[ITEM_RECORDS_SLOT]
+        try:
+            item_records.validate_label_entry(list(entries) if isinstance(entries, (list, tuple)) else [], path=ITEM_RECORDS_SLOT)
+        except UiDocError as exc:
+            raise TaskManagerDeclError(f"{where}: {ITEM_RECORDS_SLOT} takes exactly one entry, {{label}} (the noun its records are)") from exc
+    if GUIDE_SLOT not in contribute and COMMAND_ACTION_SLOT not in contribute and not provided and not records:
         return None
     if HOOKS_PERMISSION not in permissions:
         raise TaskManagerDeclError(f"{where}: a Task Manager slot or contract needs the {HOOKS_PERMISSION} permission in [permissions].app")

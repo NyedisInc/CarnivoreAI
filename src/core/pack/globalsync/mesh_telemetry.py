@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Optional, Set,
 
 import structlog
 
+from src.core.boot import quiet_gate
 from src.core import host_metrics
 from src.core.computers import direction
 from src.core.deepsearch import peer_air_gap
@@ -664,6 +665,8 @@ def attach(
     state: Dict[str, float] = {"last_mono": float("-inf")}
 
     def _collect_and_publish(service: Any, lst: Any, gen: Optional[int]) -> bool:
+        if not quiet_gate.is_open():
+            return False
         from src.core.provider_ledger import poller
 
         stats_store = getattr(app_state, "stats_store", None)
@@ -699,7 +702,7 @@ def attach(
         if not config_state.default().restrictions().may_receive_pack_ui:
             return
         now_mono = clock()
-        if now_mono - state["last_mono"] < REFRESH_SECONDS:
+        if now_mono - state["last_mono"] < REFRESH_SECONDS - 1.0:
             return
         wrote = await asyncio.to_thread(_collect_and_publish, service, lst, service.pass_gen)
         if wrote:

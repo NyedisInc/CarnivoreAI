@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from dataclasses import dataclass, field
 from typing import Dict, List, Literal, Optional, Tuple
@@ -41,6 +42,8 @@ def read_item(service: str, *, account: Optional[str] = None, timeout: float = T
     try:
         completed = subprocess.run(
             argv,
+            executable=shutil.which("security"),
+            close_fds=False,
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -50,7 +53,10 @@ def read_item(service: str, *, account: Optional[str] = None, timeout: float = T
         logger.warning("keychain_read_timeout", service=service, timeout=timeout)
         return ItemRead("unreadable")
     except OSError as exc:
-        logger.warning(
+        key = (service, account)
+        level = logger.debug if _last_failure.get(key) == -1 else logger.warning
+        _last_failure[key] = -1
+        level(
             "keychain_read_unavailable", service=service, error=type(exc).__name__
         )
         return ItemRead("unreadable")

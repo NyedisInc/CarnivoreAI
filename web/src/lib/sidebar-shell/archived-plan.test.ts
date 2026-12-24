@@ -64,8 +64,9 @@ describe('show archived in the drawer plan', () => {
         const sections = plan.parts.flatMap((p) => (p.type === 'company' ? p.sections : p.type === 'section' ? [p] : []));
         const section = sections.find((p) => p.rows.some((r) => r.key === 'archived:u-old'));
         if (!section || section.type !== 'section') throw new Error('archived row not drawn');
-        expect(section.rows.map((r) => r.key)).toEqual(['carnivore_live', 'carnivore_nap', 'archived:u-old']);
-        const row = section.rows[2] as { attrs: Record<string, string>; archived?: { svg: string; attrs: Record<string, string> } };
+        expect(section.rows.map((r) => r.key)).toEqual(['carnivore_live', 'archived:u-old']);
+        expect(section.sleepingRows?.map((r) => r.key)).toEqual(['carnivore_nap']);
+        const row = section.rows[1] as { attrs: Record<string, string>; archived?: { svg: string; attrs: Record<string, string> } };
         expect(row.attrs['data-archived']).toBe('1');
         expect(row.attrs['data-asleep']).toBeUndefined();
         expect((row as unknown as { led: unknown }).led).toBeNull();

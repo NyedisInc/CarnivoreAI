@@ -203,12 +203,14 @@ class Settings(BaseSettings):
             session_cfg = auth.session
             mcp_on = auth.mcp.enabled
             channel_on = auth.mcp.channels
+            shared_helpers = auth.mcp.shared_helpers
         except (OSError, ValueError) as exc:
             _logger.warning("agent_command_config_unavailable", error_type=type(exc).__name__, error=str(exc))
             agents = AgentsConfig()
             session_cfg = SessionConfig()
             mcp_on = False
             channel_on = False
+            shared_helpers = []
         block = auth.launch_profiles if auth is not None else None
         profiles = tuple(block.profiles) if block is not None else None
         byoai = auth.byoai if auth is not None else None
@@ -226,6 +228,7 @@ class Settings(BaseSettings):
             carnivore_mcp_url=mcp_launch.registration_url(
                 pane_launch, mcp_on, self.port),
             carnivore_mcp_channel=channel_on,
+            shared_helpers=shared_helpers,
             profiles=profiles,
             connections=connections,
             plan_sink=plan_sink,

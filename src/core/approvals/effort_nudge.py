@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Pattern
 
+from src.core.approvals.bounds import clip_body
 from src.core.approvals.extract import (
     BODY_MAX_BYTES, FAMILY_CLAUDE, KIND_OTHER, ROLE_OPTION, Dialog, Row, fingerprint_for, normalize_body, squash)
 from src.core.session_startup_gate import SCREEN_EFFORT_NUDGE
@@ -39,7 +40,7 @@ def decode(lines: List[str]) -> Optional[Dialog]:
     rows = [Row(re.sub(r"^[❯›>]\s*", "", ln.strip()), ROLE_OPTION, None, squash(re.sub(r"^[❯›>]\s*", "", ln.strip()))) for ln in (first, second)]
     body_lines = [ln.rstrip() for ln in above if ln.strip()]
     question = body_lines[0].strip() if body_lines else "effort level"
-    body = redact("\n".join(body_lines + [ln.rstrip() for ln in (first, second)])).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")
+    body = clip_body(redact("\n".join(body_lines + [ln.rstrip() for ln in (first, second)])), BODY_MAX_BYTES)
     return Dialog(
         family=FAMILY_CLAUDE, kind=KIND_OTHER, question=redact(question), body=body, rows=tuple(rows), cursor=0 if glyphs[0] else 1,
         multi_select=False,

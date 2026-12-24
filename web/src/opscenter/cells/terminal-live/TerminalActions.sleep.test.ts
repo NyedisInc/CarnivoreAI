@@ -5,6 +5,7 @@ import TerminalActions from './TerminalActions.svelte';
 import { rowMenuBridge } from '../../../lib/item-menu/row-bridge';
 import { closeItemMenu } from '../../../lib/item-menu/open.svelte';
 import { installPopoverPolyfill } from '../../../lib/popover-jsdom-polyfill';
+import { noteViewedSession, RECENT_SESSIONS_KEY } from '../../../lib/drawer/recent-sessions';
 
 installPopoverPolyfill();
 
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   sleepSession: vi.fn(),
   refreshSessions: vi.fn(),
   refreshAsleep: vi.fn(),
+  openSession: vi.fn(() => true),
 }));
 const { sleepSession, refreshSessions, refreshAsleep } = mocks;
 
@@ -25,7 +27,7 @@ vi.mock('../../api', () => ({
   asleep: { refresh: mocks.refreshAsleep },
   sleepSession: mocks.sleepSession,
 }));
-vi.mock('../../api/host', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/host')>()), primarySessionId: () => state.primary }));
+vi.mock('../../api/host', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../api/host')>()), primarySessionId: () => state.primary, openSession: mocks.openSession }));
 
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -120,6 +122,52 @@ test('sleeping the page\'s own primary pane dispatches the hand-off event; a sec
   } finally {
     window.removeEventListener('cloude:primary-session-gone', heard);
   }
+});
+
+test('sleeping the on-screen pane from the toolbar marks the close deliberate before asking the server, then lands on the session viewed before it (issue 2954)', async () => {
+  stubIdentityBridge({ cloude_second: 'u-second' });
+  localStorage.removeItem(RECENT_SESSIONS_KEY);
+  noteViewedSession('ses_other', 'cloude_other');
+  noteViewedSession('second', 'cloude_second');
+  const tc: { sessionActive: boolean; _intentionalClose?: boolean; stopReconnecting: () => void; ws: { close: () => void } | null } = {
+    sessionActive: true, stopReconnecting: vi.fn(), ws: { close: vi.fn() },
+  };
+  vi.stubGlobal('TerminalController', tc);
+  vi.stubGlobal('SessionSidebar', {
+    activeTmuxName: () => 'cloude_second',
+    rows: () => [{ name: 'cloude_other', session_id: 'ses_other', status: 'idle' }, { name: 'cloude_second', session_id: 'second', status: 'idle' }],
+  });
+  let markedDuringCall: unknown = null;
+  sleepSession.mockImplementation(async () => { markedDuringCall = tc._intentionalClose; return { status: 'asleep', session_uuid: 'u-second' }; });
+  const heard = vi.fn();
+  window.addEventListener('cloude:primary-session-gone', heard);
+  try {
+    state.primary = 'second';
+    const target = setup('second');
+    (target.querySelector('.cell-tools [data-tool="sleep"]') as HTMLButtonElement).click();
+    await settle();
+    expect(markedDuringCall).toBe(true);
+    expect(mocks.openSession).toHaveBeenCalledWith('ses_other', 'cloude_other', { gesture: false });
+    expect(heard).not.toHaveBeenCalled();
+    expect(tc.sessionActive).toBe(false);
+  } finally {
+    window.removeEventListener('cloude:primary-session-gone', heard);
+    localStorage.removeItem(RECENT_SESSIONS_KEY);
+  }
+});
+
+test('a refused toolbar sleep of the on-screen pane clears the deliberate-close mark again (issue 2954)', async () => {
+  stubIdentityBridge({ cloude_second: 'u-second' });
+  const tc: { sessionActive: boolean; _intentionalClose?: boolean; stopReconnecting: () => void; ws: null } = { sessionActive: true, stopReconnecting: vi.fn(), ws: null };
+  vi.stubGlobal('TerminalController', tc);
+  vi.stubGlobal('SessionSidebar', { activeTmuxName: () => 'cloude_second', rows: () => [] });
+  sleepSession.mockResolvedValue({ status: 'refused', detail: 'no' });
+  state.primary = 'second';
+  const target = setup('second');
+  (target.querySelector('.cell-tools [data-tool="sleep"]') as HTMLButtonElement).click();
+  await settle();
+  expect(tc._intentionalClose).toBe(false);
+  expect(tc.sessionActive).toBe(true);
 });
 
 test('the sleep item also renders, and works, from the folded kebab top icon row', async () => {

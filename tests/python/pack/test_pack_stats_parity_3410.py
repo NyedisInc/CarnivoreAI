@@ -254,6 +254,8 @@ def test_v2_refresh_on_activity_only_tick_and_pack_import_announces_all_pack_met
         assert conn.execute(f"SELECT COUNT(*) FROM {ACTIVITY_TABLE} WHERE peer_install_id = ?", (a.iid,)).fetchone()[0] == 0
 
     b.clock.now += puller.V2_REFRESH_INTERVAL_SECONDS
+    relay_export._slow_parts.forget()
+    assert relay_export.SLOW_PARTS_SECONDS < puller.V2_REFRESH_INTERVAL_SECONDS
     asyncio.run(b.importer.maybe_pull(a.iid, snap2))
     with closing(b.open_db()) as conn:
         assert conn.execute(f"SELECT COUNT(*) FROM {ACTIVITY_TABLE} WHERE peer_install_id = ?", (a.iid,)).fetchone()[0] >= 1

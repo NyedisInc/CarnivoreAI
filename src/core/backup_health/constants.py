@@ -67,6 +67,23 @@ TITLE_TRANSCRIPTS_GONE_UNPROTECTED: str = "app_alert.backup_health.transcripts_g
 DETAIL_TRANSCRIPTS_GONE_UNPROTECTED: str = "app_alert.backup_health.transcripts_gone_unprotected.detail"
 DETAIL_TRANSCRIPTS_GONE_UNPROTECTED_MORE: str = "app_alert.backup_health.transcripts_gone_unprotected.detail_more"
 
+KEY_CONVERSATION_NOT_SAVED: str = "backup_health.conversation_not_saved"
+TITLE_CONVERSATION_STALLED: str = "app_alert.backup_health.conversation_not_saved.title"
+DETAIL_CONVERSATION_STALLED: str = "app_alert.backup_health.conversation_not_saved.detail"
+DETAIL_CONVERSATION_MISSING: str = "app_alert.backup_health.conversation_not_saved.detail_missing"
+DETAIL_CONVERSATION_STALLED_MISSING: str = "app_alert.backup_health.conversation_not_saved.detail_both"
+TITLE_CONVERSATION_PROBE: str = "app_alert.backup_health.conversation_not_saved.probe.title"
+DETAIL_CONVERSATION_PROBE: str = "app_alert.backup_health.conversation_not_saved.probe.detail"
+DETAIL_CONVERSATION_PROBE_STALLED: str = "app_alert.backup_health.conversation_not_saved.probe.detail_also"
+WORKING_MIN_SECONDS: float = 15 * 60.0
+FILE_QUIET_MIN_SECONDS: float = 15 * 60.0
+CONVERSATION_NAMES_SHOWN: int = 3
+PROBE_DIRNAME: str = ".carnivore-write-probe"
+PROBE_FILE_PREFIX: str = "probe-"
+PROBE_OK_MARK: str = "carnivore-probe-ok"
+PROBE_FAIL_MARK: str = "carnivore-probe-fail"
+PROBE_TIMEOUT_SECONDS: float = 20.0
+
 RETIRED_CATCHUP_SEED_KEY: str = "save_catchup_hourly"
 RETIRED_CATCHUP_RECIPE: str = "save_catchup"
 RETIRED_ALERT_KEYS: Tuple[str, ...] = ("backup_health.no_restore_points", "backup_health.summaries_failed", KEY_TIME_MACHINE)

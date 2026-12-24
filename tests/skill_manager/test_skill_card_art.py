@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from src.api import skill_card_art_routes
 from src.api.auth import require_auth
 from src.core.byoai.contracts import MediaItem, MediaResult
+from src.core.companies import hero_images, hero_thumbs
 from src.core.skill_manager import card_art, card_summary
 from tests.skill_manager.test_inventory_shadowing import make_skill
 from tests.skill_manager.test_remove_foreign_link import world  # noqa: F401
@@ -88,6 +89,28 @@ def test_card_art_off_then_on_once_secret_never_sent_and_auth(art):
     client = TestClient(bare)
     assert client.get(f"{API}/skills/card-art/{key}").status_code in (401, 403)
     assert client.post(f"{API}/skills/locations/x/card-art/regenerate", json={}).status_code in (401, 403)
+
+
+@pytest.mark.skipif(not os.path.isfile("/usr/bin/sips"), reason="the small copy is encoded with macOS sips (src/core/media/image_ops.py)")
+def test_a_card_asks_for_a_small_copy_that_follows_the_picture(art, monkeypatch):
+    key, folder = "a" * 32, card_art.store_dir()
+    folder.mkdir(parents=True)
+    url, stored = f"{API}/skills/card-art/{key}", folder / f"{key}.png"
+    made = []
+    real = hero_thumbs._render
+    monkeypatch.setattr(hero_thumbs, "_render", lambda p, m: made.append(m) or real(p, m))
+    for size in ((1536, 864), (1600, 900)):
+        stored.write_bytes(_png(size))
+        rev = str(hero_images.rev_of(stored))
+        card = art.client.get(url, params={"size": "card", "rev": rev})
+        assert card.headers["content-type"] == "image/avif" and "immutable" in card.headers["cache-control"]
+        assert Image.open(io.BytesIO(card.content)).size == (800, 450)
+        assert art.client.get(url, params={"size": "card", "rev": rev}).content == card.content
+        assert art.client.get(url, params={"rev": rev}).content == stored.read_bytes()
+    assert made == [800, 800] and len(list((folder / "thumbs").iterdir())) == 1
+    assert art.client.get(url, params={"size": "huge"}).status_code == 422
+    stored.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 40)
+    assert art.client.get(url, params={"size": "card"}).content == stored.read_bytes()
 
 
 def test_empty_and_link_replies_are_counted_and_not_repaid(art, monkeypatch):

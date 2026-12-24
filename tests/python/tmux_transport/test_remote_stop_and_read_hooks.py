@@ -39,8 +39,8 @@ class _Host:
         self.scripts.append(script)
         return SimpleNamespace(returncode=0)
 
-    async def command(self, verb, *args, timeout=None):
-        return SimpleNamespace(ok=True, lines=(), number=1)
+    async def command_list(self, commands, *, timeout=None):
+        return [SimpleNamespace(ok=True, lines=(), number=1) for _ in commands]
 
 
 class _Stream:

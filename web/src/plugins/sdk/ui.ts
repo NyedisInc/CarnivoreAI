@@ -32,6 +32,7 @@ export { default as SessionFace } from '../../lib/sessions/SessionFace.svelte';
 export { default as Identicon } from '../../lib/community/Identicon.svelte';
 export { default as LimitGauge } from '../../opscenter/ui/LimitGauge.svelte';
 export { default as TaskMark } from '../../opscenter/ui/TaskMark.svelte';
+export { default as Sparkline } from '../../opscenter/ui/Sparkline.svelte';
 export { default as MachineBadge } from '../../opscenter/ui/MachineBadge.svelte';
 export { default as ChoiceDropdown, type ChoiceItem } from '../../lib/dropdown/ChoiceDropdown.svelte';
 export { default as CascadeMenu } from '../../lib/drawer-tabs/CascadeMenu.svelte';

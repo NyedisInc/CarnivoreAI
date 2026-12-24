@@ -20,6 +20,8 @@
   import TrafficCard from './TrafficCard.svelte';
   import { IconButton } from '../../sdk/ui';
   import TaskManagerChips from '../TaskManagerChips.svelte';
+  import TaskManagerTickConfirm from '../TaskManagerTickConfirm.svelte';
+  import { usePlace } from '../tick-place';
   import { createAttachments } from '../task-manager-attachments.svelte';
   import { carriesFiles, filesOf } from '../task-manager-files';
   import { splitSentText, uploadToAgent, uploadToSession, withPaths } from './chat-upload';
@@ -42,6 +44,7 @@
     waitingOnly = $bindable(false), notice = $bindable(''),
   }: Props = $props();
 
+  usePlace();
   const agentId = $derived(agentIdOf(instance));
   const chat = $derived(given ?? (agentId === null ? null : createChatStore(agentId)));
   const view = $derived(chat?.state ?? { agent: null, entries: [], status: 'error' as const });
@@ -365,6 +368,7 @@
     </div>
   </form>
 </section>
+<TaskManagerTickConfirm />
 
 <style>
   @layer components {

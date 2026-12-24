@@ -4,6 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { TerminalProvider } from '../web/src/lib/terminal-provider/provider.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(
@@ -116,6 +117,7 @@ function load(opts) {
         },
     };
     sandbox.globalThis = sandbox;
+    sandbox.TerminalProvider = TerminalProvider;
     vm.createContext(sandbox);
     if (withKeys) vm.runInContext(keysSrc, sandbox);
     vm.runInContext(src, sandbox);

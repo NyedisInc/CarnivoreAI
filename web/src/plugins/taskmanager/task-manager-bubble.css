@@ -11,3 +11,10 @@
     color: var(--_post);
   }
 }
+
+@layer components {
+  [data-task-manager-post][data-task-manager-focused] {
+    outline: thin solid var(--oc-yellow);
+    outline-offset: 2px;
+  }
+}

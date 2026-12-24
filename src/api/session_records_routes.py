@@ -4,7 +4,7 @@ from contextlib import closing
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from src.api import asleep_wake_listing
+from src.api import asleep_wake_listing, last_session_lead
 from src.api.auth import require_auth
 from src.api.peer_auth import require_peer_sessions
 from src.config import settings
@@ -21,10 +21,13 @@ from typing import Any, Callable, Dict, List, Optional, TypeVar
 
 from src.api.asleep_offloaded import stamp_offloaded
 from src.api.session_record_payload import _session_record_payload, attach_host_labels
+from src.core.sessions.session_rows import RECORD_COLUMNS
 
 from fastapi.concurrency import run_in_threadpool
 from src.api.error_response import api_error
 from src.core import session_store
+from src.core.listing_push.pass_timing import hop, lap
+from src.core.read_caches.one_pass import one_pass
 from src.core.db import DatastoreUnreadableError, connect, db_path_for
 
 logger = structlog.get_logger()
@@ -112,11 +115,11 @@ def read_stored_rows(db_path: Any, include_automated: bool) -> List[Dict[str, An
 
     def load() -> List[Dict[str, Any]]:
         with closing(lend_pooled_or_raise(db_path)) as conn:
-            found = session_store.list_sessions(conn, include_automated=include_automated)
+            found = session_store.list_sessions(conn, include_automated=include_automated, columns=RECORD_COLUMNS)
             attach_host_labels(conn, found)
         return found
 
-    return [dict(row) for row in HOT_READS.fetch(db_path, ("stored_session_rows", include_automated), load)]
+    return [row.copy() for row in HOT_READS.fetch(db_path, ("stored_session_rows", include_automated), load)]
 
 
 async def stored_record_rows(app_state: Any, *, include_automated: bool = False,
@@ -130,17 +133,20 @@ async def stored_record_rows(app_state: Any, *, include_automated: bool = False,
 
     def project() -> List[SessionRecord]:
         rows = read_stored_rows(db_path, include_automated)
-        if keep is not None:
-            rows = [row for row in rows if keep(row)]
-        projected = [_session_record_payload(row, store) for row in rows]
+        with one_pass():
+            if keep is not None:
+                rows = [row for row in rows if keep(row)]
+            projected = [_session_record_payload(row, store) for row in rows]
         stamp_offloaded(rows, projected)
         return projected
 
     try:
-        records = await run_in_threadpool(project)
+        records = await run_in_threadpool(hop(project))
+        lap("records")
     except DatastoreUnreadableError as exc:
         raise api_error(503, "datastore_unavailable", exc, step="project") from exc
     await asleep_wake_listing.stamp_next_wake(app_state, records, infos, wake_shared)
+    lap("wake_times")
     return records
 
 
@@ -149,7 +155,7 @@ async def stored_record_rows(app_state: Any, *, include_automated: bool = False,
     response_model=SuccessResponse,
     dependencies=[Depends(require_peer_sessions)],
 )
-async def delete_session_record(request: Request, session_uuid: str, confirm_name: Optional[str] = None):
+async def delete_session_record(request: Request, session_uuid: str, confirm_name: Optional[str] = None, lead_choice: Optional[str] = None):
     """DELETE one stored session from every listing. KEEP the row.
 
     Description: a SOFT delete - it stamps ``sessions.archived_at`` and
@@ -178,9 +184,15 @@ async def delete_session_record(request: Request, session_uuid: str, confirm_nam
     Raises: HTTPException 404 - no row carries that uuid, so nothing was
       deleted. HTTPException 409 - ``leader_protected``: a Swarm leader's row
       needs its exact display name as ``confirm_name`` (query).
-      HTTPException 503 - the datastore is absent or unreadable.
+      HTTPException 503 - the datastore is absent or unreadable. HTTPException 409 - ``last_session_lead``: the only
+      session of its project and it holds the lead seat; retry with ``lead_choice`` = archive_project, sleep_instead
+      or archive_anyway (``last_session_lead.screen``). A lead's seat otherwise passes to the project's most recently
+      used other session in this same request.
     """
     await swarm_leaders.require_confirm(session_uuid=session_uuid, confirm_name=confirm_name)
+    screened = await last_session_lead.screen(request.app.state, session_uuid, lead_choice)
+    if screened.done:
+        return SuccessResponse(message=screened.done)
     try:
         performed = await _run_on_store(lambda conn: session_store.archive_session(conn, session_uuid), step="_write")
     except session_store.SessionNotFoundError:
@@ -190,7 +202,7 @@ async def delete_session_record(request: Request, session_uuid: str, confirm_nam
 
     if performed:
         save_triggers.schedule_for_uuid(session_uuid, save_triggers.EVENT_REMOVE)
-        await session_roles_check.after_change(request.app.state)
+        await session_roles_check.after_archive(request.app.state, session_uuid, screened.heirs)
 
     return SuccessResponse(
         message=(

@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 from src.core.agy import install, state
 from src.core.agy.statusline_bridge import render
-from src.core.session_token_usage.agy_reader import read_agy_usage
+from src.core.session_token_usage.agy_reader import parse_auto_compact_override, read_agy_usage, usage_from_state
 
 BRIDGE = Path(install.__file__).with_name("statusline_bridge.py")
 PAYLOAD = {
@@ -21,9 +22,12 @@ PAYLOAD = {
 }
 
 
-def _run(tmp: Path, payload: dict, pid: str = "4242") -> str:
+def _run(tmp: Path, payload: dict, pid: str = "4242", *, env_extra: dict | None = None) -> str:
+    env = {k: v for k, v in os.environ.items() if k != "AGY_CLI_AUTO_COMPACT_OVERRIDE"}
+    if env_extra:
+        env.update(env_extra)
     out = subprocess.run([sys.executable, "-I", "-S", str(BRIDGE), str(tmp), pid], input=json.dumps(payload),
-                         capture_output=True, text=True, check=True)
+                         capture_output=True, text=True, check=True, env=env)
     return out.stdout
 
 
@@ -102,3 +106,68 @@ def test_install_respects_cloude_agy_home_and_refuses_writes_outside_temp(tmp_pa
     if outside.is_dir():
         with pytest.raises(OutsideTempWriteError):
             install.install(tmp_path / "state-outside", outside)
+
+
+def test_neon_512k_ceiling_derived_from_agy_statusline_payload():
+    neon_state = {
+        "model": {"id": "Gemini Neon (High)", "display_name": "Gemini Neon (High)", "effort": "high"},
+        "context_window": {
+            "context_window_size": 1048576,
+            "total_input_tokens": 219472,
+            "total_output_tokens": 2144155,
+            "used_percentage": 42.865625,
+            "remaining_percentage": 57.134375,
+            "current_usage": {"input_tokens": 5680, "cache_read_input_tokens": 183775, "cache_creation_input_tokens": 0},
+        },
+    }
+    usage = usage_from_state(neon_state)
+    assert usage.context_window_tokens == 512_000
+    assert usage.context_used_tokens == 219_472
+    assert usage.context_remaining_pct == 57.134375
+
+
+def test_auto_compact_override_400k_active_and_turn_zero(tmp_path):
+    turn0 = {
+        "agent_state": "idle", "conversation_id": "c400",
+        "model": {"id": "Gemini Neon (High)", "display_name": "Gemini Neon (High)", "effort": "high"},
+        "context_window": {"context_window_size": 1048576, "total_input_tokens": 0, "used_percentage": 0.0, "remaining_percentage": 100.0},
+    }
+    _run(state.state_folder(tmp_path), turn0, pid="5001", env_extra={"AGY_CLI_AUTO_COMPACT_OVERRIDE": "400K"})
+    usage0 = read_agy_usage(tmp_path, "c400")
+    assert usage0 is not None
+    assert usage0.context_window_tokens == 400_000
+    assert usage0.context_used_tokens == 0
+
+    mid = {
+        "model": {"id": "Gemini Neon (High)", "display_name": "Gemini Neon (High)", "effort": "high"},
+        "context_window": {
+            "context_window_size": 1048576, "total_input_tokens": 200_000,
+            "used_percentage": 50.0, "remaining_percentage": 50.0,
+            "current_usage": {"input_tokens": 2000, "cache_read_input_tokens": 195_000, "cache_creation_input_tokens": 0},
+        },
+    }
+    usage_mid = usage_from_state(mid)
+    assert usage_mid.context_window_tokens == 400_000
+    assert usage_mid.context_used_tokens == 200_000
+
+
+def test_clamped_100pct_and_override_parser():
+    at_cap = {
+        "context_window": {
+            "context_window_size": 1048576, "total_input_tokens": 512_000,
+            "used_percentage": 100.0, "remaining_percentage": 0.0,
+            "current_usage": {"input_tokens": 500_000, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0},
+        },
+    }
+    usage = usage_from_state(at_cap)
+    assert usage.context_window_tokens == 512_000
+    assert usage.context_used_tokens == 512_000
+
+    assert parse_auto_compact_override("400K", 1048576) == 400_000
+    assert parse_auto_compact_override("400000", 1048576) == 400_000
+    assert parse_auto_compact_override("0.4M", 1048576) == 400_000
+    assert parse_auto_compact_override("40%", 1_000_000) == 400_000
+    assert parse_auto_compact_override("2M", 1048576) == 1048576
+    assert parse_auto_compact_override("bogus", 1048576) is None
+    assert parse_auto_compact_override("0", 1048576) is None
+    assert parse_auto_compact_override("150%", 1048576) is None

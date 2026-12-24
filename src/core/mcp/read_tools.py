@@ -1,8 +1,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Dict
 
 from fastapi import HTTPException
 
@@ -11,6 +13,8 @@ from src.core.mcp.common import _TARGET_SCHEMA, ToolError, _ok
 from src.core.provider_ledger import pace
 
 MAX_ROWS = 50
+
+UNSTARRED_READS: Dict[str, str] = {}
 
 
 def scrub(value: Any, drop_token_keys: bool = True) -> Any:
@@ -21,6 +25,26 @@ def scrub(value: Any, drop_token_keys: bool = True) -> Any:
     if isinstance(value, list):
         return [scrub(v, drop_token_keys) for v in value]
     return redact_text(value) if isinstance(value, str) else value
+
+
+def _star_blocks(result: dict) -> dict:
+    for block in result.get("content") or ():
+        if not isinstance(block, dict) or not isinstance(block.get("text"), str):
+            continue
+        try:
+            block["text"] = json.dumps(scrub(json.loads(block["text"]), False))
+        except (ValueError, RecursionError):
+            block["text"] = scrub(block["text"])
+    return result
+
+
+async def starred(name: str, result: dict) -> dict:
+    from src.core.mcp.route_adapters import _redaction_gate  # noqa: PLC0415
+
+    if name in UNSTARRED_READS:
+        return result
+    async with _redaction_gate():
+        return await asyncio.to_thread(_star_blocks, result)
 
 
 async def _route(coro: Any) -> Any:

@@ -1,11 +1,13 @@
 import manifest from '../../../../src/plugins/taskmanager/carnivore.toml';
 import type { Component } from 'svelte';
 import type { CplugManifest, CplugWeb, Contribution } from '../sdk';
-import { publishActiveProject, registerMarkdown, registerSwarmAgentActions, registerSwarmFace, registerSwarmRoster, unregisterSwarmAgentActions, unregisterSwarmFace, unregisterSwarmRoster } from '../sdk';
+import { publishActiveProject, registerMarkdown, registerViewedMarker, registerTaskLargeView, registerSwarmAgentActions, registerSwarmFace, registerSwarmRoster, unregisterSwarmAgentActions, unregisterSwarmFace, unregisterSwarmRoster } from '../sdk';
 import HuddleSwarmSettings from './HuddleSwarmSettings.svelte';
 import SwarmMemberFace from './swarm/SwarmMemberFace.svelte';
 import { registerSwarmFlyout } from './swarm-flyout';
 import { taskManagerTab } from './task-manager-tab';
+import { largeTab } from './large/large-tab';
+import { largeViewDoor } from './large/large-door';
 import { startTaskManager } from './huddle.svelte';
 import { openAgentTerminal } from './agents/agent-terminal';
 import { renameAgent, turnOffAgent, wakeAgent } from './chat/chat-api';
@@ -20,6 +22,8 @@ import { startSendQueue } from './task-manager-send-queue.svelte';
 import { chatWidget } from './chat';
 import { taskManagerCells } from './cells';
 import { registerPeek } from './peek/peek';
+import { unregisterToastFocus } from './reveal/toast-focus';
+import { markViewed } from './viewed/viewed-api';
 import { roleActions } from './session-roles-action';
 import { startSessionNudge } from './task-manager-session-prefs';
 import './swarm/characters/characters.css';
@@ -36,7 +40,7 @@ const settingsPanel: Contribution<'settings-panel'> = {
 export const taskmanagerCplug: CplugWeb = {
   id: 'taskmanager',
   manifest: manifest as CplugManifest,
-  tabs: [taskManagerTab],
+  tabs: [taskManagerTab, largeTab],
   widgets: [chatWidget],
   cells: taskManagerCells,
   plugins: [...roleActions, settingsPanel as unknown as Contribution],
@@ -44,6 +48,7 @@ export const taskmanagerCplug: CplugWeb = {
     unregisterSwarmFace();
     unregisterSwarmRoster();
     unregisterSwarmAgentActions();
+    unregisterToastFocus();
   },
   start: () => {
     startSwarmSwitch();
@@ -52,6 +57,8 @@ export const taskmanagerCplug: CplugWeb = {
     startTaskManager();
     registerSwarmRoster({ agents: () => swarmRoster.agents, refresh: refreshRoster });
     registerPeek();
+    registerTaskLargeView(largeViewDoor);
+    registerViewedMarker(markViewed); // the Task Manager
     registerSwarmAgentActions({ wake: wakeAgent, rename: renameAgent, turnOff: turnOffAgent, openTerminal: openAgentTerminal });
     startSwarmRoster();
     startFocus();

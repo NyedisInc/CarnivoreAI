@@ -15,6 +15,7 @@ import structlog
 
 from src.core.hosts.tmux_control import ControlParser, Notification, _Block, _Desync
 from src.core.hosts.tmux_quote import TmuxQuoteError, command_line
+from src.core.listing_push import pass_timing
 from src.core.tmux_control.names import CONTROL_INPUT_SESSION_PREFIX, control_input_enabled, is_control_input_session
 from src.core.tmux_control.read_shape import READ_VERBS, Answer, answer_of, block_stdout, segments, shape
 from src.core.tmux_discovery import TmuxVersionSkewError, register_live_version_source, tmux_argv_prefix
@@ -87,7 +88,9 @@ class ControlReader:
         if on_loop:
             got = self._lock.acquire(blocking=False)
         else:
+            asked = time.perf_counter()
             got = self._lock.acquire(timeout=LOOP_TIMEOUT_SECONDS)
+            pass_timing.waited("lock", time.perf_counter() - asked)
         if not got:
             return None
         self._holder = threading.get_ident()

@@ -165,6 +165,12 @@ _TARGET_MODELS = {"blueprint_launch": BlueprintTarget, "recipe": RecipeTarget, "
                   "session_message": SessionMessageTarget, "command": CommandTarget, "sequence": SequenceTarget}
 
 
+def target_defaults(kind: Any) -> Dict[str, Any]:
+    model = _TARGET_MODELS.get(kind) if isinstance(kind, str) else None
+    fields = model.model_fields.items() if model is not None else ()
+    return {name: field.get_default(call_default_factory=True) for name, field in fields if not field.is_required()}
+
+
 def validate_target(raw: Any) -> Dict[str, Any]:
     kind = raw.get("kind") if isinstance(raw, dict) else None
     model = _TARGET_MODELS.get(kind)

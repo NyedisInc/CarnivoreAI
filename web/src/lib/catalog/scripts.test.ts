@@ -18,6 +18,8 @@ describe('which files are executable', () => {
         expect(isScriptFile({ path: 'hooks/pre.json' })).toBe(true);
         expect(isScriptFile({ path: 'bin/helper' })).toBe(true);
         expect(isScriptFile({ path: 'effects.js' })).toBe(true);
+        expect(isScriptFile({ path: 'x.ecma' })).toBe(true);
+        expect(isScriptFile({ path: 'x.es' })).toBe(true);
         expect(isScriptFile({ path: 'scriptsy/run' })).toBe(false);
     });
 

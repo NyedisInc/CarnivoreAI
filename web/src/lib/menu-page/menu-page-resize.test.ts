@@ -233,7 +233,7 @@ describe('the resize handle wears the shared layer (thick, colored, brighter whe
         expect(Number(/width:\s*(\d+)px/.exec(bar)?.[1])).toBe(4);
         expect(bar).toContain('background: var(--oc-orange-dim)');
         const lit = /\.oc-page__resize:hover::after,[^{]*\{([^}]*)\}/.exec(css)?.[1] ?? '';
-        expect(lit).toContain('var(--oc-orange-bright)');
+        expect(lit.trim()).toBe('background: var(--oc-orange);');
         expect(css).toContain('.oc-page__resize[data-dragging]::after');
         expect(Number(/right:\s*(-\d+)px/.exec(hit)?.[1])).toBeLessThan(0);
         expect(css).toMatch(/body\.menu-page-surface \.oc-page:not\(\.oc-page--embedded\) \{[^}]*overflow: visible;/);

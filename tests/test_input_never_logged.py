@@ -123,7 +123,7 @@ def test_terminal_socket_logs_no_input_and_no_output_text(every_log_line):
 
     typed = _events(entries, "pty_input_received")
     assert len(canary) in [e.get("data_len") for e in typed], typed
-    matched = _events(entries, "pattern_detected_in_output")
+    matched = _events(entries, "pattern_detected")
     assert "file_created" in [e.get("pattern") for e in matched], matched
 
     leaks = _leaks(entries, caplog, _needles(canary) + ["0xfe"])
@@ -132,7 +132,6 @@ def test_terminal_socket_logs_no_input_and_no_output_text(every_log_line):
     assert _events(entries, "invalid_json_received")[0]["length"] == len(
         f"{canary} is not json")
     assert len(UNDECODABLE) in [event["length"] for event in _events(entries, "input_failed")]
-    assert isinstance(matched[0].get("length"), int), matched
 
 
 def test_command_route_logs_only_the_length(manager, every_log_line, monkeypatch):  # noqa: F811

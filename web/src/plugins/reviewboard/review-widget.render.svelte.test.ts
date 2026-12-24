@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   openRound: vi.fn(),
   fetchNotifyCard: vi.fn(),
   openNotifyMedia: vi.fn(),
+  openPathMenu: vi.fn(),
   openAttachmentLightbox: vi.fn(),
   activeSession: 'ses_a',
   rows: {
@@ -47,6 +48,7 @@ vi.mock('../sdk', async (importOriginal) => {
     authFetchBlob: (...args: unknown[]) => mocks.authFetchBlob(...args),
     fetchNotifyCard: (...args: unknown[]) => mocks.fetchNotifyCard(...args),
     openNotifyMedia: (...args: unknown[]) => mocks.openNotifyMedia(...args),
+    openPathMenu: (...args: unknown[]) => mocks.openPathMenu(...args),
     activeTerminalSessionId: () => mocks.activeSession,
     sessionRow: (id: string | null) => (id ? mocks.rows[id] : undefined),
     sessionName: (id: string | null) => (id ? mocks.rows[id]?.label ?? id : ''),
@@ -151,6 +153,9 @@ function setupDefaultApi(boards = BOARDS, toasts = TOASTS): void {
     if (path.includes('/sessions/ses_a/toasts')) return toasts.filter((item) => item.session_id === 'ses_a');
     if (path.includes('/sessions/ses_b/toasts')) return toasts.filter((item) => item.session_id === 'ses_b');
     if (path.includes('/ack') && opts?.method === 'POST') return { ok: true };
+    if (path.includes('/download-ticket') && opts?.method === 'POST') {
+      return { url: '/api/v1/notifications/media/download/test-ticket', filename: 'Avenue-B-Frame-Viewer.html' };
+    }
     return {};
   });
   mocks.fetchNotifyCard.mockImplementation(async (id: string) => {
@@ -189,6 +194,7 @@ beforeEach(() => {
   mocks.openRound.mockReset();
   mocks.fetchNotifyCard.mockReset();
   mocks.openNotifyMedia.mockReset();
+  mocks.openPathMenu.mockReset();
   mocks.openAttachmentLightbox.mockReset();
   setupDefaultApi();
 });
@@ -346,18 +352,18 @@ describe('ReviewWidget behavior', () => {
     expect(mocks.authFetch).toHaveBeenCalledWith('/toasts/toast-a1/ack?session_id=ses_a', { method: 'POST' });
     expect(host.querySelector('[data-review-drop="toast-a1"]')).toBeNull();
 
-    host.querySelector<HTMLButtonElement>('[data-review-drop-open="toast-b1"]')!.click();
-    await settle();
-    const modal = document.querySelector('[data-review-item-modal="toast-b1"]');
-    expect(modal).not.toBeNull();
-    expect(modal?.querySelector('[data-review-modal-link] a')?.getAttribute('href')).toBe('https://example.com/beta');
-    modal?.querySelector<HTMLButtonElement>('[data-review-modal-ack]')!.click();
-    await settle();
-    expect(mocks.authFetch).toHaveBeenCalledWith('/toasts/toast-b1/ack?session_id=ses_b', { method: 'POST' });
-    expect(document.querySelector('[data-review-item-modal="toast-b1"]')).toBeNull();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    try {
+      const openBtn = host.querySelector<HTMLButtonElement>('[data-review-drop-open="toast-b1"]')!;
+      expect(openBtn).not.toBeNull();
+      openBtn.click();
+      expect(openSpy).toHaveBeenCalledWith('https://example.com/beta', '_blank', 'noopener,noreferrer');
+    } finally {
+      openSpy.mockRestore();
+    }
   });
 
-  test('cards stay minified until clicked, then expand mini scrollable text window and deliver inline Approve / Reply', async () => {
+  test('cards default to silent Dismiss (no canned Approve spam) and send a reply only when typed explicitly', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     mounted.push(mount(ReviewWidget, {
@@ -366,22 +372,96 @@ describe('ReviewWidget behavior', () => {
     }));
     await settle();
 
-    expect(host.querySelector('[data-review-textbox="toast-a1"]')).toBeNull();
+    expect(host.querySelector('[data-review-message="toast-a1"]')?.textContent).toContain('Alpha screenshot ready');
+    expect(host.querySelector('.rb-entry-media-pill')).toBeNull();
+    expect(host.querySelector('[data-review-approve="toast-a1"]')).toBeNull();
+    expect(host.querySelector('[data-review-drop-ack="toast-a1"]')).not.toBeNull();
+    expect(host.querySelector('[data-review-reply-box="toast-a1"]')).toBeNull();
 
-    host.querySelector<HTMLButtonElement>('[data-review-card-toggle="toast-a1"]')!.click();
+    host.querySelector<HTMLButtonElement>('[data-review-reply-toggle="toast-a1"]')!.click();
     flushSync();
-    expect(host.querySelector('[data-review-textbox="toast-a1"]')?.textContent).toContain('Alpha screenshot ready');
+    expect(host.querySelector('[data-review-reply-box="toast-a1"]')).not.toBeNull();
 
-    host.querySelector<HTMLButtonElement>('[data-review-approve="toast-a1"]')!.click();
+    const input = host.querySelector<HTMLInputElement>('[data-review-reply-input="toast-a1"]')!;
+    input.value = 'tighten the header spacing';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+
+    host.querySelector<HTMLButtonElement>('[data-review-reply-send="toast-a1"]')!.click();
     await settle();
     expect(mocks.authFetch).toHaveBeenCalledWith(
       '/toasts/toast-a1/reply',
       expect.objectContaining({
         method: 'POST',
-        body: expect.stringContaining('"session_id":"ses_a"'),
+        body: expect.stringContaining('"text":"tighten the header spacing"'),
       }),
     );
     expect(host.querySelector('[data-review-drop="toast-a1"]')).toBeNull();
+  });
+
+  test('HTML file drops open into sandboxed preview, expose Open in... path menu, and stream direct downloads', async () => {
+    const mediaHex = 'a'.repeat(32);
+    const htmlToast: ReviewToastWire = {
+      id: 'toast-html',
+      session_id: 'ses_a',
+      notify_type: 'agent.review',
+      kind: 'Notification',
+      title: 'for your review',
+      body: 'Open in a browser. Pick a building, tap Compare.',
+      session_label: 'Game',
+      created_at: '2026-12-20T13:02:00Z',
+      acknowledged: false,
+    };
+    setupDefaultApi([], [htmlToast]);
+    mocks.fetchNotifyCard.mockResolvedValue({
+      kind: 'file',
+      type: 'agent.review',
+      card: { name: 'Avenue-B-Frame-Viewer.html', mime: 'text/html', bytes: 1024 },
+      media: {
+        id: mediaHex,
+        mime: 'text/html',
+        bytes: 1024,
+        name: 'Avenue-B-Frame-Viewer.html',
+        source_path: '/a/Avenue-B-Frame-Viewer.html',
+      },
+    });
+    mocks.authFetchBlob.mockResolvedValueOnce({ text: async () => '<html><body>Viewer</body></html>' } as unknown as Blob);
+
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    mounted.push(mount(ReviewWidget, {
+      target: host,
+      props: { scope: { sessionId: 'ses_a', rowId: 1, workingDir: '/a', projectId: 10 } },
+    }));
+    await settle();
+
+    expect(host.querySelector('[data-review-section="drops"]')).toBeNull();
+    expect(host.textContent).not.toContain('Avenue-B-Frame-Viewer.html');
+
+    host.querySelector<HTMLButtonElement>('[data-review-drop-open-in="toast-html"]')!.click();
+    expect(mocks.openPathMenu).toHaveBeenCalledWith(
+      { sessionId: 'ses_a', path: '/a/Avenue-B-Frame-Viewer.html', kind: 'file' },
+      expect.any(Element),
+    );
+
+    host.querySelector<HTMLButtonElement>('[data-review-drop-open="toast-html"]')!.click();
+    await settle();
+    const frame = document.querySelector<HTMLIFrameElement>('[data-review-html-frame="toast-html"]');
+    expect(frame).not.toBeNull();
+    expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame?.getAttribute('srcdoc')).toContain('Viewer');
+
+    document.querySelector<HTMLButtonElement>('[data-review-modal-download]')!.click();
+    await settle();
+    expect(mocks.authFetch).toHaveBeenCalledWith(
+      `/notifications/media/${mediaHex}/download-ticket`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    document.querySelector<HTMLButtonElement>('[data-review-modal-ack]')!.click();
+    await settle();
+    expect(mocks.authFetch).toHaveBeenCalledWith('/toasts/toast-html/ack?session_id=ses_a', { method: 'POST' });
+    expect(document.querySelector('[data-review-item-modal="toast-html"]')).toBeNull();
   });
 });
 
@@ -413,6 +493,9 @@ describe('TerminalReviewStrip & TerminalFootTray', () => {
     expect(bar).not.toBeNull();
     expect(bar?.getAttribute('data-expanded')).toBe('0');
     expect(host.querySelector('[data-review-tray-sheet]')).toBeNull();
+    expect(host.querySelectorAll('.rb-bar-thumb').length).toBe(2);
+    expect(host.querySelector('[data-review-tray-count]')).toBeNull();
+    expect(bar?.textContent?.trim()).toBe('');
     expect(visSpy).toHaveBeenLastCalledWith(true);
 
     host.querySelector<HTMLButtonElement>('[data-review-tray-toggle]')!.click();

@@ -3,7 +3,7 @@ id = "cursor"
 version = "2026.08.03.1"
 min_engine_version = 1
 updated_at = "2026-08-03T01:08:04Z"
-aliases = ["cursor-agent"]
+aliases = ["cursor-agent", "agent"]
 
 [[rules]]
 id = "write_file_approval"

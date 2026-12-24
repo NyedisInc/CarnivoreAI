@@ -17,8 +17,12 @@ function relocateUserData(appModule, platform = process.platform) {
   const supportDir = dataRoot(platform);
   const newDir = path.join(supportDir, MENUBAR_STATE_DIR_NAME);
 
-  if (platform === 'linux') {
-    ensureDirMode(newDir, undefined, { log: (m) => console.warn(m) });
+  if (platform === 'linux' || platform === 'win32') {
+    if (platform === 'linux') {
+      ensureDirMode(newDir, undefined, { log: (m) => console.warn(m) });
+    } else {
+      fs.mkdirSync(newDir, { recursive: true });
+    }
     appModule.setPath('userData', newDir);
     return { migrated: false, usingLegacyPath: false, dir: newDir };
   }

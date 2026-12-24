@@ -77,6 +77,17 @@ def plan(slot_path: str, dep_dirs: Sequence[DepDir], memo: Mapping[str, str], ov
     return steps
 
 
+def shown_steps(dep_dirs: Sequence[DepDir], override: Optional[Sequence[str]], air_gap: bool) -> List[str]:
+    if override is not None:
+        return list(override)
+    lines: List[str] = []
+    for step in plan("/slot", dep_dirs, {}, None, air_gap=air_gap):
+        line = step.argv[2] if step.argv[:2] == ["sh", "-c"] else shlex.join(step.argv)
+        where = posixpath.relpath(step.cwd, "/slot")
+        lines.append(line if where == "." else f"{line} (in {where})")
+    return lines
+
+
 def tools_needed(steps: Sequence[Step]) -> List[str]:
     words: List[str] = []
     for step in steps:

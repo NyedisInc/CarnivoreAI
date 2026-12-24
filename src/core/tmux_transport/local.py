@@ -41,6 +41,13 @@ def _ensure_file(path: Path, truncate: bool) -> None:
         path.touch()
 
 
+NO_SERVER_WRITES = frozenset({"resize-window", "refresh-client"})
+
+
+def never_starts_server(args: Sequence[str]) -> bool:
+    return bool(args) and args[0] in NO_SERVER_WRITES and ";" not in args
+
+
 class LocalTransport:
 
     host_key: str = LOCAL_HOST_KEY
@@ -115,7 +122,7 @@ class LocalTransport:
             invalidate_pane_listing(socket_name)
         try:
             proc = subprocess.run(argv, input=stdin_bytes, capture_output=True, check=False,
-                                  timeout=timeout, env=env, close_fds=not probe)
+                                  timeout=timeout, env=env, close_fds=not (probe or never_starts_server(args)))
         finally:
             if mutates:
                 invalidate_pane_listing(socket_name)

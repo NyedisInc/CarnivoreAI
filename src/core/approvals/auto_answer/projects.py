@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from contextlib import closing
-from typing import Iterable
+from typing import Iterable, Optional
 
 import structlog
 
@@ -43,3 +43,25 @@ def in_agent_slot_db(folder: str) -> bool:
     from src.core.pack.jobs import slot_lookup
 
     return slot_lookup.live_agent_slot(folder) is not None
+
+
+def slot_repository_db(folder: str) -> Optional[str]:
+    from src.config import settings
+    from src.core import db
+    from src.core.pack.jobs import slot_lookup
+    from src.core.pack.trust_carry import store
+
+    hit = slot_lookup.live_agent_slot(folder)
+    top = store.git_top(os.path.realpath(folder)) if hit is not None else None
+    if hit is None or top is None or top[0] != hit.slot_path:
+        return None
+    main = os.path.realpath(store.canonical_root(*top))
+    if main == hit.slot_path:
+        return None
+    try:
+        with closing(db.connect(db.db_path_for(settings.get_state_dir()), create=False)) as conn:
+            row = conn.execute("SELECT 1 FROM pack_carried_trust WHERE folder = ? AND project_uid = ?", (main, hit.project_uid)).fetchone()
+            return main if row is not None and store.carried_op(conn, main) is not None else None
+    except (sqlite3.Error, db.DatastoreUnreadableError, OSError) as exc:
+        logger.info("auto_answer_slot_repository_unreadable", error_type=type(exc).__name__)
+        return None

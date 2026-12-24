@@ -193,11 +193,16 @@ async def _edit(wired: Any, changes: Dict[str, Any]) -> None:
 
 @router.put("/master")
 async def put_master(body: MasterBody, request: Request) -> Dict[str, Any]:
-    """Make one machine the Pack master (an owner action here; it reaches the other machines by the exchange)."""
+    """Make one machine the Pack master (an owner action here; it reaches the other machines by the exchange).
+
+    Raises 409 ``alpha_stand_in`` on a computer that only stands in for the alpha: the other computers would refuse the change."""
     wired = _wired()
     peers = await asyncio.to_thread(wired.peers)
     target = _resolve(wired, body.machine, peers)
-    await _edit(wired, {"master_install_id": target})
+    try:
+        await _edit(wired, {"master_install_id": target})
+    except exchange.StandInAlpha as exc:
+        raise api_error(409, "alpha_stand_in", exc) from None
     wired.runtime.kick()
     return await machines_view()
 

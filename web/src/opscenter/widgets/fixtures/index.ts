@@ -15,6 +15,7 @@ import { filesFixtures } from './core.files';
 import { scheduledTasksFixtures } from './core.scheduled-tasks';
 import { keepAwakeFixtures } from './core.keep-awake';
 import { machineStatsFixtures } from './core.machine-stats';
+import { cpuMonitorFixtures } from './core.cpu-monitor';
 import { changesFixtures } from './core.changes';
 import { taskManagerFixtures } from './core.task-manager-mk2';
 import { questionsFixtures } from './core.questions';
@@ -51,6 +52,7 @@ const TABLES: Readonly<Record<string, WidgetFixtures>> = {
   'core.scheduled-tasks': scheduledTasksFixtures,
   'core.keep-awake': keepAwakeFixtures,
   'core.machine-stats': machineStatsFixtures,
+  'core.cpu-monitor': cpuMonitorFixtures,
   'core.changes': changesFixtures,
   'core.task-manager-mk2': taskManagerFixtures,
   'core.questions': questionsFixtures,

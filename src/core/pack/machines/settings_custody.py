@@ -62,8 +62,11 @@ class SettingsCustody:
         doc = settings_doc.edited(base if base is not None else self.settings(), changes, self.install_id)
         signature = self._signature_for(doc, strict)
         self.state.save_settings(doc, signature, signed_mode=signature is not None and doc.master_install_id == self.install_id,
-                                 anchor=doc.master_install_id)
+                                 anchor=doc.master_install_id, end_confirm=self._confirm_ends(doc))
         return doc
+
+    def _confirm_ends(self, doc: settings_doc.PackSettings) -> bool:
+        return interim_policy.confirm_ends(self.home_state(), roster=self.roster(), held=self.settings(), doc=doc)
 
     def adopt(self, doc: settings_doc.PackSettings, signature: Optional[Dict[str, Any]] = None) -> bool:
         return self.state.save_settings(doc, signature, anchor=doc.master_install_id, alpha_since=self._alpha_since_for(doc))
@@ -114,7 +117,10 @@ class SettingsCustody:
                                       signed_mode=signed_mode, anchor=anchor, public_key_for=self.signing.public_key_for,
                                       takeover=case[0] if case is not None else None)
         if verdict.outcome == settings_sign.TAKEOVER and case is not None and signature is not None:
-            return self.adopt_alpha(remote, signature, case[1], case[2], case[0], sender)
+            return self.adopt_alpha(remote, signature, case[1], case[2], case[0], sender, judged_against=held)
+        if (verdict.accepted and remote.master_install_id != held.master_install_id
+                and (signature is None or signature.signer != remote.master_install_id) and self.stand_in()):
+            verdict = settings_sign.Verdict(settings_sign.REFUSE_STAND_IN, "a stand-in alpha cannot name another alpha")
         if not verdict.accepted:
             noteworthy = verdict.refused or verdict.reason == settings_sign.REASON_EQUIVOCATION
             claim = (verdict.outcome + verdict.reason, remote.rev[1], remote.master_install_id)
@@ -125,10 +131,17 @@ class SettingsCustody:
                 if verdict.refused:
                     self.refused(sender, verdict, remote)
             return False
+        if signature is not None and remote.master_install_id != signature.signer == self.home_state().home_override:
+            if raw_roster is None and self.roster() is not None:
+                return False
+            self.merge_roster(raw_roster, sender)
         trusted = verdict.outcome in settings_sign.SIGNED_MODE_ON
         stored_sig = None if verdict.outcome == settings_sign.LEGACY or signature is None else signature.to_dict()
-        self.state.save_settings(remote, stored_sig, signed_mode=trusted, anchor=None if trusted else anchor,
-                              alpha_since=self._alpha_since_for(remote))
+        with self._roster_lock:
+            if self.settings() != held:
+                return False
+            self.state.save_settings(remote, stored_sig, signed_mode=trusted, anchor=None if trusted else anchor,
+                                     alpha_since=self._alpha_since_for(remote), end_confirm=self._confirm_ends(remote))
         self._note_home_signed(remote, signature)
         if verdict.outcome == settings_sign.ACCEPT_TOFU:
             logger.info("pack_settings_signed_tofu", sender=sender[:8], signer=remote.rev[1][:8], rev=list(remote.rev),
@@ -196,22 +209,28 @@ class SettingsCustody:
                 mem_kind, mem_gen, _ = self.state.link_switches()
                 if mem_kind == "ok" and mem_gen is not None and remote.generation < mem_gen:
                     return False
-            if base is not None and self.interim() and signature.signer != interim_policy.effective_home(base, self.home_state()):
-                current = held is not None and held.alpha == interim_policy.effective_home(base, self.home_state())
-                if not current or not roster_v2.interim_same(held, remote):
-                    if self._roster_reported.get(sender) != ("v2interim", remote.generation):
-                        self._roster_reported[sender] = ("v2interim", remote.generation)
-                        logger.warning("pack_roster_v2_refused", sender=sender[:8], outcome="interim", generation=remote.generation)
-                    return False
-            verdict = roster_v2.judge_v2(held=held, remote=remote, signature=signature, held_alpha=self.settings().master_install_id,
+            doc, state = self.settings(), self.home_state()
+            verdict = roster_v2.judge_v2(held=held, remote=remote, signature=signature, held_alpha=doc.master_install_id,
                                          held_roster_alpha=held.alpha if held is not None else None,
-                                         held_generation=self.settings().rev[0], public_key_for=self.signing.public_key_for)
+                                         held_generation=doc.rev[0], public_key_for=self.signing.public_key_for)
             if not verdict.accepted:
                 claim = ("v2" + verdict.outcome + verdict.reason, remote.generation)
                 if verdict.refused and self._roster_reported.get(sender) != claim:
                     self._roster_reported[sender] = claim
                     logger.warning("pack_roster_v2_refused", sender=sender[:8], outcome=verdict.outcome, generation=remote.generation)
                 return False
+            v1 = self.roster()
+            if base is not None and v1 is not None and not interim_policy.may_edit_list(signature.signer, roster=base, state=state, doc=doc):
+                handed_over = signature.signer == doc.rev[1] != doc.master_install_id
+                current = held is not None and held.generation != self.state.outdated_v2() and (handed_over or held.alpha == interim_policy.effective_home(base, state))
+                if (not current or remote.alpha != doc.master_install_id or remote.generation > doc.rev[0]
+                        or not (roster_v2.held_already(held, v1, remote) if handed_over else roster_v2.interim_same(held, remote))):
+                    if handed_over and current and held.generation < remote.generation == v1.generation:
+                        self.state.mark_v2_outdated(held.generation)
+                    if self._roster_reported.get(sender) != ("v2interim", remote.generation):
+                        self._roster_reported[sender] = ("v2interim", remote.generation)
+                        logger.warning("pack_roster_v2_refused", sender=sender[:8], outcome="interim", generation=remote.generation)
+                    return False
             mem_kind, _, mem_sw = self.state.link_switches()
             stale = link_stamps.older_on(link_stamps.known(mem_sw if mem_kind == "ok" else {}, self.state.link_stamps(), held), remote)
             if stale:
@@ -417,17 +436,10 @@ class SettingsCustody:
             return False
         remote, signature = parsed
         with self._roster_lock:
-            held = self.roster()
-            if held is not None and self.interim() and signature.signer != interim_policy.effective_home(held, self.home_state()):
-                same, why = interim_policy.content_check(held_roster=held, new_roster=remote, held_doc=self.settings(), new_doc=self.settings())
-                if not same:
-                    if self._roster_reported.get(sender) != ("interim" + why, remote.generation):
-                        self._roster_reported[sender] = ("interim" + why, remote.generation)
-                        logger.warning("pack_roster_refused", sender=sender[:8], outcome="interim", reason=why, generation=remote.generation)
-                    return False
-            verdict = roster_doc.judge(held=held, remote=remote, signature=signature, held_alpha=self.settings().master_install_id,
+            held, doc, state = self.roster(), self.settings(), self.home_state()
+            verdict = roster_doc.judge(held=held, remote=remote, signature=signature, held_alpha=doc.master_install_id,
                                        held_roster_alpha=held.alpha if held is not None else None,
-                                       held_generation=self.settings().rev[0], public_key_for=self.signing.public_key_for)
+                                       held_generation=doc.rev[0], public_key_for=self.signing.public_key_for)
             if not verdict.accepted:
                 claim = (verdict.outcome + verdict.reason, remote.generation)
                 if verdict.refused and self._roster_reported.get(sender) != claim:
@@ -435,8 +447,19 @@ class SettingsCustody:
                     logger.warning("pack_roster_refused", sender=sender[:8], outcome=verdict.outcome, reason=verdict.reason,
                                    generation=remote.generation)
                 return False
-            state = self.home_state()
-            self.state.save_roster(roster_doc.to_wire(remote, signature.to_dict()))
+            if held is not None and not interim_policy.may_edit_list(signature.signer, roster=held, state=state, doc=doc):
+                same, why = interim_policy.content_check(held_roster=held, new_roster=remote, held_doc=doc, new_doc=doc)
+                if same and (remote.alpha != doc.master_install_id or remote.generation > doc.rev[0]):
+                    same, why = False, "names another alpha, or runs ahead of the settings"
+                if not same:
+                    if self._roster_reported.get(sender) != ("interim" + why, remote.generation):
+                        self._roster_reported[sender] = ("interim" + why, remote.generation)
+                        logger.warning("pack_roster_refused", sender=sender[:8], outcome="interim", reason=why, generation=remote.generation)
+                    return False
+            v2 = self.roster_v2() if held is not None and signature.signer == state.home_override else None
+            outdated = v2 is not None and (roster_v2.lags(v2, held) or (len(v2.computers) > roster_doc.MAX_COMPUTERS
+                                                                        and any(held.entry(i) and not remote.entry(i) for i in v2.order())))
+            self.state.save_roster(roster_doc.to_wire(remote, signature.to_dict()), outdated_v2=v2.generation if outdated else None)
             if interim_policy.effective_home(remote, state) != interim_policy.effective_home(held, state) and state.last_home is not None:
                 self.state.save_takeover_state(state.home_override, None)
         logger.info("pack_roster_taken", sender=sender[:8], generation=remote.generation, computers=len(remote.computers))
@@ -449,6 +472,9 @@ class SettingsCustody:
 
     def interim(self) -> bool:
         return interim_policy.is_interim(self.settings().master_install_id, self.roster(), self.home_state())
+
+    def stand_in(self) -> bool:
+        return interim_policy.is_stand_in(self.settings().master_install_id, self.roster(), self.home_state())
 
     def content_alpha(self) -> Optional[str]:
         return interim_policy.content_alpha(self.settings().master_install_id, self.interim())
@@ -473,13 +499,14 @@ class SettingsCustody:
         if signature is None:
             return
         try:
-            roster, state = self.roster(), self.home_state()
-            if roster is None or signature.signer != interim_policy.effective_home(roster, state):
-                return
-            issued = roster.issued_at if roster.alpha == signature.signer else (state.last_home[1] if state.last_home else 0)
-            last = max(state.last_home or (0, 0), (doc.rev[0], issued))
-            if last != state.last_home:
-                self.state.save_takeover_state(state.home_override, last)
+            with self._roster_lock:
+                roster, state = self.roster(), self.home_state()
+                if roster is None or signature.signer != interim_policy.effective_home(roster, state):
+                    return
+                issued = roster.issued_at if roster.alpha == signature.signer else (state.last_home[1] if state.last_home else 0)
+                last = max(state.last_home or (0, 0), (doc.rev[0], issued))
+                if last != state.last_home:
+                    self.state.save_takeover_state(state.home_override, last)
         except (OSError, ValueError) as exc:
             logger.warning("pack_last_home_not_saved", error_type=type(exc).__name__)
 
@@ -533,19 +560,22 @@ class SettingsCustody:
 
     def adopt_alpha(self, doc: settings_doc.PackSettings, signature: settings_sign.Signature, roster: roster_doc.Roster,
                     roster_signature: settings_sign.Signature, case: str, sender: str,
-                    roster_v2_wire: Optional[Dict[str, Any]] = None) -> bool:
+                    roster_v2_wire: Optional[Dict[str, Any]] = None, judged_against: Optional[settings_doc.PackSettings] = None) -> bool:
         with self._roster_lock:
-            before_roster, state = self.roster(), self.home_state()
+            before_roster, state, held_doc = self.roster(), self.home_state(), self.settings()
+            if judged_against is not None and held_doc != judged_against:
+                return False
+            if self._confirm_ends(doc):
+                state = interim_policy.HomeState()
             before_home = interim_policy.effective_home(before_roster, state)
             home = interim_policy.effective_home(roster, state)
             last = None if home != before_home else state.last_home
-            held_doc = self.settings()
             if last is None and home == before_home and before_roster is not None and held_doc.rev[1] == home:
                 last = (held_doc.rev[0], before_roster.issued_at)
             if doc.rev[1] == home:
                 last = max(last or (0, 0), (doc.rev[0], roster.issued_at))
             held_v2 = self.roster_v2() if caps_mod.mesh_on() and roster_v2_wire is None else None
-            drop = held_v2 is not None and before_roster is not None and (held_v2.alpha != before_roster.alpha or held_v2.generation < before_roster.generation)
+            drop = held_v2 is not None and before_roster is not None and roster_v2.lags(held_v2, before_roster)
             try:
                 self.state.save_adoption(doc, signature.to_dict(), roster_doc.to_wire(roster, roster_signature.to_dict()), state.home_override, last,
                                          roster_v2_wire=roster_v2_wire, drop_roster_v2=drop, alpha_since=self._alpha_since_for(doc))

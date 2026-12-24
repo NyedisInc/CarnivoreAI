@@ -8,6 +8,7 @@ import unicodedata
 from typing import Any, Callable, Dict, List, Optional
 
 from src.core.mcp import in_use as in_use_mod
+from src.core.mcp.approvals.cut import cut, no_breaks
 
 DANGER = "danger"
 CONFIRM = "confirm"
@@ -45,8 +46,8 @@ def _c(key: str, **params: Any) -> Consequence:
     return {"key": key, "params": {k: str(v) for k, v in params.items()}}
 
 
-def _first_line(text: str) -> str:
-    return (text or "").split("\n", 1)[0].strip()
+def _sentence(ctx: "_Ctx") -> str:
+    return no_breaks(ctx.plain.split("\n\n", 1)[0] if ctx.action.startswith("automation_") else ctx.plain).strip()
 
 
 class _Ctx:
@@ -155,7 +156,7 @@ def _dialog_answer(ctx: _Ctx) -> tuple:
     if isinstance(value, list):
         picked = ", ".join(str(v) for v in value)
     elif kind in ("option", "other") and value:
-        picked = _cut(_no_breaks(str(value)), _PICKS_MAX)
+        picked = _cut(no_breaks(str(value)), _PICKS_MAX)
     else:
         picked = ""
     cons = [_c("answers_with", choice=picked)] if picked else [_c("answers_other")]
@@ -167,12 +168,7 @@ _PICKS_MAX = 480
 
 
 def _cut(text: Any, limit: Optional[int] = _PICK_MAX) -> str:
-    text = str(text)
-    return text if limit is None or len(text) <= limit else text[:limit] + "..."
-
-
-def _no_breaks(text: str) -> str:
-    return "".join(" " if unicodedata.category(c) in ("Cc", "Zl", "Zp") else c for c in text)
+    return str(text) if limit is None else cut(text, limit)
 
 
 _ESCAPES = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b.?")
@@ -185,7 +181,7 @@ def _plain_text(text: str) -> str:
 def _question_pick(answer: Any, limit: Optional[int] = _PICK_MAX) -> str:
     answer = answer if isinstance(answer, dict) else {}
     picked = answer.get("options") if isinstance(answer.get("options"), list) else [answer.get("option")]
-    flat = (lambda v: " ".join(v.split())) if limit is not None else _no_breaks
+    flat = (lambda v: " ".join(v.split())) if limit is not None else no_breaks
     parts = [_cut(flat(v), limit) for v in picked if v is not None]
     if answer.get("other") is not None:
         parts.append(f'typed text "{_cut(flat(answer["other"]), limit)}"')
@@ -202,8 +198,8 @@ def _dialog_questions_answer(ctx: _Ctx) -> tuple:
         kept = 1
         while kept < len(lines) and len("; ".join(lines[:kept + 1])) <= _PICKS_MAX:
             kept += 1
-        more = f"; ... and {len(lines) - kept} more" if kept < len(lines) else ""
-        picks = "; ".join(lines[:kept])[:_PICKS_MAX] + ("..." if len(lines[0]) > _PICKS_MAX and kept == 1 else "") + more
+        more = f"({len(lines) - kept} more answers not shown) " if kept < len(lines) else ""
+        picks = more + cut("; ".join(lines[:kept]), _PICKS_MAX)
     return ("answer", "session_dialog", ctx.target, CONFIRM,
             [_c("answers_all", count=len(answers), picks=picks), _c("agent_continues")],
             [{"key": "answer", "value": f"{i + 1}. {_question_pick(a, None) or 'left unanswered'}"} for i, a in enumerate(answers)])
@@ -228,22 +224,24 @@ _MODE_WORDS = {"default": "ask", "manual": "ask", "plan": "ask", "ask": "ask", "
 def _delegate(ctx: _Ctx) -> tuple:
     a = ctx.args
     computer, folder = str(a["computer"]), str(a["folder"])
-    copy = _c("delegate_copy", folder=short_path(folder))
+    setup = [str(step) for step in a.get("setup") or []]
+    copy = _c("delegate_copy_setup" if setup else "delegate_copy", folder=short_path(folder))
+    first = [{"key": "setup", "value": "\n".join(setup)}] if setup else []
     tools = [str(t) for t in a.get("installs") or []]
     install = [_c("delegate_installs", tools=", ".join(tools), computer=computer)] if tools else []
     if "task" not in a:
         command = str(a["command"])
         runs = "delegate_runs_ssh" if a.get("ssh") is True else "delegate_runs"
         return ("run", "job", computer, CONFIRM, [_c(runs, command=_cut(command, 60), computer=computer), *install, copy],
-                [{"key": "command", "value": command}, {"key": "path", "value": folder}])
+                [{"key": "command", "value": command}, *first, {"key": "path", "value": folder}])
     task, agent = str(a["task"]), str(a.get("agent_type") or "")
     word = _MODE_WORDS.get(str(a.get("permission_mode") or "unknown"), "unknown")
     definition = a.get("definition") or {}
-    prompt, file = _plain_text(str(definition.get("prompt") or "")), _no_breaks(str(definition.get("file") or ""))
+    prompt, file = _plain_text(str(definition.get("prompt") or "")), no_breaks(str(definition.get("file") or ""))
     return ("run", "job", computer, CONFIRM,
-            [_c("delegate_agent_runs", agent=agent or "an agent", computer=computer, task=_cut(_no_breaks(task), 100)), *install, copy,
+            [_c("delegate_agent_runs", agent=agent or "an agent", computer=computer, task=_cut(no_breaks(task), 100)), *install, copy,
              _c(f"delegate_mode_{word}", computer=computer)],
-            [{"key": "task", "value": task}, {"key": "agent_type", "value": agent},
+            [{"key": "task", "value": task}, *first, {"key": "agent_type", "value": agent},
              {"key": "definition", "value": prompt, "file": file}, {"key": "family", "value": str(a.get("family") or "")},
              {"key": "path", "value": folder}, {"key": "model", "value": str(a.get("model") or "")},
              {"key": "time_cap", "value": str(a["time_cap_minutes"]) if a.get("time_cap_minutes") else ""}])
@@ -258,7 +256,7 @@ def _placed_create(ctx: _Ctx) -> tuple:
         return _fallback(ctx)
     computer, reason = str(a["computer"]), str(a["reason"])
     if "posture" not in a:
-        return (ctx.action.replace("_", " "), "", ctx.target or ctx.name(0), CONFIRM, [_c("place_here", reason=reason)], [])
+        return (ctx.action.replace("_", " "), "", ctx.target or ctx.name(0), CONFIRM, [_c("place_here", reason=reason), _c("summary", text=_sentence(ctx) or ctx.summary)], [])
     account = str(a.get("account") or "")
     cons = [_c("place_remote", computer=computer, reason=reason),
             _c("place_account", account=account, computer=computer) if account else _c("place_account_default", computer=computer),
@@ -294,11 +292,15 @@ _RULES: Dict[str, Rule] = {
 }
 
 
+_COMMAND_ACTIONS = frozenset({"automation_commands_set", "run_create"})
+
+
 def _fallback(ctx: _Ctx) -> tuple:
     tone = DANGER if ctx.action.endswith(_DESTRUCTIVE_SUFFIXES) else CONFIRM
-    words = _first_line(ctx.plain) or ctx.summary
+    words = _sentence(ctx) or ctx.summary
     cons = [_c("summary", text=words)] if words else []
-    return (ctx.action.replace("_", " "), "", ctx.target or ctx.name(0), tone, cons, [])
+    name = ctx.target or ("" if ctx.action in _COMMAND_ACTIONS else ctx.name(0))
+    return (ctx.action.replace("_", " "), "", name, tone, cons, [])
 
 
 def build(action: str, args: Optional[Dict[str, Any]], target_name: str, summary: str, plain: str = "",

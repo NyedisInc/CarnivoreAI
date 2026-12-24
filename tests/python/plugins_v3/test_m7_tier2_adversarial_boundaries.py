@@ -314,7 +314,8 @@ def test_linux_bwrap_and_unshare_command_shape_boundaries(tmp_path: Path, monkey
     monkeypatch.setattr(os, "geteuid", lambda: 1000)
     monkeypatch.setattr(subprocess, "run", lambda *_a, **_kw: subprocess.CompletedProcess([], 0))
     layout_py = sandbox.Layout(interpreter=fake_interp, stdlib_root=stdlib, runtime_dir=runtime_dir, code_dir=code_dir, data_dir=data_dir)
-    assert sandbox.build_polyglot_command(layout_py, None, [str(fake_interp), "main.py"]) == ["/usr/bin/unshare", "-rn", str(fake_interp), "main.py"]
+    with pytest.raises(sandbox.SandboxUnavailable, match="bubblewrap"):
+        sandbox.build_polyglot_command(layout_py, None, [str(fake_interp), "main.py"])
 
 
 @pytest.mark.asyncio

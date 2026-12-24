@@ -27,6 +27,7 @@ import { titleCount as scheduledCount, phoneTotal as scheduledTotal } from './sc
 import KeepAwake from './keep-awake/Cell.svelte';
 import WarRoom from './warroom/Cell.svelte';
 import MachineStats from './machine-stats/Cell.svelte';
+import CpuMonitor from './cpu-monitor/Cell.svelte';
 import Changes from './changes/Cell.svelte';
 import Shell from './shell/Cell.svelte';
 import Crosstalk from './crosstalk/Cell.svelte';
@@ -171,6 +172,7 @@ export const REGISTRY: Readonly<Record<Exclude<CellId, PluginCellId>, Registered
   },
   warroom: { meta: META.warroom, component: WarRoom },
   'machine-stats': { meta: META['machine-stats'], component: MachineStats },
+  'cpu-monitor': { meta: META['cpu-monitor'], component: CpuMonitor },
   changes: { meta: META.changes, component: Changes },
   // the Task Manager
   crosstalk: { meta: META.crosstalk, component: Crosstalk },

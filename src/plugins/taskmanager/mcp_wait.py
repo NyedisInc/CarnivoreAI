@@ -1,9 +1,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Dict, Mapping, Optional
 
-from src.plugins.taskmanager import actor_log, child_hold, wait_resolve, waits
+from src.plugins.taskmanager import actor_log, child_hold, owner_guards, service, wait_resolve, waits
 from src.plugins.taskmanager.rules import TaskManagerError
 from src.plugins.sdk import AgentCaller, CplugContext, ToolError
 
@@ -46,6 +47,11 @@ async def huddle_wait_update(ctx: CplugContext, caller: AgentCaller, args: dict)
     item = args.get("item")
     if isinstance(item, bool) or not isinstance(item, int):
         raise ToolError("item is required: the id of the waiting task")
+    try:
+        await asyncio.to_thread(owner_guards.require_said, service.store(ctx), item)
+    except TaskManagerError as exc:
+        rule = getattr(exc, "rule", None)
+        raise ToolError(f"refused ({exc.code}{f', rule {rule}' if rule else ''}): {exc}") from exc
     by = await actor_log.caller_key(ctx, caller) or ""
     try:
         return await wait_resolve.resolve(ctx, item, args.get("result"), args.get("reason"), authed=True, by_agent=True, by=by)

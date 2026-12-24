@@ -10,6 +10,7 @@ from typing import Callable, List, Optional
 import aiosqlite
 import structlog
 
+from src.core.refresh_rotation import signed_out
 from src.core.refresh_rotation.replay import RotationReplayCache
 
 logger = structlog.get_logger()
@@ -33,6 +34,7 @@ class RefreshStore:
         self.recent_rotations = recent_rotations if recent_rotations is not None else RotationReplayCache()
         self._conn: Optional[aiosqlite.Connection] = None
         self.on_family_dead: Optional[Callable[[List[str]], None]] = None
+        self._removed_devices: set[str] = set()
         self._lock = asyncio.Lock()
 
     async def init(self) -> None:
@@ -84,7 +86,16 @@ class RefreshStore:
                 if not moved:
                     break
             await self._conn.execute("UPDATE refresh_tokens SET family = jti WHERE family IS NULL")
+        if "device_id" not in columns:
+            await self._conn.execute("ALTER TABLE refresh_tokens ADD COLUMN device_id TEXT")
+        await self._conn.execute(
+            "UPDATE refresh_tokens SET revoked = 1 WHERE revoked = 0 AND family IN "
+            "(SELECT family FROM refresh_tokens WHERE revoked = 1)"
+        )
         await self._conn.commit()
+        cur = await self._conn.execute("SELECT DISTINCT family FROM refresh_tokens WHERE revoked = 1")
+        signed_out.mark(r[0] for r in await cur.fetchall() if r[0])
+        await cur.close()
         try:
             Path(self._db_path).chmod(0o600)
         except OSError as e:
@@ -122,7 +133,7 @@ class RefreshStore:
         now = int(time.time())
         async with self._lock:
             cur = await self._conn.execute(
-                "SELECT revoked, superseded_by, superseded_at, exp, family "
+                "SELECT revoked, superseded_by, superseded_at, exp, family, device_id "
                 "FROM refresh_tokens WHERE jti = ?",
                 (old_jti,),
             )
@@ -133,7 +144,7 @@ class RefreshStore:
                 logger.warning("refresh_rotate_unknown_jti", jti=_short(old_jti))
                 return False
 
-            revoked, superseded_by, _superseded_at, old_exp, old_family = row
+            revoked, superseded_by, _superseded_at, old_exp, old_family, device_id = row
 
             if revoked:
                 logger.warning("refresh_rotate_revoked", jti=_short(old_jti))
@@ -157,8 +168,8 @@ class RefreshStore:
                     (new_jti, now, old_jti),
                 )
                 await conn.execute(
-                    "INSERT INTO refresh_tokens (jti, user, exp, family) VALUES (?, ?, ?, ?)",
-                    (new_jti, user, int(new_exp), old_family or old_jti),
+                    "INSERT INTO refresh_tokens (jti, user, exp, family, device_id) VALUES (?, ?, ?, ?, ?)",
+                    (new_jti, user, int(new_exp), old_family or old_jti, device_id),
                 )
                 await conn.commit()
             except sqlite3.Error:
@@ -172,41 +183,52 @@ class RefreshStore:
             return True
 
     async def revoke(self, jti: str) -> None:
-        self._require_conn()
-        async with self._lock:
-            family = await self._family_locked(jti)
-            await self._conn.execute(
-                "UPDATE refresh_tokens SET revoked = 1 WHERE jti = ?",
-                (jti,),
-            )
-            await self._conn.commit()
-            logger.info("refresh_revoked", jti=jti[:8] + "…")
-        self._family_dead([family])
+        await self.revoke_chain(jti)
 
     async def revoke_chain(self, start_jti: str) -> int:
         self._require_conn()
-        count = 0
         async with self._lock:
             family = await self._family_locked(start_jti)
-            current: Optional[str] = start_jti
-            visited: set[str] = set()
-            while current is not None and current not in visited:
-                visited.add(current)
-                await self._conn.execute(
-                    "UPDATE refresh_tokens SET revoked = 1 WHERE jti = ?",
-                    (current,),
-                )
-                count += 1
-                cur = await self._conn.execute(
-                    "SELECT superseded_by FROM refresh_tokens WHERE jti = ?",
-                    (current,),
-                )
-                row = await cur.fetchone()
-                await cur.close()
-                current = row[0] if row and row[0] else None
+            cur = await self._conn.execute(
+                "UPDATE refresh_tokens SET revoked = 1 WHERE revoked = 0 AND (jti = ? OR family = ?)",
+                (start_jti, family),
+            )
+            count = cur.rowcount
+            await cur.close()
             await self._conn.commit()
-        logger.warning("refresh_chain_revoked", start=start_jti[:8] + "…", count=count)
+        logger.warning("refresh_chain_revoked", start=_short(start_jti), count=count)
         self._family_dead([family])
+        return count
+
+    async def bind_device(self, jti: str, device_id: str) -> None:
+        self._require_conn()
+        async with self._lock:
+            await self._conn.execute(
+                "UPDATE refresh_tokens SET device_id = ? "
+                "WHERE jti = ? OR family = (SELECT family FROM refresh_tokens WHERE jti = ?)",
+                (device_id, jti, jti),
+            )
+            await self._conn.commit()
+        if device_id in self._removed_devices:
+            await self.revoke_chain(jti)
+
+    async def revoke_device(self, device_id: str) -> int:
+        self._require_conn()
+        self._removed_devices.add(device_id)
+        async with self._lock:
+            cur = await self._conn.execute("SELECT DISTINCT family FROM refresh_tokens WHERE device_id = ?", (device_id,))
+            families = [r[0] for r in await cur.fetchall()]
+            await cur.close()
+            cur = await self._conn.execute(
+                "UPDATE refresh_tokens SET revoked = 1 WHERE revoked = 0 AND (device_id = ? OR family IN "
+                "(SELECT family FROM refresh_tokens WHERE device_id = ?))",
+                (device_id, device_id),
+            )
+            count = cur.rowcount
+            await cur.close()
+            await self._conn.commit()
+        logger.warning("refresh_device_revoked", device=device_id, count=count)
+        self._family_dead(families)
         return count
 
     async def revoke_all(self) -> int:
@@ -306,7 +328,10 @@ class RefreshStore:
 
     def _family_dead(self, families: List[Optional[str]]) -> None:
         dead = [f for f in families if f]
-        if not dead or self.on_family_dead is None:
+        if not dead:
+            return
+        signed_out.mark(dead)
+        if self.on_family_dead is None:
             return
         try:
             self.on_family_dead(dead)

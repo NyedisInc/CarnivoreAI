@@ -926,7 +926,7 @@
     {
      "key": "delegate_runs",
      "params": {
-      "command": "npm run build && npm test -- --runInBand --coverage --report...",
+      "command": "(145 more characters not shown) npm run build && npm test -- --runInBand --coverage --report...",
       "computer": "studio"
      }
     },
@@ -1123,7 +1123,7 @@
     {
      "key": "delegate_runs",
      "params": {
-      "command": "npm run build && npm test -- --runInBand --coverage --report...",
+      "command": "(145 more characters not shown) npm run build && npm test -- --runInBand --coverage --report...",
       "computer": "studio"
      }
     },
@@ -1185,7 +1185,7 @@
      "params": {
       "agent": "reviewer",
       "computer": "studio",
-      "task": "add a test for the retry path in the sync client and fix whatever it finds. read src/sync/client.py ..."
+      "task": "(93 more characters not shown) add a test for the retry path in the sync client and fix whatever it finds. read src/sync/client.py ..."
      }
     },
     {
@@ -1267,7 +1267,7 @@
      "params": {
       "agent": "an agent",
       "computer": "studio",
-      "task": "add a test for the retry path in the sync client and fix whatever it finds. read src/sync/client.py ..."
+      "task": "(93 more characters not shown) add a test for the retry path in the sync client and fix whatever it finds. read src/sync/client.py ..."
      }
     },
     {
@@ -1345,7 +1345,7 @@
      "params": {
       "agent": "reviewer",
       "computer": "studio",
-      "task": "add a test for the retry path in the sync client and fix whatever it finds. read src/sync/client.py ..."
+      "task": "(93 more characters not shown) add a test for the retry path in the sync client and fix whatever it finds. read src/sync/client.py ..."
      }
     },
     {

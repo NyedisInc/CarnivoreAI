@@ -119,10 +119,7 @@ def _fail(exc: ReceiverError) -> JSONResponse:
 
 
 def _refuse(exc: blobs.BlobError) -> JSONResponse:
-    body: Dict[str, Any] = {"detail": {"code": exc.code}}
-    if exc.received is not None:
-        body["received"] = exc.received
-    return JSONResponse(body, status_code=exc.status)
+    return JSONResponse(exc.body(), status_code=exc.status)
 
 
 class ApplyBody(BaseModel):

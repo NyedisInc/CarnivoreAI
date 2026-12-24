@@ -21,6 +21,7 @@ import { sidebarShell } from '../sidebar-shell/shell.svelte';
 import { refreshGroups } from '../sidebar-shell/interaction-globals';
 import { init as initGroupKeys } from './group-actions';
 import { rememberLastView, watchSessionDestroyed } from './last-view';
+import { noteViewedSession } from './recent-sessions';
 import { noteDrawerClosed } from '../menu-page/menu-page-origin';
 import { sidebarTabs } from '../dynamic-tabs/tab-store.svelte';
 import type { ListingPushGlobal } from '../listing-push/boot';
@@ -211,6 +212,7 @@ export class SessionSidebarController {
         if ((sessionId || tmuxName) && !this._layoutHolds(sessionId || '', tmuxName || '')) {
             rememberLastView({ kind: 'session', sessionId: sessionId || '', tmuxName: tmuxName || '' });
         }
+        noteViewedSession(sessionId || '', tmuxName || '');
         g().SessionEntryToasts?.dismissFor?.(this._activeSessionId, this._activeTmuxName);
         for (const row of this._rows) row.is_this_tab = this._isThisTab(row.name);
         g().SessionHeaderLed?.update?.(this._rows, this._activeTmuxName);

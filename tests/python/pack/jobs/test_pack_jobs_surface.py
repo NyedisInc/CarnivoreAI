@@ -49,6 +49,9 @@ class FakeEngine:
         rec.caller_session = req.caller_session
         return rec
 
+    def setup_shown(self, rec: JobRecord) -> List[str]:
+        return []
+
     async def proceed(self, job_id: str) -> JobRecord:
         self.calls.append(("proceed", job_id))
         self.rows[job_id].state = JobState.RUNNING

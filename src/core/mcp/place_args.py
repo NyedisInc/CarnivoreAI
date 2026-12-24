@@ -93,8 +93,11 @@ def dedupe_key(raw: Dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(raw, sort_keys=True, default=str).encode()).hexdigest()[:32]
 
 
+LIVE_ARG = "reason"
+
+
 def card_args(plan: SessionPlacement, starter: Starter, base: Dict[str, Any]) -> Dict[str, Any]:
-    shown = {**base, "placement": "auto", "computer": (plan.label or plan.install_id or HERE_WORD) if plan.decision == "remote" else HERE_WORD, "reason": plan.reason}
+    shown = {**base, "placement": "auto", "computer": (plan.label or plan.install_id or HERE_WORD) if plan.decision == "remote" else HERE_WORD, LIVE_ARG: plan.reason}
     if plan.decision == "remote":
         shown["account"] = starter.account_key or ""
         shown["posture"] = starter.posture

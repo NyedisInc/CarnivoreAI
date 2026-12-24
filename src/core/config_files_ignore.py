@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import os
 import subprocess
 from src.core.dev_tools import git_guard
+from src.core.swarm.gitrun import untrusted_env
 from pathlib import Path
 from typing import Iterator, Literal
 
@@ -43,13 +43,6 @@ def _beyond_a_link(root_dir: Path, rel_path: str, cache: dict) -> bool:
     return False
 
 
-def _git_env() -> dict:
-    env = dict(os.environ)
-    env["GIT_TERMINAL_PROMPT"] = "0"
-    env["GIT_OPTIONAL_LOCKS"] = "0"
-    return env
-
-
 def ignored_paths(root_dir: Path, paths: list[str]) -> set[str] | None:
     if len(paths) > MAX_PATHS:
         logger.info("config_files_ignore_bound", count=len(paths), bound=MAX_PATHS)
@@ -67,7 +60,7 @@ def ignored_paths(root_dir: Path, paths: list[str]) -> set[str] | None:
             input=payload,
             capture_output=True,
             timeout=TIMEOUT_S,
-            env=_git_env(),
+            env=untrusted_env(root_dir, optional_locks=False, filters=False),
             check=False,
         )
     except FileNotFoundError:

@@ -29,7 +29,9 @@ Every cell lives in the same frame: <code>CellFrame</code> draws the hairline bo
         <code>summary</code> and <code>total</code> for the phone's one-line summary (<code>PhoneSummary</code>),
         <code>expanded</code>, <code>onRightControl</code>. The body is a snippet; the frame renders the widget header
         (<code>WidgetHead.svelte</code>, <code>.oc-frame-title</code>, 31px for every widget) and the menu button
-        (<code>CornerMenu.svelte</code>). The frame on the page terminal has no border of its own.</dd>
+        (<code>CornerMenu.svelte</code>). The frame on the page terminal has no border of its own.
+        The focused widget (not a terminal) draws its breathing edge on <code>.oc-frame-focusring</code>, an empty element laid over
+        the frame, so each pulse step restyles that one element and never the widget under it.</dd>
     <dt>cell record</dt>
     <dd>Every cell kind is a record in <code>web/src/opscenter/engine/meta.ts</code>: <code>id</code>, <code>titleKey</code>
         (a catalog key, <code>opscenter.cell.&lt;id&gt;.title</code>), <code>icon</code> and <code>iconTone</code> (a token name
@@ -616,6 +618,32 @@ facts use the server's period summaries and keep missing data distinct from zero
         <code>--oc-text-secondary</code>, sub lines <code>--oc-text-dim</code>.</dd>
 </dl>
 
+<h3 class="sg-h3" id="cells-cpu-monitor">the cpu monitor cell</h3>
+<dl class="sg-facts">
+    <dt>use</dt>
+    <dd>Live per-agent and per-process CPU usage across every computer in the Pack
+        (<code>web/src/opscenter/cells/cpu-monitor/Cell.svelte</code> and <code>CpuChart.svelte</code>), from
+        <code>GET /pack/cpu</code>. In Pack mode a compact joined tab strip (<code>Tabs.svelte</code>) switches between an
+        <code>All Pack</code> fleet overview and one tab per computer; standalone mode omits the strip. Each view pairs a
+        vitals band (<code>.oc-cpu-vitals</code>, <code>.oc-cpu-vital</code>) and a live multi-line SVG chart
+        (<code>.oc-cpu-chart</code>, <code>.oc-cpu-legend</code>, <code>.oc-cpu-plot</code>, <code>.oc-cpu-svg</code>) that
+        expands vertically into unused height above a scrollable ranked list (<code>.oc-cpu-scroll</code>,
+        <code>.oc-cpu-list</code>). Agent rows (<code>.oc-cpu-agent-line</code>, <code>.oc-cpu-row</code>) show matching
+        <code>--oc-series-*</code> swatches, proportional gauge bars, inline active process pills (<code>.oc-cpu-pills</code>,
+        <code>.oc-cpu-pill</code>), and expand in place into per-PID child process rows (<code>.oc-cpu-procs</code>,
+        <code>.oc-cpu-procrow</code>); a collapsible section at the bottom lists non-agent processes
+        (<code>.oc-cpu-sec--other</code>).</dd>
+    <dt>placement</dt>
+    <dd>Hidden by default; placeable on Home, Terminal layouts, Dynamic Right and Bottom Bars, or popped out. Pushed on
+        <code>pack_cpu</code> and <code>pack_machines</code> via a viewer-gated sampler with zero idle cost.</dd>
+    <dt>states</dt>
+    <dd>Loading, signed out, offline computer, and empty states use the base inline <code>State</code> component.</dd>
+    <dt>themes</dt>
+    <dd>Series colors come from <code>--oc-series-1..8</code>; host CPU tones use <code>--oc-cyan</code>
+        (<code>.oc-cpu-tone--ok</code>), <code>--oc-yellow</code> (<code>.oc-cpu-tone--warn</code>), and
+        <code>--oc-coral</code> (<code>.oc-cpu-tone--hot</code>); role pills use semantic border and text tokens.</dd>
+</dl>
+
 <h3 class="sg-h3" id="cells-shell">the terminal widget</h3>
 <dl class="sg-facts">
     <dt>use</dt>
@@ -769,6 +797,38 @@ facts use the server's period summaries and keep missing data distinct from zero
     <dt>placement</dt>
     <dd>Not session scoped, so it stays put when the selected session or project changes. Hidden by default; placed in
         either rail or on a dashboard in edit layout. Its title mark is the <code>users</code> icon.</dd>
+</dl>
+
+<h3 class="sg-h3" id="cells-task-manager-large">the Task Manager large view (#3586)</h3>
+<dl class="sg-facts">
+    <dt>use</dt>
+    <dd>One task in the whole middle of the window, with the left sidebar turned into the task list while it is open
+        (<code>web/src/plugins/taskmanager/large/large-tab.ts</code>: a slide-out tab with a <code>mainView</code>). Closing the slide-out gives the sidebar back to the session
+        list. The list is <code>LargeRail.svelte</code> (<code>.lr</code>, <code>.lr-list</code>, <code>.lr-empty</code>), a foldable tree in one of three views the owner picks
+        (project, session, task; project, task; project, state, task) under a tool row (<code>RailTools.svelte</code>, <code>.lt</code>: the search, the view select and the menu key
+        <code>.lt-top</code>, then four shared <code>.oc-chip</code>s on one line <code>.lt-chips</code> for needs, unread, slip (<code>.lt-slip</code>, the coral token) and sched,
+        each count <code>.lt-n</code>). The menu key opens a small popover (<code>RailMenu.svelte</code>, <code>.lm</code>, rows <code>.lm-row</code>, status chips <code>.lm-chips</code>)
+        with sort, project, group, session and status. A fold header (<code>RailFold.svelte</code>, <code>.lf</code>, <code>.lf--project</code>, <code>.lf--state</code>) holds the
+        shared chevron, a name <code>.lf-name</code>, a count <code>.lf-n</code> and an orange unread badge <code>.lf-ub</code>. A row (<code>RailRowItem.svelte</code>, <code>.lr-row</code>,
+        the picked one <code>.lr-row--on</code> with the cyan edge) is ONE line: a mark <code>.lr-mark</code>, a title <code>.lr-title</code> cut with an ellipsis, an unread dot
+        <code>.lr-dot</code> and the two unviewed icons <code>.lr-ics</code> (the row icons of <code>TaskAttachIcons</code>); a scheduled task's next run, why a task slipped through and
+        the session are its tooltip. The reader is <code>LargeReader.svelte</code> (<code>.lv-reader</code>) around <code>ReaderTask.svelte</code> (<code>.lv</code>, <code>.lv-main</code>).</dd>
+    <dt>head and facts</dt>
+    <dd>The head (<code>ReaderHead.svelte</code>, <code>.rh</code>, <code>.rh-title</code>, <code>.rh-line</code>, <code>.rh-row</code>, the compact view's state pill <code>.rh-pill</code>)
+        reuses the pop-over's tick and undo keys and follows the rail's view. The facts (<code>ReaderFacts.svelte</code>, <code>.rf</code>, <code>.rf-cell</code>) are the state, wait, owner,
+        project, issue, boards, opened and last activity with the 14 day bar (<code>.rf-bar</code>, the shared <code>Sparkline</code>): four labeled groups <code>.rf-grp</code> with a small
+        label <code>.rf-gl</code> under the head (<code>.rf--session</code>), one line of cells (<code>.rf--compact</code>) or the same groups in a narrow right column
+        (<code>.rf--state</code>, <code>.lv-side</code> beside <code>.lv--side</code>); they stick under the head with the tab row (<code>.lv-sticky</code>).</dd>
+    <dt>tabs</dt>
+    <dd>The shared base <code>Tabs</code>, eight of them: discussion, progress, boards and files, proof, blockers, sessions, history, links. The discussion tab draws the whole
+        thread with no fold and no hide read key (<code>.rd</code>, the needs you card <code>.rd-needs</code>, the reply <code>.rd-reply</code>): read lines are dimmer (<code>.tn-read</code>),
+        an accent "N unread" line comes before the first new one (<code>.tn-newline--unread</code>), a "jump to unread" key is pinned at the bottom right (<code>.tn-jump</code>,
+        <code>.tn-jump-pin</code>), and the compact view puts who and when in a left column (<code>.tn-cols</code>, <code>.tn-meta</code>, <code>.tn-body</code>); the others share <code>.lv-sec</code>,
+        <code>.lv-head</code>, <code>.lv-list</code>, <code>.lv-kv</code>, <code>.lv-chip</code>, <code>.lv-link</code>, <code>.lv-dim</code> and <code>.lv-track</code>. The boards and files tab (<code>ReaderAttach.svelte</code>) lists each board revision and file as
+        <code>.la-entry</code>: its name <code>.la-name</code> (<code>.la-name--lit</code> while unopened) and a state word <code>.la-state</code> (<code>.la-state--lit</code> in the accent
+        while new, dim once opened); opening one marks it viewed.</dd>
+    <dt>phone</dt>
+    <dd>No reader on a phone (700 px or less): a pick in the list opens the pop-over.</dd>
 </dl>
 
 <h3 class="sg-h3" id="cells-crosstalk">the crosstalk cell</h3>

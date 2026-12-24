@@ -1,1 +1,1 @@
-import{C as e}from"./widget-lab-chunk-failure-reason.js";var t=()=>e(`/computers`);export{t};
+import{k as e}from"./widget-lab-chunk-failure-reason.js";var t=()=>e(`/computers`);export{t};

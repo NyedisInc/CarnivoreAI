@@ -13,16 +13,17 @@ import {
 import { followPrefs, prefsSettled, taskManagerPrefs, onHideCompletedChange, onViewChange } from './task-manager-prefs.svelte';
 import { boundaryOf } from './task-manager-boundary';
 import { needsSeen } from './task-manager-lights';
-import { POST_KINDS, postKindOf, unreadCount, type TaskManagerPostKind } from './task-manager-posts';
+import { postKindOf } from './task-manager-posts';
 import { readPaused, startReadPause } from './task-manager-read-pause';
 import { createReadOrder, type TaskManagerReadLane } from './task-manager-read-order';
 import { holdRead, overlayHeldReads } from './task-manager-held-read';
-import { applyAnswered, applyMarkRead, applyReply, applyReviewCheck, applyTick, mergeThread, type Undo } from './task-manager-optimistic';
+import { applyAnswered, applyMarkRead, applyPostRead, applyReply, applyReviewCheck, applyTick, mergeThread, type Undo } from './task-manager-optimistic';
 import { applyFlushHold } from './task-manager-flush-hold';
 import { bindDone, refreshDoneOf, refreshHeldDone, withDone } from './task-manager-done.svelte';
 import { itemWhere, outboxPost } from './task-manager-outbox';
 import { keptNoticeKey } from '../sdk';
 import { lockFromPayload, lockReason } from './review-lock';
+import { CONFIRM_FIELD, openQuestionCount } from './open-questions';
 import { readTaskManagerSnapshot, saveTaskManagerSnapshot } from './task-manager-snapshot';
 import { DATA_FRAME, deltaLive, type DeltaMarker } from '../sdk/task-manager-delta';
 import { createDeltaLanes } from './task-manager-delta-lanes';
@@ -385,25 +386,16 @@ export function heldRead(item: HuddleItem): { undo: Undo; send: () => Promise<vo
   return { undo, send };
 }
 
-function setUnread(item: HuddleItem, kind: TaskManagerPostKind, count: number): void {
-  const meta = POST_KINDS[kind];
-  item[meta.countField] = Math.max(0, count);
-  item[meta.flagField] = count > 0;
-}
-
 const postSeen = (itemId: number, messageId: number): Promise<unknown> =>
   trackWrite(() => authFetch(`/cplugs/huddle/items/${itemId}/seen`, { method: 'POST', body: JSON.stringify({ message: messageId }) }));
 
 async function readOne(item: HuddleItem, message: TaskManagerMessage): Promise<void> {
-  const kind: TaskManagerPostKind | null = postKindOf(message);
-  if (!kind || !message.unread) return;
-  message.unread = false;
-  setUnread(item, kind, unreadCount(item, kind) - 1);
+  const undo = applyPostRead(item, message);
+  if (!undo) return;
   try {
     await postSeen(item.id, message.id);
   } catch (error) {
-    message.unread = true;
-    setUnread(item, kind, unreadCount(item, kind) + 1);
+    undo();
     console.warn('huddle: could not mark the post read', error);
   }
 }
@@ -445,7 +437,7 @@ export function pushIsLive(): boolean {
   return resourcePush().isLive?.(`${TASK_MANAGER_FAMILY}:${ALL_LIST}`) === true;
 }
 
-export async function write(run: () => Promise<unknown>, undo?: Undo, itemId?: number): Promise<boolean> {
+export async function write(run: () => Promise<unknown>, undo?: Undo, itemId?: number, handled?: (error: unknown) => boolean): Promise<boolean> {
   huddle.notice = '';
   let accepted = false;
   try {
@@ -453,9 +445,11 @@ export async function write(run: () => Promise<unknown>, undo?: Undo, itemId?: n
     accepted = true;
   } catch (error) {
     undo?.();
-    const words = explain(error);
-    huddle.notice = words;
-    ownNotice(words, itemId);
+    if (!handled?.(error)) {
+      const words = explain(error);
+      huddle.notice = words;
+      ownNotice(words, itemId);
+    }
   }
   if (!accepted || !undo || !pushIsLive()) void refreshTaskManager();
   return accepted;
@@ -492,11 +486,20 @@ export function removeCompleted(view: string = huddle.selected): Promise<boolean
   });
 }
 
-export function setApproved(item: HuddleItem, approved: boolean): Promise<boolean> {
+export interface ApproveOptions {
+  confirmOpenQuestions?: boolean;
+  onOpenQuestions?: (count: number) => void;
+}
+
+export function setApproved(item: HuddleItem, approved: boolean, options: ApproveOptions = {}): Promise<boolean> {
   const undo = applyTick(findItem(item.id) ?? item, approved);
-  return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, {
-    method: 'PATCH', body: JSON.stringify({ approved, expected_revision: item.revision }),
-  }), undo, item.id);
+  const body = { approved, expected_revision: item.revision, ...(options.confirmOpenQuestions ? { [CONFIRM_FIELD]: true } : {}) };
+  return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, { method: 'PATCH', body: JSON.stringify(body) }), undo, item.id, (error) => {
+    const count = options.onOpenQuestions ? openQuestionCount(error) : null;
+    if (count === null) return false;
+    options.onOpenQuestions?.(count);
+    return true;
+  });
 }
 
 function staleRevision(error: unknown): number | null {
@@ -505,13 +508,14 @@ function staleRevision(error: unknown): number | null {
   return typeof revision === 'number' ? revision : null;
 }
 
-export function approveWithNote(item: HuddleItem, note: string): Promise<boolean> {
+export function approveWithNote(item: HuddleItem, note: string, options: ApproveOptions = {}): Promise<boolean> {
   const undo = applyTick(findItem(item.id) ?? item, true);
   let revision = item.revision;
   return write(async () => {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        await authFetch(`/cplugs/huddle/items/${item.id}`, { method: 'PATCH', body: JSON.stringify({ note, approved: true, expected_revision: revision }) });
+        const body = { note, approved: true, expected_revision: revision, ...(options.confirmOpenQuestions ? { [CONFIRM_FIELD]: true } : {}) };
+        await authFetch(`/cplugs/huddle/items/${item.id}`, { method: 'PATCH', body: JSON.stringify(body) });
         return;
       } catch (error) {
         const current = staleRevision(error);
@@ -519,7 +523,12 @@ export function approveWithNote(item: HuddleItem, note: string): Promise<boolean
         revision = current;
       }
     }
-  }, undo, item.id);
+  }, undo, item.id, (error) => {
+    const count = options.onOpenQuestions ? openQuestionCount(error) : null;
+    if (count === null) return false;
+    options.onOpenQuestions?.(count);
+    return true;
+  });
 }
 
 export function setReviewCheck(item: HuddleItem, checkId: string, checked: boolean): Promise<boolean> {
@@ -538,13 +547,6 @@ export function setBackBurner(item: HuddleItem, on: boolean): Promise<boolean> {
 export function saveSchedule(item: HuddleItem, change: { fire_at?: string; repeat?: TaskManagerRepeat | ''; paused?: boolean }): Promise<boolean> {
   return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, {
     method: 'PATCH', body: JSON.stringify({ ...change, expected_revision: item.revision }),
-  }), undefined, item.id);
-}
-
-export function saveNote(item: HuddleItem, note: string): Promise<boolean> {
-  if (note.trim() === item.note.trim()) return Promise.resolve(true);
-  return write(() => authFetch(`/cplugs/huddle/items/${item.id}`, {
-    method: 'PATCH', body: JSON.stringify({ note, expected_revision: item.revision }),
   }), undefined, item.id);
 }
 

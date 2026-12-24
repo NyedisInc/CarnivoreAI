@@ -52,6 +52,13 @@ describe('the auto-update switch', () => {
         expect(offersAutoUpdate({ install_id: 'i', revision: 1, scope: 'project' })).toBe(false);
     });
 
+    test('a plugin, a mod and a cplug never update themselves, so none gets a switch', () => {
+        for (const kind of ['plugin', 'mod', 'cplug']) {
+            expect(offersAutoUpdate({ install_id: 'i', revision: 1, scope: 'global', kind })).toBe(false);
+        }
+        expect(offersAutoUpdate({ install_id: 'i', revision: 1, scope: 'global', kind: 'skill' })).toBe(true);
+    });
+
     test('an UNKNOWN scope is not a global one', () => {
         expect(offersAutoUpdate({ install_id: 'i', revision: 1 })).toBe(false);
         expect(offersAutoUpdate(null)).toBe(false);
@@ -172,6 +179,7 @@ describe('what an update needs consent for', () => {
             diff: null,
             requiresConsent: false,
             cplugFacts: null,
+            releaseNotes: null,
         });
     });
 
@@ -201,6 +209,7 @@ describe('what an update needs consent for', () => {
             diff: null,
             requiresConsent: false,
             cplugFacts: null,
+            releaseNotes: null,
         });
         expect(consentTextOf(wire({ body_sha: 'ab12' }))).toEqual({
             body: null,
@@ -210,6 +219,7 @@ describe('what an update needs consent for', () => {
             diff: null,
             requiresConsent: false,
             cplugFacts: null,
+            releaseNotes: null,
         });
         expect(consentTextOf(wire({ digest: 'cd34' }))).toEqual({
             body: null,
@@ -219,6 +229,7 @@ describe('what an update needs consent for', () => {
             diff: null,
             requiresConsent: false,
             cplugFacts: null,
+            releaseNotes: null,
         });
     });
 
@@ -233,6 +244,7 @@ describe('what an update needs consent for', () => {
             diff: null,
             requiresConsent: false,
             cplugFacts: null,
+            releaseNotes: null,
         });
         expect(consentTextOf(wire({ body: 42, body_sha: 7, digest: 9 }))).toEqual({
             body: null,
@@ -242,6 +254,7 @@ describe('what an update needs consent for', () => {
             diff: null,
             requiresConsent: false,
             cplugFacts: null,
+            releaseNotes: null,
         });
     });
 

@@ -15,7 +15,7 @@ function envStrategy(env) {
 
 const MAX_LOGGED = 64;
 
-function pickStrategy({ env = process.env, userData = null, fsImpl = fs, systemdUsable = null } = {}) {
+function pickStrategy({ env = process.env, userData = null, fsImpl = fs, systemdUsable = null, wslUsable = null } = {}) {
   let raw = envStrategy(env);
   let source = 'env';
   if (raw === null && userData) {
@@ -29,7 +29,8 @@ function pickStrategy({ env = process.env, userData = null, fsImpl = fs, systemd
   }
   if (raw === null || raw === '') {
     const linuxDefault = typeof systemdUsable === 'function' && systemdUsable() === true;
-    return { name: linuxDefault ? 'systemd-user' : DEFAULT_STRATEGY, source: 'default', warning: null };
+    const winDefault = !linuxDefault && typeof wslUsable === 'function' && wslUsable() === true;
+    return { name: linuxDefault ? 'systemd-user' : (winDefault ? 'wsl-systemd' : DEFAULT_STRATEGY), source: 'default', warning: null };
   }
   if (!STRATEGIES.includes(raw)) {
     return { name: DEFAULT_STRATEGY, source: 'default', warning: `unknown engine host ${JSON.stringify(raw.slice(0, MAX_LOGGED))} (${source}); using ${DEFAULT_STRATEGY}` };

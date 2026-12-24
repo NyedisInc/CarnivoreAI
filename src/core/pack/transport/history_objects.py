@@ -7,7 +7,7 @@ import subprocess
 import threading
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
-from src.core.pack.transport import ladder
+from src.core.pack.transport import hardened, ladder
 
 GIT_TIMEOUT_S = 300.0
 BATCH_BYTES = 16 * 1024 * 1024
@@ -44,7 +44,7 @@ class HistoryBudgetExceeded(HistoryScanError):
 
 def git(root: str, *args: str, stdin: Optional[bytes] = None) -> subprocess.CompletedProcess:
     try:
-        return ladder.run(["git", "-C", root, *args], air_gap=False, stdin=stdin, timeout=GIT_TIMEOUT_S)
+        return hardened.run(root, *args, air_gap=False, stdin=stdin, timeout=GIT_TIMEOUT_S, keep_lfs=True, network=True)
     except subprocess.TimeoutExpired:
         raise HistoryScanFailed("timeout") from None
 
@@ -67,8 +67,8 @@ class ViewStream(io.RawIOBase):
 
 def _stream_lines(root: str, *args: str) -> Iterator[bytes]:
     try:
-        proc = ladder.stream(["git", "-C", root, *args], air_gap=False)
-    except OSError:
+        proc = ladder.stream(["git", "-C", root, *args], air_gap=False, env=hardened.own_env(root, keep_lfs=True, network=True))
+    except (OSError, hardened.FilterListUnreadable):
         raise HistoryScanFailed(f"{args[0]}_start") from None
     if proc.stdout is None:
         proc.kill()

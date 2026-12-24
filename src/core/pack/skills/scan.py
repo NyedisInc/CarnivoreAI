@@ -10,7 +10,7 @@ from typing import Optional
 
 import structlog
 
-from src.core.pack.skills import rules, secrets_gate
+from src.core.pack.skills import rules, scan_cache, secrets_gate
 from src.core.skills.digest import CHUNK_BYTES, DigestEntry, digest_entries, mode_string
 from src.core.skills.roots import symlinked_intermediate
 
@@ -132,4 +132,5 @@ def scan_root(root: Path, family: str) -> RootScan:
         if len(names) > 1:
             for name in names:
                 skills[name] = SkillScan(name, problem="name differs only by case")
+    scan_cache.save()
     return RootScan(root, True, skills=skills)

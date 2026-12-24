@@ -33,7 +33,7 @@ const ctx = {
   fs, spawn: (cmd, args, opts) => {
     events.push('spawn');
     ctx.spawned = { cmd, args, opts };
-    return { unref: () => events.push('unref') };
+    return { on: (name) => events.push(`on:${name}`), unref: () => events.push('unref') };
   },
 };
 
@@ -43,7 +43,7 @@ assert.deepEqual(events, ['confirm'], 'cancel spawns nothing');
 verdict = true;
 events.length = 0;
 await uninstall.handlers(ctx)['server.uninstall']();
-assert.deepEqual(events, ['confirm', 'spawn', 'unref']);
+assert.deepEqual(events, ['confirm', 'spawn', 'on:error', 'unref'], 'a failed launch is listened for, so it cannot crash the tray');
 const { cmd, args, opts } = ctx.spawned;
 assert.equal(cmd, '/bin/bash');
 assert.equal(args[1], '--yes');
@@ -63,7 +63,7 @@ const packaged = {
   app: { isPackaged: true }, shell: { trashItem: async () => events.push('trash') },
   dialog: { showErrorBox: () => events.push('error'), showMessageBox: async () => { events.push('ask'); return { response: 0 }; } },
   fs, execFile: (cmd, args, opts, done) => { events.push(`unregister:${args[0]}`); done(unregisterOk ? null : new Error('exit 1')); },
-  spawn: (cmd, args, opts) => { events.push('spawn'); packaged.spawned = { cmd, args, opts }; return { unref: () => events.push('unref') }; },
+  spawn: (cmd, args, opts) => { events.push('spawn'); packaged.spawned = { cmd, args, opts }; return { on: (name) => events.push(`on:${name}`), unref: () => events.push('unref') }; },
 };
 events.length = 0;
 await uninstall.handlers(packaged)['server.uninstall']();

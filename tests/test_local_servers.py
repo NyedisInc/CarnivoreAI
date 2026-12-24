@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import socket
 from unittest.mock import patch
 
 import pytest
@@ -87,6 +88,16 @@ def test_port_is_listening_negative_when_nothing_bound():
         if not port_is_listening(candidate, timeout_ms=50):
             return
     pytest.skip("Could not find a free port to probe — environment too crowded")
+
+
+def test_port_is_listening_sees_a_server_on_ipv6_loopback_only():
+    with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as server:
+        try:
+            server.bind(("::1", 0))
+        except OSError:
+            pytest.skip("no ::1 on this computer")
+        server.listen(1)
+        assert port_is_listening(server.getsockname()[1]) is True
 
 
 

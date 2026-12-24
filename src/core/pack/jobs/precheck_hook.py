@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shlex
 import sys
 import urllib.request
@@ -13,7 +14,10 @@ EXEMPT = frozenset({"git", "gh", "ls", "cat", "head", "tail", "grep", "rg", "sed
                     "chown", "ln", "readlink", "mktemp", "gofmt",
                     "ssh", "scp", "sftp", "rsync", "mosh", "sleep", "true", "false", "test", "[", "[["})
 WRAPPERS = frozenset({"timeout", "gtimeout", "time", "nice", "ionice", "caffeinate", "nohup", "command", "exec", "env"})
-FLOW_WORDS = frozenset({"until", "while", "do", "done", "if", "then", "else", "elif", "fi"})
+FLOW_WORDS = frozenset({"until", "while", "do", "done", "if", "then", "else", "elif", "fi", "esac", "coproc", "!", "{", "}"})
+_HEADERS = frozenset({"for", "case", "select", "function"})
+_BUILTINS = frozenset({"trap", "kill", "wait", "umask", "setopt", "unsetopt", "shopt", "ulimit", "shift", "exit", "declare", "typeset", "readonly",
+                       "alias", "unalias", "let", "hash", "disown", "jobs", "emulate"})
 HEAVY_PROGRAMS = frozenset({"webpack", "tsc", "make", "xcodebuild", "gradle", "gradlew", "mvn", "pytest", "vitest", "jest", "playwright",
                             "ffmpeg", "blender", "remotion"})
 HEAVY_ARGS = {"npm": {"build", "test"}, "pnpm": {"build", "test"}, "yarn": {"build", "test"}, "bun": {"build", "test"}, "vite": {"build"},
@@ -22,13 +26,87 @@ MARK = "///"
 RED_MARK = "\x1b[31m///\x1b[0m"
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 TIMEOUT_S = 0.25
-_OPERATORS = {";", "&&", "||", "|", "&", "|&", "(", ")", "\n"}
+_PUNCTUATION = ";&|()<>\n"
+_OPERATOR = re.compile(r"&&|\|\||\|&|;;|&>>?|[<>]+[&|]?|[;&|()\n]")
+_ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=(.*)", re.S)
+_PROGRAM = re.compile(r"(?!-)(?=[^A-Za-z$]*[A-Za-z$])[\w.+~$@{}:-]+\Z")
+_FUNCTION = re.compile(r"(?:^|[;&|{\n])[ \t]*([A-Za-z_]\w*)[ \t]*\(\)")
+_SYNTAX = re.compile(r"""
+    (?P<joined>\\\n)
+  | (?P<keep>'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\.)
+  | (?P<arithmetic>\$\(\((?:[^()]|\([^()]*\))*\)\)|\(\([^()]*\)\))
+  | (?<!<)<<(?!<)-?[ \t]*\\?(?P<quote>['"]?)(?P<tag>[A-Za-z_][\w.-]*)(?P=quote)
+  | (?P<comment>(?<![^\s;&|()])\#[^\n]*)
+  | (?P<qualifier>(?<=[^\s$<>;&|()=])\([ND./@]{1,3}\))  # a zsh glob qualifier, ``*(N)``
+  | (?P<backtick>`)
+  | (?P<newline>\n)
+""", re.X)
 
 
-def _unwrap_words(words):
+def _strip_syntax(command):
+    out, tags, pos = [], [], 0
+    while True:
+        found = _SYNTAX.search(command, pos)
+        if found is None:
+            return "".join(out) + command[pos:]
+        out.append(command[pos:found.start()])
+        pos = found.end()
+        if found["keep"]:
+            out.append(found["keep"])
+        elif found["tag"]:
+            tags.append(found["tag"])
+        elif found["newline"]:
+            out.append("\n")
+            while tags:
+                end = re.compile(rf"^\t*{re.escape(tags.pop(0))}$", re.M).search(command, pos)
+                pos = end.end() if end else len(command)
+        else:
+            out.append(" ; " if found["backtick"] else " 0 " if found["arithmetic"] else " ")
+
+
+def _segments(command):
+    lexer = shlex.shlex(_strip_syntax(command), posix=True, punctuation_chars=_PUNCTUATION)
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    found, words, opened, redirect = [], [], [], False
+    for token in list(lexer):
+        if not token or not set(token) <= set(_PUNCTUATION):
+            if redirect:
+                redirect = False
+            else:
+                words.append(token)
+            continue
+        for op in _OPERATOR.findall(token):
+            if op == "(":
+                if redirect or (words and words[-1].endswith("$")):
+                    opened.append(words)
+                else:
+                    found.append(words)
+                    opened.append([])
+                words, redirect = [], False
+            elif op == ")":
+                if opened:
+                    found.append(words)
+                    words = opened.pop()
+                else:
+                    words = []
+            elif op[0] in "<>" or op.startswith("&>"):
+                redirect = True
+                if words and words[-1].isdigit():
+                    words.pop()
+            else:
+                found.append(words)
+                words = []
+    return [w for w in found + [words] + opened if w]
+
+
+def _unwrap_words(words, values):
     while words:
         head = words[0]
-        if "=" in head and not head.startswith("=") and head.split("=", 1)[0].replace("_", "a").isalnum():
+        assignment = _ASSIGNMENT.match(head)
+        if assignment:
+            values[assignment[1]] = assignment[2]
             words = words[1:]
             continue
         if head in FLOW_WORDS:
@@ -43,6 +121,8 @@ def _unwrap_words(words):
             words = rest[1:] if len(rest) >= 2 else []
             continue
         if base in ("time", "nohup", "command", "exec"):
+            if base == "command" and words[1:2] in (["-v"], ["-V"]):
+                return []
             rest = words[1:]
             while rest and rest[0].startswith("-"):
                 rest = rest[1:]
@@ -60,51 +140,40 @@ def _unwrap_words(words):
 
 
 def _raw_programs(command):
-    command = command.split("<<", 1)[0]
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    tokens, current = list(lexer), []
-    out = []
-    for token in tokens + [";"]:
-        if token in _OPERATORS or (set(token) <= set(";&|()") and token):
-            if current:
-                out.append(current)
-            current = []
-        else:
-            current.append(token)
     result = []
-    for words in out:
-        while words and "=" in words[0] and not words[0].startswith("=") and words[0].split("=", 1)[0].replace("_", "a").isalnum():
+    for words in _segments(command):
+        while words and (_ASSIGNMENT.match(words[0]) or words[0] in FLOW_WORDS):
             words = words[1:]
-        while words and words[0] in FLOW_WORDS:
-            words = words[1:]
-        if words and words[0] != "for":
+        if words and words[0] not in _HEADERS:
             result.append((os.path.basename(words[0]), words[1:]))
     return result
 
 
+def _inline_script(args):
+    i = 0
+    while i < len(args) - 1 and args[i].startswith(("-", "+")):
+        if re.fullmatch(r"-[a-z]*c", args[i]):
+            return args[i + 1]
+        i += 2 if args[i].endswith("o") else 1
+    return None
+
+
 def _programs(command):
-    command = command.split("<<", 1)[0]
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    tokens, current = list(lexer), []
-    out = []
-    for token in tokens + [";"]:
-        if token in _OPERATORS or (set(token) <= set(";&|()") and token):
-            if current:
-                out.append(current)
-            current = []
-        else:
-            current.append(token)
-    result = []
-    for words in out:
-        words = _unwrap_words(words)
-        if not words or words[0] == "for":
+    result, values, functions = [], {}, set(_FUNCTION.findall(command))
+    for words in _segments(command):
+        words = _unwrap_words(words, values)
+        if not words or words[0] in _HEADERS or words[0] in functions:
             continue
-        base = os.path.basename(words[0])
-        if base in ("bash", "sh", "zsh") and len(words) >= 3 and words[1] in ("-c", "-lc", "-ec"):
+        head = words[0]
+        if head.startswith("$"):
+            head = values.get(head.strip("${}")) or head
+        base = os.path.basename(head)
+        if base in _BUILTINS or not (base in EXEMPT or _PROGRAM.match(base)):
+            continue
+        script = _inline_script(words[1:]) if base in ("bash", "sh", "zsh") else None
+        if script is not None:
             try:
-                result.extend(_programs(words[2]))
+                result.extend(_programs(script))
                 continue
             except ValueError:
                 pass

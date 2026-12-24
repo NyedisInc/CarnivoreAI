@@ -15,6 +15,7 @@ from src.plugins.taskmanager.store import TaskManagerStore
 from src.core.mcp import tools
 from src.core.mcp.caller import AgentCaller
 from tests.python.cplugs.owner import turn_on
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 CALLER = AgentCaller("ses_1", "cloude_a", "ses_1")
 
@@ -64,7 +65,7 @@ def test_no_joe_only_action_is_offered_to_claude(manager):
 def test_claude_adds_marks_done_and_cannot_approve(manager):
     ok, item = call(manager, "task_manager_add", {"list": "mine", "text": "done: the list"})
     assert ok and item["list"] == "12" and item["created_by"] == "claude"
-    ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "review"})
+    ok, item = call(manager, "task_manager_update", {"item": item["id"], "state": "review", **REVIEW_TEXT})
     assert ok and item["state"] == "review"
     ok, text = call(manager, "task_manager_update", {"item": item["id"], "state": "done"})
     assert not ok

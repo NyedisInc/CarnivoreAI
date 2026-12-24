@@ -16,6 +16,7 @@ from src.core.companies.store import attach_company_names
 from src.core.pack.identity.home import attach_machine_labels
 from src.core.db import table_exists, transaction
 from src.core.db_models import PROJECT_SOURCE_USER
+from src.core.db_reuse.one_step import fetch_rows, table_columns
 from src.core.library_cleanup.sessions import purge_stopped_rows_of_project
 from src.core.project_colors.palette import normalize_color, is_hex_color
 from src.core.project_store import PROJECTS_TABLE, normalize_root
@@ -120,7 +121,7 @@ class ProjectRow:
 def _work_rollup_available(conn: sqlite3.Connection) -> bool:
     if not table_exists(conn, "sessions"):
         return False
-    cols = {row[1] for row in conn.execute("PRAGMA table_info(sessions)")}
+    cols = set(table_columns(conn, "sessions"))
     return "last_work_at" in cols
 
 
@@ -137,7 +138,8 @@ def list_projects_ordered(
     if not include_archived:
         query += " WHERE archived_at IS NULL"
     query += " " + (_ORDER_BY if have_work else _ORDER_BY_NO_WORK_COLUMN)
-    rows = [dict(row) for row in conn.execute(query).fetchall()]
+    names = table_columns(conn, PROJECTS_TABLE) + (["work_at"] if have_work else [])
+    rows = [dict(zip(names, row)) for row in fetch_rows(conn, query, (), names)]
     attach_company_names(conn, rows)
     attach_machine_labels(conn, rows)
     if not have_work:

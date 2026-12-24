@@ -1,8 +1,7 @@
 (function () {
     'use strict';
 
-    var STEP_MS = 42;
-    var VAR = '--amb-step';
+    var STEP_MS = 84;
     var JOIN = 'amb-join-';
     var root = document.documentElement;
     var Motion = window.Motion;
@@ -13,22 +12,32 @@
     var COVERED = ':is(' + COVERS + ') *';
 
     var TYPE_VARS = {
-        'dialog-glow': [VAR, '--amb-sheen-deg', '--pf-angle'],
-        'avatar-spiral': [VAR, '--amb-spiral-deg'],
-        'status-lights': [VAR, '--amb-led-deg', '--amb-led-op'],
-        'drawer-bands': [VAR, '--amb-band-pos', '--amb-band-op'],
+        'dialog-glow': ['--amb-sheen-deg', '--pf-angle', '--pf-sheen', '--mg-sheen'],
+        'avatar-spiral': ['--amb-spiral-deg'],
+        'status-lights': ['--amb-led-deg', '--amb-led-op'],
+        'drawer-bands': ['--amb-band-pos', '--amb-band-op'],
         'effort-badges': [
-            VAR, '--amb-uc-op', '--amb-rb-a', '--amb-rb-b',
+            '--amb-uc-op', '--amb-rb-a', '--amb-rb-b',
             '--amb-uc-sp-a', '--amb-uc-sc-a', '--amb-uc-sp-b', '--amb-uc-sc-b', '--amb-sheen-p'
         ],
         'sparks-steam': [
-            VAR, '--amb-spark-op-a', '--amb-spark-y-a', '--amb-spark-sc-a',
+            '--amb-spark-op-a', '--amb-spark-y-a', '--amb-spark-sc-a',
             '--amb-spark-op-b', '--amb-spark-y-b', '--amb-spark-sc-b',
             '--amb-steam-op-1', '--amb-steam-y-1', '--amb-steam-op-2', '--amb-steam-y-2',
             '--amb-steam-op-3', '--amb-steam-y-3'
         ],
-        'busy-pulses': [VAR, '--amb-pulse-op'],
-        'terminal-ring': [VAR, '--amb-focus-op']
+        'busy-pulses': ['--amb-pulse-op'],
+        'terminal-ring': ['--amb-focus-op']
+    };
+
+    var STATUS = { 'status-lights': true, 'busy-pulses': true };
+
+    var REST = {
+        'dialog-glow': { '--pf-sheen': 'transparent', '--mg-sheen': 'transparent' },
+        'sparks-steam': {
+            '--amb-steam-op-1': '0.6', '--amb-steam-y-1': '0', '--amb-steam-op-2': '0.6', '--amb-steam-y-2': '0',
+            '--amb-steam-op-3': '0.6', '--amb-steam-y-3': '0'
+        }
     };
 
     var wearers = new Map();
@@ -124,16 +133,29 @@
     }
 
     function clearWearer(el, type) {
-        var vars = TYPE_VARS[type];
-        if (!vars) { el.style.removeProperty(VAR); return; }
+        var vars = TYPE_VARS[type] || [];
         for (var i = 0; i < vars.length; i++) el.style.removeProperty(vars[i]);
+    }
+
+    function rest(el, type) {
+        var pose = REST[type] || {};
+        (TYPE_VARS[type] || []).forEach(function (name) {
+            if (!(name in pose)) el.style.removeProperty(name);
+            else if (el.style.getPropertyValue(name) !== pose[name]) el.style.setProperty(name, pose[name]);
+        });
+    }
+
+    function atWork(el, type) {
+        var inner = el.getAttribute('data-inner');
+        return type === 'busy-pulses' || inner === 'working' || inner === 'background';
     }
 
     function applyWearer(el, type, get) {
         var st = el.style;
-        st.setProperty(VAR, String(step));
         var v = get(type);
         if (type === 'dialog-glow') {
+            st.removeProperty('--pf-sheen');
+            st.removeProperty('--mg-sheen');
             st.setProperty('--amb-sheen-deg', v.deg);
             st.setProperty('--pf-angle', v.deg);
         } else if (type === 'avatar-spiral') {
@@ -183,8 +205,16 @@
         return root.getAttribute('data-calm') !== null || document.hidden === true || root.hasAttribute('data-oc-still');
     }
 
+    function onScreen(el) {
+        if (el.hasAttribute('data-anim-offscreen')) return false;
+        if (typeof el.matches === 'function' && el.matches(COVERED)) { covered = true; return false; }
+        return true;
+    }
+
     function paint() {
         var need = false;
+        var working = false;
+        var decoration = [];
         covered = false;
         var elapsed = nowElapsed();
         var get = computeFrame(elapsed);
@@ -192,9 +222,12 @@
 
         wearers.forEach(function (type, el) {
             if (!el.isConnected) { wearers.delete(el); return; }
-            if (isReduced || Motion.typeOff(type)) { clearWearer(el, type); return; }
-            if (el.hasAttribute('data-anim-offscreen')) return;
-            if (typeof el.matches === 'function' && el.matches(COVERED)) { covered = true; return; }
+            if (!STATUS[type]) { decoration.push(el); return; }
+            var off = isReduced || Motion.typeOff(type);
+            if (off) clearWearer(el, type);
+            if (isReduced || !onScreen(el)) return;
+            if (atWork(el, type)) working = true;
+            if (off) return;
             applyWearer(el, type, get);
             need = true;
         });
@@ -211,8 +244,7 @@
                     cm.bars.left.style.transform = '';
                     return;
                 }
-                if (cm.host.hasAttribute('data-anim-offscreen') || ring.hasAttribute('data-anim-offscreen')) return;
-                if (typeof cm.host.matches === 'function' && cm.host.matches(COVERED)) { covered = true; return; }
+                if (ring.hasAttribute('data-anim-offscreen') || !onScreen(cm.host)) return;
                 var p = cm.p;
                 if (!(p > 0)) return;
                 var s = (frac * p + cm.w / 2) % p;
@@ -227,6 +259,15 @@
                 need = true;
             });
         }
+
+        decoration.forEach(function (el) {
+            var type = wearers.get(el);
+            if (isReduced || Motion.typeOff(type)) { clearWearer(el, type); return; }
+            if (!working) { rest(el, type); return; }
+            if (!onScreen(el)) return;
+            applyWearer(el, type, get);
+            need = true;
+        });
         return need;
     }
 
@@ -244,8 +285,8 @@
 
     function watchCovers() {
         if (typeof MutationObserver !== 'function') return;
-        if (covered && !coverObserver) {
-            coverObserver = new MutationObserver(sync);
+        if (covered) {
+            coverObserver = coverObserver || new MutationObserver(sync);
             var targets = new Set();
             if (document.body) targets.add(document.body);
             wearers.forEach(function (_type, el) {
@@ -264,15 +305,38 @@
             targets.forEach(function (target) {
                 coverObserver.observe(target, { attributes: true, attributeFilter: ['class', 'data-parked-terminals'] });
             });
-        } else if (!covered && coverObserver) { coverObserver.disconnect(); coverObserver = null; }
+        } else if (coverObserver) { coverObserver.disconnect(); coverObserver = null; }
+    }
+
+    function release(records) {
+        var gone = records.map(function (r) { return r.target; }).filter(function (el) {
+            var type = wearers.get(el);
+            return STATUS[type] === true && getComputedStyle(el).animationName.indexOf(JOIN + type) === -1;
+        });
+        gone.forEach(function (el) {
+            var type = wearers.get(el);
+            if (!type) return;
+            wearers.delete(el);
+            clearWearer(el, type);
+        });
+        sync();
+    }
+
+    var lights = null;
+    function watchLight(el) {
+        if (typeof MutationObserver !== 'function') return;
+        lights = lights || new MutationObserver(release);
+        lights.observe(el, { attributes: true, attributeFilter: ['class', 'data-inner', 'data-outer'] });
     }
 
     document.addEventListener('animationstart', function (e) {
         var name = e.animationName;
         var el = e.target;
         if (!name || name.indexOf(JOIN) !== 0 || !el || el.nodeType !== 1) return;
-        wearers.set(el, name.slice(JOIN.length));
+        var type = name.slice(JOIN.length);
+        wearers.set(el, type);
         el.setAttribute('data-amb', '');
+        if (STATUS[type]) watchLight(el);
         sync();
     }, true);
 

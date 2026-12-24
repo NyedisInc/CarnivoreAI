@@ -61,13 +61,20 @@ def _choice_digest(body: Any) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
+async def peer_dialog(info: Any, *, fresh: bool = False) -> dict:
+    answer = await federated.forward(info, "GET", "/sessions/{session_id}/dialog", query=[("fresh", "true")] if fresh else [])
+    if "dialog" not in answer:
+        raise ToolError(f"{info.host_label} did not say what its dialog is")
+    return answer
+
+
 async def _shown_dialog(manager: Any, info: Any) -> Optional[dict]:
     from src.api import session_dialog_routes
     from src.core.mcp.route_adapters import route_request
     from src.core.mcp.write_tools import _via_route
 
     if federated.is_remote(info):
-        return (await federated.forward(info, "GET", "/sessions/{session_id}/dialog")).get("dialog")
+        return (await peer_dialog(info))["dialog"]
     return (await _via_route(session_dialog_routes.get_dialog(route_request(manager), info.session.id))).dialog
 
 

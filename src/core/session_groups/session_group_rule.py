@@ -12,7 +12,8 @@ from src.core.trail_entry import utc_now
 RULE_TABLE = "session_group_rules"
 
 FLAGS: Tuple[str, ...] = (
-    "running", "sleeping", "coffee", "sharing", "pinned", "remote", "swarm", "unread", "waiting",
+    "active", "waiting", "error", "unread", "idle", "running", "sleeping",
+    "coffee", "sharing", "pinned", "remote", "swarm",
 )
 
 TEXT_MAX = 64

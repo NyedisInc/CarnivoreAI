@@ -5,6 +5,7 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from src.api.auth import require_auth
+from src.core.boot import quiet_gate
 
 logger = structlog.get_logger()
 router = APIRouter()
@@ -33,4 +34,6 @@ async def listing_snapshot(
     publisher = getattr(request.app.state, "listing_publisher", None)
     if publisher is None:
         raise HTTPException(status_code=503, detail="listing push unavailable")
-    return await publisher.snapshot(max_age)
+    listing = await publisher.snapshot(max_age)
+    quiet_gate.list_sent()
+    return listing

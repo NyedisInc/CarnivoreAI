@@ -23,6 +23,9 @@ CAP_CREDENTIALS = "pack.credentials"
 CODEX_CREDENTIALS_PATH = "/federation/pack/credentials/codex"
 CAP_CREDENTIALS_CODEX = "pack.credentials.codex"
 CAP_CREDENTIALS_USE = "pack.credentials.use"
+CAP_CREDENTIALS_FOLLOW = "pack.credentials.follow"
+FOLLOW_PATH = "/federation/pack/credentials/follow"
+_FOLLOW_SETTLED = frozenset({"followed", "already", "own_choice"})
 PROVIDERS = ("claude", "codex")
 RETRY_SECONDS = 30.0
 NOT_ACCEPTED = "relay_not_accepted"
@@ -52,6 +55,7 @@ class Relay:
         self._reach = reach
         self._via_member = via_member
         self._retry_at: Dict[Tuple[str, str], float] = {}
+        self._followed: Dict[Tuple[str, str], str] = {}
         self._busy: set = set()
         self._tasks: set = set()
 
@@ -126,6 +130,7 @@ class Relay:
             return []
         expiry_ms = int(expires.timestamp() * 1000)
         pushed: List[str] = []
+        fresh: List[str] = []
         for row in rows:
             if direction.contained(row.target_install_id):
                 continue
@@ -134,6 +139,7 @@ class Relay:
             if row.state == "refused":
                 continue
             if row.state == "pushed" and row.last_expiry_pushed is not None and row.last_expiry_pushed >= expiry_ms:
+                fresh.append(row.target_install_id)
                 continue
             if provider == "codex" and cap not in ((self._peer(row.target_install_id) or (None, []))[1]):
                 continue
@@ -148,7 +154,31 @@ class Relay:
             else:
                 self._retry_at[gate] = self._clock() + RETRY_SECONDS
             self._notify()
+        if use_hint:
+            await self._tell_followers(account_key, provider, pushed, fresh)
         return pushed
+
+    async def _tell_followers(self, account_key: str, provider: str, pushed: List[str], fresh: List[str]) -> None:
+        for iid in pushed + fresh:
+            memo = (iid, provider)
+            peer = self._peer(iid)
+            if self._followed.get(memo) == account_key or peer is None or CAP_CREDENTIALS_FOLLOW not in peer[1]:
+                continue
+            gate = (f"follow:{provider}:{account_key}", iid)
+            if self._retry_at.get(gate, 0.0) > self._clock():
+                continue
+            try:
+                status, data = await peer[0]("POST", FOLLOW_PATH, {"provider": provider, "account_key": account_key})
+            except (asyncio.TimeoutError, OSError, ValueError, PeerUnreachable, PeerRefused) as exc:
+                status, data = 0, None
+                logger.info("pack_relay_follow_failed", account=account_key, target=iid, error=type(exc).__name__)
+            outcome = data.get("outcome") if status == 200 and isinstance(data, dict) else None
+            logger.info("pack_relay_follow_sent", account=account_key, target=iid, status=status, outcome=outcome)
+            if outcome in _FOLLOW_SETTLED:
+                self._followed[memo] = account_key
+                self._retry_at.pop(gate, None)
+            else:
+                self._retry_at[gate] = self._clock() + RETRY_SECONDS
 
     def _record(self, account_key: str, install_id: str, outcome: str, expiry_ms: int) -> None:
         with closing(self._open_db()) as conn:

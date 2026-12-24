@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Tuple
@@ -49,7 +50,7 @@ class PairSync:
                  listing: Callable[[], List[Tuple[str, str, str, List[str]]]], candidates: Callable[[], List[str]],
                  allows: Callable[[str], Optional[bool]], approved: Optional[Callable[[str], bool]] = None, config_path: Optional[Path] = None,
                  state_dir: Optional[Path] = None, clock: Callable[[], float] = time.time, members: Callable[[], List[str]] = lambda: [],
-                 cred_peer: Optional[PeerFn] = None, max_life: Optional[int] = None, frozen: Callable[[], bool] = lambda: False, denied: Callable[[str], bool] = lambda _iid: False) -> None:
+                 cred_peer: Optional[PeerFn] = None, alpha: Callable[[], str] = lambda: "", max_life: Optional[int] = None, frozen: Callable[[], bool] = lambda: False, denied: Callable[[str], bool] = lambda _iid: False) -> None:
         self._store, self._tokens, self._self_id, self._self_label = store, tokens, self_id, self_label
         self._peer, self._listing, self._candidates, self._config_path, self._clock = peer, listing, candidates, config_path, clock
         if state_dir is None:
@@ -57,6 +58,7 @@ class PairSync:
             state_dir = Path(app_settings.get_state_dir())
         self._state_dir = state_dir
         self._members = members
+        self._alpha = alpha
         self._cred_peer: PeerFn = cred_peer or peer
         self.credentials = CredentialSender(store=store, tokens=tokens, peer=self._cred_peer, allows=allows,
                                             candidates=lambda: list(dict.fromkeys(candidates() + members())),
@@ -260,7 +262,8 @@ class PairSync:
         if sender == self._self_id or (sender not in {row[0] for row in self._listing()} and sender not in await asyncio.to_thread(self._members)):
             raise PairRefused("not_listed", 403)
         expiry = await asyncio.to_thread(receive_credential, sender, body, store=self._store, tokens=self._tokens,
-                                         state_dir=self._state_dir, config_path=self._config_path, now=self._clock())
+                                         state_dir=self._state_dir, config_path=self._config_path, now=self._clock(),
+                                         alpha=await asyncio.to_thread(self._alpha))
         from src.core.argent import device_login  # noqa: PLC0415
 
         device_login.poke_after_login()
@@ -323,13 +326,19 @@ def start(links_getter: Callable[[], Any]) -> PairSync:
     def candidates() -> List[str]:
         return [row[0] for row in listing() if not direction.contained(row[0])]
 
+    def alpha() -> str:
+        try:
+            return wired.runtime.content_alpha() or ""
+        except (OSError, ValueError, sqlite3.Error):
+            return ""
+
     from src.api.peer_auth import open_db  # noqa: PLC0415
     from src.core.pack.machines import capabilities  # noqa: PLC0415
     from src.core.argent import delegate  # noqa: PLC0415
     from src.core.pack.relay import login_gate, member_reach  # noqa: PLC0415
 
     runtime = get_runtime()
-    PAIR = PairSync(store=runtime.store, tokens=runtime.tokens, self_id=wired.runtime.install_id, self_label=wired.runtime.label, peer=peer,
+    PAIR = PairSync(store=runtime.store, tokens=runtime.tokens, self_id=wired.runtime.install_id, self_label=wired.runtime.label, peer=peer, alpha=alpha,
                     listing=listing, candidates=candidates, allows=member_reach.allows,
                     approved=login_gate.gate(open_db, caps_of=member_reach.gate_caps_of(links_getter)), members=lambda: [iid for iid in member_reach.member_ids() if not direction.contained(iid)],
                     cred_peer=member_reach.lookup(links_getter), max_life=delegate.MAX_LIFE_SECONDS if capabilities.mesh_on() else None, frozen=member_reach.list_unknown, denied=lambda iid: login_gate.local_no(open_db)(iid) or direction.contained(iid))

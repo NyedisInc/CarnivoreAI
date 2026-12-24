@@ -40,6 +40,12 @@ def test_codex_home_for_thread_prefers_newest_migrated_rollout_and_handles_cross
         def lookup(self, uuid: str, family: str):
             return str(old_file) if uuid == tid and family == fs_event_index.CODEX else None
 
+        def paths(self, uuid: str, family: str):
+            return (str(old_file),)
+
+        def complete(self, root: str) -> bool:
+            return False
+
     monkeypatch.setattr(fs_event_index, "current", lambda: _FakeIndex())
     monkeypatch.setattr(codex_pane_home, "DEFAULT_CODEX_HOME", str(default_home))
     monkeypatch.setattr(codex_gather, "DEFAULT_CODEX_HOME", str(default_home))

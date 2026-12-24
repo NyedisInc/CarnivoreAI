@@ -60,6 +60,7 @@ class NotifyEngine:
                  secrets_lookup: SecretsLookup,
                  sms_state_dir: Optional[Path] = None,
                  is_uuid_muted: Callable[[str], bool] = lambda _uuid: False,
+                 is_type_quiet: Callable[[Optional[str], Optional[str], str, bool], bool] = lambda _sid, _uuid, _type, _asks: False,
                  link_base: Optional[Callable[[], Awaitable[str]]] = None,
                  computer_name: Callable[[], str] = lambda: "",
                  clock: Callable[[], float] = time.time,
@@ -68,6 +69,7 @@ class NotifyEngine:
         self._sender_lookup = sender_lookup
         self._is_muted = is_muted
         self._is_uuid_muted = is_uuid_muted
+        self._is_type_quiet = is_type_quiet
         self._sms_counts = SmsDayCount(sms_state_dir)
         self._secrets_lookup = secrets_lookup
         self._link_base = link_base
@@ -171,7 +173,9 @@ class NotifyEngine:
     def _muted(self, event: NotifyEvent) -> bool:
         if event.session_id and self._is_muted(event.session_id):
             return True
-        return bool(event.session_uuid) and bool(self._is_uuid_muted(event.session_uuid))
+        if bool(event.session_uuid) and bool(self._is_uuid_muted(event.session_uuid)):
+            return True
+        return bool(self._is_type_quiet(event.session_id, event.session_uuid, event.type_id, event.asks_owner))
 
     async def _fill(self, event: NotifyEvent) -> NotifyEvent:
         base = await self._link_base() if self._link_base is not None else ""

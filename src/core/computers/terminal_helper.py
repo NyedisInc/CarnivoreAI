@@ -52,6 +52,15 @@ def write_command(directory: Path, text: str) -> Path:
 
 async def _open_terminal(path: Path) -> bool:
     try:
+        if sys.platform != "darwin":
+            await asyncio.create_subprocess_exec(
+                str(path),
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            return True
         proc = await asyncio.create_subprocess_exec(
             OPEN_BIN, "-g", "-a", "Terminal", str(path),
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,

@@ -142,3 +142,37 @@ def test_media_ticket_streams_range_and_head_and_rejects_bad_tickets(tmp_path, m
 
     assert client.get(payload["url"] + "tamper").status_code == 404
     assert client.get("/api/v1/notifications/media/stream/not-a-ticket").status_code == 404
+
+    app.state.phone_link = SimpleNamespace(
+        available=True,
+        pairing=SimpleNamespace(enabled=True),
+        public_host=lambda: "agents.example.test",
+    )
+    with_remote = client.post(f"/api/v1/notifications/media/{stored.media_id}/ticket")
+    assert with_remote.status_code == 200
+    assert with_remote.json()["remote_origin"] == "https://agents.example.test"
+
+    app.state.phone_link.pairing.enabled = False
+    without_remote = client.post(f"/api/v1/notifications/media/{stored.media_id}/ticket")
+    assert without_remote.status_code == 200
+    assert "remote_origin" not in without_remote.json()
+
+    dl_resp = client.post(
+        f"/api/v1/notifications/media/{pdf_stored.media_id}/download-ticket",
+        json={"filename": "Design Spec v2.pdf"},
+    )
+    assert dl_resp.status_code == 200, dl_resp.text
+    dl = dl_resp.json()
+    assert dl["url"].startswith("/api/v1/notifications/media/download/")
+    assert dl["filename"] == "Design Spec v2.pdf"
+    assert gate.is_cap_route("GET", dl["url"])
+    assert gate.is_cap_route("HEAD", dl["url"])
+    assert not gate.is_cap_route("POST", dl["url"])
+
+    got = client.get(dl["url"])
+    assert got.status_code == 200
+    assert got.content == b"%PDF-1.4\n"
+    assert got.headers["content-type"] == "application/pdf"
+    assert "attachment" in got.headers.get("content-disposition", "")
+    assert "Design%20Spec%20v2.pdf" in got.headers.get("content-disposition", "")
+    assert client.get(dl["url"] + "tamper").status_code == 404

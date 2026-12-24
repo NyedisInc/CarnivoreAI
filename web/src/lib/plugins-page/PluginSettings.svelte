@@ -1,4 +1,4 @@
-
+<!-- the plugin's own -->
 <script lang="ts">
     import SettingsForm from '../item-settings/SettingsForm.svelte';
     import type { SettingValue } from '../item-settings/api';

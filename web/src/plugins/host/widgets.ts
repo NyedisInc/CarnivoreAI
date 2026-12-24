@@ -1,3 +1,4 @@
+/* the plugin's own */
 import { registerPluginBinding, unregisterPluginBinding } from '../../opscenter/cells/registry';
 import { registerPluginInfoKeys, registerPluginKind, unregisterPluginInfoKeys, unregisterPluginKind } from '../../opscenter/engine/plugin-kinds';
 import type { PluginKind, SlotId } from '../../opscenter/engine/types';
@@ -8,6 +9,7 @@ import type { CplugWeb } from '../sdk';
 import { cplugEnabled } from './enablement.svelte';
 import { widgetKind } from './widget-kind';
 
+/* the plugin's own */
 export function registerCplugWidgets(cplug: CplugWeb): string[] {
   return (cplug.widgets ?? []).map((widget) => {
     const kind = widgetKind(cplug, widget.name) as PluginKind;

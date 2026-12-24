@@ -9,6 +9,7 @@ from typing import Dict, List
 import structlog
 
 from src.core.dev_tools import git_guard
+from src.core.pack.transport import hardened
 from src.core.project_pack import constants as K
 
 logger = structlog.get_logger()
@@ -37,13 +38,12 @@ def _git(repo: str, *args: str) -> str:
     if not git_guard.git_available():
         raise GitReadError("git is not installed on this machine")
     try:
-        done = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True,
-                              timeout=K.GIT_TIMEOUT_SECONDS, env={**os.environ, **K.GIT_ENV}, check=False)
+        done = hardened.run(repo, *args, air_gap=False, timeout=K.GIT_TIMEOUT_SECONDS, optional_locks=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise GitReadError(f"git {args[0]} did not run in {repo}: {exc}") from exc
     if done.returncode != 0:
-        raise GitReadError(f"git {args[0]} failed in {repo}: {done.stderr.strip()[:200]}")
-    return done.stdout
+        raise GitReadError(f"git {args[0]} failed in {repo}: {done.stderr.decode(errors='replace').strip()[:200]}")
+    return done.stdout.decode(errors="replace")
 
 
 def find_repos(root: str) -> List[str]:
@@ -71,7 +71,7 @@ def inspect_repo(root: str, rel: str) -> RepoReport:
 def _measure(repo: str, root: str, report: RepoReport) -> None:
     head = _git(repo, "rev-parse", "--verify", "-q", "HEAD") if _has_commits(repo) else ""
     report.head = head.strip()
-    if _git(repo, "status", "--porcelain=v1", "--untracked-files=no").strip():
+    if _git(repo, "status", "--porcelain=v1", "--untracked-files=no").strip() or hardened.dirty_submodules(repo, air_gap=False):
         report.problems.append("modified or staged tracked files")
     untracked = _git(repo, "ls-files", "--others", "--exclude-standard").strip()
     if untracked:

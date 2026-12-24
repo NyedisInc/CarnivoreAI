@@ -8,7 +8,7 @@ from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 import structlog
 
 from src.plugins.taskmanager import service
-from src.plugins.taskmanager.roles import gone, service as roles_service
+from src.plugins.taskmanager.roles import gone, handover, service as roles_service
 from src.plugins.taskmanager.roles.store import RoleStore
 from src.plugins.taskmanager.rules import TaskManagerError
 from src.plugins.sdk import CplugContext, ports
@@ -51,6 +51,20 @@ class RolesPort:
         except (roles_service.RolesUnmeasured, OSError, RuntimeError, ValueError, LookupError, sqlite3.Error, TaskManagerError) as exc:
             logger.warning("task_manager_lead_gone_check_failed", error_type=type(exc).__name__, error=str(exc)[:200])
         return False
+
+    async def holds_lead(self, session_key: str) -> bool:
+        return await handover.holds_lead(self._ctx, session_key)
+
+    async def hand_over_lead(self, app_state: Any, archived_key: str, ranked: List[str]) -> Optional[str]:
+        self._app_state = app_state
+        try:
+            seated = await handover.hand_over(self._ctx, archived_key, ranked)
+        except (roles_service.RolesUnmeasured, OSError, RuntimeError, ValueError, LookupError, sqlite3.Error, TaskManagerError) as exc:
+            logger.warning("task_manager_lead_handover_failed", error_type=type(exc).__name__, error=str(exc)[:200])
+            return None
+        if seated is not None:
+            self.wake()
+        return seated
 
     def wake(self) -> None:
         if self._app_state is not None:

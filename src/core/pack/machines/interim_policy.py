@@ -80,6 +80,22 @@ def is_interim(master: str, roster: Optional[Roster], state: HomeState) -> bool:
     return master not in (roster.home, state.home_override)
 
 
+def is_stand_in(master: str, roster: Optional[Roster], state: HomeState) -> bool:
+    return roster is not None and roster.alpha == master and is_interim(master, roster, state)
+
+
+def may_edit_list(signer: str, *, roster: Roster, state: HomeState, doc: PackSettings) -> bool:
+    return signer == effective_home(roster, state) or (signer == roster.home and signer in (doc.master_install_id, doc.rev[1]))
+
+
+def confirm_ends(state: HomeState, *, roster: Optional[Roster], held: PackSettings, doc: PackSettings) -> bool:
+    confirmed = state.home_override
+    if confirmed is None:
+        return False
+    handed_on = doc.rev[1] == confirmed != doc.master_install_id
+    return handed_on or (roster is not None and roster.home in (held.master_install_id, doc.master_install_id))
+
+
 def content_alpha(master: str, interim: bool) -> Optional[str]:
     return None if interim else master
 

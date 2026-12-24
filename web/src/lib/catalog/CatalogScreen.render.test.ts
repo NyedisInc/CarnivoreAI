@@ -528,7 +528,9 @@ describe('the overlay starts below the sticky app header', () => {
         expect(rule).toMatch(/left:\s*0/);
         expect(rule).toMatch(/right:\s*0/);
         expect(rule).toMatch(/bottom:\s*0/);
-        expect(rule).toMatch(/z-index:\s*40/);
+        expect(rule).toMatch(/z-index:\s*var\(--oc-z-page\)/);
+        const tokens = readFileSync(`${process.cwd()}/src/opscenter/tokens.css`, 'utf8');
+        expect([...tokens.matchAll(/--oc-z-page:\s*([^;]+);/g)].map((m) => m[1]!.trim())).toEqual(['40']);
     });
 });
 

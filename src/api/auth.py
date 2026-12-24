@@ -23,6 +23,7 @@ from slowapi.util import get_remote_address
 from src.config import settings, ProjectConfig
 from src.core.api_keys import gate as api_key_gate, store as api_key_store
 from src.core.launch_profiles import resume_origin
+from src.core.refresh_rotation import signed_out
 from src.api import projects_service
 from src.models import (
     VerifyTOTPRequest,
@@ -64,11 +65,13 @@ def _rate_limit_key(request: Request) -> str:
         trust_proxy = False
         trusted_hosts = []
 
-    if trust_proxy:
-        xff = request.headers.get("x-forwarded-for")
-        if xff:
-            from src.core.mcp import trusted_proxy as trusted_proxy_mod  # noqa: PLC0415
+    peer = request.client.host if request.client else None
+    if trust_proxy and peer:
+        from src.api.enrollment_gate import is_loopback_host  # noqa: PLC0415
+        from src.core.mcp import trusted_proxy as trusted_proxy_mod  # noqa: PLC0415
 
+        xff = request.headers.get("x-forwarded-for")
+        if xff and (is_loopback_host(peer) or trusted_proxy_mod.is_trusted(peer, trusted_hosts)):
             parts = [p.strip() for p in xff.split(",") if p.strip()]
             for hop in reversed(parts):
                 if trusted_hosts and trusted_proxy_mod.is_trusted(hop, trusted_hosts):
@@ -189,7 +192,10 @@ def _decode_with_typ(token: str, expected_typ: str) -> dict:
 
 
 def decode_access_token(token: str) -> dict:
-    return _decode_with_typ(token, "access")
+    claims = _decode_with_typ(token, "access")
+    if signed_out.is_dead(claims.get("fam")):
+        raise HTTPException(status_code=401, detail="Signed out. Sign in again with your authenticator code.")
+    return claims
 
 
 def decode_refresh_token(token: str) -> dict:

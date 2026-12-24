@@ -41,10 +41,8 @@ describe('styleAttrs', () => {
 });
 
 describe('fxHtml and nextStyle', () => {
-    it('writes 24 windows for a shimmer, escaped, and nothing otherwise', () => {
-        const html = fxHtml(' data-group-anim="shimmer"', 'group', 'a<"&');
-        expect(html.match(/<i /g)).toHaveLength(24);
-        expect(html).toContain('data-t="a&lt;&quot;&amp;"');
+    it('writes no extra nodes for a shimmer or any other animation (the sweep is one background on the name, #3265)', () => {
+        expect(fxHtml(' data-group-anim="shimmer"', 'group', 'a<"&')).toBe('');
         expect(fxHtml(' data-group-anim="pulse"', 'group', 'a')).toBe('');
     });
     it('a flat colour clears the gradient; a gradient keeps the colour', () => {

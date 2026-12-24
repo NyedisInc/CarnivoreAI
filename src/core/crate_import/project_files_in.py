@@ -18,6 +18,7 @@ from src.core.crate_import.model import (
 )
 from src.core.crate_import.provenance import Provenance
 from src.core.pack.migrate.receive import DISK_HEADROOM
+from src.core.pack.transport import repo_guard
 from src.core.project_move.paths import is_within
 
 PLACE_INTO_ROOT, PLACE_BESIDE, PLACE_HERE = "into_project_folder", "beside_project_folder", "already_here"
@@ -141,9 +142,15 @@ def _placed_files(records: List[FileRecord], side: Path, col: Collector) -> Tupl
     files: List[Tuple[FileRecord, Path]] = []
     links: List[LinkPlan] = []
     link_rels = frozenset(r.rel for r in records if r.role == ROLE_PROJECT_LINK and safe_rel(r.rel))
+    bare = {repo_guard.norm_path(f) or "." for f in repo_guard.bare_folders(r.rel for r in records if safe_rel(r.rel))}
     for record in sorted(records, key=lambda r: r.rel):
+        folder, _slash, name = record.rel.rpartition("/")
         if not safe_rel(record.rel):
             col.warn(W_PROJECT_FILE_KEPT, f"{record.rel[:80]}: not a plain relative path")
+        elif repo_guard.git_control(record.rel):
+            col.warn(W_PROJECT_FILE_KEPT, f"{record.rel[:80]}: git control files are never restored; run git init or clone again")
+        elif repo_guard.norm_component(name) == "head" and (repo_guard.norm_path(folder) or ".") in bare:
+            col.warn(W_PROJECT_FILE_KEPT, f"{record.rel[:80]}: would make its folder a git repository, so it is not restored")
         elif record.role == ROLE_PROJECT_LINK:
             text = str(record.extra.get("link_target") or "")
             links.append(LinkPlan(record.rel, text, record, link_verdict(record.rel, text, link_rels)))

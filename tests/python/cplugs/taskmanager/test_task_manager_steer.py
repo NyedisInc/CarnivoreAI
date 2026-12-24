@@ -5,6 +5,7 @@ import pytest
 
 from src.plugins.taskmanager import mcp, steer
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.mark.parametrize("text", [
@@ -78,7 +79,7 @@ def test_reaches_owner_for_each_write(manager, item):
     assert not ok
     ok, out = call(manager, "task_manager_move", {"item": item, "list": "all"})
     assert ok and out["reaches_owner"] is False
-    ok, out = call(manager, "task_manager_update", {"item": item, "state": "review"})
+    ok, out = call(manager, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})
     assert ok and out["reaches_owner"] is True and out["id"] == item
     ok, out = call(manager, "task_manager_add", {"list": "12", "text": "new"})
     assert ok and out["reaches_owner"] is False
@@ -94,7 +95,7 @@ def test_full_answers_carry_the_fields_too(manager, item):
 def test_batch_ops_refuse_and_report_per_op(manager, item):
     ops = [{"op": "reply", "item_id": item, "text": "need a call?", "kind": "info"},
            {"op": "reply", "item_id": item, "text": "need a call?", "kind": "info", "not_a_question": True},
-           {"op": "update", "item_id": item, "state": "review"},
+           {"op": "update", "item_id": item, "state": "review", **REVIEW_TEXT},
            {"op": "ask", "item_id": item, "text": "a? b?"},
            {"op": "ask", "item_id": item, "questions": ["a?", "b?"]},
            {"op": "move", "item_id": item, "list": "all"}]

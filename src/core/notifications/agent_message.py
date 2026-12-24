@@ -12,7 +12,6 @@ import structlog
 
 from src.config import settings
 from src.core import session_change_notice
-from src.core.notifications.copy import defang_urls
 from src.core.notifications.sources import toast as toast_source
 from src.core.notify_media import intake
 from src.core.timers.redact import redact
@@ -115,7 +114,7 @@ async def send(session_manager: Any, session_id: str, text: Any, *, limiter: Opt
         raise AgentNotifyError(403, "agent notify is off (mcp.agent_notify)")
     if review and attachment is None:
         raise AgentNotifyError(422, "a review needs an attachment: give a path inside this project or an https url", reason="bad_attachment")
-    scrubbed = defang_urls(redact(clean_text(text)))
+    scrubbed = redact(clean_text(text))
     (limiter or _LIMITER).check(session_id)
     hint = None
     if attachment is not None:

@@ -132,6 +132,7 @@ class AttentionWatcher:
         self._observations: Dict[str, Observation] = {}
         self._targets: Dict[str, WatchTarget] = {}
         self._identities: Dict[str, tuple] = {}
+        self._last_prompt_from_agent: Dict[str, bool] = {}
         self._startup_quiet = StartupQuiet()
         self._restart_floors = restart_floors if restart_floors is not None else RestartFloors()
         self._revision = 0
@@ -235,6 +236,9 @@ class AttentionWatcher:
             if key not in live_keys:
                 self._ledger.forget(key)
                 self._identities.pop(key, None)
+                self._last_prompt_from_agent.pop(key, None)
+        for key in [k for k in self._last_prompt_from_agent if k not in live_keys]:
+            del self._last_prompt_from_agent[key]
         live_ids = {target.session_id for target in targets}
         self._startup_quiet.retain_only(live_ids, self._now())
         self._observations = {
@@ -308,6 +312,10 @@ class AttentionWatcher:
         target = self._targets.get(session_id)
         if target is not None:
             self._resting_since.pop(target.key, None)
+            self._last_prompt_from_agent.pop(target.key, None)
+
+    def is_peer_turn(self, key: str) -> bool:
+        return bool(self._last_prompt_from_agent.get(key, False))
 
     def process_floor_for(self, session_id: Optional[str]) -> Optional[datetime]:
         return self._restart_floors.floor_for(session_id)
@@ -422,6 +430,7 @@ class AttentionWatcher:
                 if changed:
                     self._ledger.forget(target.key)
                     self._resting_since.pop(target.key, None)
+                    self._last_prompt_from_agent.pop(target.key, None)
                 else:
                     merged = tuple(new if new is not None else old for old, new in zip(previous, identity))
                     identity = EvidenceIdentity._make(merged) if len(merged) == 5 else merged
@@ -438,6 +447,9 @@ class AttentionWatcher:
                 STATE_UNKNOWN, REASON_EVIDENCE_DISAGREES, TIER_NONE,
                 detail="screen did not confirm that the outstanding dialog closed",
             )
+        prompt_from_agent = evidence.last_prompt_from_agent
+        if prompt_from_agent is not None:
+            self._last_prompt_from_agent[target.key] = prompt_from_agent
         prompt_at = getattr(evidence.active_transcript(), "newest_user_prompt_at", None)
         append_at = evidence.append_at()
         new_prompt_at, appended = self._ledger.note_transcript(
@@ -485,9 +497,16 @@ class AttentionWatcher:
             return
         attached, policy = policy_for(self._read_policy, target)
         if transition.state == STATE_DONE_IDLE:
-            if not bool(getattr(policy, "agent_managed", False)):
+            peer_turn = self.is_peer_turn(target.key)
+            if not bool(getattr(policy, "agent_managed", False)) and not peer_turn:
                 self._call(
                     "attention_set_unread_failed", target, self._set_unread, target
+                )
+            elif peer_turn:
+                logger.info(
+                    "attention_peer_turn_quiet",
+                    session_id=target.session_id,
+                    key=target.key,
                 )
             if self._on_done_edge is not None:
                 self._call("attention_done_edge_failed", target,
@@ -495,7 +514,7 @@ class AttentionWatcher:
         kind = toast_kind_for(transition)
         if kind is None:
             return
-        gate = resolve_raise(kind, policy_store_attached=attached, policy=policy)
+        gate = resolve_raise(kind, policy_store_attached=attached, policy=policy, needs_you=True)
         if not gate.raises_toast:
             logger.info(
                 gate.log_event or "attention_toast_suppressed",

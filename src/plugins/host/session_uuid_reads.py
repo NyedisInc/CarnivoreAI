@@ -8,6 +8,7 @@ import structlog
 
 from src.core.db_reuse.change_cache import ChangeCache, main_file
 from src.core.db_reuse.kept_read import forget_kept, kept_connection
+from src.core.db_reuse.one_step import fetch_rows
 
 logger = structlog.get_logger()
 
@@ -30,7 +31,7 @@ def session_uuids(row_ids: List[int]) -> Dict[int, str]:
 def _read_session_uuids(open_db: Callable[[], sqlite3.Connection]) -> tuple:
     with kept_connection(open_db) as conn:
         try:
-            rows = conn.execute("SELECT id, session_uuid FROM sessions").fetchall()
+            rows = fetch_rows(conn, "SELECT id, session_uuid FROM sessions", (), ("id", "session_uuid"))
             return {int(r[0]): str(r[1]) for r in rows if r[1]}, main_file(conn)
         except sqlite3.Error as exc:
             forget_kept(open_db, exc)

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.api.peer_auth import Principal, require_peer
 from src.core.pack.machines import capabilities, restrictions as restrictions_mod, runtime
 from src.api.error_response import api_error
+from src.core.read_caches import peer_share
 
 router = APIRouter(prefix="/federation/pack", tags=["federation"])
 capabilities.register(capabilities.CAP_MACHINE, capabilities.CAP_RESERVE, capabilities.CAP_RESTRICTIONS,
@@ -63,8 +64,12 @@ def _wired() -> runtime.Wiring:
 async def exchange_snapshots(body: ExchangeBody, principal: Principal = Depends(_require_machine)) -> Dict[str, Any]:
     """Take the caller's snapshot and settings document, answer with this machine's own (the loop guard: own data only)."""
     grant = _peer(principal)
+    runtime_ = _wired().runtime
     try:
-        return await _wired().runtime.serve_exchange(grant.peer_install_id, grant.label, body.model_dump(exclude_unset=True))
+        return await peer_share.EXCHANGE_LANE.run(
+            lambda: runtime_.serve_exchange(grant.peer_install_id, grant.label, body.model_dump(exclude_unset=True)))
+    except peer_share.PeerBusy:
+        raise HTTPException(503, {"code": "busy"}, headers={"Retry-After": "5"}) from None
     except ValueError:
         raise HTTPException(403, {"code": "snapshot_identity", "detail": "a snapshot is only accepted from the machine it describes"}) from None
 

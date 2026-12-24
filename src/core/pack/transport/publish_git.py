@@ -12,7 +12,7 @@ from typing import Dict, List, Optional
 
 import structlog
 
-from src.core.pack.transport import ladder
+from src.core.pack.transport import hardened, ladder
 
 logger = structlog.get_logger()
 
@@ -36,7 +36,7 @@ class GitStepFailed(Exception):
 
 def _git(root: str, *args: str, env: Optional[Dict[str, str]] = None, timeout: float = GIT_TIMEOUT_S) -> subprocess.CompletedProcess:
     try:
-        return ladder.run(["git", "-C", root, *args], air_gap=False, env=env, timeout=timeout)
+        return hardened.run(root, *args, air_gap=False, extra=env, timeout=timeout, keep_lfs=True, network=True, strict=True)
     except subprocess.TimeoutExpired:
         raise GitStepFailed("git_failed", "a git step ran too long") from None
 
@@ -74,7 +74,8 @@ class PrivateIndex:
         tree = written.stdout.decode("ascii", "replace").strip()
         if written.returncode != 0 or not tree:
             self.discard()
-            raise GitStepFailed("git_failed", "the first commit could not be staged")
+            raise GitStepFailed("git_failed", "the first commit could not be staged. a filter this folder's own git settings name "
+                                              "is not run: commit those files yourself, then publish")
         return tree
 
     def lock(self) -> None:
@@ -128,8 +129,7 @@ def _digest(path: Path) -> Optional[str]:
 
 
 def commit_scanned_tree(root: str, tree: str) -> str:
-    made = ladder.run(["git", "-C", root, *identity_flags(root), "commit-tree", "--no-gpg-sign", "-m", FIRST_COMMIT_MESSAGE, tree],
-                      air_gap=False, timeout=GIT_TIMEOUT_S)
+    made = _git(root, *identity_flags(root), "commit-tree", "--no-gpg-sign", "-m", FIRST_COMMIT_MESSAGE, tree)
     commit = made.stdout.decode("ascii", "replace").strip()
     if made.returncode != 0 or not commit:
         raise GitStepFailed("git_failed", "the first commit failed")
@@ -160,6 +160,23 @@ def push_env(token: Dict[str, str]) -> Dict[str, str]:
     return {**{key: os.environ[key] for key in PUSH_ENV_KEEP if key in os.environ}, **token}
 
 
+def guarded_push_env(root: str, token: Dict[str, str]) -> Dict[str, str]:
+    common = _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    try:
+        if common.returncode != 0:
+            raise hardened.FilterListUnreadable("not a git repository")
+        env = hardened.own_env(root, command="push", keep_lfs=True, network=True)
+        theirs = [value for scope, key, value in hardened.entries(root) if key == "core.hookspath" and scope in ("system", "global")]
+    except hardened.FilterListUnreadable as exc:
+        raise GitStepFailed("git_failed", "this folder's git settings could not be read, so nothing was pushed") from exc
+    if env["GIT_ALLOW_PROTOCOL"] == "none":
+        raise GitStepFailed("git_failed", "this folder's own git settings name a program for a remote (uploadpack or receivepack), and "
+                                          "Carnivore does not run it, so nothing was pushed. remove that setting, then publish again")
+    hooks = theirs[-1] if theirs else os.path.join(os.fsdecode(common.stdout.rstrip(b"\n")), "hooks")
+    hardened.add_config(env, [("core.hooksPath", hooks)])
+    return {**push_env(token), **{key: value for key, value in env.items() if key.startswith("GIT_")}}
+
+
 def push_argv(root: str, gh: str, commit: str, branch: str) -> List[str]:
     config = [part for key, value in PUSH_CONFIG for part in ("-c", f"{key}={value}")]
     helper = ["-c", "credential.helper=", "-c", f"credential.helper=!{shlex.quote(gh)} auth git-credential"]
@@ -174,7 +191,7 @@ def push_scanned(root: str, gh: str, commit: str, branch: str, token: Dict[str, 
         logger.warning("pack_publish_remote_mismatch", owner=owner, name=name)
         raise GitStepFailed("remote_mismatch", "the push would go somewhere other than the new repo")
     try:
-        done = ladder.run(push_argv(root, gh, commit, branch), air_gap=False, env=push_env(token), inherit_env=False,
+        done = ladder.run(push_argv(root, gh, commit, branch), air_gap=False, env=guarded_push_env(root, token), inherit_env=False,
                           timeout=PUSH_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         raise GitStepFailed("gh_failed", "the push to the new repo ran too long") from None

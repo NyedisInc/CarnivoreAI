@@ -170,12 +170,13 @@ def test_one_build_runs_at_a_time_and_a_failed_build_is_never_recorded_as_built(
     procs: List[_Held] = []
 
     async def spawn(*args: Any, **kwargs: Any):
-        assert args[0].endswith("vite") and args[1:3] == ("build", "--config") and kwargs["env"]["LAB_DRAFT_DIR"].endswith("first-one")
+        assert args[0] == str(preview.vite_bin(store.REPO)) and kwargs["env"]["LAB_DRAFT_DIR"].endswith("first-one")
         proc = _Held(storage / "drafts" / "first-one" / "build" / "site", code=len(procs))
         procs.append(proc)
         return proc
 
     monkeypatch.setattr(preview, "require_buildable", lambda storage: store.REPO)
+    monkeypatch.setattr(preview, "build_argv", lambda repo, folder: [str(preview.vite_bin(repo))])
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
 
     async def spawned(count: int) -> None:

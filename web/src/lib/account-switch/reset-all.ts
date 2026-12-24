@@ -18,6 +18,10 @@ export interface BulkFailure {
   detail?: string;
 }
 
+export function farName(name: string): string {
+  return name.startsWith('remote:') ? name.slice(name.lastIndexOf(':') + 1) : name;
+}
+
 export function runningKey(rows: RunningElsewhere[]): string {
   return JSON.stringify(rows.map(({ session_id, tmux_session, provider, account_id, active_account_id }) =>
     [session_id, tmux_session, provider, account_id, active_account_id]).sort((a, b) =>
@@ -54,7 +58,7 @@ export async function resetAll(
       continue;
     }
     const plan = preview.projected;
-    if (preview.name !== row.tmux_session || preview.pane_state !== 'alive'
+    if (preview.name !== farName(row.tmux_session) || preview.pane_state !== 'alive'
       || plan?.actionable !== true || !['agent', 'replay'].includes(plan.kind ?? '')
       || plan.conversation !== 'resumed') {
       failures.push({ row, reason: 'unsafe', detail: plan?.detail });

@@ -9,6 +9,7 @@ from typing import Any, Callable, ContextManager, Dict, Mapping, Optional, Seque
 import structlog
 
 from src.core.listing_prefetch import ListingPrefetch, build_listing_prefetch
+from src.core.listing_push.pass_timing import lap
 from src.core.session_token_usage.listing_model_facts import (
     ModelListingFacts,
     build_model_listing_prefetch,
@@ -54,24 +55,29 @@ def gather_listing_inputs(
 ) -> ListingGather:
     started = time.perf_counter()
     status_map = readers.build_status_map()
+    lap("tmux")
     with (readers.shared_connection or nullcontext)():
         instance_index = readers.build_instance_index(
             socket=snapshot.socket, names=list(snapshot.seed_candidate_names)
         )
+        lap("database")
         prefetch = build_listing_prefetch(
             names=snapshot.decorated_names,
             label_for_name=readers.label_for_name,
             identity_for_live_name=readers.identity_for_live_name,
             label_identity_for_names=readers.label_identity_for_names,
         )
+    lap("names")
     model_facts = build_model_listing_prefetch(
         names=snapshot.decorated_names,
         status_map=status_map,
         instance_index=instance_index,
         prefetch=prefetch,
     )
+    lap("transcripts")
     remote = (readers.gather_remote(snapshot.remote_targets)
               if snapshot.remote_targets and readers.gather_remote is not None else None)
+    lap("ssh_hosts")
     return ListingGather(
         status_map=status_map,
         instance_index=instance_index,

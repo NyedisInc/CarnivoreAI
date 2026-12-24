@@ -8,6 +8,7 @@ import socket
 import tempfile
 
 import pytest
+import structlog
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from slowapi import _rate_limit_exceeded_handler
@@ -45,7 +46,9 @@ def env(world, monkeypatch):
     srv = JoinServer(invites=invites, identity=main.identity, fed_key=main.key, public_key=main.public, own_iid=MAIN, own_label="air",
                      open_db=main.open_db, listener=main.listener, pack=main.pack, host="127.0.0.1", port=0,
                      addresses=lambda: ["127.0.0.1"], link_port=47110, app_version="t", fail_delay=0.0, lan_only=False)
+    saved = structlog.get_config()
     yield main, join, srv, invites
+    structlog.configure(**saved)
     join_job.configure_join(None)
     settings.drop_auth_config_cache()
     store.CACHE.replace([])

@@ -11,7 +11,11 @@ _RESET, _DIM, _CYAN, _GREEN, _YELLOW, _RED = "\033[0m", "\033[2m", "\033[36m", "
 
 
 def keep(payload: dict) -> dict:
-    return {key: payload[key] for key in KEPT if key in payload}
+    kept = {key: payload[key] for key in KEPT if key in payload}
+    override = os.environ.get("AGY_CLI_AUTO_COMPACT_OVERRIDE", "").strip()
+    if override:
+        kept["auto_compact_override"] = override
+    return kept
 
 
 def write_state(directory: str, pid: str, state: dict) -> None:

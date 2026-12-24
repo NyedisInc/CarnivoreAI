@@ -32,9 +32,9 @@ _NOTIFY_SCHEMA = {"notify": {"type": "boolean", "description": "reply, on an inf
 _ACTION_SCHEMA = {"type": "string", "enum": list(review.ACTIONS),
                   "description": "What the owner must do: tick (check and tick), push (tick to push), answer, read, none."}
 _REVIEW_SCHEMAS = {
-    "review_description": {"type": "string", "maxLength": review.MAX_DESCRIPTION, "description": "What to review; renders markdown. '' clears."},
+    "review_description": {"type": "string", "maxLength": review.MAX_DESCRIPTION, "description": "What to review; markdown; needed with state review. '' clears."},
     "review_summary": {"type": "string", "maxLength": review.MAX_SUMMARY,
-                       "description": "One plain line (about 140 characters) above a long review_description. '' clears."},
+                       "description": "One plain line (~140 chars); needed with state review. '' clears."},
     "review_link": {"type": "string", "maxLength": review.MAX_LINK, "description": "An in-app path starting with / or an http(s) URL. '' clears."},
     "review_where": {"type": "string", "maxLength": review.MAX_WHERE, "description": "A short place name, not a click path. '' clears."},
     "review_action": {**_ACTION_SCHEMA, "description": "What the owner owes. Unset: tick. '' clears."},
@@ -144,7 +144,8 @@ async def _run(call: Any) -> Any:
     try:
         return await asyncio.to_thread(call)
     except TaskManagerError as exc:
-        raise ToolError(f"refused ({exc.code}): {exc}") from exc
+        rule = getattr(exc, "rule", None)
+        raise ToolError(f"refused ({exc.code}{f', rule {rule}' if rule else ''}): {exc}") from exc
 
 
 async def _list_key(ctx: CplugContext, caller: AgentCaller, args: dict, *, required: bool = True) -> Optional[str]:
@@ -879,7 +880,7 @@ TOOLS: dict = {
          "html": {"type": "string", "description": "The whole page as one HTML document (up to 2 MB)."},
          "file_path": {"type": "string", "description": "Instead of html: an ABSOLUTE path to an .html file you wrote (up to 2 MB, not a symlink)."},
          **own_list.SCHEMA, **dnd_gate.SCHEMA},
-        ["item", "title"], huddle_artifact, "agent",
+        ["item", "title"], huddle_artifact, "agent", pane_only_args=("file_path",),
     ),
     "task_manager_entries_list": ToolSpec(
         "The owner's add-box entries still waiting to be filed (queued or sent to a session): {id, list, text (as typed), status, created_at, files: [{name, size, path}] pasted with it (Read the path; filing attaches them to each item)}. Read only; file one with task_manager_entry_import. list: all entries when omitted, or mine / a project id.",

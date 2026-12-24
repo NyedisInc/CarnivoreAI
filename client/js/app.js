@@ -373,7 +373,9 @@ class AppController {
     }
 
     focusTerminal(names) {
+        const nav = window.NavigationGeneration?.current();
         setTimeout(() => {
+            if (nav !== undefined && !window.NavigationGeneration.keep(nav, 'focus')) return;
             if (window.TerminalSizeVote && window.TerminalSizeVote.faceCovered()) return;
             // the new session
             const arrival = { names: names || [], answered: false };

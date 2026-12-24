@@ -65,9 +65,13 @@ class PerfClient:
         self._totp_secret = totp_secret
         self._http = httpx.Client(base_url=base_url, timeout=20.0)
         self.token: Optional[str] = None
+        self._used_code = ""
+
+    def wait_for_unused_code(self) -> None:
+        wait_until(lambda: pyotp.TOTP(self._totp_secret).now() != self._used_code, timeout=31.0, interval=0.2)
 
     def login(self) -> str:
-        code = pyotp.TOTP(self._totp_secret).now()
+        code = self._used_code = pyotp.TOTP(self._totp_secret).now()
         resp = self._http.post("/api/v1/auth/verify", json={"code": code})
         if resp.status_code != 200:
             raise RuntimeError(f"perf login refused: {resp.status_code} {resp.text[:300]}")

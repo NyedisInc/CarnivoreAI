@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -19,7 +20,7 @@ from src.core.pack.identity import home, replicas
 from src.core.pack.jobs import host_admit
 from src.core.pack.machines import capabilities as pack_capabilities
 from src.core.pack.migrate import code
-from src.core.pack.transport import blobs, bundles
+from src.core.pack.transport import blobs, bundles, inbox_sweep
 
 logger = structlog.get_logger()
 router = APIRouter(prefix="/federation/pack", tags=["federation"])
@@ -47,10 +48,7 @@ def is_member(principal: Principal) -> bool:
 
 
 def _refuse(exc: blobs.BlobError) -> JSONResponse:
-    body: Dict[str, Any] = {"detail": {"code": exc.code}}
-    if exc.received is not None:
-        body["received"] = exc.received
-    return JSONResponse(body, status_code=exc.status)
+    return JSONResponse(exc.body(), status_code=exc.status)
 
 
 class SealBody(BaseModel):
@@ -80,6 +78,15 @@ def _note(blob_id: str, peer: str, kind: Any, size: int, state: str, **extra: An
             blobs.ledger_note(conn, blob_id, peer, "in", kind, size, state, **extra)
 
 
+def _receive(box: blobs.Inbox, blob_id: str, offset: int, data: bytes, sha256: str, peer: str, member: bool) -> int:
+    if offset == 0 and data:
+        try:
+            inbox_sweep.sweep(box, peer, lambda: projects_service.open_db_or_503(settings))
+        except (HTTPException, sqlite3.Error, OSError) as exc:
+            logger.warning("pack_inbox_sweep_skipped", error=type(exc).__name__)
+    return box.put(blob_id, offset, data, sha256, peer, strict_owner=member)
+
+
 async def _read_chunk(request: Request, limit: int = blobs.CHUNK_BYTES) -> bytes:
     declared = (request.headers.get("content-length") or "").strip()
     if declared.isascii() and declared.isdigit() and int(declared) > limit:
@@ -99,7 +106,7 @@ async def put_chunk(blob_id: str, request: Request, offset: int = Query(ge=0), p
     member = is_member(principal)
     try:
         data = await _read_chunk(request)
-        size = await run_in_threadpool(lambda: inbox(member).put(blob_id, offset, data, request.headers.get("x-chunk-sha256", ""), peer, strict_owner=member))
+        size = await run_in_threadpool(_receive, inbox(member), blob_id, offset, data, request.headers.get("x-chunk-sha256", ""), peer, member)
         if offset == 0:
             await run_in_threadpool(_note, blob_id, peer, None, size, "receiving")
     except blobs.BlobError as exc:

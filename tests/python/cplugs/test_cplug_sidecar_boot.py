@@ -130,7 +130,7 @@ def test_an_api_key_is_refused_on_both_routes_and_the_owner_is_not(client, owner
     try:
         for path, body in (("/api/v1/cplug-owner/switch", {"enabled": True}), ("/api/v1/cplugs/safe-mode", {"on": True})):
             r = client.put(path, json=body, headers=bearer(secret))
-            assert r.status_code == 403 and r.json()["detail"] == {"reason": "api_key_forbidden"}, (path, r.text)
+            assert r.status_code == 403 and r.json()["detail"]["reason"] == "api_key_forbidden", (path, r.text)
         assert client.get("/api/v1/cplug-owner/switch", headers=bearer(secret)).status_code == 403
         assert not owner_switch.read(rt.state_dir)
         r = client.put("/api/v1/cplug-owner/switch", json={"enabled": False}, headers=bearer(owner_jwt))

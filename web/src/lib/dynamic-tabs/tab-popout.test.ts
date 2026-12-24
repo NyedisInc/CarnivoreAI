@@ -71,7 +71,7 @@ test('the registry refuses a pop-out on a body that cannot leave the page', () =
   expect(registry.register({ ...base, id: 'c', order: 3, popout: true, body: { component, titleKey: 'x' } } as DynamicTabDef)).toBeNull();
 });
 
-test('a pop-out tab draws the pop out key in its title row, and it opens the tab window', () => {
+test('a pop-out tab draws the pop out key in its title row, and it opens the tab window', { timeout: 30_000 }, async () => {
   const open = vi.spyOn(window, 'open').mockImplementation(() => null);
   sidebarTabs.select('huddle');
   const host = document.createElement('div');
@@ -80,18 +80,18 @@ test('a pop-out tab draws the pop out key in its title row, and it opens the tab
   flushSync();
   const key = host.querySelector<HTMLElement>('[data-tab-popout="huddle"]');
   expect(key).not.toBeNull();
-  expect(host.querySelector('[data-task-manager-send]')).not.toBeNull();
+  await vi.waitFor(() => expect(host.querySelector('[data-task-manager-send]')).not.toBeNull(), { timeout: 20_000 });
   key!.click();
   expect(open).toHaveBeenCalledWith('/static/popout.html?tab=huddle&list=aggregate', expect.stringMatching(/^carnivore-tab-huddle-\w+$/), expect.stringContaining('popup=yes'));
 });
 
-test('the pop-out page shows the tab alone, and a notice for a tab it does not list', () => {
+test('the pop-out page shows the tab alone, and a notice for a tab it does not list', { timeout: 30_000 }, async () => {
   const host = document.createElement('div');
   document.body.appendChild(host);
   app = mount(TabPopout, { target: host, props: { tab: 'huddle' } });
   flushSync();
   expect(host.querySelector('[data-popout-tab="huddle"]')).not.toBeNull();
-  expect(host.querySelector('[data-task-manager-body][data-popout="on"]')).not.toBeNull();
+  await vi.waitFor(() => expect(host.querySelector('[data-task-manager-body][data-popout="on"]')).not.toBeNull(), { timeout: 20_000 });
   expect(host.querySelector('[data-tab-popout]')).toBeNull();
   unmount(app);
   app = mount(TabPopout, { target: host, props: { tab: 'agents' } });

@@ -13,7 +13,7 @@ import structlog
 
 from src.core.attention.transcript_records import SYNTHETIC_MODEL
 from src.core.claude_project_dirs import candidate_project_dirs
-from src.core.session_token_usage import transcript_absence
+from src.core.session_token_usage import transcript_absence, transcript_index_lookup
 from src.core.session_token_usage.cache import (
     HEAD_BYTES,
     TRANSCRIPT_CACHE,
@@ -82,6 +82,10 @@ def locate_transcript(
         from src.core.claude_config.transcript_roots import claude_transcript_roots
 
         roots = claude_transcript_roots()
+    if conversation_uuid:
+        indexed = transcript_index_lookup.from_index(str(conversation_uuid), working_dir, roots)
+        if indexed is not None:
+            return TranscriptLocation(indexed.outcome, path=indexed.path, detail=indexed.detail)
     stamps = transcript_absence.stamps_for(roots) if conversation_uuid else None
     detail = transcript_absence.known_absent(str(conversation_uuid), stamps) if stamps else None
     if detail is not None:

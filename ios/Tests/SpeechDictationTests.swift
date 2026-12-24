@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import Carnivore
 
@@ -87,5 +88,44 @@ final class SpeechDictationTests: XCTestCase {
         XCTAssertEqual(awake.last, false)
         d.interrupted()
         XCTAssertEqual(ends.count, 1)
+    }
+
+    func testAudioTapBlockRunsOffMainThreadWithoutMainActorTrap() {
+        let box = RequestBox()
+        let tap = SpeechDictation.makeTapBlock(box: box)
+        let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 64)!
+        buffer.frameLength = 64
+        let time = AVAudioTime(sampleTime: 0, atRate: 16_000)
+        let exp = expectation(description: "tap block completes on background queue")
+        DispatchQueue.global(qos: .userInitiated).async {
+            XCTAssertFalse(Thread.isMainThread)
+            tap(buffer, time)
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 2.0)
+    }
+
+    func testBackgroundTaskCallbackDeliversWordsToMainActor() {
+        let exp = expectation(description: "background callback delivers transcript")
+        var received: [[String: String]] = []
+        let d = SpeechDictation(
+            taskStarter: { _, handler in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    XCTAssertFalse(Thread.isMainThread)
+                    handler(Heard(text: "ship it", isFinal: false, firstStart: 0, lastEnd: 0.5), nil)
+                }
+                return nil
+            },
+            keepAwake: { _ in }
+        ) { msg in
+            received.append(msg)
+            if msg["kind"] == "text" { exp.fulfill() }
+        }
+        d.cancel()
+        d.beginTask()
+        wait(for: [exp], timeout: 2.0)
+        XCTAssertEqual(d.transcript.text, "ship it")
+        XCTAssertEqual(received.last?["text"], "ship it")
     }
 }

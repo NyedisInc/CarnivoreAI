@@ -45,7 +45,7 @@ def test_starting_a_build_does_its_blocking_preparation_off_the_event_loop(tmp_p
 def test_a_build_task_that_cannot_start_records_failed(tmp_path: Path, monkeypatch, broken: str) -> None:
     storage, folder = _draft(tmp_path)
     (folder / store.BUILD_FOLDER).mkdir(exist_ok=True)
-    monkeypatch.setattr(preview, "build_argv", lambda repo: ["vite"])
+    monkeypatch.setattr(preview, "build_argv", lambda repo, folder: ["vite"])
 
     async def refuse(*args: Any, **kwargs: Any) -> None:
         raise FileNotFoundError("vite")

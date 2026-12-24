@@ -1,4 +1,5 @@
 import { handOpenRowToPane } from '../session-faces/open-row-focus';
+import { switchTiming } from '../switch-timing';
 import { activate as activateBrowserRow } from './browser-rows';
 import { clickEnv, notifyAgentFailure, type ClickCtrl, type RowLike } from './click-env';
 
@@ -74,6 +75,7 @@ export async function activateRow(ctrl: ClickCtrl, rowEl: Element | null, option
     const viaClick = options.viaClick === true;
     const row = rowEl as RowLike | null;
     const name = row && row.dataset.name;
+    if (viaClick) switchTiming()?.from('sidebar');
     if (!row || !name || handledWithoutSwitch(ctrl, row, name, viaClick)) return;
     const env = clickEnv();
     const sessionId = row.dataset.sessionId || null;

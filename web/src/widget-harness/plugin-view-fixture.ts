@@ -2,6 +2,7 @@ import { setPanels } from '../lib/cplug-ui/panel-views.svelte';
 import { PANEL_TAIL } from '../opscenter/cells/plugin-view/constants';
 import type { CplugRow } from '../lib/plugins-page/cplugs-adapter';
 import type { SlotId } from '../opscenter/engine/types';
+import type { WidgetFits } from '../opscenter/widgets/types';
 
 export const FIXTURE_PLUGIN_ID = 'fx-plugin';
 export const FIXTURE_VIEW = 'demo';
@@ -14,7 +15,7 @@ export const FIXTURE_SLOT = `${FIXTURE_KIND}:${PANEL_TAIL}-${FIXTURE_INSTALL_KEY
 
 export const FIXTURE_VIEW_PATH = '/__plugin-view-fixture__/index.html';
 
-const FIXTURE_FITS = { sizes: ['tall', 'medium', 'large', 'full'], anySize: true, min: { w: 2, h: 4 } };
+export const FIXTURE_FITS: WidgetFits = { sizes: ['tall', 'medium', 'large', 'full'], anySize: true, min: { w: 2, h: 4 } };
 
 function fixtureRow(on: boolean): CplugRow {
   return {

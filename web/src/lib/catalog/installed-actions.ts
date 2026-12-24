@@ -5,6 +5,7 @@ import { MAX_PATH_CHARS, MAX_SCRIPT_FILES, boundedList, clipChars } from './boun
 import { refusalCodeOf, refusalPayloadOf } from './install-actions';
 import { hasPermissionDiffChanges, type FlaggedWarningMeta, type PermissionDiffData } from './permission-diff';
 import type { CardScreenshotView } from './card';
+import { INDEX_KIND_CPLUG } from './kind-display';
 import type { CplugFactsData, InstalledItem, UpdateDiff } from './types';
 import { buildUpdateNotes, hasCplugCapabilities, type UpdateNoteItem } from './update-notes';
 
@@ -47,8 +48,10 @@ function rowFromBody(body: Record<string, unknown> | null): InstalledItem | null
     return typeof body.install_id === 'string' ? (body as InstalledItem) : null;
 }
 
+const NEVER_AUTO_UPDATE_KINDS: readonly string[] = ['mod', INDEX_KIND_CPLUG, 'plugin'];
+
 export function offersAutoUpdate(row: InstalledItem | null | undefined): boolean {
-    return !!row && row.scope === 'global' && canWrite(row);
+    return !!row && row.scope === 'global' && !NEVER_AUTO_UPDATE_KINDS.includes(row.kind ?? '') && canWrite(row);
 }
 
 /* its own sentence */
@@ -213,7 +216,7 @@ export function updateConsentSheet(
               screenshots: meta?.screenshots ?? [],
               noPermissions: Boolean(cplugFacts && (cplugFacts.permissions?.length ?? 0) === 0),
               noTools: Boolean(cplugFacts && (cplugFacts.tools?.length ?? 0) === 0),
-              permissionsUnchanged: Boolean(cplugFacts && hasCaps && !permChanges),
+              permissionsUnchanged: Boolean(cplugFacts && hasCaps && permissionDiff && !permChanges),
           }
         : null;
     const ackOnly =

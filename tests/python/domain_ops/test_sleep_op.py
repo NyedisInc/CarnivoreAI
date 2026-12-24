@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -255,3 +256,18 @@ def test_an_unreadable_registration_id_stops_the_close_before_any_kill(throwaway
     with pytest.raises(RuntimeError):
         asyncio.run(session_sleep.close_for_sleep(_real_manager({"ses_x": blind}), name=NAME, socket=throwaway_socket, session_id=own))
     assert blind.stopped is False and _pane_facts(throwaway_socket, NAME) == (pid, epoch)
+
+
+def test_the_coffee_cup_refuses_an_automatic_sleep_but_not_a_persons_own(state_dir, monkeypatch, tmp_path) -> None:  # noqa: F811
+    from src.config import settings
+
+    config = tmp_path / "config.json"
+    monkeypatch.setattr(settings, "auth_config_file", str(config))
+    _insert(state_dir)
+    _present_then_gone(monkeypatch, TMUX_PRESENT, TMUX_GONE)
+    for text in (json.dumps({"auto_sleep": {"keep_awake": [ROW_UUID]}}), "{not json"):
+        config.write_text(text)
+        outcome = asyncio.run(sleep_ops.auto_sleep_session(_state(), ROW_UUID))
+        assert (outcome.status, outcome.code) == ("refused", session_sleep.REFUSED_KEEP_AWAKE)
+        assert not session_sleep.is_asleep(_row(state_dir))
+    assert _sleep(ROW_UUID).status == "asleep"

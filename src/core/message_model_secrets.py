@@ -15,6 +15,7 @@ from src.core.message_model_secret_guards import (  # noqa: F401
     is_placeholder_jwt,
     shannon_entropy,
 )
+from src.core.secret_scanning import redaction_only as _shapes
 from src.core.secret_scanning import aws_name as _aws
 from src.core import message_model_secret_redaction as _redact
 from src.core.secret_scanning.accepted_matches import accepted_matches
@@ -81,6 +82,7 @@ REDACTION_ONLY_DETECTORS: Tuple[str, ...] = (
     DETECTOR_URL_USERINFO,
     DETECTOR_ASSIGNED_CREDENTIAL,
     DETECTOR_WEBHOOK_URL,
+    *_shapes.NAMES,
 )
 
 ALL_DETECTORS: Tuple[str, ...] = VENDOR_DETECTORS + EXTRA_VENDOR_DETECTORS + REDACTION_ONLY_DETECTORS + (
@@ -128,6 +130,7 @@ class _VendorPattern:
     placeholder_check: Callable[[str], bool] = is_placeholder
     accept: Optional[Callable[[Match[str]], bool]] = None
     redact_accept: Optional[Callable[[Match[str]], bool]] = None
+    needs: str = ""
 
 
 _GITHUB_RE = re.compile(
@@ -219,6 +222,13 @@ _WEBHOOK_URL_RE = re.compile(
 )
 
 _VENDOR_PATTERNS: Tuple[_VendorPattern, ...] = (
+    *(
+        _VendorPattern(
+            name, regex, regex, check_payload=False, redaction_only=True,
+            guard_placeholders=guarded, accept=accept, redact_accept=accept,
+        )
+        for name, regex, accept, guarded in _shapes.PATTERNS
+    ),
     _VendorPattern(
         DETECTOR_OP_SERVICE_ACCOUNT, _OP_TOKEN_RE, _redact.OP_SERVICE_ACCOUNT,
         require_mixed_alphabet=True,
@@ -307,7 +317,7 @@ _VENDOR_PATTERNS: Tuple[_VendorPattern, ...] = (
         check_payload=False, redaction_only=True,
     ),
     _VendorPattern(DETECTOR_API_KEY_HEADER, _API_KEY_HEADER_RE, _redact.API_KEY_HEADER),
-    _VendorPattern(DETECTOR_JWT, JWT_RE, _redact.JWT, placeholder_check=is_placeholder_jwt),
+    _VendorPattern(DETECTOR_JWT, JWT_RE, _redact.JWT, placeholder_check=is_placeholder_jwt, needs="eyJ"),
 )
 
 
@@ -352,6 +362,8 @@ def _scan_vendor_pattern(
     claimed: ClaimedSpans,
 ) -> List[SecretFinding]:
     findings: List[SecretFinding] = []
+    if pattern.needs not in text:
+        return findings
     regex = pattern.redact_regex if trust_vendor_marker else pattern.regex
     accept = pattern.redact_accept if trust_vendor_marker else pattern.accept
     claims: List[Tuple[int, int]] = []
@@ -364,12 +376,14 @@ def _scan_vendor_pattern(
         if not trust_vendor_marker and _vendor_guard_drops(pattern, value):
             continue
         start, end = match.span(group)
-        if claimed.overlaps(start, end):
+        overlap = claimed.overlaps(start, end)
+        if overlap and pattern.detector not in (DETECTOR_PEM_PRIVATE_KEY, DETECTOR_MINISIGN_SECRET_KEY):
             continue
         if pattern.guard_placeholders and is_placeholder(value):
             continue
         findings.append(_finding(pattern.detector, value, start))
-        claims.append((start, end))
+        if not overlap:
+            claims.append((start, end))
     if claims:
         claimed.merge(claims)
     return findings

@@ -66,7 +66,8 @@ async def _current_item(request: Request, link: LinkRecord, store: owner_link.Li
 async def lookup_link(request: Request, body: LinkBody) -> dict:
     """What the link's approval is and its real choices, without using the link.
 
-    Output: {approval_id, kind, agent, project, question, choices}. Raises 409 with a code (link_used, link_expired, link_revoked,
+    Output: {approval_id, kind, agent (who asks), target (the session an agent action acts on), project, question, body (the full
+    arguments or dialog text), cut (the body has text missing), display, choices}. Raises 409 with a code (link_used, link_expired, link_revoked,
     link_unknown, approval_stale).
     """
     store = owner_link.get_store()
@@ -75,7 +76,9 @@ async def lookup_link(request: Request, body: LinkBody) -> dict:
     except LinkError as exc:
         raise _refused(exc) from exc
     item = await _current_item(request, link, store, body.token)
-    return {"approval_id": item["id"], "kind": item.get("kind"), "agent": item.get("session_name") or item.get("caller"),
+    return {"approval_id": item["id"], "kind": item.get("kind"), "agent": owner_link.requester_of(item),
+            "target": item.get("session_name") if item.get("source") == "agent_action" else None,
+            "body": item.get("body") or "", "cut": owner_link.is_cut(item.get("body")), "display": item.get("display"),
             "project": item.get("project"), "question": item.get("question") or item.get("summary"),
             "choices": owner_link.choices_for(item), "multi_select": bool(item.get("multi_select")),
             "confirm_text": item.get("confirm_text")}

@@ -398,6 +398,8 @@ async def call_tool(manager: Any, caller: AgentCaller, name: str, args: Any) -> 
         result = await _run_tool(manager, caller, name, args)
     mcp_events.finish(event, result, denied_by_gate=mcp_events.take_gate_denied())
     reply_sentence.attach(name, args, result)
+    if caller.external and name not in WRITE_TOOLS and isinstance(result, dict):
+        result = await read_tools.starred(name, result)
     logger.info("mcp.tool_result", tool=called, chars=result_chars(result), is_error=bool(isinstance(result, dict) and result.get("isError")))
     return result
 

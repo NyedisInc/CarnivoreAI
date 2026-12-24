@@ -2,20 +2,23 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 import sqlite3
-from typing import Any, Dict, List, get_args
+from typing import Any, Dict, List, Optional, Set, Tuple, get_args
 
 import structlog
 
 from src.core import db
+from src.core.crosstalk import bus as crosstalk_bus, directory
 from src.core.mcp.caller import AgentCaller
-from src.core.mcp import lean_answers
+from src.core.mcp import lean_answers, read_tools
 from src.core.mcp.common import ToolError, _ok
 from src.core.swarm.types import TurnOnError
 from src.core.swarm.cards import ops, port as card_port
 from src.plugins.sdk.cards import CardRefused
 from src.plugins.sdk.storage import CplugSchemaError
-from src.core.swarm import answers, body, brief, conflicts, done_feed, facts, naming_rules, project_agent, promotion, question_close, receipts, rename, reports, rewind, routing, say, spawn, store, stream, suggest, views, waiting
+from src.core.swarm import answers, body, brief, conflicts, done_feed, facts, naming_rules, project_agent, promotion, question_close, question_events, receipts, rename, reports, rewind, routing, say, spawn, store, stream, stream_sources, suggest, views, waiting
 from src.core.swarm import effort as effort_floor
 from src.core.swarm.settings import LookShape
 
@@ -23,6 +26,11 @@ logger = structlog.get_logger()
 
 DEFAULT_CONVERSATION_LIMIT = 20
 DETAIL_CONVERSATION_LIMIT = 50
+_QUESTION_ID = re.compile(r"(?:q|ev:escalated:question):(\d+):(?:ask|answer|hop)\b")
+NOT_YOURS = ("messages between agents are shown only to an agent that sent or received them; "
+             "crosstalk_threads_list has your own")
+NOT_PROVEN = ("your session could not be matched to this computer's list just now, so every message between agents was left out, "
+              "your own included; ask again, or read crosstalk_inbox")
 
 
 def _agent_id(args: dict) -> int:
@@ -55,6 +63,50 @@ async def swarm_agent(manager: Any, caller: AgentCaller, args: dict) -> dict:
     return await _read(views.detail(manager, _agent_id(args)))
 
 
+def _question(entry: Dict[str, Any]) -> Optional[int]:
+    found = _QUESTION_ID.match(str(entry.get("id")))
+    return int(found[1]) if found else None
+
+
+async def _crosstalk_key(manager: Any, caller: AgentCaller) -> Optional[str]:
+    if caller.proxied_agent_id:
+        return await asyncio.to_thread(directory.agent_session_uuid, caller.proxied_agent_id)
+    try:
+        return (await crosstalk_bus.caller_identity(manager, caller))["key"]
+    except ToolError:
+        return None
+
+
+async def _questions_of(manager: Any, caller: AgentCaller) -> Set[int]:
+    try:
+        me = await spawn.parent_agent(manager, caller)
+    except spawn.SpawnRefused:
+        return set()
+    return {q for e in await question_events.question_events(me, stream.WHOLE_THREAD) if (q := _question(e)) is not None}
+
+
+async def _own_mail_only(manager: Any, caller: AgentCaller, agent: Dict[str, Any], entries: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], str]:
+    if not any(e.get("kind") == "traffic" or _question(e) is not None for e in entries):
+        return entries, ""
+    key = await _crosstalk_key(manager, caller)
+    own = await asyncio.to_thread(directory.agent_session_uuid, agent["id"])
+    if key is None or (own is None and agent.get("session_row_id") is not None):
+        return [e for e in entries if e.get("kind") != "traffic" and _question(e) is None], NOT_PROVEN
+    if key == own:
+        return entries, ""
+    asked = await _questions_of(manager, caller) if any(_question(e) is not None for e in entries) else set()
+    return [e for e in entries if (e.get("peer_session_uuid") == key if e.get("kind") == "traffic"
+                                   else (q := _question(e)) is None or q in asked)], NOT_YOURS
+
+
+def _starred(answer: Dict[str, Any]) -> Dict[str, Any]:
+    clean = read_tools.scrub(json.loads(json.dumps(answer, default=str)))
+    for entry in clean["entries"]:
+        if entry.get("kind") == "traffic":
+            entry["summary"] = stream_sources.summary_line(entry["text"])
+    return clean
+
+
 async def swarm_conversation(manager: Any, caller: AgentCaller, args: dict) -> dict:
     since = args.get("since")
     wide = lean_answers.detail_flag(args) or since is not None
@@ -65,8 +117,13 @@ async def swarm_conversation(manager: Any, caller: AgentCaller, args: dict) -> d
         raise ToolError("since must be an entry id from an earlier read")
 
     async def read() -> dict:
-        page = await stream.page(await views.get_agent_row(_agent_id(args)), since=since, limit=limit)
-        return {**page, "entries": done_feed.for_agents(page["entries"])}
+        agent = await views.get_agent_row(_agent_id(args))
+        page = await stream.page(agent, since=since, limit=limit)
+        entries = done_feed.for_agents(page["entries"])
+        kept, why = await _own_mail_only(manager, caller, agent, entries)
+        left_out = len(entries) - len(kept)
+        return await asyncio.to_thread(_starred, {
+            **page, "entries": kept, **({"messages_left_out": left_out, "left_out_why": why} if left_out else {})})
 
     return await _read(read())
 
@@ -397,7 +454,7 @@ TOOLS: dict = {
                    {"agent_id": {"type": "integer", "minimum": 1}}, ["agent_id"], swarm_agent),
     "swarm_conversation": (
         "A Swarm agent's newest 20 conversation entries, oldest first (the owner's messages, the agent's, its cards). A bigger "
-        "limit reaches older ones; detail true defaults to 50.",
+        "limit reaches older ones; detail true defaults to 50. Messages between other agents are left out and counted.",
         {"agent_id": {"type": "integer", "minimum": 1}, "detail": _DETAIL,
          "limit": {"type": "integer", "minimum": 1, "maximum": stream.MAX_LIMIT},
          "since": {"type": "string", "description": "an entry id: only later entries"}},

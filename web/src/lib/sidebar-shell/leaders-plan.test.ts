@@ -6,6 +6,7 @@ import { buildListPlan, type PaintInput } from './plan';
 import type { RowPlan } from './row-plan';
 import { indexLeaders } from './leaders';
 import { init as initLeaderToggle, leadersShown, setLeadersShown } from '../drawer/leader-visibility';
+import { setSleepingFolded } from '../drawer/sleep-fold.svelte';
 import type { LegacyDrawer, SidebarRow } from './legacy';
 import { swarmSwitch } from '../swarm-switch/control.svelte';
 
@@ -38,6 +39,7 @@ const rows = [task, lead, boss, alpha];
 beforeEach(() => {
     localStorage.clear();
     initLeaderToggle();
+    setSleepingFolded(false);
     Store.load();
     setQuery('');
     roster.agents = [
@@ -102,38 +104,82 @@ describe('leader placement in the plan', () => {
         const plan = buildListPlan(stubs(), input([]))!;
         expect(plan.parts[0]).toMatchObject({ type: 'leader', key: 'leader:alpha' });
     });
-    it('the leaders toggle hides SysOp, company and project agents (listed and ghost) and keeps sessions, feature and task agents', () => {
+    it('the leaders toggle hides ghost and asleep leaders, drops leader marks, and keeps live running, pinned, and worker agents visible', () => {
         const feature: SidebarRow = { name: 'cloude_feature', session_row_id: 21, project_id: 1, project_name: 'one' };
         const worker: SidebarRow = { name: 'cloude_worker', session_row_id: 22, project_id: 1, project_name: 'one' };
+        const asleepAlpha: SidebarRow = { ...alpha, asleep: true, status: 'asleep' };
+        const asleepBoss: SidebarRow = { ...boss, asleep: true, status: 'asleep' };
+        const liveLead: SidebarRow = { ...lead, label: 'AL.PH.A. (Home)', swarm_agent_id: 3 };
         roster.agents = [
             ...roster.agents,
             { id: 4, rank: 'feature', display_name: 'A feature', session_row_id: 21 },
             { id: 5, rank: 'task', display_name: 'A task', session_row_id: 22 },
             { id: 6, rank: 'project', display_name: 'Ghost lead', project_id: 4 },
         ];
-        const all = [task, lead, boss, alpha, feature, worker];
+        const all = [task, liveLead, asleepBoss, asleepAlpha, feature, worker];
         const shown = JSON.stringify(buildListPlan(stubs(), input(all))!.parts);
         for (const key of ['cloude_alpha', 'cloude_boss', 'cloude_lead', 'swarm-agent:6']) expect(shown).toContain(key);
         setLeadersShown(false);
         const plan = buildListPlan(stubs(), input(all))!;
         const hidden = JSON.stringify(plan.parts);
         expect(plan.parts.some((p) => p.type === 'leader')).toBe(false);
-        for (const key of ['cloude_alpha', 'cloude_boss', 'cloude_lead', 'swarm-agent:6']) expect(hidden).not.toContain(key);
-        for (const key of ['cloude_task', 'cloude_feature', 'cloude_worker']) expect(hidden).toContain(key);
+        for (const key of ['cloude_alpha', 'cloude_boss', 'swarm-agent:6']) expect(hidden).not.toContain(key);
+        for (const key of ['cloude_lead', 'cloude_task', 'cloude_feature', 'cloude_worker']) expect(hidden).toContain(key);
+        const company = plan.parts.find((p) => p.key === 'c:7');
+        expect(company?.type === 'company' && company.leader).toBeNull();
+        expect(hidden).not.toContain('"data-leader"');
         setLeadersShown(true);
         expect(JSON.stringify(buildListPlan(stubs(), input(all))!.parts)).toContain('cloude_alpha');
     });
 
-    it('with the Swarm switch off no leader is drawn though the toggle stays on; on again, they return', () => {
-        const all = [task, lead, boss, alpha];
+    it('a pinned leader (live or asleep) always appears in the pinned band even when show leaders is off', () => {
+        const pinnedLiveLead: SidebarRow = { ...lead, is_pinned: true, swarm_agent_id: 3 };
+        const pinnedAsleepBoss: SidebarRow = { ...boss, asleep: true, status: 'asleep', is_pinned: true };
+        setLeadersShown(false);
+        const plan = buildListPlan(stubs(), input([task, pinnedLiveLead, pinnedAsleepBoss]))!;
+        const pinnedBand = plan.parts.find((p) => p.type === 'section' && p.key === 'pinned');
+        expect(pinnedBand?.type).toBe('section');
+        if (pinnedBand?.type !== 'section') return;
+        const pinnedKeys = [
+            ...pinnedBand.rows.map((r) => r.key),
+            ...(pinnedBand.sleepingRows ?? []).map((r) => r.key),
+        ];
+        expect(pinnedKeys).toContain('cloude_lead');
+        expect(pinnedKeys).toContain('cloude_boss');
+        const company = plan.parts.find((p) => p.key === 'c:7');
+        expect(company?.type).toBe('company');
+        if (company?.type === 'company') {
+            expect(company.sections[0]?.rows.map((r) => r.key)).toContain('cloude_lead');
+        }
+    });
+
+    it('a typed search finds an asleep leader even when show leaders is off', () => {
+        const asleepBoss: SidebarRow = { ...boss, asleep: true, status: 'asleep' };
+        setLeadersShown(false);
+        setQuery('boss');
+        const plan = buildListPlan(stubs(), {
+            rows: [task, asleepBoss], density: 'compact', listing: { ok: true }, missing: [], arrangement: null,
+            opts: { query: 'boss', searchList: true },
+        })!;
+        expect(JSON.stringify(plan.parts)).toContain('cloude_boss');
+    });
+
+    it('with the Swarm switch off no leader mark is drawn and asleep leaders hide though the toggle stays on; live leaders stay visible; on again, leader marks return', () => {
+        const asleepAlpha: SidebarRow = { ...alpha, asleep: true, status: 'asleep' };
+        const all = [task, lead, boss, asleepAlpha];
         try {
             swarmSwitch.data = { enabled: false };
             const plan = buildListPlan(stubs(), input(all))!;
             expect(plan.parts.some((p) => p.type === 'leader')).toBe(false);
-            expect(JSON.stringify(plan.parts)).not.toContain('cloude_alpha');
+            const serialized = JSON.stringify(plan.parts);
+            expect(serialized).not.toContain('cloude_alpha');
+            expect(serialized).not.toContain('"data-leader"');
+            expect(serialized).toContain('cloude_lead');
             expect(leadersShown()).toBe(true);
             swarmSwitch.data = { enabled: true };
-            expect(JSON.stringify(buildListPlan(stubs(), input(all))!.parts)).toContain('cloude_alpha');
+            const onPlan = buildListPlan(stubs(), input(all))!;
+            expect(onPlan.parts[0]).toMatchObject({ type: 'leader', key: 'leader:alpha' });
+            expect(JSON.stringify(onPlan.parts)).toContain('cloude_alpha');
         } finally {
             swarmSwitch.data = null;
         }

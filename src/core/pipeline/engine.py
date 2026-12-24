@@ -4,12 +4,14 @@ from __future__ import annotations
 import sqlite3
 import threading
 import time
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import structlog
 
+from src.core.boot import quiet_gate
 from src.core.deepsearch import fallback_hook
 from src.core.pipeline import contract as C
 from src.core.pipeline import activity, gone_notice, plugin_db, recent, registry, scan, status, switch
@@ -197,8 +199,13 @@ class Engine:
     def run_scan(self) -> None:
         if self._boot_scan_delay > 0 and self._wait(self._stop, self._boot_scan_delay):
             return
+        turn = quiet_gate.turn_sync()
         while not self._stop.is_set():
-            self.scanner.run_once()
+            with turn as run:
+                if not run or self._stop.is_set():
+                    return
+                self.scanner.run_once()
+            turn = nullcontext(True)
             self.scan_ticks += 1
             self.signal_caught_up()
             self._push()

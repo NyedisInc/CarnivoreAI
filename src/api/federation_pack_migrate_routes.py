@@ -48,8 +48,8 @@ class CodeBody(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    branch: Optional[str] = Field(default=None, max_length=300)
-    head: Optional[str] = Field(default=None, max_length=64)
+    branch: Optional[str] = Field(default=None, max_length=300, pattern=r"^[^-]")
+    head: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{40,64}$")
     remote: Optional[str] = Field(default=None, max_length=500)
     stats: Optional[Dict[str, int]] = None
     blob_id: Optional[str] = Field(default=None, max_length=64)

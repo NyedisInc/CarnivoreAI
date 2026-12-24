@@ -77,6 +77,7 @@ class UiPreferenceValues(BaseModel):
     sidebar_fold_sleeping: Optional[StrictBool] = None
     sidebar_fold_sleeping_mobile: Optional[StrictBool] = None
     mute_agent_spawned_sessions: Optional[StrictBool] = None
+    quiet_agent_helpers_only: Optional[StrictBool] = None
     sidebar_hide_empty_sections: Optional[StrictBool] = None
     menu_order: Optional[List[str]] = None
     rail_hidden_icons: Optional[List[str]] = None

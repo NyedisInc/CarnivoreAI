@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from src.core.boot import quiet_gate
 from src.core.boot.steps import BootStep
 
 if TYPE_CHECKING:
@@ -20,8 +21,11 @@ async def _run(app) -> None:
 
     request = catalog_default_installs.boot_request(app)
     try:
-        await asyncio.to_thread(lambda: mods_routes._scan(request, reconcile=True))
-        await catalog_default_installs.install_defaults(request)
+        async with quiet_gate.turn() as run:
+            if not run:
+                return
+            await asyncio.to_thread(lambda: mods_routes._scan(request, reconcile=True))
+            await catalog_default_installs.install_defaults(request)
     except Exception as exc:  # noqa: BLE001
         logger.warning("mods_boot_failed", error=type(exc).__name__)
 

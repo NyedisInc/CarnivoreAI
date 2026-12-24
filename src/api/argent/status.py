@@ -70,7 +70,7 @@ def _status_sync() -> Dict[str, Any]:
                                        logged_in=login["state"] in ("logged_in", "login_soon"), login_expired=login["state"] == "login_expired")
     return {"feature_on": feature_on(), "settings": cfg.as_public(), "state": state,
             "refusal": {"code": refusal, "message": health.REFUSALS[refusal]} if refusal else None,
-            "health": report.as_public(), "login": login}
+            "health": report.as_public(), "login": login, "relay_refused": get_runtime().store.relay_refusal()}
 
 
 @router.get("/status")

@@ -1,3 +1,4 @@
+import { switchTiming } from '../switch-timing';
 
 export interface CollectionState {
     rows: Record<string, unknown>[];
@@ -66,6 +67,14 @@ function keyOf(name: string, row: Record<string, unknown>): string | null {
     return typeof row.session_uuid === 'string' ? row.session_uuid : null;
 }
 
+function withAsleep<T>(records: T[], asleep: T[]): T[] {
+    type Row = { id?: number; session_uuid?: string };
+    const held = new Set(records.map((row) => (row as Row).session_uuid));
+    const extra = asleep.filter((row) => !held.has((row as Row).session_uuid));
+    if (!extra.length) return records;
+    return [...records, ...extra].sort((a, b) => Number((b as Row).id ?? 0) - Number((a as Row).id ?? 0));
+}
+
 function cloneRow(row: Record<string, unknown>): Record<string, unknown> {
     const copy: Record<string, unknown> = { ...row };
     const session = copy.session;
@@ -92,7 +101,8 @@ export const RESYNC_RETRY_MS = 5000;
 
 export const RESYNC_RETRY_MAX_MS = 60000;
 
-export const RESYNC_JITTER_MS = 4000;
+export const RESYNC_JITTER_MS = 300;
+
 export class ListingStore {
     private stream: string | null = null;
     private seq = 0;
@@ -123,6 +133,12 @@ export class ListingStore {
     }
 
     rows<T = Record<string, unknown>>(name: string): T[] | null {
+        const own = this.held<T>(name);
+        const asleep = own && name === 'records' ? this.held<T>('asleep') : null;
+        return own && asleep ? withAsleep(own, asleep) : own;
+    }
+
+    private held<T>(name: string): T[] | null {
         if (!this.live) return null;
         const held = this.collections.get(name);
         if (!held || !held.status.ok) return null;
@@ -165,7 +181,9 @@ export class ListingStore {
         if (this.live || this.hasSynced || !this.cached || Date.now() > this.cachedUntil) return null;
         const col = this.cached.collections[name];
         if (!col || col.ok === false || !Array.isArray(col.rows)) return null;
-        return col.rows.map((row) => (
+        const asleep = name === 'records' ? this.cached.collections.asleep : undefined;
+        const rows = asleep && asleep.ok !== false && Array.isArray(asleep.rows) ? withAsleep(col.rows, asleep.rows) : col.rows;
+        return rows.map((row) => (
             name === 'list' ? { ...cloneRow(row), ...PROVISIONAL_FIELDS } : { ...cloneRow(row), provisional: true }
         )) as T[];
     }
@@ -283,6 +301,7 @@ export class ListingStore {
                 this.apply(f);
             }
             this.live = true;
+            switchTiming()?.mark('live_ms');
             this.notify([LIVENESS, ...this.collections.keys()]);
         })();
         this.syncing = run;
@@ -384,6 +403,7 @@ export class ListingStore {
     }
 
     private notify(names: string[]): void {
+        if (names.includes('asleep') && !names.includes('records')) names = [...names, 'records'];
         for (const fn of [...this.listeners]) {
             try {
                 fn(names);

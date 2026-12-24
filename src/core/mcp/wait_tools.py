@@ -17,7 +17,7 @@ _DIALOG_KEYS = ("kind", "title", "question", "prompt", "summary")
 
 
 def _decode(raw: bytes) -> str:
-    return strip_ansi(raw.decode("utf-8", errors="replace")).replace("\r", "")
+    return strip_ansi(redact_whole(raw.decode("utf-8", errors="replace"))).replace("\r", "")
 
 
 def _spec(args: dict, *, need_until: bool) -> waits.WaitSpec:

@@ -40,7 +40,7 @@ def _db() -> sqlite3.Connection:
         "CREATE TABLE sessions (id INTEGER PRIMARY KEY, parent_session_id INTEGER, agent_type TEXT, "
         "agent_family TEXT, agent_family_source TEXT, title TEXT, tmux_socket TEXT, tmux_name TEXT, "
         "tmux_created_epoch INTEGER, activity_state TEXT, activity_state_at TEXT, "
-        "claude_session_uuid TEXT, working_dir TEXT, lifecycle TEXT)"
+        "claude_session_uuid TEXT, working_dir TEXT, lifecycle TEXT, fork_kind TEXT)"
     )
     rows = [
         (43, "carnivore_Agent_-_Cloude_Code", OTHER_EPOCH, "uuid-43", "Carnivore", "running"),

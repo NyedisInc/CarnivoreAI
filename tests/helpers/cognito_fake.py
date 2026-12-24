@@ -48,6 +48,7 @@ class FakeCognito:
     def __init__(self) -> None:
         self.users: Dict[str, str] = {}
         self.disabled: set = set()
+        self.unverified: set = set()
         self.sessions: Dict[str, Dict[str, Any]] = {}
         self.access_tokens: Dict[str, str] = {}
         self.refresh_tokens: Dict[str, str] = {}
@@ -63,6 +64,14 @@ class FakeCognito:
 
     def refuse(self, target: str, type_name: str, times: int = 1) -> None:
         self.refusals.setdefault(target, []).extend([type_name] * times)
+
+    def change_address(self, old: str, new: str, verified: bool) -> None:
+        self.users[new] = self.users.pop(old)
+        if not verified:
+            self.unverified.add(new)
+        for state in self.sessions.values():
+            state["email"] = new if state["email"] == old else state["email"]
+        self.access_tokens = {t: new if e == old else e for t, e in self.access_tokens.items()}
 
     def targets(self) -> List[str]:
         return [name for name, _payload in self.calls]
@@ -170,7 +179,7 @@ class FakeCognito:
         address = email if self.email_override is None else self.email_override
         if address:
             attributes.append({"Name": "email", "Value": address})
-        attributes.append({"Name": "email_verified", "Value": "true"})
+        attributes.append({"Name": "email_verified", "Value": "false" if address in self.unverified else "true"})
         return {"Username": username, "UserAttributes": attributes}
 
     def _revoketoken(self, payload: Dict[str, Any]) -> Dict[str, Any]:

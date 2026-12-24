@@ -12,6 +12,7 @@ import structlog
 
 from src.core import config_writer
 from src.core.dev_tools import git_guard
+from src.core.pack.transport import hardened
 
 logger = structlog.get_logger()
 
@@ -103,7 +104,14 @@ async def run_git(args: Sequence[str], *,
                   timeout: float = GIT_TIMEOUT_SECONDS) -> Tuple[int, str, str]:
     if not git_guard.git_available():
         raise GitUnavailable("git is not installed on this machine")
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    repo = args[args.index("-C") + 1] if "-C" in args else None
+    checkout = hardened.command_of(args) == "reset"
+    try:
+        env = await asyncio.to_thread(hardened.own_env, repo, command=hardened.command_of(args), keep_lfs=checkout, network=checkout, listing=not hardened.plain(args))
+    except hardened.FilterListUnreadable as exc:
+        logger.warning("blueprint_git_not_run_unguarded", error=str(exc))
+        return (hardened.UNREADABLE_RC, "", f"git was not run: {exc}")
+    args = hardened.guarded(args)
     try:
         proc = await asyncio.create_subprocess_exec(
             "git", *args, stdout=asyncio.subprocess.PIPE,
@@ -206,6 +214,11 @@ async def create_worktree(plan: WorktreePlan, *, root: str) -> bool:
                               f"{parent!r} resolves outside {root_real!r}")
     if os.path.lexists(plan.path):
         raise WorktreeRefused("worktree_path_taken", f"{plan.path!r} appeared before the add")
+    source = plan.branch if plan.branch_exists else plan.base_branch
+    encrypts = ("this project encrypts files with its own git settings, and Carnivore does not run a folder's own "
+                "programs, so they would be unreadable in the worktree. make it in a terminal with git worktree add")
+    if await asyncio.to_thread(hardened.lands_encrypted, plan.repo, "", source, air_gap=False):
+        raise WorktreeRefused("worktree_failed", encrypts)
     if plan.branch_exists:
         args = ["-C", plan.repo, "worktree", "add", "--", plan.path, plan.branch]
     else:
@@ -215,5 +228,16 @@ async def create_worktree(plan: WorktreePlan, *, root: str) -> bool:
     if code != 0:
         logger.warning("blueprint_worktree_failed", repo=plan.repo, code=code)
         raise WorktreeRefused("worktree_failed", f"git worktree add failed: {err[:500]}")
+    undo = ["-C", plan.repo, "worktree", "remove", "--force", plan.path]
+    try:
+        code, _out, err = await run_git(["-C", plan.path, *hardened.FILL_WORKTREE])
+    except WorktreeTimeout:
+        await run_git(undo)
+        raise
+    if code != 0:
+        logger.warning("blueprint_worktree_not_filled", repo=plan.repo, code=code)
+        sealed = await asyncio.to_thread(hardened.lands_encrypted, plan.path, "", "HEAD", air_gap=False)
+        await run_git(undo)
+        raise WorktreeRefused("worktree_failed", encrypts if sealed else f"git could not fill the worktree: {err[:500]}")
     logger.info("blueprint_worktree_created", repo=plan.repo, path=plan.path)
     return True

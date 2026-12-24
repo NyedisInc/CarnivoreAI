@@ -154,6 +154,6 @@ def settings_refused(sender: str, outcome: str, signer: str, named_master: str) 
               "named": THIS_COMPUTER if named_master == seams.install_id else (seams.label_of(named_master) or named_master[:8]),
               "held": THIS_COMPUTER if held == seams.install_id else (seams.label_of(held) or held[:8])}
     actions = [{"id": "open_pack", "label_key": f"{_T}action.open_pack", "href": "#pack"}]
-    detail = outcome if outcome in ("not_alpha", "unsigned", "unpinned") else "bad_signature"
+    detail = outcome if outcome in ("not_alpha", "stand_in", "unsigned", "unpinned") else "bad_signature"
     service.raise_alert(REFUSED_PREFIX + sender, source=SOURCE, severity=K.SEV_WARN, title_key=f"{_T}settings_refused.title",
                         detail_key=f"{_T}settings_refused.detail.{detail}", params=params, auto_resolve=False, actions=actions)

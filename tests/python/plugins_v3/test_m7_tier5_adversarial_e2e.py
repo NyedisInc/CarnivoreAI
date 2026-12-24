@@ -570,7 +570,7 @@ def test_tier5_bug5_autopublish_cas_failure_preserves_pending_s3_and_leaves_appr
         sh.reset(api)
         monkeypatch.setattr(api.http_api, "ADMIN_GITHUB_USER_ID", sh.ADMIN_ID)
         monkeypatch.setenv("GATES_REQUIRED", "1")
-        monkeypatch.delenv("AUTO_PUBLISH", raising=False)
+        monkeypatch.setenv("AUTO_PUBLISH", "1")
 
         admin_tok = sh.token(api, sh.ADMIN_ID)
         st_tok = api.app.handler(sh.event("POST", "/v1/bot-tokens", json.dumps({"label": "g", "scopes": ["list", "gate", "verify"]}), admin_tok))
@@ -592,7 +592,7 @@ def test_tier5_bug5_autopublish_cas_failure_preserves_pending_s3_and_leaves_appr
             "folder_digest": digest,
             "digest": digest,
             "gates": [{"n": n, "id": "g", "verdict": "pass"} for n in range(1, 13)],
-            "review": {"digest": digest, "status": "reviewed", "verdict": "clean", "summary": "Runs safely. No issues found.", "warnings": []},
+            "review": {"digest": digest, "status": "reviewed", "coverage": {"complete": True}, "verdict": "clean", "summary": "Runs safely. No issues found.", "warnings": []},
         }
 
         orig_update = api.submissions.update_with_event
@@ -639,7 +639,7 @@ def test_tier5_bug5_autopublish_cas_failure_preserves_pending_s3_and_leaves_appr
             "folder_digest": digest2,
             "digest": digest2,
             "gates": [{"n": n, "id": "g", "verdict": "pass"} for n in range(1, 13)],
-            "review": {"digest": digest2, "status": "reviewed", "verdict": "clean", "summary": "Runs safely. No issues found.", "warnings": []},
+            "review": {"digest": digest2, "status": "reviewed", "coverage": {"complete": True}, "verdict": "clean", "summary": "Runs safely. No issues found.", "warnings": []},
         }
         r_ok = api.app.handler(
             sh.event("POST", f"/v1/submissions/{sid2}/gate-result", json.dumps({"owner": "gate-1", "outcome": "passed", "report": report2}), bot_tok)

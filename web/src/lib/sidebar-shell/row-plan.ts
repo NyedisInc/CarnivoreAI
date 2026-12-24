@@ -8,6 +8,7 @@ import type { Membership } from '../swarm-membership/member-face';
 import { closedPart } from './row-closed';
 import { offloadedPart } from './row-offloaded';
 import { sessionMark, showsStatusLight } from '../sessions/agent-marks';
+import { isFoldedGhost } from '../sessions/ghost-row';
 import { iconVisible } from '../drawer/row-icon-prefs';
 import type { SidebarRow } from './legacy';
 import { colorValue, isRowIcon } from '../open-files/row-looks';
@@ -179,7 +180,7 @@ function sessionRowAttrs(r: SidebarRow, band: string | undefined, renameState: s
         ...bandAttrs(r.name, band),
         'data-active': r.is_this_tab ? '1' : '0',
         'data-asleep': r.asleep ? '1' : undefined,
-        'data-ghost': r.agent_managed === true ? '1' : undefined,
+        'data-ghost': isFoldedGhost(r) ? '1' : undefined,
         'data-archived': r.archived === true ? '1' : undefined,
         'data-closed': r.closed === true ? '1' : undefined,
         'data-pinned': r.is_pinned ? '1' : '0',
@@ -196,7 +197,7 @@ function sessionRowAttrs(r: SidebarRow, band: string | undefined, renameState: s
 
 function ledPlanFor(r: SidebarRow, host: RowHost): LedPlan | null {
     if (!showsStatusLight(str(r.agent_family) || null, str(r.status_source) || null) || r.closed === true || r.archived === true) return null;
-    const isGhost = r.agent_managed === true;
+    const isGhost = isFoldedGhost(r);
     const rawStatus = str(r.status);
     return {
         status: isGhost && rawStatus === 'finished_unread' ? 'idle' : rawStatus,

@@ -286,6 +286,7 @@ class TaskRow(NamedTuple):
     ppid: int
     cpu_ns: int
     rss_kb: int
+    running: Optional[int] = None
 
 
 def task_table() -> Optional[List[TaskRow]]:
@@ -310,7 +311,7 @@ def task_table() -> Optional[List[TaskRow]]:
             got = lib.proc_pidinfo(pid, _PROC_PIDTASKINFO, 0, ctypes.byref(task), ctypes.sizeof(task))
             if got == ctypes.sizeof(task):
                 ticks = task.total_user + task.total_system
-                out.append(TaskRow(pid, info.ppid, ticks * tb.numer // tb.denom, task.resident_size // 1024))
+                out.append(TaskRow(pid, info.ppid, ticks * tb.numer // tb.denom, task.resident_size // 1024, task.numrunning))
             else:
                 out.append(TaskRow(pid, info.ppid, 0, 0))
         return out

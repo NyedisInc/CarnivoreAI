@@ -331,7 +331,7 @@ def _release_for(repo: Path, commit: str, version_tags: list[str]) -> str:
 def _added_commits(repo: Path, paths: list[Path]) -> tuple[dict[Path, tuple[str, int]], set[Path]]:
     rel = {p.relative_to(repo).as_posix(): p for p in paths}
     dirs = sorted({str(Path(r).parent) for r in rel})
-    out = _git_strict(repo, "log", "--full-history", "-C", "--find-copies-harder", "--name-status", "--format=%x00%H %ct", "--", *dirs)
+    out = _git_strict(repo, "log", "--full-history", "-M", "--name-status", "--format=%x00%H %ct", "--", *dirs)
     origin = {r: [p] for r, p in rel.items()}
     found: dict[Path, tuple[str, int]] = {}
     ended_on_add: dict[Path, str] = {}
@@ -352,7 +352,7 @@ def _added_commits(repo: Path, paths: list[Path]) -> tuple[dict[Path, tuple[str,
                     ended_on_add[target] = sha
                 else:
                     ended_on_add.pop(target, None)
-                if cols[0][0] in "RC":
+                if cols[0][0] == "R":
                     origin.setdefault(names[0], []).append(target)
     candidates = set(ended_on_add.values())
     outside: set[Path] = set()

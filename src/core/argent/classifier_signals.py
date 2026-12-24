@@ -2,21 +2,23 @@
 from __future__ import annotations
 
 import asyncio
+import subprocess
 from pathlib import Path
 from typing import Iterable, Optional
 
 from src.core.argent import classifier
+from src.core.swarm.gitrun import run_git
 
 GIT_TIMEOUT = 5.0
 
 
 async def _git(directory: str, *args: str) -> str:
     try:
-        proc = await asyncio.create_subprocess_exec("git", "-C", directory, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-        out, _ = await asyncio.wait_for(proc.communicate(), GIT_TIMEOUT)
-    except (OSError, asyncio.TimeoutError):
+        done = await asyncio.to_thread(run_git, Path(directory), *args, timeout=GIT_TIMEOUT, optional_locks=False, untrusted_repo=True,
+                                       optional_filters=True)
+    except (OSError, subprocess.TimeoutExpired):
         return ""
-    return out.decode("utf-8", "replace") if proc.returncode == 0 else ""
+    return done.stdout if done.returncode == 0 else ""
 
 
 async def gather(directory: str, last_prompt: str, extra_files: Iterable[str] = ()) -> classifier.Signals:

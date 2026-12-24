@@ -5,6 +5,7 @@ from typing import Any
 
 from src.core.computers import add_preview
 from src.core.mcp import agent_tool_switches, route_adapters as ra
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.common import ToolError
 
 SHOWN_ON = "pack, computers"
@@ -77,14 +78,14 @@ async def _add(call: ra.Call) -> Any:
 
 
 def _add_summary(args: dict, _target: Any) -> str:
-    target, port, fp = str(args.get("ssh_target", ""))[:254], args.get("ssh_port"), str(args.get("host_key_sha256", ""))[:64]
+    target, port, fp = str(args.get("ssh_target", "")), args.get("ssh_port"), str(args.get("host_key_sha256", ""))
     seen = add_preview.recall(target, port if isinstance(port, int) else None)
     if seen is None or seen["host_key_sha256"] != fp:
         trust, then = "host key not previewed", "preview it first"
     else:
         trust = {"same": "already trusted", "new": "new, it will be trusted"}.get(seen["known"], "CHANGED from the trusted key")
         then = ", ".join(seen["blockers"]) or "install carnivore there and join this pack"
-    return f"add computer {target}{f':{port}' if port else ''}, host key {fp} ({trust}), {then}"
+    return f"add computer {cut(target, 254)}{f':{port}' if port else ''}, host key {cut(fp, 64)} ({trust}), {then}"
 
 
 def _leave(call: ra.Call) -> Any:
@@ -117,18 +118,18 @@ SPECS = (
         description="Remove a linked computer: it is told, its access to this computer ends and its sessions leave the lists. "
                     "Always waits for the owner's approval.",
         properties=_COMPUTER, required=("computer",), invoke=_remove,
-        summary=lambda args, _t: f"remove the computer {args.get('computer', '')[:64]}", example={"computer": "studio-install-id"},
+        summary=lambda args, _t: f"remove the computer {cut(args.get('computer', ''), 64)}", example={"computer": "studio-install-id"},
     ),
     ra.RouteTool(
         name="computer_direction_set", route="src.api.computers_routes:put_direction", gate=ra.ACT,
         description="Stop a computer from controlling this one (direction one_way): this computer still drives it. Only one_way is "
                     "open to an agent; letting a computer control this one is the owner's choice in the app.",
         properties={**_COMPUTER, "direction": {"type": "string", "enum": ["both", "one_way"]}}, required=("computer", "direction"),
-        invoke=_direction, summary=lambda args, _t: f"make the computer {args.get('computer', '')[:64]} one way (it cannot control this one)",
+        invoke=_direction, summary=lambda args, _t: f"make the computer {cut(args.get('computer', ''), 64)} one way (it cannot control this one)",
         example={"computer": "studio-install-id", "direction": "one_way"},
     ),
     ra.RouteTool(
-        name="computer_add_preview", route="src.api.computers_routes:post_add_preview", gate=ra.READ,
+        name="computer_add_preview", route="src.api.computers_routes:post_add_preview", gate=ra.ARRANGE,
         description="Check a computer before adding it over ssh: its ssh host key (and whether this computer already trusts it), whether keys log "
                     "in, and what is blocking (no console login, no homebrew, an installer that is too old, already set up or joined). Changes nothing.",
         properties=_SSH, required=("ssh_target",), invoke=_add_preview, example={"ssh_target": "alex@studio"},

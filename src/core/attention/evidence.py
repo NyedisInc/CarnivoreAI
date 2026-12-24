@@ -244,6 +244,8 @@ class Evidence:
 
     manifest: Optional[Any] = None
 
+    last_prompt_from_agent: Optional[bool] = None
+
     def active_pane(self) -> Any:
         return self.codex.pane if self.codex is not None else self.pane
 

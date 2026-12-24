@@ -2,10 +2,12 @@
   import { parseLine, parseMarkdown, type MdInline } from './task-manager-markdown';
   import TaskManagerCommandBox from './TaskManagerCommandBox.svelte';
   import { clipBlocks, clipInline } from './task-manager-markdown-clip';
+  import { nameLinks, type LinkName } from './task-manager-link-names';
 
-  let { text, inline = false, limit = 0, more = false }: { text: string; inline?: boolean; limit?: number; more?: boolean } = $props();
-  const blocks = $derived(inline ? [] : clipBlocks(parseMarkdown(text), limit, more));
-  const line = $derived(inline ? clipInline(parseLine(text), limit, more).nodes : []);
+  let { text, inline = false, limit = 0, more = false, names = [] }: { text: string; inline?: boolean; limit?: number; more?: boolean; names?: readonly LinkName[] } = $props();
+  const source = $derived(nameLinks(text, names));
+  const blocks = $derived(inline ? [] : clipBlocks(parseMarkdown(source), limit, more));
+  const line = $derived(inline ? clipInline(parseLine(source), limit, more).nodes : []);
 </script>
 
 {#snippet runs(nodes: MdInline[])}{#each nodes as node, at (at)}{#if node.t === 'text'}{node.v}{:else if node.t === 'strong'}<strong>{@render runs(node.c)}</strong>{:else if node.t === 'em'}<em>{@render runs(node.c)}</em>{:else if node.t === 'code'}<code class="hmd-code">{node.v}</code>{:else}<a class="hmd-link" href={node.href} target="_blank" rel="noopener noreferrer">{@render runs(node.c)}</a>{/if}{/each}{/snippet}

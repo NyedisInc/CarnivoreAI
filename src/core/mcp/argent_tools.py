@@ -5,6 +5,7 @@ from typing import Any
 
 from src.core.mcp import route_adapters as ra
 from src.core.mcp import session_target
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError, _ok
 
@@ -131,7 +132,7 @@ SPECS = (
         properties={"item_id": {"type": "string", "minLength": 1, "maxLength": 200}, "amount_micros": {"type": "integer", "minimum": 1, "description": "the EXTRA amount added to your current allotment on approval, not a new cap, in whole millionths of a dollar, above zero"},
                     "reason": {"type": "string", "minLength": 1, "maxLength": 500}},
         required=("item_id", "amount_micros", "reason"), invoke=_budget_request,
-        summary=lambda args, _t: f"ask for {args.get('amount_micros')} micros more argent budget on {str(args.get('item_id'))[:80]}",
+        summary=lambda args, _t: f"ask for {args.get('amount_micros')} micros more argent budget on {cut(args.get('item_id'), 80)}",
         example={"item_id": "wi_fixture", "amount_micros": 5000000, "reason": "fixture"},
     ),
     ra.RouteTool(
@@ -146,7 +147,7 @@ SPECS = (
                     "is queued for the work item. Waits for the owner.",
         properties={"item_id": {"type": "string", "minLength": 1, "maxLength": 200}, "reason": {"type": "string", "maxLength": 200}},
         required=("item_id",), invoke=_work_item_close,
-        summary=lambda args, _t: f"close argent work item {str(args.get('item_id'))[:80]}",
+        summary=lambda args, _t: f"close argent work item {cut(args.get('item_id'), 80)}",
         example={"item_id": "wi_fixture"},
     ),
     ra.RouteTool(
@@ -158,7 +159,7 @@ SPECS = (
                     "until": {"type": "string", "minLength": 10, "maxLength": 40}, "work_item_id": {"type": "string", "minLength": 1, "maxLength": 200},
                     "reason": {"type": "string", "minLength": 3, "maxLength": 200}},
         required=("session_id", "since", "until", "work_item_id", "reason"), invoke=_retag,
-        summary=lambda args, _t: f"re-tag argent spend of {str(args.get('session_id'))[:60]} to {str(args.get('work_item_id'))[:60]}",
+        summary=lambda args, _t: f"re-tag argent spend of {cut(args.get('session_id'), 60)} to {cut(args.get('work_item_id'), 60)}",
         example={"session_id": "ses_fixture", "since": "2026-11-01T00:00:00Z", "until": "2026-11-02T00:00:00Z", "work_item_id": "wi_fixture", "reason": "fixture"},
     ),
     ra.RouteTool(
@@ -184,7 +185,7 @@ SPECS = (
         properties={"kind": {"type": "string", "enum": ["project", "feature", "story"]}, "parent_id": {"type": "string", "maxLength": 200},
                     "title": {"type": "string", "minLength": 1, "maxLength": 200}},
         required=("kind", "title"), invoke=_work_item_create,
-        summary=lambda args, _t: f"create argent {str(args.get('kind'))[:20]}: {str(args.get('title'))[:80]}",
+        summary=lambda args, _t: f"create argent {cut(args.get('kind'), 20)}: {cut(args.get('title'), 80)}",
         example={"kind": "project", "title": "fixture"},
     ),
 )

@@ -10,7 +10,7 @@ from src.core.catalog.index_cache import IndexSnapshot
 from src.core.catalog.publisher_rename import find_installed_item
 from src.core.catalog.revocation import KIND_KEY, KIND_VERSION, version_subject
 from src.core.skills.ledger_types import InstalledItem
-from src.core.skills.updates import update_available
+from src.core.skills.updates import NEVER_AUTO_UPDATE_KINDS, update_available
 from src.models.catalog import CatalogItem, ItemVersion
 from src.models.catalog_api import (
     CatalogItemView,
@@ -100,16 +100,20 @@ def is_version_flagged(version: Optional[ItemVersion]) -> bool:
     return bool(rev is not None and getattr(rev, "verdict", None) == "flagged")
 
 
+RevocationLookup = Tuple[Dict[str, str], Dict[str, str], Dict[str, str]]
+
+
 def revocation_lookup(
     snapshot: Optional[IndexSnapshot] = None,
     cache: Any = None,
-) -> Tuple[Dict[str, str], Dict[str, str], Dict[str, str]]:
+) -> RevocationLookup:
     if snapshot is None and cache is not None and hasattr(cache, "snapshot"):
         snapshot = cache.snapshot()
     revoked_keys: Dict[str, str] = {}
     revoked_versions: Dict[str, str] = {}
     refused_items: Dict[str, str] = {}
     verified = getattr(snapshot, "verified", None)
+    stored_read = False
     if cache is not None and hasattr(cache, "_floor_and_revocations"):
         try:
             _floor, seen = cache._floor_and_revocations()
@@ -118,6 +122,7 @@ def revocation_lookup(
                     revoked_keys.setdefault(ref.subject.strip().upper(), ref.since)
                 elif ref.kind == KIND_VERSION:
                     revoked_versions.setdefault(ref.subject, ref.since)
+            stored_read = True
         except Exception:
             pass
     if verified is not None:
@@ -126,7 +131,7 @@ def revocation_lookup(
                 revoked_keys.setdefault(ref.subject.strip().upper(), ref.since)
             elif ref.kind == KIND_VERSION:
                 revoked_versions.setdefault(ref.subject, ref.since)
-        if cache is not None and hasattr(cache, "revoked_sets"):
+        if not stored_read and cache is not None and hasattr(cache, "revoked_sets"):
             try:
                 keys, versions = cache.revoked_sets(verified)
                 for k in keys:
@@ -148,8 +153,9 @@ def item_revocation_status(
     publisher_key_id: str,
     snapshot: Optional[IndexSnapshot] = None,
     cache: Any = None,
+    lookup: Optional[RevocationLookup] = None,
 ) -> Tuple[bool, Optional[str], Optional[str]]:
-    revoked_keys, revoked_versions, refused_items = revocation_lookup(snapshot, cache)
+    revoked_keys, revoked_versions, refused_items = lookup if lookup is not None else revocation_lookup(snapshot, cache)
     subj = version_subject(item_id, version) if item_id and version else ""
     if subj and subj in revoked_versions:
         since = revoked_versions[subj] or None
@@ -164,7 +170,7 @@ def item_revocation_status(
 
 
 def installed_ref(
-    installed: InstalledItem, snapshot: IndexSnapshot, *, cache: Any = None
+    installed: InstalledItem, snapshot: IndexSnapshot, *, cache: Any = None, lookup: Optional[RevocationLookup] = None
 ) -> InstalledRef:
     revoked, _reason, _since = item_revocation_status(
         item_id=installed.item_id,
@@ -172,6 +178,7 @@ def installed_ref(
         publisher_key_id=installed.publisher_key_id,
         snapshot=snapshot,
         cache=cache,
+        lookup=lookup,
     )
     return InstalledRef(
         install_id=installed.install_id,
@@ -184,7 +191,7 @@ def installed_ref(
 
 
 def installed_view(
-    installed: InstalledItem, snapshot: IndexSnapshot, *, cache: Any = None
+    installed: InstalledItem, snapshot: IndexSnapshot, *, cache: Any = None, lookup: Optional[RevocationLookup] = None
 ) -> InstalledItemView:
     revoked, revocation_reason, revoked_since = item_revocation_status(
         item_id=installed.item_id,
@@ -192,6 +199,7 @@ def installed_view(
         publisher_key_id=installed.publisher_key_id,
         snapshot=snapshot,
         cache=cache,
+        lookup=lookup,
     )
     return InstalledItemView(
         install_id=installed.install_id,
@@ -203,7 +211,7 @@ def installed_view(
         digest=installed.digest,
         scope=installed.scope,
         project_path=installed.project_path,
-        auto_update=installed.auto_update,
+        auto_update=installed.auto_update and installed.kind not in NEVER_AUTO_UPDATE_KINDS,
         source_index_url=installed.source_index_url,
         publisher_key_id=installed.publisher_key_id,
         revision=installed.revision,
@@ -237,8 +245,10 @@ def item_view(
     snapshot: IndexSnapshot,
     untrusted: bool,
     cache: Any = None,
+    lookup: Optional[RevocationLookup] = None,
 ) -> CatalogItemView:
     raw: Dict[str, Any] = item.model_dump(mode="json")
+    lookup = lookup if lookup is not None else revocation_lookup(snapshot, cache)
     featured = () if snapshot.verified is None else snapshot.verified.featured
     latest_ver = latest_version(item)
     versions_out: List[Dict[str, Any]] = []
@@ -253,6 +263,7 @@ def item_view(
             publisher_key_id=str((ver_dict.get("sig") or {}).get("key_id", "")),
             snapshot=snapshot,
             cache=cache,
+            lookup=lookup,
         )
         enriched = dict(ver_dict)
         enriched["flagged"] = ver_flagged
@@ -277,6 +288,7 @@ def item_view(
         publisher_key_id=latest_ver.sig.key_id if latest_ver is not None else "",
         snapshot=snapshot,
         cache=cache,
+        lookup=lookup,
     )
     return CatalogItemView(
         featured_rank=featured.index(item.id) if item.id in featured else None,
@@ -291,7 +303,7 @@ def item_view(
         versions=versions_out,
         cost=raw.get("cost"),
         installed=(
-            None if installed is None else installed_ref(installed, snapshot, cache=cache)
+            None if installed is None else installed_ref(installed, snapshot, cache=cache, lookup=lookup)
         ),
         untrusted=untrusted,
         installed_by_default=item.id in DEFAULT_ITEM_IDS,
@@ -312,7 +324,9 @@ def item_views(
     snapshot: IndexSnapshot,
     untrusted: bool,
     cache: Any = None,
+    lookup: Optional[RevocationLookup] = None,
 ) -> List[CatalogItemView]:
+    lookup = lookup if lookup is not None else revocation_lookup(snapshot, cache)
     views: List[CatalogItemView] = [
         item_view(
             item,
@@ -320,6 +334,7 @@ def item_views(
             snapshot=snapshot,
             untrusted=untrusted,
             cache=cache,
+            lookup=lookup,
         )
         for item in items
     ]

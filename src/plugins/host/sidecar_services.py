@@ -238,7 +238,7 @@ def build_services(
         except PasteSessionNotFound as exc:
             raise guards.Refused("not_found", "no such session") from exc
         except PasteRefused as exc:
-            if exc.code in ("pane_dialog_open", "input_box_busy"):
+            if exc.code in ("pane_dialog_open", "dialog_unreadable", "input_box_busy"):
                 raise guards.Refused("dialog_open", exc.code, {"reason": exc.code}) from exc
             raise guards.Refused("permission_denied", exc.code, {"reason": exc.code}) from exc
         except PasteFailed as exc:

@@ -149,7 +149,7 @@ class ArgentStore:
             row = conn.execute("SELECT tenant_id, identity_id, display_name, expires_at FROM login WHERE tenant_id = ?", (tenant,)).fetchone() if tenant else None
             return dict(row) if row else None
 
-    def set_login(self, tenant_id: str, identity_id: str, display_name: str, expires_in: int, source: str = "own") -> Optional[str]:
+    def set_login(self, tenant_id: str, identity_id: str, display_name: str, expires_in: int, source: str = "own", giver: str = "") -> Optional[str]:
         now = self._clock()
         with closing(_open(self._state_dir)) as conn:
             previous = self._meta(conn, "tenant_id")
@@ -161,6 +161,9 @@ class ArgentStore:
             self._put_meta(conn, "tenant_id", tenant_id)
             self._put_meta(conn, "login_expired", "0")
             self._put_meta(conn, "login_source", source)
+            self._put_meta(conn, "login_giver", giver)
+            if source == "own":
+                conn.execute("DELETE FROM meta WHERE key = 'relay_refused'")
             conn.execute("COMMIT")
         return previous if previous and previous != tenant_id else None
 
@@ -170,7 +173,7 @@ class ArgentStore:
             conn.execute("BEGIN IMMEDIATE")
             if tenant:
                 conn.execute("DELETE FROM login WHERE tenant_id = ?", (tenant,))
-            conn.execute("DELETE FROM meta WHERE key IN ('tenant_id', 'login_expired', 'login_source')")
+            conn.execute("DELETE FROM meta WHERE key IN ('tenant_id', 'login_expired', 'login_source', 'login_giver', 'relay_refused')")
             conn.execute("COMMIT")
 
     def login_expired(self) -> bool:
@@ -241,6 +244,26 @@ class ArgentStore:
     def login_source(self) -> str:
         with closing(_open(self._state_dir)) as conn:
             return self._meta(conn, "login_source") or "own"
+
+    def login_giver(self) -> str:
+        with closing(_open(self._state_dir)) as conn:
+            recorded = self._meta(conn, "login_giver")
+            source = self._meta(conn, "login_source") or "own"
+        if recorded is not None:
+            return recorded
+        return source[len("relay:"):] if source.startswith("relay:") else ""
+
+    def relay_refusal(self) -> str:
+        with closing(_open(self._state_dir)) as conn:
+            return self._meta(conn, "relay_refused") or ""
+
+    def set_relay_refusal(self, part: str) -> bool:
+        if part == self.relay_refusal():
+            return False
+        with closing(_open(self._state_dir)) as conn:
+            self._put_meta(conn, "relay_refused", part)
+        resource_push.notify(topics.ARGENT_STATUS)
+        return True
 
     def pair_state(self) -> Tuple[int, str]:
         with closing(_open(self._state_dir)) as conn:

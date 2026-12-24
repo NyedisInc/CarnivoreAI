@@ -122,9 +122,15 @@ def _safe_dev_prefix_match(path: str, prefix: str) -> bool:
 CONTENT_SECURITY_POLICY_SELF_FRAMEABLE: str = build_csp(frame_ancestors=FRAME_ANCESTORS_SELF)
 
 
+USER_THEMES_PREFIX: str = "/themes/"
+CONTENT_SECURITY_POLICY_USER_THEME: str = "sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none';"
+
+
 def csp_for_path(path: str) -> str:
     if not isinstance(path, str):
         return CONTENT_SECURITY_POLICY
+    if path.startswith(USER_THEMES_PREFIX):
+        return CONTENT_SECURITY_POLICY_USER_THEME
     if path in SELF_FRAMEABLE_PATHS:
         return CONTENT_SECURITY_POLICY_SELF_FRAMEABLE
     if (
@@ -153,6 +159,9 @@ SECURITY_HEADERS: dict[str, str] = {
 OWN_POLICY_HEADER: str = "X-Carnivore-Own-Policy"
 
 
+JSON_TYPES: frozenset[str] = frozenset({"application/json", "application/problem+json"})
+
+
 def stamp_security_headers(headers, path: str = "", raw_path: bytes | str = "") -> None:
     own = OWN_POLICY_HEADER in headers
     if own:
@@ -166,3 +175,6 @@ def stamp_security_headers(headers, path: str = "", raw_path: bytes | str = "") 
             if raw_str and value == CONTENT_SECURITY_POLICY_SELF_FRAMEABLE and csp_for_path(raw_str) != CONTENT_SECURITY_POLICY_SELF_FRAMEABLE:
                 value = CONTENT_SECURITY_POLICY
         headers[header] = value
+    if path.startswith("/api/") and "Cache-Control" not in headers:
+        if headers.get("Content-Type", "").partition(";")[0].strip().lower() in JSON_TYPES:
+            headers["Cache-Control"] = "no-store"

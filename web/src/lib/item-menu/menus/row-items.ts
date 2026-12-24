@@ -192,7 +192,7 @@ export const ROW_ITEMS: readonly RowItem[] = [
     },
     {
         id: 'mute', order: 530,
-        label: (c) => (c.muted ? 'unmute' : 'mute'),
+        label: (c) => (c.quietHelper ? tr('session.menu.show_as_normal') : c.muted ? 'unmute' : 'mute'),
         available: (c) => !isSessionless(c),
         enabled: always, reason: noReason,
     },

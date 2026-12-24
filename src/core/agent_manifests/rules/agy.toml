@@ -1,8 +1,8 @@
 
 id = "agy"
-version = "2026.12.04.1"
+version = "2026.12.21.1"
 min_engine_version = 1
-updated_at = "2026-12-04T00:00:00Z"
+updated_at = "2026-12-21T00:00:00Z"
 aliases = ["antigravity"]
 
 [[rules]]
@@ -14,6 +14,26 @@ visible_blocker = true
 any = [
   { contains = ["welcome to antigravity cli!", "choose your color scheme:"] },
   { contains = ["terms of service & data use", "↑/↓ navigate"] },
+]
+
+[[rules]]
+id = "folder_trust_blocked"
+state = "blocked"
+priority = 315
+region = "bottom_non_empty_lines(8)"
+visible_blocker = true
+contains = ["do you trust the contents of this project?", "yes, i trust this folder", "↑/↓ navigate"]
+
+[[rules]]
+id = "sign_in_blocked"
+state = "blocked"
+priority = 310
+region = "bottom_non_empty_lines(16)"
+visible_blocker = true
+any = [
+  { contains = ["select login method:", "↑/↓ navigate"] },
+  { contains = ["your browser should open automatically", "shift+up/down navigate"] },
+  { contains = ["paste the authorization code below:", "shift+up/down navigate"] },
 ]
 
 [[rules]]

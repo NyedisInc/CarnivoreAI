@@ -230,6 +230,36 @@ async def test_error_reply_is_a_nonzero_returncode_not_an_exception() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_command_list_is_one_line_and_its_replies_stay_with_it() -> None:
+    def answer(tmux: FakeTmux, line: str) -> bytes:
+        out = b""
+        for command in line.split(" ; "):
+            tmux.number += 1
+            ok = "bad" not in command
+            out += block(tmux.number, [command.encode()], ok=ok) + block(9, [b"HOOK"], flags=0)
+            if not ok:
+                break
+        return out
+
+    opener = Opener(answer)
+    channel = make_channel(opener)
+    try:
+        await channel.start()
+        whole, broken, after = await asyncio.gather(
+            channel.command_list([("respawn-pane", "-t", "=s:"), ("pipe-pane", "a;b")]),
+            channel.command_list([("respawn-pane", "bad"), ("pipe-pane", "never")]),
+            channel.command("display-message", "next"))
+        assert opener.opened[0].lines[1:] == [
+            "respawn-pane '-t' '=s:' ; pipe-pane 'a;b'", "respawn-pane 'bad' ; pipe-pane 'never'", "display-message 'next'"]
+        assert [(r.ok, r.lines) for r in whole] == [(True, (b"respawn-pane '-t' '=s:'",)), (True, (b"pipe-pane 'a;b'",))]
+        assert [(r.ok, r.lines) for r in broken] == [(False, (b"respawn-pane 'bad'",))]
+        assert after.lines == (b"display-message 'next'",)
+        assert channel.is_up
+    finally:
+        await channel.stop()
+
+
+@pytest.mark.asyncio
 async def test_an_oversize_reply_fails_only_its_own_command() -> None:
     def big(tmux: FakeTmux, line: str) -> bytes:
         return block(tmux.number, [b"x" * 5000] if "big" in line else [b"small"])

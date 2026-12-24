@@ -78,7 +78,7 @@ test('desktop: no header bar, and the one pop-out control takes no layout space'
   expect(float).toMatch(/pointer-events:\s*none/);
   expect(btn!.dataset).toMatchObject({ btn: 'quiet', size: 'icon', tone: 'float' });
   expect(ruleBody(menuSrc, '.oc-open-float :global([data-home-open])')).toMatch(/pointer-events:\s*auto/);
-  expect(ruleBody(read('../lib/base/icon-button.css'), ":where([data-btn][data-size='icon'][data-tone='float'])"), 'faint at rest').toMatch(/opacity:\s*0\.\d/);
+  expect(ruleBody(read('../lib/base/icon-button.css'), ":where([data-btn][data-size='icon'][data-tone='float'], .oc-ibtn--float)"), 'faint at rest').toMatch(/opacity:\s*0\.\d/);
 });
 
 test('NEGATIVE: a phone still draws its strip and no floating control', () => {

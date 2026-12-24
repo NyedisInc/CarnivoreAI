@@ -159,6 +159,31 @@ async def test_classify_response_gates_on_confidence_and_fails_quiet():
     jev_low = await response_questions.classify_response("Standing by for Fable's verdict.", decide_fn=decide_jev_low)
     assert jev_low is not None and jev_low.waiting is False and jev_low.confidence == pytest.approx(0.58)
 
+    async def decide_borderline_manual(_feature_id: str, **_kw):
+        return DecideResult(
+            answers={
+                "waiting_on_human": {"value": True, "probability": 0.84},
+                "kind": {"value": "manual_action", "probabilities": {"manual_action": 0.72, "none": 0.28}},
+            },
+        )
+
+    borderline_manual = await response_questions.classify_response(
+        "BOOM — YOU'RE IN. Close Google Cloud Console and go add your accounts. Let me know if anything gives you static.",
+        decide_fn=decide_borderline_manual,
+    )
+    assert borderline_manual is not None and borderline_manual.waiting is False and borderline_manual.confidence == pytest.approx(0.84)
+
+    async def decide_borderline_decision(_feature_id: str, **_kw):
+        return DecideResult(
+            answers={
+                "waiting_on_human": {"value": True, "probability": 0.75},
+                "kind": {"value": "decision"},
+            },
+        )
+
+    borderline_dec = await response_questions.classify_response("Ready when you are.", decide_fn=decide_borderline_decision)
+    assert borderline_dec is not None and borderline_dec.waiting is False and borderline_dec.confidence == pytest.approx(0.75)
+
     async def decide_jev_high(_feature_id: str, **_kw):
         return DecideResult(
             answers={

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { getContext, untrack } from 'svelte';
-  import { baseField } from './task-manager-base-field';
   import { Icon } from '../sdk/ui';
   import { DETAIL_SLOT, type DetailSlot } from './task-manager-detail-slot';
   import { BODY_OPTIONS, DEFAULT_BODY_OPTIONS, type BodyOptions } from './task-manager-body-options';
@@ -10,7 +9,7 @@
   import { placeOf } from './tick-place';
   const place = placeOf();
   import { forwardMenuKey, menuRightClick, providerMark, t, truncatedTip } from '../sdk';
-  import { huddle, loadThread, saveNote, toggleRow } from './huddle.svelte';
+  import { huddle, loadThread, toggleRow } from './huddle.svelte';
   import { askDelete } from './task-manager-tick-confirm.svelte';
   import { threadCount } from './task-manager-optimistic';
   import { isFocused } from './task-manager-focus.svelte';
@@ -40,6 +39,8 @@
   import TaskManagerFromProject from './TaskManagerFromProject.svelte';
   import TaskManagerTagged from './TaskManagerTagged.svelte';
   import TaskManagerWait from './TaskManagerWait.svelte';
+  import TaskManagerRecords from './TaskManagerRecords.svelte';
+  import TaskAttachIcons from './viewed/TaskAttachIcons.svelte';
   import TaskManagerGithubIssue from './TaskManagerGithubIssue.svelte';
   import TaskManagerSchedule from './TaskManagerSchedule.svelte';
   import { dueLabel, dueState, repeatLabel } from './task-manager-schedule';
@@ -103,8 +104,6 @@
     document.addEventListener('pointerdown', away, true);
     return () => document.removeEventListener('pointerdown', away, true);
   });
-  let editingNote = $state(false);
-  let noteDraft = $state('');
   let decided = false;
   $effect(() => {
     const now = asking;
@@ -122,15 +121,6 @@
   $effect(() => {
     if (open && item.thread_slim) void loadThread(untrack(() => item.id));
   });
-
-  function editNote(): void {
-    noteDraft = item.note;
-    editingNote = true;
-  }
-
-  async function commitNote(): Promise<void> {
-    if (await saveNote(item, noteDraft)) editingNote = false;
-  }
 
   function onGripKey(event: KeyboardEvent): void {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -211,14 +201,15 @@
     </span>
 {/snippet}
 
+
 {#snippet keysChrome()}
     <span class="hdr-keys" data-task-manager-keys={item.id}>
-      <button type="button" class="oc-ibtn oc-ibtn--bare tkm-key" data-task-manager-note-open={item.id}
-              aria-label={t(item.note ? 'cplug.taskmanager.row.note_edit' : 'cplug.taskmanager.row.note_add')}
-              title={t(item.note ? 'cplug.taskmanager.row.note_edit' : 'cplug.taskmanager.row.note_add')} onclick={editNote}><Icon name="docs" size={ico.main} strokeWidth={ico.stroke} /></button>
-      <button type="button" class="oc-ibtn oc-ibtn--bare tkm-key tkm-remove" data-task-manager-delete={item.id}
-              aria-label={t('cplug.taskmanager.row.delete', { text: plainText })}
-              onclick={() => askDelete(item, place)}><Icon name="close" size={ico.small} strokeWidth={ico.stroke} /></button>
+      <TaskAttachIcons {item} />
+      {#if open}
+        <button type="button" class="oc-ibtn oc-ibtn--bare tkm-key tkm-remove" data-task-manager-delete={item.id}
+                aria-label={t('cplug.taskmanager.row.delete', { text: plainText })}
+                onclick={() => askDelete(item, place)}><Icon name="close" size={ico.small} strokeWidth={ico.stroke} /></button>
+      {/if}
     </span>
 {/snippet}
 
@@ -228,26 +219,17 @@
       {#if options.subtasks}<TaskManagerForkedFrom {item} />{/if}
       <TaskManagerFromProject {item} />
       {#if !options.tabbedDetail}<TaskManagerTagged {item} />{/if}
+      
       {#if !options.tabbedDetail}<TaskManagerWait {item} />{/if}
+      {#if !options.tabbedDetail}<TaskManagerRecords itemId={item.id} />{/if}
       {#if options.issueLink}<TaskManagerGithubIssue {item} />{/if}
       {#if !options.tabbedDetail}<TaskManagerFromInbox {item} />{/if}
       {#if !options.tabbedDetail}<TaskManagerProgress id={item.id} full />{/if}
       {#if options.subtasks}<TaskManagerSteps entry={stepsOfItem(item.list, item.id)} open />{/if}
       <TaskManagerTitleEdit {item} />
       {#if options.scheduleBlocks && !isApproved(item.state)}<TaskManagerSchedule {item} />{/if}
-      {#if item.note && !editingNote && !options.tabbedDetail}
+      {#if item.note && !options.tabbedDetail}
         <p class="tkm-note" data-task-manager-note={item.id}><span class="hdr-label">{t('cplug.taskmanager.row.note')}</span>{item.note}</p>
-      {/if}
-      {#if editingNote}
-        <div class="tkm-note tkm-note-edit">
-          <span class="hdr-label">{t('cplug.taskmanager.row.note')}</span>
-          <textarea class="oc-field tkm-note-input" use:baseField rows="2" bind:value={noteDraft} placeholder={t('cplug.taskmanager.row.note_placeholder')}
-                    aria-label={t('cplug.taskmanager.row.note_placeholder')} data-task-manager-note-input={item.id}></textarea>
-          <div class="tkm-note-actions">
-            <button type="button" class="oc-btn oc-btn--sm" onclick={() => (editingNote = false)}>{t('cplug.taskmanager.row.note_cancel')}</button>
-            <button type="button" class="oc-btn oc-btn--sm oc-btn--confirm" data-task-manager-note-save={item.id} onclick={() => void commitNote()}>{t('cplug.taskmanager.row.note_save')}</button>
-          </div>
-        </div>
       {/if}
       {#if wrapped}{#if !options.tabbedDetail}<CrosstalkTrail {item} />{/if}{:else}<HuddleThread {item} closed={!!decisionKeys(item)} firstBubble conversation={!options.tabbedDetail} />{/if}
       <SwarmDecisionKeys {item} />
@@ -264,7 +246,7 @@
     <TaskWrapper state={taskState} onStateChange={peek} toggleProps={toggleProps}>
       {#snippet lead()}{@render leadChrome()}{/snippet}
       {#snippet head()}{@render headLine()}{/snippet}
-      {#snippet keys()}{#if open}{@render keysChrome()}{/if}{/snippet}
+      {#snippet keys()}{@render keysChrome()}{/snippet}
       {#snippet tabs()}{@render detailBody()}{/snippet}
     </TaskWrapper>
   {:else}
@@ -552,25 +534,6 @@
     .hdr-label {
       display: block;
       color: var(--oc-orange);
-    }
-
-    .tkm-note-edit {
-      display: flex;
-      flex-direction: column;
-      gap: var(--oc-space-1);
-    }
-
-    .tkm-note-input {
-      width: 100%;
-      padding: var(--oc-space-0-5) var(--oc-space-1-5);
-      font-size: var(--_fs);
-      resize: vertical;
-    }
-
-    .tkm-note-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--oc-space-1);
     }
 
     .tkm-by {

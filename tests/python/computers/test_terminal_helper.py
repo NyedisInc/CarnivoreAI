@@ -38,3 +38,25 @@ async def test_a_failed_open_ends_the_job_helper_not_started(tmp_path, monkeypat
     assert await terminal_helper.open_attach(job, created=True) is False
     assert (job.state, job.error) == ("failed", "helper_not_started") and seen[0].name == terminal_helper.COMMAND_NAME
     assert await terminal_helper.open_attach(job, created=True) is False and len(seen) == 1
+
+
+@pytest.mark.asyncio
+async def test_non_darwin_spawns_helper_directly(tmp_path, monkeypatch) -> None:
+    script = tmp_path / "join-helper.command"
+    script.write_text("#!/bin/sh\nexit 0\n")
+    script.chmod(0o700)
+    calls = []
+
+    async def fake_exec(*args, **kwargs):
+        calls.append((args, kwargs))
+        return types.SimpleNamespace()
+
+    monkeypatch.setattr(terminal_helper.sys, "platform", "linux")
+    monkeypatch.setattr(terminal_helper.asyncio, "create_subprocess_exec", fake_exec)
+    assert await terminal_helper._open_terminal(script) is True
+    assert calls == [((str(script),), {
+        "stdin": terminal_helper.asyncio.subprocess.DEVNULL,
+        "stdout": terminal_helper.asyncio.subprocess.DEVNULL,
+        "stderr": terminal_helper.asyncio.subprocess.DEVNULL,
+        "start_new_session": True,
+    })]

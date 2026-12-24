@@ -168,8 +168,7 @@ describe('pluginsStore consolidation across all 4 legacy entry points', () => {
         thirdPartyBarIndicators();
         const stopSettings = pluginSettingsIndex.start();
 
-        expect(mockState.pushRegistrations).toHaveLength(1);
-        expect(mockState.pushRegistrations[0]!.topics).toEqual([CPLUGS_TOPIC]);
+        expect(mockState.pushRegistrations.map((r) => r.topics)).toEqual([[CPLUGS_TOPIC], [CPLUG_SLOTS_TOPIC]]);
         expect(mockState.pushRegistrations[0]!.ms).toBe(POLL_MS);
         expect(mockState.onChangeCalls).toBe(0);
         expect(mockState.fetches.filter((f) => f.path === '/cplugs')).toHaveLength(1);

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { findRunningSessionBySlug } from '../launchpad/deep-link';
 import { mediaOf, NOTIFY_CLICK_MESSAGE } from './desktop-click';
 import {
+    buildReviewMediaUrl,
     formatNotifyMediaMeta,
     openNotifyMedia,
     resetNotifyCardCache,
@@ -155,5 +156,22 @@ describe('notify-media-popup (#3534)', () => {
         expect(mediaOf({ type: NOTIFY_CLICK_MESSAGE, toast_id: 't_1', media_id: '../evil' })).toEqual({ toastId: 't_1', mediaId: '' });
         expect(mediaOf({ type: 'other', toast_id: 't_1' })).toBeNull();
         expect(formatNotifyMediaMeta('image', null)).toEqual({ title: 'IMAGE', detail: undefined });
+    });
+
+    test('buildReviewMediaUrl prefers Phone Link remoteOrigin on localhost and wireNotifyMediaOpeners honors notify_fullscreen', () => {
+        const url = buildReviewMediaUrl({
+            remoteOrigin: 'https://agents.example.com',
+            toastId: 't_9',
+            mediaId: HEX,
+            fullscreen: true,
+        });
+        expect(url).toBe(`https://agents.example.com/?notify_toast=t_9&notify_media=${HEX}&notify_fullscreen=1`);
+
+        window.history.replaceState(null, '', `/?notify_toast=t_9&notify_media=${HEX}&notify_fullscreen=1`);
+        const go = vi.fn(async () => true);
+        const opener = vi.fn(async () => true);
+        wireNotifyMediaOpeners(go, opener);
+        expect(window.location.search).toBe('');
+        expect(opener).toHaveBeenCalledWith({ toastId: 't_9', mediaId: HEX, fullscreen: true });
     });
 });

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -10,13 +11,14 @@ from typing import Any, Dict, List
 
 import structlog
 
-from src.plugins.devwidgetlab.drafts import store
+from src.plugins.devwidgetlab.drafts import css_rules, store
 from src.plugins.devwidgetlab.errors import DraftInvalid
 from src.plugins.sdk import app_info
 
 logger = structlog.get_logger()
 
 NO_GIT = "git is not installed on this computer (no developer tools)"
+_BUILD_FILE = re.compile(r"package\.json|\.env.*|\.postcssrc.*|(?:postcss|svelte)\.config\..*", re.IGNORECASE)
 WIDGETS_JSON = "src/data/widgets.json"
 CONTRACTS_JSON = "src/data/widget-contracts.json"
 
@@ -52,6 +54,10 @@ def plan(folder: Path, repo: Path) -> Dict[str, Any]:
     warnings: List[str] = []
     if not app_info.git_available():
         problems.append(NO_GIT)
+    try:
+        css_rules.check_folder(folder)
+    except DraftInvalid as exc:
+        problems.append(str(exc))
     copies = []
     for rel in store.mirrored_files(folder):
         try:
@@ -59,6 +65,8 @@ def plan(folder: Path, repo: Path) -> Dict[str, Any]:
         except DraftInvalid as exc:
             problems.append(str(exc))
             continue
+        if _BUILD_FILE.fullmatch(Path(rel).name):
+            problems.append(f"{rel} is a file the build tool runs or takes its settings from, so a draft cannot ship it. remove it from the draft")
         exists = (repo / rel).is_file()
         changed = exists and _changed_since(repo, record.get("base_sha") or "", rel)
         if changed:

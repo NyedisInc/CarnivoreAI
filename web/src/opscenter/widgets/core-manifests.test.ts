@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { PLUGIN_VIEW_ID } from '../cells/plugin-view/constants';
 import { PLUGIN_VIEW_TEMPLATE_META } from '../cells/plugin-view/definition';
 import { describe, expect, test } from 'vitest';
@@ -21,7 +23,7 @@ const PAIRS: [string, CellMeta][] = [
 
 describe('core manifests', () => {
   test('there is exactly one manifest per cell and per instance kind', () => {
-    expect(CELL_IDS).toHaveLength(38);
+    expect(CELL_IDS).toHaveLength(39);
     expect(Object.keys(CORE_MANIFESTS).sort()).toEqual(PAIRS.map(([id]) => id).sort());
   });
 
@@ -61,7 +63,7 @@ describe('core manifests', () => {
 
   test('canvases follow each page default: the hidden-by-default cells reach the terminal page, the rest are home only', () => {
     for (const id of CELL_IDS) {
-      const expected = id === 'runs' || id === 'notes' || id === 'files' || id === 'scheduled-tasks' || id === 'keep-awake' || id === 'machine-stats' || id === 'changes' || id === 'task-manager-mk2' || id === 'task-manager-mk2-all' || id === 'crosstalk' || id === 'tasks' || id === 'tasks-all' || id === 'bookmarks' || id === 'bookmarks-all' || id === 'pipeline' || id === 'developer' || id === 'automations' || id === 'automations-all' || id === 'session-contents' || id === 'warroom' || id === 'shell' || id === 'timeline' || id === 'questions' || id === 'projects' || id === 'sessionchat' ? ['home', 'terminal'] : ['home'];
+      const expected = id === 'runs' || id === 'notes' || id === 'files' || id === 'scheduled-tasks' || id === 'keep-awake' || id === 'machine-stats' || id === 'cpu-monitor' || id === 'changes' || id === 'task-manager-mk2' || id === 'task-manager-mk2-all' || id === 'crosstalk' || id === 'tasks' || id === 'tasks-all' || id === 'bookmarks' || id === 'bookmarks-all' || id === 'pipeline' || id === 'developer' || id === 'automations' || id === 'automations-all' || id === 'session-contents' || id === 'warroom' || id === 'shell' || id === 'timeline' || id === 'questions' || id === 'projects' || id === 'sessionchat' ? ['home', 'terminal'] : ['home'];
       expect(CORE_MANIFESTS[coreWidgetId(id)]!.canvases).toEqual(expected);
     }
     expect(CORE_MANIFESTS['core.terminal']!.canvases).toEqual(['home', 'terminal']);
@@ -104,11 +106,18 @@ describe('manifestForSlot', () => {
 });
 
 describe('the manifest layer imports no component', () => {
+  const isRuneModule = (spec: string): boolean => {
+    const file = resolve(__dirname, spec);
+    return existsSync(`${file}.ts`) && !existsSync(file);
+  };
+
   test('no widgets/ source file imports a .svelte file except by type', () => {
+    expect(isRuneModule('./plugin-manifests-signal.svelte')).toBe(true);
+    expect(isRuneModule('./chrome/FrameFitBody.svelte'), 'a component is not one').toBe(false);
     const sources = import.meta.glob('./*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
     const offenders = Object.entries(sources)
       .filter(([path]) => !path.endsWith('.test.ts'))
-      .filter(([, text]) => /^import (?!type )[^;]*\.svelte'/m.test(text))
+      .filter(([, text]) => [...text.matchAll(/^import (?!type )[^;]*'([^']*\.svelte)'/gm)].some((hit) => !isRuneModule(hit[1]!)))
       .map(([path]) => path);
     expect(Object.keys(sources).length).toBeGreaterThan(3);
     expect(offenders).toEqual([]);

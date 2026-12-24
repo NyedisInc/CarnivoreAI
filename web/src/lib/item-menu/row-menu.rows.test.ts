@@ -147,6 +147,14 @@ describe('a live row (test_session_row_menu_superset)', () => {
         expect(layout).not.toContain('add-to');
     });
 
+    test('a quiet helper offers "show as normal", not "mute"; a silent ghost still offers unmute (#3581)', () => {
+        const label = (row: Record<string, unknown>) => itemsOf(ctxFor(liveRow(row))).find((i) => i.id === 'mute')!.label;
+        expect(label({ agent_managed: true, notifications_muted: false })).toMatch(/show[ _.]as[ _.]normal/);
+        expect(label({ agent_managed: true, notifications_muted: true })).toMatch(/^unmute/);
+        expect(label({ agent_managed: false, notifications_muted: false })).toMatch(/^mute/);
+        expect(ctxFor(liveRow({ agent_managed: true, notifications_muted: false })).quietHelper).toBe(true);
+    });
+
     test('mute states the result; fork and rename are refused with a reason', () => {
         const mute = (muted: boolean) => itemsOf(ctxFor(liveRow({ notifications_muted: muted }))).find((i) => i.id === 'mute')!.label;
         expect(mute(false)).toMatch(/^mute/);

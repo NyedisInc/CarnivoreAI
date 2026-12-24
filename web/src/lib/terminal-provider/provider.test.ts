@@ -49,6 +49,7 @@ describe('xterm provider: the interface contract', () => {
     const none = wrap(null);
     expect(none.cellSize()).toBeUndefined();
     expect(none.mouseEventsActive()).toBe(false);
+    expect(none.mouseEncoding()).toBeNull();
     expect(none.mouseService()).toBeUndefined();
     expect(() => { none.syncInputTextarea(); none.clearRenderer(); none.quiesceViewport(); }).not.toThrow();
   });
@@ -61,7 +62,7 @@ describe('xterm provider: the interface contract', () => {
     const h = wrap({
       _core: {
         _syncTextArea: () => synced.push(1), viewport, _mouseService: mouse,
-        coreMouseService: { areMouseEventsActive: true },
+        coreMouseService: { areMouseEventsActive: true, activeEncoding: 'SGR' },
         _renderService: { clear: () => cleared.push(1), dimensions: { css: { cell: { width: 9, height: 18 } } } },
       },
     });
@@ -71,6 +72,7 @@ describe('xterm provider: the interface contract', () => {
     expect(h.cellSize()).toEqual({ width: 9, height: 18 });
     expect(h.scrollBarWidth()).toBe(7);
     expect(h.mouseEventsActive()).toBe(true);
+    expect(h.mouseEncoding()).toBe('SGR');
     expect(h.mouseService()).toBe(mouse);
     h.quiesceViewport();
     expect(viewport.syncScrollArea()).toBeUndefined();

@@ -79,7 +79,7 @@ export interface SkillItem extends ManagerItem {
 
 function cardImagePath(locs: readonly SkillLocationRow[]): string | undefined {
     const art = (locs.find((l) => effective(l) && l.card_art) ?? locs.find((l) => l.card_art))?.card_art;
-    return art ? `/skills/card-art/${art.id}${art.rev ? `?rev=${encodeURIComponent(art.rev)}` : ''}` : undefined;
+    return art ? `/skills/card-art/${art.id}?size=card${art.rev ? `&rev=${encodeURIComponent(art.rev)}` : ''}` : undefined;
 }
 
 function effective(loc: SkillLocationRow): boolean {

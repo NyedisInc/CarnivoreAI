@@ -8,6 +8,7 @@ from src.plugins.taskmanager.roles import dnd_gate, tags
 from tests.python.cplugs.taskmanager.roles_rig import BASE
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client, note, pasted  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_tags import World, add, run, store_of
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 REASON = "the owner asked me in chat to take this one"
 
@@ -55,7 +56,7 @@ def test_a_reason_lets_the_claim_through_and_is_posted_for_the_owner(client, wor
     assert ok and body["status"] == "working"
     infos = [m for m in thread(world, item) if REASON in m["text"]]
     assert len(infos) == 1 and infos[0]["kind"] == "info" and infos[0]["author_key"] == "ses_new"
-    assert run(world.app, "task_manager_update", {"item": item, "state": "review"})[0]
+    assert run(world.app, "task_manager_update", {"item": item, "state": "review", **REVIEW_TEXT})[0]
 
 
 def test_an_ask_is_never_gated_and_the_owners_answer_lets_the_agent_in(client, world):

@@ -127,7 +127,7 @@ def test_every_screen_has_a_fixture_its_own_reader_recognizes(screen_id):
 def test_the_count_per_family_is_what_the_tables_hold():
     counts = C.counts_by_family()
     assert counts["claude"] == 19 and counts["codex"] == 4 and counts["cli"] == 1
-    assert sum(counts.values()) == len(SCREENS) == 38
+    assert sum(counts.values()) == len(SCREENS) == 40
 
 
 def test_every_manifest_fixture_here_is_named_as_synthetic():

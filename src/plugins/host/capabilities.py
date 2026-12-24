@@ -167,13 +167,11 @@ class Projects:
     def list(self, *, include_archived: bool = False, strict: bool = False) -> List[Dict[str, Any]]:
         from src.api import projects_service  # noqa: PLC0415
         from src.config import settings  # noqa: PLC0415
-        from src.models import ProjectResponse  # noqa: PLC0415
 
         view = projects_service.current_view(settings, include_archived=include_archived)
         if strict and view.degraded:
             raise OSError(view.detail or view.message or "the project list could not be read")
-        return [{"id": p.id, "name": p.name}
-                for p in projects_service.views_to_responses(view, ProjectResponse) if p.id is not None]
+        return [{"id": p["id"], "name": p["name"]} for p in view.projects if p["id"] is not None]
 
     def enclosing(self) -> Dict[str, List[str]]:
         if self._restricted:
@@ -181,13 +179,11 @@ class Projects:
         from src.api import projects_service  # noqa: PLC0415
         from src.config import settings  # noqa: PLC0415
         from src.core import project_directory  # noqa: PLC0415
-        from src.models import ProjectResponse  # noqa: PLC0415
 
         view = projects_service.current_view(settings)
         if view.degraded:
             raise OSError(view.detail or view.message or "the project list could not be read")
-        return project_directory.enclosing_projects({str(p.id): p.path for p in projects_service.views_to_responses(view, ProjectResponse)
-                                                     if p.id is not None and p.path})
+        return project_directory.enclosing_projects({str(p["id"]): p["path"] for p in view.projects if p["id"] is not None and p["path"]})
 
 
 def local_infos_from_app(app_state: Any) -> Infos:
@@ -235,9 +231,10 @@ def plugin_notify_type(cplug_id: str, requested: Optional[str]) -> str:
 
 
 def toaster(cplug_id: str, app_state: Any, prefix: str = "") -> Callable[..., Optional[ToastRef]]:
-    def toast(session_id: str, title: str, notify_type: Optional[str] = None) -> Optional[ToastRef]:
+    def toast(session_id: str, title: str, notify_type: Optional[str] = None, needs_you: bool = False) -> Optional[ToastRef]:
         from src.core import session_change_notice  # noqa: PLC0415
         from src.core.attention.raise_gate import resolve_raise  # noqa: PLC0415
+        from src.core.notifications.sources import toast as toast_source  # noqa: PLC0415
         from src.models import ToastNewMessage  # noqa: PLC0415
 
         manager = getattr(app_state, "session_manager", None)
@@ -254,11 +251,20 @@ def toaster(cplug_id: str, app_state: Any, prefix: str = "") -> Callable[..., Op
             gate = resolve_raise(
                 TOAST_KIND,
                 policy_store_attached=getattr(manager, "_notification_policy_store", None) is not None,
-                policy=manager.notification_policy_stamp(session_id))
+                policy=manager.notification_policy_stamp(session_id),
+                notify_type=plugin_notify_type(cplug_id, notify_type),
+                needs_you=bool(needs_you) and not prefix)
             if not gate.raises_toast:
                 return None
-            row = manager.record_toast(session_id=session_id, kind=TOAST_KIND, title=shown,
-                                       notify_type=plugin_notify_type(cplug_id, notify_type))
+            asks = bool(needs_you) and not prefix
+            token = toast_source.ASKS_OWNER.set(asks)
+            try:
+                row = manager.record_toast(session_id=session_id, kind=TOAST_KIND, title=shown,
+                                           notify_type=plugin_notify_type(cplug_id, notify_type))
+            finally:
+                toast_source.ASKS_OWNER.reset(token)
+            if asks:
+                toast_source.mark_asks_owner(row.id)
             session_change_notice.publish(app_state, json.loads(ToastNewMessage(toast=row).model_dump_json()))
             return ToastRef(row.session_id, row.id)
         except (ValueError, AttributeError, KeyError, TypeError) as exc:

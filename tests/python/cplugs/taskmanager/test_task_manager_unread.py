@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from src.core.mcp import tools
 from tests.python.cplugs.taskmanager.test_task_manager_focus import FOCUS, add, call, client, setup  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 LIST = "/api/v1/cplugs/huddle/lists/12"
 ITEMS = "/api/v1/cplugs/huddle/items"
@@ -36,7 +37,7 @@ def test_claude_writes_mark_unread_and_seen_clears_it_everywhere(client, setup):
     assert setup.published == []
     assert client.post(f"{ITEMS}/9999/seen").status_code == 404
 
-    for name, args in (("task_manager_update", {"state": "review"}),
+    for name, args in (("task_manager_update", {"state": "review", **REVIEW_TEXT}),
                        ("task_manager_reply", {"text": "see the log", "notify": True}), ("task_manager_ask", {"text": "ok to merge?"})):
         assert call(setup.manager, name, {"item": added["id"], **args})[0]
         assert row(client, added["id"])["unread"] is True, name
@@ -82,7 +83,7 @@ def test_the_badge_counts_open_items_only(client, setup):
     assert client.patch(f"{ITEMS}/{done}", json={"approved": True, "expected_revision": revision}).status_code == 200
     call(setup.manager, "task_manager_reply", {"item": done, "text": "late note", "notify": True})
     assert client.delete(f"{ITEMS}/{gone}").status_code == 200
-    assert client.patch(f"{ITEMS}/{asked}", json={"approved": True, "expected_revision": row(client, asked)["revision"]}).status_code == 200
+    assert client.patch(f"{ITEMS}/{asked}", json={"approved": True, "expected_revision": row(client, asked)["revision"], "confirm_open_questions": True}).status_code == 200
     mine = next(r for r in client.get("/api/v1/cplugs/huddle/lists").json()["lists"] if r["key"] == "12")
     assert mine["unread"] == 1 and mine["questions"] == 0
     assert unread_count(client) == 1 and row(client, kept)["unread"] is True
@@ -91,7 +92,7 @@ def test_the_badge_counts_open_items_only(client, setup):
 def test_the_badge_is_the_incomplete_count(client, setup):
     ids = [call(setup.manager, "task_manager_add", {"list": "12", "text": f"item {n}"})[1]["id"] for n in range(16)]
     call(setup.manager, "task_manager_ask", {"item": ids[0], "text": "which?"})
-    call(setup.manager, "task_manager_update", {"item": ids[1], "state": "review"})
+    call(setup.manager, "task_manager_update", {"item": ids[1], "state": "review", **REVIEW_TEXT})
     for item in ids[12:15]:
         assert client.patch(f"{ITEMS}/{item}", json={"approved": True, "expected_revision": row(client, item)["revision"]}).status_code == 200
     assert client.delete(f"{ITEMS}/{ids[15]}").status_code == 200
@@ -113,7 +114,7 @@ def test_plain_agent_changes_never_make_an_item_unread_only_what_needs_his_eyes_
     client.post(f"{ITEMS}/{other['id']}/seen")
     assert call(setup.manager, "task_manager_fork", {"item": other["id"], "text": "the follow up"})[0]
     assert row(client, other["id"])["unread"] is False
-    for name, args in (("task_manager_update", {"state": "review"}), ("task_manager_reply", {"text": "look", "notify": True}),
+    for name, args in (("task_manager_update", {"state": "review", **REVIEW_TEXT}), ("task_manager_reply", {"text": "look", "notify": True}),
                        ("task_manager_ask", {"text": "ok to merge?"})):
         client.post(f"{ITEMS}/{item}/seen")
         assert row(client, item)["unread"] is False

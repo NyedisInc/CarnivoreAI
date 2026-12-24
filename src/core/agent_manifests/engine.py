@@ -266,10 +266,10 @@ def identify(pane_pid: Optional[int], parents: Mapping[int, int], commands: Mapp
 
 
 def _cap(text: str) -> List[str]:
-    lines = [line[:MAX_LINE_CHARS] for line in text.splitlines()[-MAX_LINES:]]
+    lines = text.splitlines()
     while lines and not lines[-1].strip():
         lines.pop()
-    return lines
+    return [line[:MAX_LINE_CHARS] for line in lines[-MAX_LINES:]]
 
 
 def _region(lines: List[str], spec: str) -> List[str]:

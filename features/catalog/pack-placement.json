@@ -24,7 +24,8 @@
   "issues": [
     1519,
     1618,
-    2990
+    2990,
+    3605
   ],
   "keywords": [
     "pack",
@@ -43,12 +44,12 @@
   "name": "Pack placement",
   "since": "2026-10-10",
   "status": "beta",
-  "summary": "a new agent goes to the computer with room left after the share its owner keeps free; light work stays on its project's home, battery blocks heavy work, a full Pack queues the request, and a computer over its line puts its own agents in the background priority; placement now reads what each computer really has (tools, Xcode, GPU, labels) and skips one that is pegged, and a job can ask for requirement words.",
+  "summary": "a new agent goes to the computer with room left after the share its owner keeps free; light work stays on its project's home, battery blocks heavy work, a full Pack queues the request, and a computer over its line slows only the heaviest work its agents started, never their light commands; placement now reads what each computer really has (tools, Xcode, GPU, labels) and skips one that is pegged, and a job can ask for requirement words.",
   "surfaces": [
     "src/api/pack_placement_routes.py",
     "src/core/mcp/pack_placement_tools.py"
   ],
-  "updated": "2026-11-16",
+  "updated": "2026-12-22",
   "where": [
     "Agent tools (placement_explain, pack_queue_items_list, pack_queue_cancel) and the Pack API; the pack placement feature in byoai routing."
   ]

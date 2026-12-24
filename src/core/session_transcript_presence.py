@@ -9,9 +9,11 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional, Sequence, Tuple
 
 import structlog
+
+from src.core.read_caches.one_pass import once
 
 logger = structlog.get_logger()
 
@@ -93,6 +95,11 @@ def conversation_presence(
     if cache_seconds > 0:
         _cache_put(key, result)
     return result
+
+
+def absent_detail(claude_session_uuid: str, roots: Sequence[Path]) -> str:
+    where = ", ".join(str(r) for r in roots)
+    return f"no transcript for claude session {claude_session_uuid} exists under {where}, so it cannot be resumed"
 
 
 def is_racy(stamp_ns: int) -> bool:
@@ -197,16 +204,19 @@ def _measure_presence(
         unreadable_folder = unreadable_folder or found.unreadable_folder
     if unchecked is not None:
         return unchecked
-    where = ", ".join(str(r) for r in roots)
     return ConversationPresence(
         CONVERSATION_ABSENT,
-        detail=(
-            f"no transcript for claude session {claude_session_uuid} "
-            f"exists under {where}, so it cannot be resumed"
-        ),
+        detail=absent_detail(str(claude_session_uuid), roots),
         unreadable=unreadable,
         unreadable_folder=unreadable_folder,
     )
+
+
+def _require_readable(folder: Path) -> None:
+    if not stat.S_ISDIR(os.stat(folder).st_mode):
+        raise NotADirectoryError(errno.ENOTDIR, "not a directory")
+    if not os.access(folder, os.R_OK | os.X_OK):
+        raise PermissionError(errno.EACCES, "permission denied")
 
 
 def codex_rollout_presence(
@@ -225,10 +235,7 @@ def codex_rollout_presence(
     home = codex_home or codex_gather.DEFAULT_CODEX_HOME
     sessions = Path(home) / "sessions"
     try:
-        if not stat.S_ISDIR(os.stat(sessions).st_mode):
-            raise NotADirectoryError(errno.ENOTDIR, "not a directory")
-        if not os.access(sessions, os.R_OK | os.X_OK):
-            raise PermissionError(errno.EACCES, "permission denied")
+        once(("codex_sessions_readable", str(sessions)), lambda: _require_readable(sessions))
     except OSError as exc:
         return ConversationPresence(
             CONVERSATION_UNCHECKED,

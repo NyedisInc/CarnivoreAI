@@ -1,8 +1,10 @@
+import { tick } from 'svelte';
 import { mountPanel, unmountPanel } from '../mount';
 import { hostDocument, hostWindow } from '../sessions/env';
 import QuestionModal from './QuestionModal.svelte';
-import { approvals, inboxFocus, refreshApprovals, startApprovals } from './approvals.svelte';
+import { approvals, decisionCount, inboxFocus, refreshApprovals, startApprovals } from './approvals.svelte';
 import { t } from '../i18n/index.svelte';
+import { switchTiming } from '../switch-timing';
 import type { ApprovalItem } from './approvals-model';
 import { toastSurface } from '../toast-surface';
 import { isWaiting, openWaiting } from './waiting';
@@ -43,7 +45,9 @@ function openPanel(): void {
 }
 
 /* the list could not be read */
-export type OpenApprovalOutcome = 'opened' | 'gone' | 'unknown';
+export type OpenApprovalOutcome = 'opened' | 'gone' | 'superseded' | 'unknown';
+
+let clicks = 0;
 
 const GONE_CARD_KIND = 'ApprovalGone';
 const GONE_CARD_MS = 5000;
@@ -75,16 +79,39 @@ async function sessionStillWaits(sessionId: string): Promise<boolean> {
   }
 }
 
+async function confirmHeld(sessionId: string, seq: number): Promise<void> {
+  const answered = decisionCount();
+  await refreshApprovals();
+  if (inboxFocus.seq !== seq || approvals.status !== 'ok' || decisionCount() !== answered) return;
+  if (approvals.items.some((item) => item.session_id === sessionId)) {
+    if (panelOpen && inboxFocus.session === sessionId) inboxFocus.seq += 1;
+    return;
+  }
+  if (panelOpen) {
+    if (inboxFocus.session !== sessionId) return;
+    closePanel();
+  } else if (approvals.items.length > 0) return;
+  sayAlreadyAnswered();
+}
+
 /* cannot be read */
 export async function openApprovalFor(sessionId: string): Promise<OpenApprovalOutcome> {
+  const clicked = performance.now();
+  const mine = ++clicks;
   startApprovals();
-  await refreshApprovals();
-  if (approvals.status !== 'ok') await refreshApprovals();
-  if (approvals.status !== 'ok') return 'unknown';
-  if (!approvals.items.some((item) => item.session_id === sessionId)) {
-    if (await sessionStillWaits(sessionId)) return 'unknown';
-    sayAlreadyAnswered();
-    return 'gone';
+  const waits = (): boolean => approvals.items.some((item) => item.session_id === sessionId);
+  const held = approvals.status === 'ok' && !sessionId.startsWith('remote:') && waits();
+  if (!held) {
+    if (!(await refreshApprovals())) await refreshApprovals();
+    if (mine !== clicks) return 'superseded';
+    if (approvals.status !== 'ok') return 'unknown';
+    if (!waits()) {
+      const stillWaits = await sessionStillWaits(sessionId);
+      if (mine !== clicks) return 'superseded';
+      if (stillWaits) return 'unknown';
+      sayAlreadyAnswered();
+      return 'gone';
+    }
   }
   inboxFocus.session = sessionId;
   inboxFocus.seq += 1;
@@ -93,6 +120,8 @@ export async function openApprovalFor(sessionId: string): Promise<OpenApprovalOu
     inboxFocus.session = null;
     return 'unknown';
   }
+  void tick().then(() => switchTiming()?.opened('question_card', clicked));
+  if (held) void confirmHeld(sessionId, inboxFocus.seq);
   return 'opened';
 }
 

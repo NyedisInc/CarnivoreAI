@@ -37,6 +37,7 @@ _ALLOWED: Dict[str, List[Tuple[str, str]]] = {
         ("POST", _P + "crosstalk/peer-deliver"), ("POST", _P + "crosstalk/peer-control"), ("POST", _P + "crosstalk/peer-spawn"),
         ("GET", _P + "sessions/list"), ("GET", _P + "sessions/asleep"), ("GET", _P + "sessions/list-and-asleep"),
         ("POST", _P + "warroom/screens"), ("GET", _P + "projects/history"), ("GET", _P + "provider-ledger/summary"),
+        ("GET", _P + "provider-ledger/switch/running/summary"),
         ("GET", _P + "launchers/summary"), ("GET", _P + "filesystem/project-folders"), ("GET", _P + "deepsearch/peer-search"),
         ("GET", _P + "deepsearch/peer-context"), ("GET", _P + "approvals"), ("GET", _P + "scheduled-tasks"),
         ("POST", _P + "sessions/hydrate"),
@@ -55,7 +56,7 @@ _ALLOWED: Dict[str, List[Tuple[str, str]]] = {
     ],
     MESH_LOGINS: [
         ("POST", _PACK + "credentials"), ("POST", _PACK + "credentials/codex"), ("DELETE", _PACK + "credentials/{account_key}"),
-        ("DELETE", _PACK + "credentials/codex/{account_key}"),
+        ("DELETE", _PACK + "credentials/codex/{account_key}"), ("POST", _PACK + "credentials/follow"),
         ("POST", _F + "argent/credential"), ("POST", _F + "argent/credential/request"),
     ],
 }

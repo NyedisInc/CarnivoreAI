@@ -31,6 +31,10 @@ class HostStorage:
             conn.commit()
 
     def _connect(self) -> sqlite3.Connection:
+        for suffix in ("", "-journal", "-wal", "-shm"):
+            part = self._path.with_name(self._path.name + suffix)
+            if part.is_symlink() or (part.exists() and not part.is_file()):
+                raise StorageRefused("invalid_params", f"{part.name} is not a regular file; remove it from the plugin's data folder")
         return sqlite3.connect(str(self._path), timeout=5)
 
     @staticmethod

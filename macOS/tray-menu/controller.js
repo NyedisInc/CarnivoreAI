@@ -58,11 +58,11 @@ function createTrayMenu(deps) {
 
   let tmuxTools = null;
   const resolveTmux = async (serverDir) => {
-    const socketPath = trayTerminal.serverSocketPath(serverDir, process.getuid());
+    const socketPath = trayTerminal.serverSocketPath(serverDir, require('./port-trust').effectiveUid());
     if (!tmuxTools) tmuxTools = await terminalOpen.resolveTools(terminalOpen.liveDeps(), socketPath);
     return (await pickTmuxForSocket(tmuxTools.tmuxCandidates, fs.existsSync(socketPath) ? socketPath : null, terminalOpen.liveDeps())) || tmuxTools.tmux;
   };
-  const portDeps = () => ({ execFile: childProcess.execFile, myUid: process.getuid(), myPid: process.pid,
+  const portDeps = () => ({ execFile: childProcess.execFile, myUid: require('./port-trust').effectiveUid(), myPid: process.pid,
     kill: process.kill.bind(process), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) });
 
   let presenter = null;
@@ -121,6 +121,7 @@ function createTrayMenu(deps) {
     caps: menuCapabilities(process.platform, process.getSystemVersion ? process.getSystemVersion() : ''),
     buildItems: ({ optionKey }) => model(optionKey),
     onOpen: () => { data.refreshSide(); },
+    onLeftClick: () => { if (deps.appWindow) deps.appWindow.open(); },
   });
   refresh();
 

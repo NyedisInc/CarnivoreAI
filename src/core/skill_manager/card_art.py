@@ -15,7 +15,7 @@ from src.config import settings
 from src.core import resource_push, terminal_background
 from src.core.byoai import gateway as gateway_module, registry
 from src.core.byoai.contracts import CAP_IMAGE, ByoaiError, InvalidKey, LoginExpired, MissingKey, NotConfigured
-from src.core.companies import hero_art_prompt, hero_images
+from src.core.companies import hero_art_prompt, hero_images, hero_thumbs
 from src.core.resource_push import topics as resource_topics
 from src.core.skill_manager import ai_job, card_art_crop, card_art_style
 
@@ -34,6 +34,7 @@ PROCESS_STARTED_AT = time.time()
 ATTEMPT_STARTED = "attempt started"
 WORKERS = 2
 MAX_LOCATIONS = 300
+CARD_MAX_PX = 800
 AUTO_GENERATE = True
 
 _pool = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="skill-art")
@@ -62,6 +63,10 @@ def find(key: str) -> Optional[Path]:
         if candidate.is_file():
             return candidate
     return None
+
+
+def card_copy(key: str, original: Path) -> Optional[Path]:
+    return hero_thumbs.derive(original, store_dir() / hero_thumbs.THUMBS_DIR, f"{key}-card", CARD_MAX_PX)
 
 
 def _style_path(key: str) -> Path:

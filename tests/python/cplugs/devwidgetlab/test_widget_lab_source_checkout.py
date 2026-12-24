@@ -16,7 +16,7 @@ from src.api.auth import require_auth
 from src.plugins.devwidgetlab import errors
 from src.plugins.devwidgetlab.drafts import checkout, create, preview, service, ship, store
 from src.plugins.host import developer_mode
-from src.plugins.sdk import signed_links
+from src.plugins.sdk import build_sandbox, signed_links
 from tests.python.cplugs.devwidgetlab.test_widget_lab_routes import BASE, host_app  # noqa: F401
 from tests.python.cplugs.owner import turn_on
 
@@ -77,6 +77,7 @@ def _checkout(root: Path) -> Path:
 def installed(tmp_path: Path, monkeypatch):  # noqa: ANN201
     monkeypatch.setattr(store, "SCRIPT", tmp_path / "no-such" / "capture_one.py")
     monkeypatch.setattr(developer_mode, "is_on", lambda: True)
+    monkeypatch.setattr(build_sandbox, "node_command", lambda script, args, **_kw: [str(script), *args])
     monkeypatch.setattr(checkout, "MAIN_CHECKOUT", str(tmp_path / "nowhere"))
     checkout.bind_setting(None)
     storage_dir = tmp_path / "state" / "cplugs" / "devwidgetlab"

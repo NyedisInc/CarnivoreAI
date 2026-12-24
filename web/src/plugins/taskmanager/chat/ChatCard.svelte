@@ -3,6 +3,8 @@
   import { t } from '../../sdk';
   import { Button } from '../../sdk/ui';
   import { huddle, setApproved, approveWithNote, write } from '../huddle.svelte';
+  import { askOpenQuestions } from '../task-manager-tick-confirm.svelte';
+  import { placeOf } from '../tick-place';
   import type { HuddleItem } from '../huddle-model';
   import { reviewOf } from '../huddle-review';
   import ChatMarkdown from './ChatMarkdown.svelte';
@@ -23,6 +25,7 @@
   const others = $derived(question?.askers?.slice(1) ?? []);
   const form = $derived(variant === 'ask' ? formQuestion(item) : null);
 
+  const place = placeOf();
   let noting = $state(false);
   let note = $state('');
   let busy = $state(false);
@@ -43,7 +46,9 @@
     if (busy) return;
     busy = true;
     const text = note.trim();
-    const done = withNote && text ? await approveWithNote(item, text) : await setApproved(item, true);
+    const done = withNote && text
+      ? await approveWithNote(item, text, { onOpenQuestions: (count) => askOpenQuestions(item, count, place, text) })
+      : await setApproved(item, true, { onOpenQuestions: (count) => askOpenQuestions(item, count, place) });
     if (done) {
       noting = false;
       note = '';

@@ -27,6 +27,7 @@ class InstanceFacts:
     title: Optional[str] = None
     row_id: Optional[int] = None
     parent_session_id: Optional[Any] = None
+    fork_kind: Optional[str] = None
     agent_type: Optional[str] = None
     agent_family_source: Optional[str] = None
     agent_family: Optional[str] = None
@@ -70,6 +71,7 @@ class InstanceIndex:
         return {
             "id": facts.row_id,
             "parent_session_id": facts.parent_session_id,
+            "fork_kind": facts.fork_kind,
             "agent_type": facts.agent_type,
             "claude_session_uuid": facts.claude_session_uuid or None,
             "project_id": facts.project_id,
@@ -85,6 +87,7 @@ class InstanceIndex:
         return {
             "id": int(facts.row_id),
             "parent_session_id": facts.parent_session_id,
+            "fork_kind": facts.fork_kind,
             "agent_type": facts.agent_type,
             "agent_family": facts.agent_family,
             "agent_family_source": facts.agent_family_source,
@@ -139,7 +142,7 @@ def build_instance_index(
             chunk = wanted[start:start + chunk_size]
             placeholders = ",".join("?" for _ in chunk)
             rows = conn.execute(
-                "SELECT s.id, s.parent_session_id, s.agent_type, s.agent_family, "
+                "SELECT s.id, s.parent_session_id, s.fork_kind, s.agent_type, s.agent_family, "
                 "s.agent_family_source, s.title, s.tmux_name, s.tmux_created_epoch, "
                 "s.activity_state, s.activity_state_at, s.claude_session_uuid, "
                 f"s.working_dir, {project_cols} "
@@ -165,6 +168,7 @@ def build_instance_index(
                         title=title,
                         row_id=row.get("id"),
                         parent_session_id=row.get("parent_session_id"),
+                        fork_kind=row.get("fork_kind"),
                         agent_type=row.get("agent_type"),
                         agent_family_source=row.get("agent_family_source"),
                         agent_family=row.get("agent_family"),
@@ -180,6 +184,7 @@ def build_instance_index(
                         title=title,
                         row_id=existing.row_id,
                         parent_session_id=existing.parent_session_id,
+                        fork_kind=existing.fork_kind,
                         agent_type=existing.agent_type,
                         agent_family_source=existing.agent_family_source,
                         agent_family=existing.agent_family,

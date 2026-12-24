@@ -14,6 +14,7 @@ from src.core.approvals.answer_all import QuestionAnswer
 from src.core.approvals.ask_questions import served_fields
 from src.core.approvals.deliver import (
     SOURCE_OWNER, SOURCE_OWNER_BANNER, SOURCE_OWNER_PHONE, deliver_answer, deliver_answers)
+from src.core.mcp import key_gate
 from src.core.sessions import guarded_paste
 from src.models.dialogs import (
     DialogAnswerRequest, DialogAnswerResponse, DialogResponse, QuestionsAnswerRequest, QuestionsAnswerResponse,
@@ -43,15 +44,20 @@ async def _info(request: Request, session_id: str):
 
 @router.get("/sessions/{session_id}/dialog", response_model=DialogResponse,
             dependencies=[Depends(require_peer_sessions)])
-async def get_dialog(request: Request, session_id: str) -> DialogResponse:
+async def get_dialog(request: Request, session_id: str, fresh: bool = False) -> DialogResponse:
     """The open dialog from the latest watcher observation, or ``{"dialog": null}``.
 
-    Inputs: session_id (str) - either id shape. Output: DialogResponse. No pane is captured. A live
+    Inputs: session_id (str) - either id shape; fresh (bool) - capture the pane now and answer ``pane`` (open, clear or
+      unreadable) with the dialog on it: a paired computer asks this before an agent's keys go out (``mcp/key_gate.py``).
+    Output: DialogResponse. Without ``fresh`` no pane is captured. A live
       AskUserQuestion also carries ``questions`` (every question with option descriptions, read from the
       conversation transcript), ``questions_fingerprint`` and ``questions_state`` (``approvals.md``).
     Example: GET /api/v1/sessions/ses_abc/dialog
     """
     _, info = await _info(request, session_id)
+    if fresh:
+        pane, shown = await key_gate.read_pane(request.app, info)
+        return DialogResponse(dialog=shown, pane=pane)
     watcher = getattr(request.app.state, "attention_watcher", None)
     observation = watcher.observation_for(info.session.id) if watcher is not None else None
     dialog = observation.evidence.dialog if observation is not None else None

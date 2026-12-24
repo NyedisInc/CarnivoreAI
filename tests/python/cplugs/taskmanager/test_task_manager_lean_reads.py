@@ -9,6 +9,7 @@ import structlog
 from src.core.mcp import tools
 from src.plugins.taskmanager import CPLUG, lean_read
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import CALLER, call, huddle_store, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 SUMMARY_KEYS = {"id", "number", "title", "status", "section", "unread"}
 FORM = [{"id": "pick", "type": "single", "prompt": "Which one?", "options": [{"label": "a"}, {"label": "b"}]}]
@@ -44,7 +45,7 @@ def test_a_title_wins_over_the_text_lead_and_a_long_lead_is_cut(manager):
 
 def test_summary_rows_carry_group_and_action_only_when_set(manager):
     (a,) = _add(manager, 1, list_key="all")
-    call(manager, "task_manager_update", {"item": a, "state": "review", "review_action": "push"})
+    call(manager, "task_manager_update", {"item": a, "state": "review", "review_action": "push", **REVIEW_TEXT})
     ok, grouped = call(manager, "task_manager_move", {"item": a, "group": "build"})
     ok, listed = call(manager, "task_manager_tasks_list", {"list": "all"})
     row = listed["items"][0]

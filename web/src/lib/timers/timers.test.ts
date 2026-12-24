@@ -153,7 +153,7 @@ test('a click opens the list, reads the route once, and does not reach the row',
 
 test('not applicable and not measured are said in words, never as an empty table', () => {
   expect(emptyMessage(payload({ state: 'not_applicable', counts: null, timers: [] }))).toBe('this agent records no timers');
-  expect(emptyMessage(payload({ state: 'unchecked', counts: null }))).toBe('whether these timers are live could not be measured');
+  expect(emptyMessage(payload({ state: 'unchecked', counts: null }))).toBe('not measured yet: the transcript is still being read or could not be read');
   expect(emptyMessage(payload({ timers: [] }))).toBe('this conversation has set no timers');
   expect(emptyMessage(payload())).toBeNull();
 });

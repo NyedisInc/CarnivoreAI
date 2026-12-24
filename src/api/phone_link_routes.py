@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import sqlite3
 from typing import Any, Dict, List, Optional
 
 import qrcode
@@ -170,8 +171,19 @@ async def list_devices(request: Request) -> List[Dict[str, Any]]:
 
 @router.delete("/devices/{device_id}")
 async def revoke_device(device_id: str, request: Request) -> Dict[str, bool]:
-    """Revoke a phone, close its open connections and forget its push subscriptions and native devices. Raises 404 when unknown."""
-    revoked = await _manager(request).revoke(device_id)
+    """Revoke a phone: end its sign-ins, close its open connections, forget its push subscriptions and native devices.
+
+    Raises 404 when unknown, 503 when its sign-ins could not be ended (the phone then stays listed, so remove can be retried).
+    """
+    manager = _manager(request)
+    store = getattr(request.app.state, "refresh_store", None)
+    if store is not None:
+        try:
+            await store.revoke_device(device_id)
+        except sqlite3.Error as exc:
+            logger.error("phone_link_sign_in_revoke_failed", device=device_id, error_type=type(exc).__name__)
+            raise HTTPException(status_code=503, detail="could not sign that phone out, so it was not removed. try again") from None
+    revoked = await manager.revoke(device_id)
     await asyncio.to_thread(sender_for(request.app.state).store.remove_for_device, device_id)
     await native_wiring.remove_for_device(request.app.state, device_id)
     if not revoked:
@@ -361,6 +373,9 @@ async def verify_pairing(request: Request, response: Response, body: VerifyTOTPR
     if cookie is None:
         await _revoke_orphan(request, tokens.refresh_token)
         raise HTTPException(status_code=403, detail="no_pending")
+    store = getattr(request.app.state, "refresh_store", None)
+    if store is not None:
+        await store.bind_device(decode_refresh_token(tokens.refresh_token)["jti"], manager.pairing.device_for_cookie(cookie))
     _issue(response, cookie)
     response.delete_cookie(PENDING_COOKIE_NAME, path="/", secure=True, httponly=True, samesite="strict")
     response.headers["Cache-Control"] = "no-store"

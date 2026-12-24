@@ -1,4 +1,6 @@
 
+import asyncio
+import math
 import pyotp
 import structlog
 import time
@@ -15,6 +17,8 @@ from src.api import join_local_routes
 from src.api import project_clone_routes
 from src.api import projects_routes
 from src.api import workspace_settings_routes
+from src.api import totp_budget
+from src.api.enrollment_gate import is_local_request
 from src.core.refresh_rotation.replay import RotatedPair
 from src.core.setup_state import PACK_LEFT_NAME
 from src.api.auth import _get_ttls, _totp_paired_sentinel_path, _totp_rate_limit, _totp_seen_cache, _totp_seen_lock, create_access_token, create_refresh_token, decode_refresh_token, limiter, require_auth
@@ -27,22 +31,38 @@ status_router = APIRouter()
 router = APIRouter()
 
 
-async def check_totp_code(code: str) -> None:
+def _link_device(request: Request) -> Optional[str]:
+    scope = getattr(request, "scope", None) or {}
+    return scope.get("link_device") if scope.get("via_link") else None
+
+
+async def check_totp_code(code: str, *, local: bool = False) -> None:
     auth_config = settings.load_auth_config()
     totp = pyotp.TOTP(auth_config.totp_secret)
     async with _totp_seen_lock:
+        wait = 0 if local else math.ceil(totp_budget.budget.wait_s())
+        if wait:
+            logger.warning("totp_paused_after_wrong_codes", wait_s=wait)
+            raise HTTPException(
+                status_code=429, headers={"Retry-After": str(wait)},
+                detail=f"too many wrong codes from the network. try again in {wait} seconds. on the computer that runs carnivore, "
+                       f"its app window or http://127.0.0.1:{settings.port} still signs in now.")
         if code in _totp_seen_cache:
             logger.warning("totp_code_reused")
             raise HTTPException(status_code=401, detail={"success": False, "reason": "code_reused"})
-        if not totp.verify(code, valid_window=1):
-            logger.warning("totp_verification_failed")
-            raise HTTPException(status_code=401, detail="Invalid authentication code")
-        _totp_seen_cache[code] = time.monotonic()
+        if totp.verify(code, valid_window=1):
+            _totp_seen_cache[code] = time.monotonic()
+            return
+        logger.warning("totp_verification_failed")
+        first_pause = not local and totp_budget.budget.wrong()
+    if first_pause:
+        await asyncio.to_thread(totp_budget.raise_guessing_alert)
+    raise HTTPException(status_code=401, detail="Invalid authentication code")
 
 
 async def redeem_totp_code(request: Request, code: str) -> AuthTokenResponse:
     try:
-        await check_totp_code(code)
+        await check_totp_code(code, local=is_local_request(request))
 
         refresh_token, refresh_jti, refresh_exp = create_refresh_token()
         access_token, expires_in = create_access_token(family=refresh_jti)
@@ -51,6 +71,8 @@ async def redeem_totp_code(request: Request, code: str) -> AuthTokenResponse:
         if store is not None:
             try:
                 await store.issue(refresh_jti, "claudetunnel_user", refresh_exp)
+                if _link_device(request):
+                    await store.bind_device(refresh_jti, _link_device(request))
             except Exception as e:
                 logger.error("refresh_store_issue_failed", error=str(e), error_type=type(e).__name__, exc_info=True)
                 raise HTTPException(
@@ -169,6 +191,9 @@ async def refresh_tokens(request: Request, response: Response, body: RefreshToke
             await store.revoke_chain(old_jti)
         raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
 
+    if _link_device(request):
+        await store.bind_device(old_jti, _link_device(request))
+
     new_access, expires_in = create_access_token(user=user, family=await store.family_of(old_jti))
     new_refresh, new_jti, new_exp = create_refresh_token(user=user)
 
@@ -221,12 +246,10 @@ async def _replay_lost_race(store, old_jti: str) -> Optional[AuthTokenResponse]:
 @pairing_router.post("/auth/logout", response_model=SuccessResponse)
 async def logout(request: Request, body: RefreshTokenRequest):
     """
-    Revoke a refresh token.
+    Sign out: end the whole sign-in the refresh token belongs to.
 
-    The access token is left alone - it expires on its own TTL (default
-    15m) so a true logout requires either waiting out that window or
-    telling the client to drop its access token too (which we do from
-    the browser side by clearing localStorage).
+    Every token rotated from it (or before it) is revoked, its access
+    tokens stop working at once and its open sockets close.
 
     Returns 200 regardless of whether the refresh token was known, to
     avoid an enumeration oracle. We still log the distinction internally.
@@ -239,7 +262,7 @@ async def logout(request: Request, body: RefreshTokenRequest):
         claims = decode_refresh_token(body.refresh_token)
         jti = claims.get("jti")
         if jti:
-            await store.revoke(jti)
+            await store.revoke_chain(jti)
     except HTTPException:
         logger.info("logout_with_invalid_refresh")
     except Exception as e:

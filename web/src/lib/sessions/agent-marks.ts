@@ -3,6 +3,7 @@ import { t } from '../i18n/index.svelte';
 import { hostOffline, loginExpiredLabel, usageLimitLabel } from '../led';
 import { stuckLabel } from '../stuck/stuck-label';
 import { hostWindow } from './env';
+import { isFoldedGhost } from './ghost-row';
 
 export interface AgentMarkFacts {
   /* could not be determined */
@@ -87,6 +88,7 @@ export interface FaceRow {
   tmux_session?: string | null;
   name?: string | null;
   agent_managed?: boolean | null;
+  notifications_muted?: boolean | null;
 }
 
 export interface FaceOptions {
@@ -96,7 +98,7 @@ export interface FaceOptions {
 
 export function faceFacts(row: FaceRow, opts: FaceOptions = {}): AgentMarkFacts {
   const family = row.agent_family ?? null;
-  const ghost = row.agent_managed === true;
+  const ghost = isFoldedGhost(row);
   if (opts.lifecycle) {
     return {
       ...NOT_MEASURED,

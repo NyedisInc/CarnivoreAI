@@ -76,7 +76,7 @@ async def backup_health_check(ctx: Any, params: NoParams) -> Tuple[Dict[str, Any
     from src.core.pipeline import triggers  # noqa: PLC0415
 
     state_dir, db_path = triggers.default_paths()
-    outcome = await asyncio.to_thread(runner.run_checks, state_dir, db_path)
+    outcome = await asyncio.to_thread(runner.run_checks, state_dir, db_path, app_state=ctx.app_state)
     return {"action": "backup_health_check", "alerts": outcome}, None
 
 

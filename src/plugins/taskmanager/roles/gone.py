@@ -67,9 +67,12 @@ def _ask(store: Any, item_id: int, context: str, sessions: Mapping[str, str], ke
 def _raise_question(store: Any, list_key: str, roster: roles_service.Roster, moved_to: str) -> Optional[int]:
     if _open_questions(store, list_key):
         return None
+    sessions = _session_options(roster, list_key)
+    if not sessions:
+        return None
     carrier = store.add(list_key, "the lead of this project is gone", actor=rules.CLAUDE, created_key=rules.CARNIVORE_KEY, state=rules.TODO, title=CARRIER_TITLE)
     context = f"the lead of this project was archived or deleted; its seat moved up to {moved_to}" if moved_to else "the lead of this project was archived or deleted"
-    _ask(store, int(carrier["id"]), context, _session_options(roster, list_key), f"keep {moved_to}" if moved_to else "leave it empty")
+    _ask(store, int(carrier["id"]), context, sessions, f"keep {moved_to}" if moved_to else "leave it empty")
     return int(carrier["id"])
 
 
@@ -77,6 +80,20 @@ def _refresh(store: Any, projects: Mapping[str, str], roster: roles_service.Rost
     for list_key, open_now in _open_questions(store).items():
         if list_key in projects:
             _refresh_one(store, list_key, open_now, roster)
+    _retire_with_project(store, projects)
+
+
+def _retire_with_project(store: Any, projects: Mapping[str, str]) -> None:
+    if not any(not key.startswith("agent:") for key in projects):
+        return
+    with closing(store._read_connection()) as conn:
+        orphans = [(int(r[0]), str(r[1])) for r in conn.execute(
+            "SELECT id, list_key FROM work_items WHERE deleted = 0 AND title = ? AND created_key = ?",
+            (CARRIER_TITLE, rules.CARNIVORE_KEY)).fetchall() if str(r[1]) not in projects]
+    for item_id, list_key in orphans:
+        store.mark_answered(item_id, actor=rules.CLAUDE)
+        store.delete(item_id, actor=rules.JOE)
+        logger.info("task_manager_lead_gone_retired_with_project", list=list_key, item=item_id)
 
 
 def _refresh_one(store: Any, list_key: str, open_now: List[Tuple[int, Dict[str, Any]]], roster: roles_service.Roster) -> None:

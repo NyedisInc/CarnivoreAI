@@ -39,7 +39,7 @@ def make_notice_raiser(manager: Any, app_state: Any, send: Callable[[str, str], 
             gate = resolve_raise(
                 "Notification",
                 policy_store_attached=getattr(manager, "_notification_policy_store", None) is not None,
-                policy=manager.notification_policy_stamp(target.session_id))
+                policy=manager.notification_policy_stamp(target.session_id), notify_type="session.skill_tripwire")
             if not gate.raises_toast:
                 return
             title, body = notice_copy(findings)

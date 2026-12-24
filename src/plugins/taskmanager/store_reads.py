@@ -3,16 +3,16 @@ from __future__ import annotations
 
 import copy
 import sqlite3
-from contextlib import closing
-from typing import Dict, List, Optional, Sequence
+from contextlib import closing, contextmanager
+from typing import Dict, Iterator, List, Optional, Sequence
 
 import structlog
 
 from src.plugins.sdk.change_cache import CACHE
-from src.plugins.taskmanager import groups, inbox, inbox_store, kinds, lane, lifecycle, rules, sends
+from src.plugins.taskmanager import groups, inbox, inbox_store, kinds, lane, lifecycle, rules, sends, viewed
 from src.plugins.taskmanager.rules import QUESTION, TaskManagerInvalid
 from src.plugins.sdk.storage import CplugSchemaError
-from src.plugins.taskmanager.wire import ITEM_COLS, MSG_COLS, item_dict, message_dict, numbers_in_view
+from src.plugins.taskmanager.wire import ITEM_COLS, MSG_COLS, SKIM_COLS, item_dict, message_dict, numbers_in_view
 
 logger = structlog.get_logger()
 
@@ -25,6 +25,9 @@ def _not_approved(column: str = "state") -> str:
     return f"{column} NOT IN (" + ", ".join(f"'{s}'" for s in sorted(rules.APPROVED_STATES)) + ")"
 
 
+_OPEN_QUESTION_SQL = "EXISTS (SELECT 1 FROM work_messages q WHERE q.item_id = work_items.id AND q.kind = 'question' AND q.answered = 0 AND q.closed_open = 1)"
+
+
 def _counts_incomplete(column: str = "state") -> str:
     return f"({_not_approved(column)} AND {column} != '{rules.TODO}')"
 
@@ -32,6 +35,27 @@ def _counts_incomplete(column: str = "state") -> str:
 def empty_summary() -> dict:
     return {"items": 0, "open": 0, "review": 0, "questions": 0, "claude_seq": 0, "unread": 0, "untold": False,
             "waiting_to_send": 0, "incomplete": 0, "needs_you": 0, "attention": 0, "status_counts": {}}
+
+
+@contextmanager
+def _one_snapshot(conn: sqlite3.Connection) -> Iterator[None]:
+    if conn.in_transaction:
+        yield
+        return
+    conn.execute("BEGIN")
+    try:
+        yield
+    finally:
+        conn.rollback()
+
+
+def _cards(conn: sqlite3.Connection, ids: Sequence[int]) -> Dict[int, sqlite3.Row]:
+    found: Dict[int, sqlite3.Row] = {}
+    for start in range(0, len(ids), _ID_CHUNK):
+        chunk = list(ids[start:start + _ID_CHUNK])
+        marks = ",".join("?" * len(chunk))
+        found.update((r["id"], r) for r in conn.execute(f"SELECT {ITEM_COLS} FROM work_items WHERE id IN ({marks})", chunk))
+    return found
 
 
 def thread_asks(thread: Sequence[dict]) -> bool:
@@ -42,26 +66,32 @@ class StoreReads:
 
     def list_items(self, list_key: str, *, hide_swarm: bool = False, live_only: bool = False) -> dict:
         rules.check_list_key(list_key)
-        with closing(self._read_connection()) as conn:
-            rows = conn.execute(
-                f"SELECT {ITEM_COLS} FROM work_items WHERE list_key = ? AND deleted = 0 {groups.ITEM_ORDER}",
+        with closing(self._read_connection()) as conn, _one_snapshot(conn):
+            skim = conn.execute(
+                f"SELECT {SKIM_COLS} FROM work_items WHERE list_key = ? AND deleted = 0 {groups.ITEM_ORDER}",
                 (list_key,)).fetchall()
-            asking = lifecycle.asking_ids(conn, [r["id"] for r in rows if r["state"] not in rules.APPROVED_STATES])
+            asking = lifecycle.asking_ids(conn, [r["id"] for r in skim])
+            done = {r["id"] for r in skim if r["state"] in rules.APPROVED_STATES
+                    and lifecycle.status(r, r["id"] in asking) == lifecycle.DONE}
+            settled = done if live_only else set()
+            shown_ids = [r["id"] for r in skim if r["id"] not in settled and (not hide_swarm or r["lane"] == lane.TASK_MANAGER)]
+            wanted = set(shown_ids)
+            cards = _cards(conn, [r["id"] for r in skim if r["id"] in wanted or r["state"] not in rules.APPROVED_STATES])
+            rows = [cards.get(r["id"], r) for r in skim]
             statuses = {r["id"]: lifecycle.status(r, r["id"] in asking) for r in rows}
             numbers = numbers_in_view(rows, statuses, self._view)
-            settled = {i for i, st in statuses.items() if st == lifecycle.DONE} if live_only else set()
-            sent = [r for r in rows if r["id"] not in settled]
-            threads = self._threads(conn, [r["id"] for r in sent])
+            sent = [cards[i] for i in shown_ids]
+            threads = self._threads(conn, shown_ids)
             revision = self._list_revision(conn, list_key)
             cursor = self._cursor(conn)
             sections = groups.live_groups(conn, list_key)
             pending = inbox_store.open_entries_in(conn, list_key)
-        if hide_swarm:
-            sent = [r for r in sent if r["lane"] == lane.TASK_MANAGER]
+            shown = [{**item_dict(r, r["id"] in asking), "number": numbers.get(r["id"]), "thread": threads[r["id"]]} for r in sent]
+            viewed.annotate(conn, shown)
         extra = {"done_count": sum(1 for r in rows if r["id"] in settled and (not hide_swarm or r["lane"] == lane.TASK_MANAGER)),
                  "done_swarm": 0 if hide_swarm else sum(1 for r in rows if r["id"] in settled and r["lane"] != lane.TASK_MANAGER)} if live_only else {}
         return {"list": list_key, "revision": revision, "cursor": cursor, "groups": sections, **({"inbox": pending} if pending else {}), **extra,
-                "items": [{**item_dict(r, r["id"] in asking), "number": numbers.get(r["id"]), "thread": threads[r["id"]]} for r in sent]}
+                "items": shown}
 
     @staticmethod
     def _threads(conn: sqlite3.Connection, ids: Sequence[int]) -> Dict[int, List[dict]]:
@@ -81,17 +111,22 @@ class StoreReads:
             raise TaskManagerInvalid("offset must be an integer >= 0")
         approved = ", ".join(f"'{s}'" for s in sorted(rules.APPROVED_STATES))
         only = f" AND {lane.visible_sql()}" if hide_swarm else ""
-        with closing(self._read_connection()) as conn:
-            rows = [r for r in conn.execute(
-                f"SELECT {ITEM_COLS} FROM work_items WHERE list_key = ? AND deleted = 0 AND state IN ({approved}){only} ORDER BY position, id",
-                (list_key,)) if lifecycle.status(r, False) == lifecycle.DONE]
-            page = rows[offset:offset + limit]
+        with closing(self._read_connection()) as conn, _one_snapshot(conn):
+            closed = conn.execute(
+                f"SELECT {SKIM_COLS} FROM work_items WHERE list_key = ? AND deleted = 0 AND state IN ({approved}){only} ORDER BY position, id",
+                (list_key,)).fetchall()
+            asking = lifecycle.asking_ids(conn, [r["id"] for r in closed])
+            rows = [r["id"] for r in closed if lifecycle.status(r, r["id"] in asking) == lifecycle.DONE]
+            cards = _cards(conn, rows[offset:offset + limit])
+            page = [cards[i] for i in rows[offset:offset + limit]]
             threads = self._threads(conn, [r["id"] for r in page])
             revision = self._list_revision(conn, list_key)
             cursor = self._cursor(conn)
+            shown = [{**item_dict(r, False), "number": None, "thread": threads[r["id"]]} for r in page]
+            viewed.annotate(conn, shown)
         more = offset + limit if offset + limit < len(rows) else None
         return {"list": list_key, "revision": revision, "cursor": cursor, "total": len(rows), "offset": offset, "next_offset": more,
-                "items": [{**item_dict(r, False), "number": None, "thread": threads[r["id"]]} for r in page]}
+                "items": shown}
 
     def aggregate(self, *, hide_swarm: bool = False, live_only: bool = False) -> dict:
         built = self._cached(("aggregate", hide_swarm, live_only, self._view), lambda: self._build_aggregate(hide_swarm, live_only))
@@ -111,7 +146,8 @@ class StoreReads:
                                                 "SELECT list_key FROM work_item_groups WHERE deleted = 0 UNION "
                                                 f"SELECT list_key FROM work_inbox WHERE {inbox.OPEN_SQL}")]
         lists = [self.list_items(k, hide_swarm=hide_swarm and lane.hides_swarm(k, False), live_only=live_only) for k in keys]
-        return {"cursor": max([g["cursor"] for g in lists], default=self.summary()["cursor"]), "groups": [
+        cursor = max(g["cursor"] for g in lists) if lists else self.summary()["cursor"]
+        return {"cursor": cursor, "groups": [
             {"list": g["list"], "revision": g["revision"], "groups": g["groups"], **({"inbox": g["inbox"]} if "inbox" in g else {}),
              **{k: g[k] for k in ("done_count", "done_swarm") if k in g}, "items": g["items"]} for g in lists]}
 
@@ -150,7 +186,7 @@ class StoreReads:
                 entry = out.setdefault(key, empty_summary())
                 entry["untold"] = True
             live = conn.execute(f"SELECT {ITEM_COLS} FROM work_items WHERE deleted = 0{only} "
-                                f"AND ({_not_approved()} OR joe_seq > claude_read_seq)").fetchall()
+                                f"AND ({_not_approved()} OR joe_seq > claude_read_seq OR {_OPEN_QUESTION_SQL})").fetchall()
             asking = lifecycle.asking_ids(conn, [r["id"] for r in live])
             for key, count in lifecycle.waiting_counts(live, asking).items():
                 if key in out:
@@ -215,7 +251,9 @@ class StoreReads:
             thread = [message_dict(m) for m in conn.execute(
                 f"SELECT {MSG_COLS} FROM work_messages WHERE item_id = ? ORDER BY id", (item_id,))]
             number = self._numbers_cached(conn, [row["list_key"]]).get(item_id)
-        return {**item_dict(row, thread_asks(thread)), "number": number, "thread": thread}
+            found = {**item_dict(row, thread_asks(thread)), "number": number, "thread": thread}
+            viewed.annotate(conn, [found])
+        return found
 
     def forks_of(self, item_id: int) -> List[dict]:
         with closing(self._connect(False)) as conn:

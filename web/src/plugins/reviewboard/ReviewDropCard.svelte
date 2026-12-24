@@ -2,15 +2,23 @@
   import {
     announceFailure,
     authFetchBlob,
+    buildReviewMediaUrl,
     copyToClipboard,
-    downloadBlob,
     openNotifyMedia,
+    openPathMenu,
     stampLabel,
     t,
   } from '../sdk';
-  import { Button, Field, FoldChevron, Icon, IconButton, Tag, type TagTone } from '../sdk/ui';
-  import { formatBytes, type ReviewDrop, type ReviewDropPreview, type ReviewMode } from './review-items-model';
-  import { ackReviewDrop, replyReviewDrop } from './review-items-store.svelte';
+  import { Button, Field, Icon, IconButton } from '../sdk/ui';
+  import {
+    isHtmlPreviewFile,
+    isLongMessage,
+    safeInlineFileMime,
+    type ReviewDrop,
+    type ReviewDropPreview,
+    type ReviewMode,
+  } from './review-items-model';
+  import { ackReviewDrop, downloadReviewMedia, replyReviewDrop } from './review-items-store.svelte';
 
   let {
     drop,
@@ -24,38 +32,44 @@
     onOpenModal: (drop: ReviewDrop) => void;
   } = $props();
 
-  let expanded = $state(false);
+  let showFullText = $state(false);
+  let replyOpen = $state(false);
   let replyText = $state('');
   let sending = $state(false);
   let acking = $state(false);
+  let opening = $state(false);
   let downloading = $state(false);
-  let copied = $state(false);
+  let linkCopied = $state(false);
   let statusError = $state<string | null>(null);
 
   const kind = $derived(preview?.kind ?? 'notice');
   const isMedia = $derived((kind === 'image' || kind === 'video') && Boolean(preview?.mediaId));
-  const summary = $derived(drop.body || drop.title || preview?.caption || t('cplug.reviewboard.modal.title'));
-  const fullText = $derived.by(() => {
-    const parts: string[] = [];
-    if (drop.title && drop.title !== drop.body) parts.push(drop.title);
-    if (drop.body) parts.push(drop.body);
-    else if (preview?.caption) parts.push(preview.caption);
-    return parts.join('\n\n') || summary;
+  const isHtmlFile = $derived(isHtmlPreviewFile(preview));
+  const inlineMime = $derived(safeInlineFileMime(preview));
+  const message = $derived.by(() => {
+    const body = drop.body.trim();
+    const title = drop.title.trim();
+    if (body) return body;
+    if (title && title.toLowerCase() !== t('cplug.reviewboard.modal.title').toLowerCase()) return title;
+    if (preview?.caption?.trim()) return preview.caption.trim();
+    if (preview?.linkTitle?.trim()) return preview.linkTitle.trim();
+    return title || t('cplug.reviewboard.modal.title');
   });
+  const canExpandText = $derived(isLongMessage(message));
+  const showTop = $derived((mode === 'all' && Boolean(drop.agentLabel)) || Boolean(drop.createdAt));
 
-  const kindLabel = $derived.by(() => {
-    if (kind === 'image') return t('cplug.reviewboard.widget.kind_image');
-    if (kind === 'video') return t('cplug.reviewboard.widget.kind_video');
-    if (kind === 'link') return t('cplug.reviewboard.widget.kind_link');
-    if (kind === 'file') return t('cplug.reviewboard.widget.kind_file');
-    return t('cplug.reviewboard.widget.kind_drop');
-  });
-
-  const kindTone = $derived<TagTone>(
-    kind === 'image' || kind === 'video' ? 'accent' : kind === 'link' ? 'info' : 'neutral',
+  const mediaShareUrl = $derived(
+    isMedia && preview?.mediaId
+      ? buildReviewMediaUrl({
+          remoteOrigin: preview.remoteOrigin,
+          toastId: drop.id,
+          mediaId: preview.mediaId,
+          fullscreen: true,
+        })
+      : null,
   );
 
-  async function openLightbox(evt: MouseEvent): Promise<void> {
+  async function openLightbox(evt: MouseEvent, fullscreen = false): Promise<void> {
     if (!preview?.mediaId) {
       onOpenModal(drop);
       return;
@@ -63,8 +77,65 @@
     await openNotifyMedia({
       toastId: drop.id,
       mediaId: preview.mediaId,
+      fullscreen,
       returnFocus: evt.currentTarget as HTMLElement,
     });
+  }
+
+  async function handleCopyMediaLink(): Promise<void> {
+    if (!mediaShareUrl) return;
+    const ok = await copyToClipboard(mediaShareUrl);
+    if (ok) {
+      linkCopied = true;
+      setTimeout(() => { linkCopied = false; }, 2000);
+    }
+  }
+
+  function openLink(): void {
+    if (!preview?.url) return;
+    window.open(preview.url, '_blank', 'noopener,noreferrer');
+  }
+
+  function handleOpenIn(evt: MouseEvent): void {
+    if (!preview?.sourcePath) return;
+    openPathMenu(
+      { sessionId: drop.sessionId, path: preview.sourcePath, kind: 'file' },
+      evt.currentTarget as Element,
+    );
+  }
+
+  async function handleDownload(): Promise<void> {
+    if (!preview?.mediaId || downloading) return;
+    downloading = true;
+    try {
+      await downloadReviewMedia(preview.mediaId, preview.fileName);
+    } finally {
+      downloading = false;
+    }
+  }
+
+  async function openOrDownloadFile(): Promise<void> {
+    if (!preview?.mediaId || opening) return;
+    if (isHtmlFile) {
+      onOpenModal(drop);
+      return;
+    }
+    if (!inlineMime) {
+      await handleDownload();
+      return;
+    }
+    opening = true;
+    try {
+      const blob = await authFetchBlob(`/notifications/media/${preview.mediaId}`);
+      const url = URL.createObjectURL(new Blob([blob], { type: inlineMime }));
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      console.warn('reviewboard: open file failed', { error: err instanceof Error ? err.message : String(err) });
+      announceFailure(t('cplug.reviewboard.modal.file_failed'));
+    } finally {
+      opening = false;
+    }
   }
 
   async function handleAck(): Promise<void> {
@@ -91,6 +162,7 @@
       const res = await replyReviewDrop(drop.id, drop.sessionId, trimmed, true);
       if (res.ok) {
         replyText = '';
+        replyOpen = false;
       } else {
         statusError = res.error ?? t('cplug.reviewboard.widget.reply_failed');
       }
@@ -105,34 +177,14 @@
       void submitReply(replyText);
     }
   }
-
-  async function copyLink(): Promise<void> {
-    if (!preview?.url) return;
-    const ok = await copyToClipboard(preview.url);
-    if (ok) copied = true;
-  }
-
-  async function downloadAttachment(): Promise<void> {
-    if (!preview?.mediaId || downloading) return;
-    downloading = true;
-    try {
-      const blob = await authFetchBlob(`/notifications/media/${preview.mediaId}`);
-      downloadBlob(preview.fileName || `review-${drop.id}`, blob);
-    } catch (err) {
-      console.warn('reviewboard: inline download failed', { error: err instanceof Error ? err.message : String(err) });
-      announceFailure(t('cplug.reviewboard.modal.file_failed'));
-    } finally {
-      downloading = false;
-    }
-  }
 </script>
 
-<article class="rb-entry" data-review-drop={drop.id} data-review-kind={kind} data-expanded={expanded || undefined} data-session-id={drop.sessionId}>
+<article class="rb-entry" data-review-drop={drop.id} data-review-kind={kind} data-session-id={drop.sessionId}>
   {#if isMedia}
     <div class="rb-entry-media-wrap">
       <Button
         variant="row"
-        aria-label={t(kind === 'video' ? 'cplug.reviewboard.widget.play_thumb' : 'cplug.reviewboard.widget.open_thumb', { title: summary })}
+        aria-label={t(kind === 'video' ? 'cplug.reviewboard.widget.play_thumb' : 'cplug.reviewboard.widget.open_thumb', { title: message })}
         onclick={openLightbox}
         data-review-thumb={drop.id}
       >
@@ -151,96 +203,141 @@
               <Icon name="play" size={16} />
             </span>
           {/if}
-          <span class="rb-entry-media-pill" aria-hidden="true">{kindLabel}</span>
         </span>
       </Button>
     </div>
   {/if}
 
-  <div class="rb-entry-head">
-    <div class="rb-entry-head-main">
-      <Button
-        variant="row"
-        aria-expanded={expanded}
-        aria-label={t(expanded ? 'cplug.reviewboard.widget.collapse_item' : 'cplug.reviewboard.widget.expand_item', { title: summary })}
-        onclick={() => (expanded = !expanded)}
-        data-review-card-toggle={drop.id}
-      >
-        <span class="rb-entry-head-inner">
-          <FoldChevron />
-          <span class="rb-entry-summary">{summary}</span>
-        </span>
-      </Button>
-    </div>
-    <div class="rb-entry-head-actions">
-      <IconButton
-        label={t('cplug.reviewboard.widget.open_drop', { title: summary })}
-        onclick={() => onOpenModal(drop)}
-        data-review-drop-open={drop.id}
-      >
-        <Icon name="external" size={13} />
-      </IconButton>
-      <IconButton
-        label={t('cplug.reviewboard.widget.mark_reviewed')}
-        disabled={acking || sending}
-        onclick={() => void handleAck()}
-        data-review-drop-ack={drop.id}
-      >
-        <Icon name="check" size={14} />
-      </IconButton>
-    </div>
-  </div>
-
-  <div class="rb-entry-meta">
-    <Tag tone={kindTone}>{kindLabel}</Tag>
-    {#if mode === 'all' && drop.agentLabel}
-      <span class="rb-entry-meta-text" data-review-row-agent>{drop.agentLabel}</span>
-    {/if}
-    {#if preview?.host}
-      <span class="rb-entry-meta-text">{preview.host}</span>
-    {:else if preview?.fileName}
-      <span class="rb-entry-meta-text">{preview.fileName}</span>
-    {/if}
-    {#if drop.createdAt}
-      <span class="rb-entry-meta-time">{stampLabel(drop.createdAt)}</span>
-    {/if}
-  </div>
-
-  {#if expanded}
-    <div class="rb-entry-body" data-review-card-body={drop.id}>
-      <div class="rb-entry-textbox" role="region" aria-label={t('cplug.reviewboard.modal.title')} data-review-textbox={drop.id}>
-        {fullText}
+  <div class="rb-entry-content">
+    {#if showTop}
+      <div class="rb-entry-top">
+        {#if mode === 'all' && drop.agentLabel}
+          <span class="rb-entry-agent" data-review-row-agent>{drop.agentLabel}</span>
+        {/if}
+        {#if drop.createdAt}
+          <span class="rb-entry-time">{stampLabel(drop.createdAt)}</span>
+        {/if}
       </div>
+    {/if}
 
+    <p
+      class="rb-entry-msg"
+      class:rb-entry-msg--clamped={canExpandText && !showFullText}
+      data-review-message={drop.id}
+    >{message}</p>
+
+    {#if canExpandText}
+      <div class="rb-entry-more">
+        <Button
+          variant="quiet"
+          size="sm"
+          onclick={() => (showFullText = !showFullText)}
+          data-review-more={drop.id}
+        >
+          {t(showFullText ? 'cplug.reviewboard.widget.show_less' : 'cplug.reviewboard.widget.show_more')}
+        </Button>
+      </div>
+    {/if}
+
+    {#if kind === 'link' && preview?.mixedScript}
+      <p class="rb-modal-warn">{t('cplug.reviewboard.modal.mixed_script')}</p>
+    {/if}
+
+    <div class="rb-entry-actions">
+      {#if isMedia}
+        <Button
+          variant="secondary"
+          size="sm"
+          onclick={(evt: MouseEvent) => void openLightbox(evt, true)}
+          data-review-drop-fullscreen={drop.id}
+        >
+          <Icon name="expand" size={12} />
+          {t('cplug.reviewboard.modal.full_screen')}
+        </Button>
+      {/if}
+      {#if mediaShareUrl}
+        <IconButton
+          label={t(linkCopied ? 'cplug.reviewboard.modal.copied' : 'cplug.reviewboard.modal.copy_link')}
+          onclick={() => void handleCopyMediaLink()}
+          data-review-drop-copy-link={drop.id}
+        >
+          <Icon name={linkCopied ? 'check' : 'link'} size={13} />
+        </IconButton>
+      {/if}
       {#if kind === 'link' && preview?.url}
-        <div class="rb-entry-attach" data-review-card-link={drop.id}>
-          <a class="rb-modal-link" href={preview.url} target="_blank" rel="noopener noreferrer">{preview.linkTitle || preview.url}</a>
-          {#if preview.mixedScript}
-            <p class="rb-modal-warn">{t('cplug.reviewboard.modal.mixed_script')}</p>
-          {/if}
-          <div class="rb-entry-actions">
-            <Button variant="secondary" size="sm" onclick={() => void copyLink()}>
-              <Icon name="copy" size={12} />
-              {t(copied ? 'cplug.reviewboard.modal.copied' : 'cplug.reviewboard.modal.copy_link')}
-            </Button>
-          </div>
-        </div>
-      {:else if kind === 'file' && preview?.mediaId}
-        <div class="rb-entry-attach" data-review-card-file={drop.id}>
-          <span class="rb-entry-meta-text">
-            {preview.fileName || t('cplug.reviewboard.modal.unnamed_file')}
-            {#if preview.bytes} · {formatBytes(preview.bytes)}{/if}
-          </span>
-          <div class="rb-entry-actions">
-            <Button variant="secondary" size="sm" disabled={downloading} onclick={() => void downloadAttachment()}>
-              <Icon name="files" size={12} />
-              {t('cplug.reviewboard.modal.download_file')}
-            </Button>
-          </div>
-        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          onclick={openLink}
+          data-review-drop-open={drop.id}
+        >
+          <Icon name="external" size={12} />
+          {t('cplug.reviewboard.widget.open')}
+        </Button>
+      {:else if kind === 'file' && preview?.mediaId && (isHtmlFile || inlineMime)}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={opening}
+          onclick={() => void openOrDownloadFile()}
+          data-review-drop-open={drop.id}
+        >
+          <Icon name="external" size={12} />
+          {t('cplug.reviewboard.widget.open')}
+        </Button>
       {/if}
 
-      <div class="rb-entry-reply">
+      {#if preview?.sourcePath}
+        <Button
+          variant="secondary"
+          size="sm"
+          onclick={handleOpenIn}
+          data-review-drop-open-in={drop.id}
+        >
+          <Icon name="files" size={12} />
+          {t('cplug.reviewboard.widget.open_in')}
+        </Button>
+      {/if}
+
+      {#if preview?.mediaId}
+        <IconButton
+          label={t('cplug.reviewboard.widget.download')}
+          disabled={downloading}
+          onclick={() => void handleDownload()}
+          data-review-drop-download={drop.id}
+        >
+          <Icon name="save" size={13} />
+        </IconButton>
+      {/if}
+
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-expanded={replyOpen}
+        disabled={sending || acking}
+        onclick={() => { replyOpen = !replyOpen; statusError = null; }}
+        data-review-reply-toggle={drop.id}
+      >
+        <Icon name="chat" size={12} />
+        {t('cplug.reviewboard.widget.reply')}
+      </Button>
+
+      <div class="rb-entry-dismiss">
+        <Button
+          variant="confirm"
+          size="sm"
+          disabled={acking || sending}
+          onclick={() => void handleAck()}
+          data-review-drop-ack={drop.id}
+        >
+          <Icon name="check" size={12} />
+          {t('cplug.reviewboard.widget.dismiss')}
+        </Button>
+      </div>
+    </div>
+
+    {#if replyOpen}
+      <div class="rb-entry-reply" data-review-reply-box={drop.id}>
         <div class="rb-entry-reply-row">
           <div class="rb-entry-reply-grow">
             <Field
@@ -264,31 +361,10 @@
           </Button>
         </div>
 
-        <div class="rb-entry-actions">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={sending || acking}
-            onclick={() => void submitReply(t('cplug.reviewboard.widget.approve_text'))}
-            data-review-approve={drop.id}
-          >
-            <Icon name="check" size={12} />
-            {t('cplug.reviewboard.widget.approve')}
-          </Button>
-          <Button
-            variant="quiet"
-            size="sm"
-            disabled={sending || acking}
-            onclick={() => void handleAck()}
-          >
-            {t('cplug.reviewboard.widget.mark_reviewed')}
-          </Button>
-        </div>
-
         {#if statusError}
           <p class="rb-entry-err" role="status" data-review-reply-err={drop.id}>{statusError}</p>
         {/if}
       </div>
-    </div>
-  {/if}
+    {/if}
+  </div>
 </article>

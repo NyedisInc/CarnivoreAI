@@ -41,6 +41,7 @@ PUBLIC_PATHS = frozenset({
 CAP_ROUTES = frozenset({("POST", "/api/v1/notify/act"), ("GET", "/api/v1/notify/card")})
 _CAP_MEDIA = re.compile(r"/api/v1/notify/media/[0-9a-f]{32}(/poster)?")
 _STREAM_MEDIA = re.compile(r"/api/v1/notifications/media/stream/[0-9a-f]{32}\.(media|poster)\.[0-9]{1,12}\.[A-Za-z0-9_-]{20,86}")
+_DOWNLOAD_MEDIA = re.compile(r"/api/v1/notifications/media/download/[0-9a-f]{32}\.[A-Za-z0-9_-]{1,240}\.[0-9]{1,12}\.[A-Za-z0-9_-]{20,86}")
 
 Send = Callable[[Dict[str, Any]], Awaitable[None]]
 
@@ -106,6 +107,7 @@ def is_cap_route(method: Optional[str], path: str) -> bool:
         (method, path) in CAP_ROUTES
         or (method == "GET" and _CAP_MEDIA.fullmatch(path) is not None)
         or (method in ("GET", "HEAD") and _STREAM_MEDIA.fullmatch(path) is not None)
+        or (method in ("GET", "HEAD") and _DOWNLOAD_MEDIA.fullmatch(path) is not None)
     )
 
 

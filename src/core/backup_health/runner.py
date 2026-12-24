@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import structlog
 
 from src.core.backup_health import checks
 from src.core.backup_health import constants as K
-from src.core.backup_health import transcript_check, vault_check
+from src.core.backup_health import transcript_check, vault_check, write_check
 
 logger = structlog.get_logger()
 
@@ -32,7 +32,7 @@ def _apply(verdict: checks.Verdict, db_path: Path) -> str:
 
 
 def run_checks(state_dir: Path, db_path: Path, *, now: Optional[float] = None,
-               volume: Optional[Path] = None) -> Dict[str, str]:
+               volume: Optional[Path] = None, app_state: Any = None) -> Dict[str, str]:
     stamp = time.time() if now is None else now
     verdicts: List[checks.Verdict] = []
     usb = checks.check_usb_backup(stamp, volume)
@@ -44,6 +44,9 @@ def run_checks(state_dir: Path, db_path: Path, *, now: Optional[float] = None,
         alerts.resolve(K.KEY_USB, db_path=db_path)
     verdicts.extend(vault_check.check_vault(state_dir, stamp))
     verdicts.append(transcript_check.check_transcripts_unprotected(state_dir))
+    written = write_check.check_conversation_write(app_state, stamp)
+    if written is not None:
+        verdicts.append(written)
     outcome = {verdict.key: _apply(verdict, db_path) for verdict in verdicts}
     logger.info("backup_health_pass", checked=len(outcome), raised=sorted(k for k, v in outcome.items() if v == "raised"))
     return outcome

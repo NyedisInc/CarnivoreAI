@@ -63,7 +63,6 @@ import Mark2 from './Cell.svelte';
 import Mk2Host from './fixtures/Mk2Host.svelte';
 import { cplugEnablement } from '../../host/enablement.svelte';
 import { huddle, toggleRow } from '../huddle.svelte';
-import { HOLD_LEAVE_MS } from '../task-manager-view-hold.svelte';
 import { clearViewFilter } from '../task-manager-view-filter.svelte';
 import { MARK_READ_HOLD_SECONDS } from './mk2-mark-read.svelte';
 
@@ -131,8 +130,6 @@ async function drawReading(open: 'read' | 'question'): Promise<HTMLElement> {
   resizeCallbacks.forEach((cb) => cb());
   scroller(host).scrollTop = 4 * ROW_PX + 20;
   scroller(host).dispatchEvent(new Event('scroll'));
-  scroller(host).dispatchEvent(new PointerEvent('pointerleave'));
-  await new Promise((resolve) => setTimeout(resolve, HOLD_LEAVE_MS + 50));
   await settle();
   return host;
 }

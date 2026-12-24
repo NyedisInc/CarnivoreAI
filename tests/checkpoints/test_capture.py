@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -31,7 +32,8 @@ def files_in(directory: Path) -> dict:
 
 
 @pytest.fixture
-def repo(tmp_path: Path) -> Path:
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(cap, "SLOW_MS", 3_600_000)
     r = tmp_path / "repo"
     (r / "pkg" / "deep").mkdir(parents=True)
     (r / "a.txt").write_text("a\n")
@@ -145,3 +147,83 @@ def test_a_turn_lists_its_own_changes_and_diffs(repo: Path, tmp_path: Path) -> N
     assert diff.state == "ok" and "+b changed by a bash sed" in diff.text
     usage = read.usage(store)
     assert usage[0]["checkpoints"] == 2 and usage[0]["bytes"] > 0
+
+
+def test_a_timeout_deletes_the_store_only_when_no_snapshot_lives_there(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    state = tmp_path / "state"
+    store = CheckpointStore(state / "bookmarks.db")
+    built = cap._build_tree
+
+    def times_out(paths, deadline):
+        built(paths, deadline)
+        raise subprocess.TimeoutExpired("git", 15)
+
+    def turn(prompt: str) -> cap.CaptureResult:
+        return cap.capture(repo, session_uuid="s", conversation="c", prompt_uuid=prompt, store=store, state_root=state)
+
+    kept = turn("p1").checkpoint
+    monkeypatch.setattr(cap, "_build_tree", times_out)
+    assert turn("p2").skipped == "timeout"
+    shadow = Path(kept.shadow)
+    git(shadow, "cat-file", "-e", f"{kept.commit_sha}:a.txt")
+
+    store.delete([kept.id])
+    store.set_repo_state(str(shadow), str(repo), last_ms=1, disabled_reason=None)
+    assert turn("p3").skipped == "timeout" and not shadow.exists()
+    assert store.repo_state(str(shadow))["disabled_reason"] == "timeout", "the repo stays switched off"
+    assert turn("p4").skipped == "disabled" and not shadow.exists(), "and its store is not filled again"
+
+
+def test_engine_start_deletes_only_old_stores_without_a_snapshot(repo: Path, tmp_path: Path) -> None:
+    state = tmp_path / "state"
+    store = CheckpointStore(state / "bookmarks.db")
+    live = cap.capture(repo, session_uuid="s", conversation="c", prompt_uuid="p", store=store, state_root=state).checkpoint
+    root = state / "checkpoints"
+    old = time.time() - cleanup.SCRATCH_MAX_AGE_S - 60
+
+    def folder(path: Path, begun: float) -> Path:
+        subprocess.run(["git", "init", "-q", "--bare", str(path)], check=True)
+        (path / "info").mkdir(exist_ok=True)
+        (path / "info" / "exclude").write_text("")
+        os.utime(path / "info" / "exclude", (begun, begun))
+        return path
+
+    empty, fresh = folder(root / "empty.git", old), folder(root / "fresh.git", time.time())
+    outside, other = folder(tmp_path / "mine.git", old), folder(root / "notes", old)
+    (root / "link.git").symlink_to(outside)
+    store.set_repo_state(str(empty), "/w", last_ms=6000, disabled_reason="slow")
+    os.utime(Path(live.shadow) / "info" / "exclude", (old, old))
+    with sqlite3.connect(state / "bookmarks.db") as conn:
+        conn.execute("UPDATE turn_checkpoints SET shadow = '/old/state/checkpoints/' || ?", (Path(live.shadow).name,))
+
+    assert cleanup.at_start(store, state) == 1
+    assert not empty.exists() and store.repo_state(str(empty))["disabled_reason"] == "slow"
+    git(Path(live.shadow), "cat-file", "-e", f"{live.commit_sha}:a.txt")
+    assert (fresh / "HEAD").is_file(), "a store another server may still be writing waits for the next start"
+    assert (outside / "HEAD").is_file() and (root / "link.git").is_symlink(), "a link is never followed"
+    assert (other / "HEAD").is_file()
+
+    moved = tmp_path / "moved"
+    moved.mkdir()
+    (moved / "checkpoints").symlink_to(root)
+    os.utime(fresh / "info" / "exclude", (old, old))
+    assert cleanup.at_start(CheckpointStore(moved / "bookmarks.db"), moved) == 0
+    assert (fresh / "HEAD").is_file() and Path(live.shadow).is_dir(), "nothing goes through a linked checkpoints folder"
+
+
+def test_a_cleanup_during_a_capture_waits_for_its_snapshot(repo: Path, tmp_path: Path, monkeypatch) -> None:
+    state = tmp_path / "state"
+    store = CheckpointStore(state / "bookmarks.db")
+    put, sweeps = store.put, []
+
+    def sweep_then_put(**row):
+        later = time.time() + 2 * cleanup.SCRATCH_MAX_AGE_S
+        sweeps.append(threading.Thread(target=cleanup.at_start, args=(store, state, later)))
+        sweeps[0].start()
+        sweeps[0].join(0.5)
+        return put(**row)
+
+    monkeypatch.setattr(store, "put", sweep_then_put)
+    done = cap.capture(repo, session_uuid="s", conversation="c", prompt_uuid="p", store=store, state_root=state).checkpoint
+    sweeps[0].join(20)
+    git(Path(done.shadow), "cat-file", "-e", f"{done.commit_sha}:a.txt")

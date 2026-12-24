@@ -66,6 +66,9 @@ function createLinuxPresenter(deps) {
     deps.tray.setContextMenu(current);
   };
   apply();
+  if (deps.onLeftClick && typeof deps.tray.on === 'function') {
+    deps.tray.on('click', () => deps.onLeftClick());
+  }
   return {
     show() {},
     refresh() {

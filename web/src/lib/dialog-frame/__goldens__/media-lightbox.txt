@@ -2,8 +2,11 @@
   <div class="modal-titlerow sidebar-help__lightbox-bar">
     <p class="sidebar-help__lightbox-caption">
       "shot.png"
-    <button data-btn="secondary" data-button-root="true" data-help-lightbox-close="true" data-size="sm" tabindex="0" type="button">
-      "close"
+    <div class="sidebar-help__lightbox-actions">
+      <button data-btn="secondary" data-button-root="true" data-help-lightbox-fullscreen="true" data-size="sm" tabindex="0" type="button">
+        "full screen"
+      <button data-btn="secondary" data-button-root="true" data-help-lightbox-close="true" data-size="sm" tabindex="0" type="button">
+        "close"
   <div class="sidebar-help__lightbox-stage">
     <img alt="a" class="sidebar-help__lightbox-img" draggable="false" src="blob:x">
   <div class="sidebar-help__lightbox-grip" title="drag to resize">

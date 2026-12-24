@@ -4,6 +4,7 @@ import {
     type CompanyBucket,
 } from '../drawer/bucketing';
 import { orderBand } from '../drawer/arrangement';
+import { isFoldedGhost } from '../sessions/ghost-row';
 import { nestByParent, pruneTree, type TreeNode } from '../drawer/lineage-tree';
 import {
     BAND_PROJECT_PREFIX, bandKeyFor, childrenOf as groupChildrenOf, groupUuidOf, isUsable as groupsUsable,
@@ -35,6 +36,7 @@ import { foldPresent } from '../drawer/fold-view';
 import { PAGE_SECTION_SLOT, pageSectionMeta } from '../drawer/page-sections';
 import { previewOrder, resolveSectionOrder, type SectionId } from '../drawer/section-order';
 import { leadersShown } from '../drawer/leader-visibility';
+import { isPinnedRow } from '../drawer/closed-pinned';
 import { swarmIsOn } from '../swarm-switch/control.svelte';
 import { emptySectionsHidden } from '../drawer/empty-sections.svelte';
 import { companyTint, projectTint } from './tint';
@@ -260,7 +262,7 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
     const kids = o.isProject && ctx.leaders.spawned ? visible.filter((r) => ctx.leaders.spawned!(r)) : [];
     const direct = kids.length ? visible.filter((r) => !ctx.leaders.spawned!(r)) : visible;
     const isAsleep = (r: SidebarRow): boolean => Boolean(r.asleep || r.status === 'asleep');
-    const isGhost = (r: SidebarRow): boolean => r.agent_managed === true;
+    const isGhost = (r: SidebarRow): boolean => isFoldedGhost(r);
     const nonGhostRows = rows.filter((r) => !isGhost(r));
     const allAsleep = Boolean(o.isProject && visible.length > 0 && visible.every(isAsleep));
     const sleepFoldManaged = allAsleep && !o.hasSubtree && sleepingFolded() && !ctx.query && !activeCountFilter();
@@ -795,24 +797,48 @@ function bodyParts(ctx: Ctx, list: SidebarRow[], query: string, dragging: boolea
     return parts;
 }
 
+function isLiveListedRow(r: SidebarRow): boolean {
+    return !r.asleep && r.status !== 'asleep' && !r.closed && !r.archived;
+}
+
+function withoutLeaderMarks(leaders: LeaderIndex): LeaderIndex {
+    return {
+        empty: true,
+        of: () => null,
+        workerRank: leaders.workerRank,
+        spawned: leaders.spawned,
+    };
+}
+
 export function buildListPlan(L: LegacyDrawer, input: PaintInput): ListPlan | null {
     if (!L.projectHeader) return null;
     const attention = attentionHtml(input.listing);
     const notice = arrangementNoticeHtml(input.arrangement);
     const listed = Array.isArray(input.rows) ? input.rows : [];
-    const leaders = leaderIndex();
-    const rows = !(leadersShown() && swarmIsOn()) ? (leaders.empty ? listed : listed.filter((r) => !leaders.of(r)))
-        : input.listing && !input.listing.ok ? listed
-        : [...listed, ...ghostLeaderRows(leaderRoster(), listed, leaders, (id) => projectNameOf(id))];
     const dragging = !!(input.opts && input.opts.dragging);
     const query = (input.opts && input.opts.query) || '';
+    const searching = query !== '' && query !== FILTER_ONLY_QUERY;
+    const leaders = leaderIndex();
+    const showLeaders = leadersShown() && swarmIsOn();
+    const keepWhenLeadersHidden = (r: SidebarRow): boolean => (
+        !leaders.of(r)
+        || isLiveListedRow(r)
+        || Boolean(r.is_pinned)
+        || isPinnedRow(r as unknown as Record<string, unknown>)
+        || searching
+    );
+    const rows = !showLeaders
+        ? (leaders.empty ? listed : listed.filter(keepWhenLeadersHidden))
+        : input.listing && !input.listing.ok ? listed
+        : [...listed, ...ghostLeaderRows(leaderRoster(), listed, leaders, (id) => projectNameOf(id))];
+    const effectiveLeaders = showLeaders ? leaders : withoutLeaderMarks(leaders);
     const folded = (input.arrangement && Array.isArray(input.arrangement.collapsed))
         ? input.arrangement.collapsed
         : [];
     const off = offMachineIds(folded);
     const shown = filterRowsByHost(rows, packSource(), off);
     const ctx: Ctx = {
-        L, density: input.density, isFolded: (key) => foldPresent(key, folded.indexOf(key) !== -1, query !== ''), host: rowHost(), leaders, query,
+        L, density: input.density, isFolded: (key) => foldPresent(key, folded.indexOf(key) !== -1, query !== ''), host: rowHost(), leaders: effectiveLeaders, query,
         hideEmptyKinds: emptySectionsHidden() && !dragging,
     };
     if (query && query !== FILTER_ONLY_QUERY && !dragging && input.opts?.searchList === true) {

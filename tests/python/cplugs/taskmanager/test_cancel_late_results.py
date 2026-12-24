@@ -9,6 +9,7 @@ from src.plugins.taskmanager import closure_undo, service
 from src.plugins.taskmanager.rules import TaskManagerForbidden
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_schedule import ITEMS, env  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 BASE = "/api/v1/cplugs/huddle"
 DAILY = {"freq": "daily", "time": "09:00"}
@@ -31,7 +32,7 @@ def test_a_late_result_after_a_cancel_lands_unread_and_the_task_stays_cancelled(
     late = store.post(item["id"], "export finished anyway", actor="claude", kind="info")
     assert late["item"]["unread"] is True and late["item"]["state"] == "done" and late["message"]["unread"] is True
     with pytest.raises(TaskManagerForbidden):
-        store.update(item["id"], actor="claude", state="review")
+        store.update(item["id"], actor="claude", state="review", review_fields=REVIEW_TEXT)
     (row,) = client.get(f"{BASE}/closed").json()["items"]
     assert row["closure"]["outcome"] == "cancelled" and row["item"]["unread"] is True
 

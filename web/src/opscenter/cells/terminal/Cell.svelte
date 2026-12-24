@@ -32,7 +32,7 @@
   import { layoutMode } from '../../layouts/mode.svelte';
   import { usePaneFaceCover } from '../terminal-live/pane-face-cover.svelte';
   import { activePaneFace, arriveAtPane, PAGE_ARRIVAL_EVENT } from '../../../lib/session-faces/pane-face.svelte';
-  import { endArrivalHold } from '../../../lib/session-faces/arrival-hold';
+  import { arrivalReplaced, endArrivalHold, landArrivalHold } from '../../../lib/session-faces/arrival-hold';
   import { keyboardMayLand, watchOwnerElsewhere } from '../../../lib/session-faces/focus-claim';
   import PaneFaceLayer from '../terminal-live/PaneFaceLayer.svelte';
 
@@ -131,13 +131,14 @@
     const announced = (event: Event): void => {
       const detail = (event as CustomEvent<{ names?: unknown[]; answered?: boolean }>).detail ?? {};
       detail.answered = true;
-      forget();
       const names = (detail.names ?? []).filter((name): name is string => typeof name === 'string' && name !== '');
+      if (arrivalReplaced(names)) return;
+      forget();
       const row = namedRow(names);
       if (row !== null && activePaneFace(row) === null && !cover.covers) {
         if (!keyboardMayLand(arrivalFace())) { endArrivalHold(); return; }
         focusPaneTerminal();
-        if (paneHasKeyboard()) { endArrivalHold(); return; }
+        if (paneHasKeyboard()) { landArrivalHold(names, pageClient()); return; }
       }
       arrival = names;
       if (paneHost?.parentElement) stop = watchOwnerElsewhere(paneHost.parentElement, cancel, false);
@@ -152,16 +153,17 @@
     if (arrival === null) return;
     const names = new Set([boundSession, boundRow?.session.id, boundRow?.tmux_session]);
     if (arrival.length > 0 && !arrival.some((name) => names.has(name))) return;
+    const shown = arrival;
     if (cover.covers) {
       if (!cover.visible) return;
       arrival = null;
       arriveAtPane(boundRow);
-      endArrivalHold();
+      landArrivalHold(shown, pageClient(), true);
     } else {
       arrival = null;
       if (!keyboardMayLand(arrivalFace())) { endArrivalHold(); return; }
       focusPaneTerminal();
-      if (paneHasKeyboard()) endArrivalHold();
+      if (paneHasKeyboard()) landArrivalHold(shown, pageClient());
     }
   });
   $effect(() => {

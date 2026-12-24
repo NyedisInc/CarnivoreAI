@@ -13,7 +13,7 @@ const REPO = path.resolve(process.cwd(), '..');
 function drawerMarkup(): string {
   const source = fs.readFileSync(path.join(REPO, 'client', 'index.html'), 'utf8');
   const start = source.indexOf('<div class="modal-overlay config-editor-picker-overlay"');
-  const end = source.indexOf('<!-- Auth Screen -->', start);
+  const end = source.indexOf('<div id="auth-screen"', start);
   if (start < 0 || end < 0) throw new Error('the file drawer markup is missing from client/index.html');
   return source.slice(start, end);
 }

@@ -191,7 +191,8 @@ def _forged_request(via_link):
 
 
 def test_forged_xff_never_picks_the_limiter_key_on_the_link(monkeypatch):
-    cfg = SimpleNamespace(auth_rate_limits=SimpleNamespace(trust_proxy_headers=True))
+    cfg = SimpleNamespace(auth_rate_limits=SimpleNamespace(trust_proxy_headers=True),
+                          mcp=SimpleNamespace(trusted_proxy_hosts=["203.0.113.9"]))
     monkeypatch.setattr(type(auth_module.settings), "load_auth_config", lambda self: cfg)
     assert auth_module._rate_limit_key(_forged_request(False)) == "1.2.3.4"
     assert auth_module._rate_limit_key(_forged_request(True)) == "203.0.113.9"

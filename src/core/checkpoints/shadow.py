@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
@@ -61,6 +62,16 @@ def ensure(paths: RepoPaths) -> None:
     if not alternates.is_file() or alternates.read_text() != want:
         alternates.parent.mkdir(parents=True, exist_ok=True)
         alternates.write_text(want)
+
+
+def remove(shadow: Path, state_root: Path) -> bool:
+    root = state_root / SHADOW_DIRNAME
+    if (root.is_symlink() or shadow.is_symlink() or shadow.suffix != ".git" or not shadow.is_dir()
+            or shadow.resolve().parent != root.resolve()):
+        return False
+    (shadow / "HEAD").unlink(missing_ok=True)
+    shutil.rmtree(shadow)
+    return True
 
 
 def _escape(rel: str) -> str:

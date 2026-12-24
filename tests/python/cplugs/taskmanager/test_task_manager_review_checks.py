@@ -10,6 +10,7 @@ from src.plugins.taskmanager.rules import CLAUDE, JOE, TaskManagerForbidden
 from src.plugins.taskmanager.store import TaskManagerStore
 from src.plugins.taskmanager import review_checks
 from tests.python.cplugs.taskmanager.test_task_manager_focus import add, call, client, setup  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 BASE = "/api/v1/cplugs/huddle"
 
@@ -25,7 +26,7 @@ def test_an_item_with_no_checks_carries_an_empty_list(client, setup):
 
 def test_the_agent_sets_checks_with_review_and_they_come_back_unticked(client, setup):
     ok, made = call(setup.manager, "task_manager_add", {"list": "all", "text": "built it"})
-    ok, done = call(setup.manager, "task_manager_update", {"item": made["id"], "state": "review", "review_checks": ["tests pass", " open the row ", "looks right"]})
+    ok, done = call(setup.manager, "task_manager_update", {"item": made["id"], "state": "review", **REVIEW_TEXT, "review_checks": ["tests pass", " open the row ", "looks right"]})
     assert ok and done["status"] == "review"
     assert [(c["id"], c["label"], c["checked"], c["checked_at"], c["checked_by"]) for c in done["review_checks"]] == [
         ("c1", "tests pass", False, None, None), ("c2", "open the row", False, None, None), ("c3", "looks right", False, None, None)]
@@ -89,7 +90,7 @@ def test_only_the_owner_ticks_and_the_route_needs_auth(client, setup, tmp_path):
         assert anonymous.patch(f"{BASE}/items/{item}/review-checks/c1", json={"checked": True}).status_code in (401, 403)
     store = TaskManagerStore(WorkStorage(tmp_path / "own"), notify=lambda t: None)
     mine = store.add("all", "x", actor=CLAUDE)["id"]
-    store.update(mine, actor=CLAUDE, state="review", review_checks=["a"])
+    store.update(mine, actor=CLAUDE, state="review", review_checks=["a"], review_fields=REVIEW_TEXT)
     with pytest.raises(TaskManagerForbidden):
         store.tick_review_check(mine, "c1", True, actor=CLAUDE)
     assert store.tick_review_check(mine, "c1", True, actor=JOE)["review_checks"][0]["checked"] is True

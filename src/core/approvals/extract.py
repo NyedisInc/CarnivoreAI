@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, List, Optional, Pattern, Tuple
 
 from src.core.approvals import ask_signs, live_dialog
+from src.core.approvals.bounds import CUT_HEAD, clip_body
 from src.core.attention.key_hints import hint_regex
 from src.core.attention import ask_footer
 from src.core.attention.login_screen import detect_login_code_screen
@@ -38,7 +39,7 @@ ROLE_OTHER = "other"
 ROLE_CHAT = "chat"
 ROLE_SUBMIT = "submit"
 
-BODY_MAX_BYTES: int = 2048
+BODY_MAX_BYTES: int = 32 * 1024
 
 _QUESTION_SCAN_LINES: int = 15
 _DESCRIPTION_LINE = re.compile(r"^ {3,}\S")
@@ -52,6 +53,9 @@ _CODEX_FOOTER: Pattern[str] = re.compile(
     r"^\s*(?:Press enter to (?:confirm or esc to cancel|continue)"
     r"|enter to submit \| esc to cancel)\s*$", re.M | re.I)
 _RULE: Pattern[str] = re.compile(r"^\s*[─━-]{10,}\s*$")
+_DIALOG_RULE: Pattern[str] = re.compile(r"^[─━]{10,}\s*$")
+_CARD_TOP: Pattern[str] = re.compile(r"^[─━▔]{10,}\s*$")
+_CODEX_HEADER: Pattern[str] = re.compile(r"^\s+(?:Would you like to (?:run the|make the|grant these|send input to)|Do you want to approve network) ")
 ANY_RULE: Pattern[str] = re.compile(r"^\s*[─━╌╍╎╏┄┅┈┉-]{10,}\s*$")
 _ROW: Pattern[str] = re.compile(r"^(\s*)([❯›>])?\s*(?:(\d+)\.\s+)?(?:\[([^\]])\]\s+)?(\S.*?)\s*$")
 _NUMBERED: Pattern[str] = re.compile(r"^\s*(?:[❯›>]\s*)?\d+\.\s+\S")
@@ -153,15 +157,29 @@ def fingerprint_for(family: str, kind: str, question: str, labels: List[str], bo
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 
+def _dialog_top(lines: List[str], q_at: int, rule: Pattern[str] = _DIALOG_RULE) -> Optional[int]:
+    for i in range(q_at - 1, max(0, q_at - _BODY_SCAN_LINES) - 1, -1):
+        if rule.match(lines[i]):
+            return i + 1
+    return None
+
+
+def _codex_top(lines: List[str], first: int) -> Tuple[int, Optional[int]]:
+    top, header = first, None
+    while top > 0 and first - top < _BODY_SCAN_LINES and not lines[top - 1][:1].strip():
+        top -= 1
+        if _CODEX_HEADER.match(lines[top]):
+            header = top
+    return top, header
+
+
 def _substance(lines: List[str], q_at: int, first: int, ask: bool) -> str:
     if ask:
         return ""
-    top = q_at
-    lo = max(0, q_at - _BODY_SCAN_LINES)
-    for i in range(q_at - 1, lo - 1, -1):
-        if _RULE.match(lines[i]):
-            top = i + 1
-            break
+    top = _dialog_top(lines, q_at)
+    if top is None:
+        lo = max(0, q_at - _BODY_SCAN_LINES)
+        top = next((i + 1 for i in range(q_at - 1, lo - 1, -1) if _RULE.match(lines[i])), q_at)
     return _AUTODENY_CLOCK.sub(r"\1", normalize_body([_FIELD_HEADER.sub("", ln.strip()) for ln in lines[top:first] if not ANY_RULE.match(ln)]))
 
 
@@ -316,13 +334,13 @@ def _tab_strip(lines: List[str], q_at: int, ticked: bool = False) -> Tuple[Tuple
     return tuple(tabs), max(1, min(len(tabs), first_open - 1 if ticked else first_open))
 
 
-def _classify(family: str, tag: str, question: str, keys: List[str]) -> str:
+def _classify(family: str, tag: str, question: str, keys: List[str], footer: str) -> str:
     q = squash(question).lower()
     joined = "".join(keys).lower()
-    if "trust" in q:
-        return KIND_TRUST
     if family == FAMILY_CODEX:
-        return KIND_CODEX
+        trust = (q.startswith("doyoutrustthecontentsofthisdirectory?") and joined == "yes,continueno,quit"
+                 and squash(footer).lower() == "pressentertocontinue")
+        return KIND_TRUST if trust else KIND_CODEX
     if tag == "ask":
         return KIND_ASK
     if "readytocode" in q or "keepplanning" in joined or "writtenupaplan" in q:
@@ -351,12 +369,15 @@ def _claude_footer_choice(lines: List[str], marker: str, labels: frozenset, kind
                           through_rows: bool = False) -> Optional[Dialog]:
     row = re.compile(r"^\s*(?:[❯›>]\s*)?(?:\d+\.\s+)?(?P<label>" + "|".join(re.escape(x) for x in sorted(labels)) + r")\s*$")
     foot = startup_footer_index(lines)
-    q_at = next((i for i, ln in enumerate(lines) if marker in ln), None)
-    if foot is None or q_at is None or q_at >= foot:
+    if foot is None or not live_dialog.is_lowest_on_screen(lines, foot):
         return None
+    q_at = next((i for i in range(foot - 1, -1, -1) if marker in lines[i]), None)
+    if q_at is None:
+        return None
+    end_of_rows = next((i + 1 for i in range(foot - 1, q_at, -1) if lines[i].strip()), 0)
     hits = [(i, row.match(lines[i])) for i in range(q_at, foot)]
-    hits = [(i, m) for i, m in hits if m]
-    if {m.group("label") for _, m in hits} != labels:
+    hits = [(i, m) for i, m in hits if m][-len(labels):]
+    if {m.group("label") for _, m in hits} != labels or [i for i, _ in hits] != list(range(end_of_rows - len(labels), end_of_rows)):
         return None
     first = hits[0][0]
     end = q_at
@@ -367,7 +388,7 @@ def _claude_footer_choice(lines: List[str], marker: str, labels: frozenset, kind
     cursor = next((n for n, (i, _) in enumerate(hits) if lines[i].lstrip().startswith(("❯", "›", ">"))), None)
     body_from = q_at if through_rows else max(0, q_at - _QUESTION_SCAN_LINES)
     body_lines = [ln.rstrip() for ln in lines[body_from:foot] if ln.strip()]
-    body = redact("\n".join(body_lines)).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")
+    body = clip_body(redact("\n".join(body_lines)), BODY_MAX_BYTES)
     substance = normalize_body(lines[max(0, q_at - _QUESTION_SCAN_LINES):first if through_rows else q_at])
     return Dialog(
         family=FAMILY_CLAUDE, kind=kind, question=redact(question), body=body, rows=tuple(rows), cursor=cursor,
@@ -398,6 +419,9 @@ def _claude_footer_dialog(lines: List[str]) -> Optional[Dialog]:
     from src.core.approvals import startup_extract
     from src.core.session_startup_gate import SCREEN_ACCOUNT_COPY, lowest_named_marker
 
+    foot = startup_footer_index(lines)
+    if foot is not None and not live_dialog.is_lowest_on_screen(lines, foot):
+        return None
     lowest = lowest_named_marker("\n".join(lines))
     if lowest is not None and lowest[0] == SCREEN_ACCOUNT_COPY:
         return startup_extract.decode_startup_choice(lines)
@@ -497,18 +521,30 @@ def extract_dialog(text: str, family: Optional[str]) -> Optional[Dialog]:
     question, q_at = _question(lines, first, tag == "ask")
     if _footer_index(lines, fam)[0] is None and not _footerless_ok(lines[last + 1:foot], cursor, question):
         return _claude_footer_dialog(lines) if fam == FAMILY_CLAUDE else None
+    codex_top, header = _codex_top(lines, first) if fam == FAMILY_CODEX else (None, None)
+    if header is not None:
+        end = next((i for i in range(header, min(header + 4, first)) if lines[i].rstrip().endswith("?")), header)
+        question, q_at = " ".join(ln.strip() for ln in lines[header:end + 1] if ln.strip()), header
     top = q_at
     while top > 0 and not _RULE.match(lines[top - 1]) and q_at - top < _QUESTION_SCAN_LINES:
         top -= 1
     keys = [r.key for r in rows]
     if fam == FAMILY_CLAUDE and tag != "ask" and ask_signs.shows_ask_screen(lines, top, last, foot):
         return None
-    kind = _classify(fam, tag, question, keys)
-    if fam == FAMILY_CLAUDE and (kind == KIND_PERMISSION or tag == "ask") and not live_dialog.is_lowest_on_screen(lines, foot_end):
+    kind = _classify(fam, tag, question, keys, " ".join(lines[foot:foot_end + 1]))
+    live_only = kind == KIND_TRUST or (fam == FAMILY_CLAUDE and (kind == KIND_PERMISSION or tag == "ask"))
+    if live_only and not live_dialog.is_lowest_on_screen(lines, foot_end):
         return None
     tabs, qidx = _tab_strip(lines, q_at, any(r.checked for r in rows)) if tag == "ask" else ((), None)
-    body_lines = [ln.rstrip() for ln in lines[top:foot] if ln.strip() and not ANY_RULE.match(ln)]
-    body = redact("\n".join(body_lines)).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")
+    body_top, head_cut = top, False
+    if codex_top is not None:
+        body_top, head_cut = min(top, codex_top), codex_top == 0 and kind != KIND_TRUST
+    elif tag != "ask":
+        ruled = _dialog_top(lines, q_at, _CARD_TOP)
+        body_top, head_cut = (0, top > 0) if ruled is None else (ruled, False)
+    body_lines = [ln.rstrip() for ln in lines[body_top:foot] if ln.strip() and not ANY_RULE.match(ln)]
+    head = CUT_HEAD if head_cut else ""
+    body = head + clip_body(redact("\n".join(body_lines)), BODY_MAX_BYTES - len(head))
     step = f"step:{qidx}/{len(tabs)}" if qidx else ""
     return Dialog(
         family=fam, kind=kind, question=redact(question), body=body, rows=tuple(rows), cursor=cursor,

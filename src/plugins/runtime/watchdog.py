@@ -40,6 +40,7 @@ class Verdict:
 
     ok: bool
     reason: str = ""
+    code: str = "resource_abuse"
 
 
 def _cpu_from_ps(text: str) -> float:
@@ -76,6 +77,8 @@ def check_memory(usage: Optional[Usage], limit: int = MEMORY_LIMIT_BYTES) -> Ver
 
 
 def check_disk(files_dir: Path, quota: int = DISK_QUOTA_BYTES, max_files: int = DISK_QUOTA_FILES) -> Verdict:
+    if files_dir.is_symlink():
+        return Verdict(False, "the files folder was replaced by a link", "integrity")
     used, count = fsguard.tree_usage(files_dir)
     if used > quota:
         return Verdict(False, f"disk {used} bytes over {quota}")

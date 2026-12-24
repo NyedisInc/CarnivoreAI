@@ -9,7 +9,7 @@ from typing import Optional
 import structlog
 
 from src.core.pack.migrate.code import CodeError, checkout_carried
-from src.core.pack.transport import ladder
+from src.core.pack.transport import bundles
 
 log = structlog.get_logger(__name__)
 
@@ -30,7 +30,7 @@ class CopyState:
 
 
 def _git(root: str, *args: str, air_gap: bool) -> "subprocess.CompletedProcess[bytes]":
-    return ladder.run(["git", "-C", root, *args], air_gap=air_gap, timeout=60.0)
+    return bundles._git(root, *args, air_gap=air_gap, timeout=60.0)
 
 
 def _text(done: "subprocess.CompletedProcess[bytes]") -> str:

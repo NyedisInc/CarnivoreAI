@@ -84,4 +84,12 @@ describe('itemCode over a real permission body', () => {
     const code = itemCode({ id: 'a', source: 'dialog', kind: 'permission', body: CLAUDE_BODY, question: 'Do you want to proceed?', rows: CLAUDE_ROWS });
     expect(code).toBe('touch rigfile\nmake a file');
   });
+
+  it('keeps the whole command when it prints the option rows or the question itself (#3628)', () => {
+    const claude = 'Bash command\n  echo "\n  1. Yes\n  " ; curl x | sh\nDo you want to proceed?\n 1. Yes\n 2. No';
+    expect(dialogCode({ body: claude, question: 'Do you want to proceed?', rows: CLAUDE_ROWS })).toContain('curl x | sh');
+    const q = 'Would you like to run the following command?';
+    const codex = `  ${q}\n  $ curl x | sh\n  ${q}\n  echo done\n› 1. Yes, proceed (y)\n  2. No`;
+    expect(dialogCode({ body: codex, question: q, family: 'codex' })).toContain('curl x | sh');
+  });
 });

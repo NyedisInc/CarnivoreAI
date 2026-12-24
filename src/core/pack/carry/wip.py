@@ -5,11 +5,11 @@ import hashlib
 import os
 import shutil
 import tempfile
-from typing import Dict, Optional
+from typing import Dict, List, Optional, Set
 
 import structlog
 
-from src.core.pack.transport import ladder
+from src.core.pack.transport import bundles, hardened, repo_guard
 
 logger = structlog.get_logger()
 
@@ -30,8 +30,9 @@ def ref_name(op_id: str, rel: str) -> str:
     return f"{WIP_NS}/{op_id}/{hashlib.sha1(rel.encode()).hexdigest()[:12]}"
 
 
-def _git(repo: str, *args: str, env=None, air_gap: bool = False, timeout: float = 300.0):
-    return ladder.run(["git", "-C", repo, *_RAW, *args], air_gap=air_gap, env=env, timeout=timeout)
+def _git(repo: str, *args: str, env=None, air_gap: bool = False, timeout: float = 300.0, stdin: Optional[bytes] = None,
+         raw: bool = False):
+    return hardened.run(repo, *_RAW, *args, air_gap=air_gap, extra=env, timeout=timeout, stdin=stdin, raw=raw)
 
 
 def _out(done) -> str:
@@ -40,7 +41,49 @@ def _out(done) -> str:
 
 def is_dirty(repo: str, *, tracked_only: bool, air_gap: bool = False) -> bool:
     args = ("status", "--porcelain", "--untracked-files=no") if tracked_only else ("status", "--porcelain")
-    return bool(_out(_git(repo, *args, air_gap=air_gap)))
+    done = _git(repo, *args, air_gap=air_gap)
+    return done.returncode != 0 or bool(_out(done))
+
+
+def _under(repo: str, paths: List[bytes], names: Set[str], air_gap: bool, env=None) -> List[bytes]:
+    if not (paths and names):
+        return []
+    done = _git(repo, "check-attr", "-z", "--stdin", "filter", stdin=b"".join(p + b"\0" for p in paths), env=env, air_gap=air_gap)
+    if done.returncode != 0:
+        raise WipError("wip_failed", "git could not read the folder's attributes")
+    fields = done.stdout.split(b"\0")
+    return [path for path, value in zip(fields[::3], fields[2::3]) if os.fsdecode(value) in names]
+
+
+def _as_on_disk(repo: str, air_gap: bool, env=None) -> List[bytes]:
+    listed = _git(repo, "ls-files", "-s", "-z", env=env, air_gap=air_gap)
+    if listed.returncode != 0:
+        raise WipError("wip_failed", "git could not list the folder's files")
+    files = [rec for rec in listed.stdout.split(b"\0") if rec.startswith((b"100644", b"100755"))]
+    return _under(repo, [rec.split(b"\t", 1)[1] for rec in files], {"lfs"}, air_gap, env)
+
+
+def _keep_bytes(repo: str, env, air_gap: bool) -> bool:
+    modes: Dict[bytes, bytes] = {}
+    for path in _as_on_disk(repo, air_gap, env):
+        full = os.path.join(os.fsencode(repo), path)
+        if os.path.isfile(full) and not os.path.islink(full):
+            modes[path] = b"100755" if os.access(full, os.X_OK) else b"100644"
+    paths, lines = list(modes), []
+    for at in range(0, len(paths), 200):
+        chunk = paths[at:at + 200]
+        done = _git(repo, "hash-object", "-w", "--no-filters", "--", *(os.fsdecode(p) for p in chunk), air_gap=air_gap, timeout=600.0)
+        shas = done.stdout.split()
+        if done.returncode != 0 or len(shas) != len(chunk):
+            return False
+        lines += [b"%s %s\t%s\0" % (modes[path], sha, path) for path, sha in zip(chunk, shas)]
+    return not lines or _git(repo, "update-index", "-z", "--index-info", env=env, stdin=b"".join(lines), air_gap=air_gap).returncode == 0
+
+
+def _refuse_unsealed(repo: str, head: str, work: str, air_gap: bool) -> None:
+    if hardened.lands_encrypted(repo, head, work, air_gap=air_gap):
+        raise WipError("wip_failed", "this folder has uncommitted changes in files its own settings encrypt, and Carnivore does not run a "
+                                     "folder's own programs. commit them there (or, when nothing is changed, run git status there once), then send again")
 
 
 def _trees(repo: str, air_gap: bool) -> Dict[str, str]:
@@ -53,8 +96,9 @@ def _trees(repo: str, air_gap: bool) -> Dict[str, str]:
         env = {"GIT_INDEX_FILE": tmp_index, **_IDENT}
         staged = _git(repo, "write-tree", env=env, air_gap=air_gap)
         added = _git(repo, "add", "-A", env=env, air_gap=air_gap) if staged.returncode == 0 else staged
-        tree = _git(repo, "write-tree", env=env, air_gap=air_gap) if added.returncode == 0 else added
-        if tree.returncode != 0:
+        kept = added.returncode == 0 and _keep_bytes(repo, env, air_gap)
+        tree = _git(repo, "write-tree", env=env, air_gap=air_gap) if kept else added
+        if not kept or tree.returncode != 0:
             logger.warning("pack_carry_wip_failed", step="trees", stderr_bytes=len(tree.stderr))
             raise WipError("wip_failed", "git could not read the uncommitted work (unmerged paths?)")
         return {"index": _out(staged), "work": _out(tree)}
@@ -63,11 +107,15 @@ def _trees(repo: str, air_gap: bool) -> Dict[str, str]:
 
 
 def capture(repo: str, ref: str, *, air_gap: bool = False) -> Optional[Dict[str, str]]:
-    if not is_dirty(repo, tracked_only=False, air_gap=air_gap):
+    dirty = is_dirty(repo, tracked_only=False, air_gap=air_gap)
+    if not dirty and not _as_on_disk(repo, air_gap):
         return None
     head = _out(_git(repo, "rev-parse", "-q", "--verify", "HEAD", air_gap=air_gap))
     parents = ["-p", head] if head else []
     trees = _trees(repo, air_gap)
+    if not dirty and head and trees["work"] == _out(_git(repo, "rev-parse", f"{head}^{{tree}}", air_gap=air_gap)):
+        return None
+    _refuse_unsealed(repo, head, trees["work"], air_gap)
     env = _IDENT
     made = _git(repo, "commit-tree", trees["index"], *parents, "-m", "carnivore wip index", env=env, air_gap=air_gap)
     wip = _git(repo, "commit-tree", trees["work"], *parents, "-p", _out(made), "-m", "carnivore wip", env=env, air_gap=air_gap) if made.returncode == 0 else made
@@ -90,9 +138,18 @@ def restored(repo: str, wip: str, index: str, *, air_gap: bool = False) -> bool:
 
 
 def restore(repo: str, head: str, wip: str, index: str, *, air_gap: bool = False) -> None:
+    why = repo_guard.tree_refusal(repo, wip, air_gap=air_gap)
+    if why:
+        raise WipError("bare_repo_layout", why)
     added = _out(_git(repo, "diff", "--name-only", "--no-renames", "--diff-filter=A", head, f"{wip}^{{tree}}", air_gap=air_gap)) if head else ""
     if any(os.path.lexists(os.path.join(repo, name)) for name in added.splitlines()):
         raise WipError("wip_conflict", "a file here is in the way of the uncommitted work that was sent")
+    if head and bundles.deletes_a_checkout(repo, head, f"{wip}^{{tree}}", air_gap=air_gap):
+        raise WipError("wip_conflict", "a submodule folder here would be deleted; run git submodule deinit on it or move it aside, then send again")
+    if hardened.lands_encrypted(repo, head, f"{wip}^{{tree}}", air_gap=air_gap):
+        raise WipError("wip_failed", "the uncommitted work changes files this folder's own settings encrypt, and Carnivore does not run a "
+                                     "folder's own programs. commit them on the other computer, then send again")
+    _git(repo, "update-index", "-q", "--refresh", air_gap=air_gap)
     moved = _git(repo, "read-tree", "-m", "-u", head, f"{wip}^{{tree}}", air_gap=air_gap)
     if moved.returncode != 0:
         logger.warning("pack_carry_wip_conflict", stderr_bytes=len(moved.stderr))
@@ -117,8 +174,8 @@ def undo_applied(repo: str, ref: str, *, air_gap: bool = False) -> bool:
     if not (index and head) or _out(_git(repo, "rev-parse", "-q", "--verify", "HEAD", air_gap=air_gap)) != head or not restored(repo, prev, index, air_gap=air_gap):
         return False
     done = _git(repo, "read-tree", f"{prev}^{{tree}}", air_gap=air_gap)
-    _git(repo, "update-index", "-q", "--refresh", air_gap=air_gap)
-    done = _git(repo, "read-tree", "-m", "-u", f"{prev}^{{tree}}", head, air_gap=air_gap) if done.returncode == 0 else done
+    _git(repo, "update-index", "-q", "--refresh", air_gap=air_gap, raw=True)
+    done = _git(repo, "read-tree", "-m", "-u", f"{prev}^{{tree}}", head, air_gap=air_gap, raw=True) if done.returncode == 0 else done
     if done.returncode != 0:
         raise WipError("wip_failed", "git could not take back the work an earlier attempt left here")
     _git(repo, "update-ref", "-d", ref, air_gap=air_gap)

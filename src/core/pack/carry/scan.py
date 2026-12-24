@@ -6,7 +6,7 @@ import subprocess
 from dataclasses import dataclass, field
 from typing import Any, Collection, Dict, List, Optional, Tuple
 
-from src.core.pack.transport import bundles, ladder
+from src.core.pack.transport import bundles, hardened
 from src.core.pack.transport.tarball import EXCLUDE_ANYWHERE
 
 CARRY_TREE = "pack.carry_tree"
@@ -67,17 +67,17 @@ class CarrySet:
 
 def _git(path: str, *args: str, air_gap: bool) -> Optional[str]:
     try:
-        done = ladder.run(["git", "-C", path, *args], air_gap=air_gap, timeout=_GIT_TIMEOUT)
+        done = hardened.run(path, *args, air_gap=air_gap, timeout=_GIT_TIMEOUT)
     except (subprocess.TimeoutExpired, OSError):
         return None
     return done.stdout.decode(errors="replace") if done.returncode == 0 else None
 
 
 def _unit(root: str, path: str, *, air_gap: bool) -> RepoUnit:
-    status = _git(path, "status", "--porcelain", "--ignored=matching", air_gap=air_gap) or ""
-    lines = [ln for ln in status.splitlines() if ln.strip()]
+    status = _git(path, "status", "--porcelain", "--ignored=matching", air_gap=air_gap)
+    lines = [ln for ln in (status or "").splitlines() if ln.strip()]
     head = (_git(path, "rev-parse", "-q", "--verify", "HEAD", air_gap=air_gap) or "").strip() or None
-    return RepoUnit(rel=os.path.relpath(path, root), head=head, dirty=sum(1 for ln in lines if not ln.startswith("!!")),
+    return RepoUnit(rel=os.path.relpath(path, root), head=head, dirty=sum(1 for ln in lines if not ln.startswith("!!")) if status is not None else 1,
                     ignored=[ln[3:].rstrip("/") for ln in lines if ln.startswith("!!")][:20])
 
 

@@ -10,7 +10,7 @@ import structlog
 
 from src.core.mcp.caller import TOKEN_ID_PREFIX
 from src.core.mcp.events.catalog import EVENT_AGENT_MESSAGE, scrub_summary
-from src.core.mcp.events.owner_link import LinkStore, choices_for, get_store
+from src.core.mcp.events.owner_link import LinkStore, choices_for, get_store, requester_of
 
 logger = structlog.get_logger()
 
@@ -39,7 +39,7 @@ def _correlation(item: Dict[str, Any]) -> Dict[str, Optional[str]]:
 def build_envelope(item: Dict[str, Any], choices: List[Dict[str, Any]], link: str, expires_at: float, ttl_minutes: int) -> Dict[str, Any]:
     s = lambda v, n=300: scrub_summary(v, max_chars=n)  # noqa: E731
     fingerprint = str(item.get("fingerprint") or item["id"])
-    agent = s(item.get("session_name") or item.get("caller") or item.get("session_id") or "an agent", 80)
+    agent = s(requester_of(item), 80)
     project = s(item.get("project"), 80) or None
     question = s(item.get("question") or item.get("summary") or item.get("action") or "an owner decision is needed", 400)
     shown = [{"id": c["id"], "label": s(c["label"], 120), "consequence": s(c["consequence"], 300),
@@ -48,7 +48,9 @@ def build_envelope(item: Dict[str, Any], choices: List[Dict[str, Any]], link: st
     corr = _correlation(item)
     listing = "; ".join(f"{i}) {c['label']}: {c['consequence']}" for i, c in enumerate(shown, 1))
     where = f" in project {project}" if project else ""
-    text = (f"{agent}{where} is waiting on the owner. {question} Choices: {listing}. "
+    cut = bool(item.get("body"))
+    short = "This is a short form; the link shows the full request. " if cut else ""
+    text = (f"{agent}{where} is waiting on the owner. {question} {short}Choices: {listing}. "
             + (f"The agent recommends: {recommended}. " if recommended else "No option is recommended. ")
             + f"To decide, open this one-time link in the signed-in Carnivore app, it expires in {ttl_minutes} minutes: {link} "
             "Confirming here, a spoken yes or a push does not approve anything; only that link does.")
@@ -61,7 +63,7 @@ def build_envelope(item: Dict[str, Any], choices: List[Dict[str, Any]], link: st
         "approval": {
             "approval_id": str(item["id"]), "approval_kind": str(item.get("kind") or item.get("source")),
             "fingerprint": fingerprint, "agent": agent, "session_name": s(item.get("session_name"), 80) or None,
-            "question": question, "action": s(item.get("action"), 64) or None, "choices": shown,
+            "requester": agent, "cut": cut, "question": question, "action": s(item.get("action"), 64) or None, "choices": shown,
             "recommended": recommended, "task": corr["task"], "thread_id": corr["thread_id"],
             "link": link, "link_expires_at": expires_at, "owner_approval_required": True,
         },

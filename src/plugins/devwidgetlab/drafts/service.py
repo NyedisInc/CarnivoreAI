@@ -9,7 +9,7 @@ from typing import Any, Dict
 import structlog
 
 from src.plugins.devwidgetlab.drafts import checkout, create, files, preview, session, ship, store
-from src.plugins.devwidgetlab.errors import BuildBusy, DraftNotFound
+from src.plugins.devwidgetlab.errors import BuildBusy, DraftInvalid, DraftNotFound
 
 logger = structlog.get_logger()
 
@@ -52,6 +52,9 @@ async def open_page(storage: Path, slug: str) -> Dict[str, Any]:
         await preview.start_build_off_loop(storage, slug)
     except BuildBusy:
         logger.info("widget_lab_stale_rebuild_deferred", slug=slug, building=preview.building_slug())
+        return {**answer, "rebuild": False}
+    except DraftInvalid as exc:
+        logger.warning("widget_lab_stale_rebuild_refused", slug=slug, reason=str(exc))
         return {**answer, "rebuild": False}
     logger.info("widget_lab_stale_rebuild_started", slug=slug)
     return answer

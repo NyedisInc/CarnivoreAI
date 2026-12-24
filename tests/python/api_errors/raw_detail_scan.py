@@ -59,7 +59,7 @@ def scan_tree(root: Path) -> Dict[str, int]:
 
 SOFT_FIELDS = frozenset({"detail", "message", "reason", "warning", "note", "layout_detail"})
 _LOG_CALLS = frozenset({"debug", "info", "warning", "error", "exception", "critical", "log", "log_failure",
-                        "api_error", "soft_failure", "refusal_error", "HTTPException", "bind"})
+                        "api_error", "soft_failure", "refusal_error", "HTTPException", "bind", "shown_reason"})
 
 
 def _carries_text(node: ast.AST, names: Set[str]) -> bool:

@@ -10,6 +10,8 @@ from typing import Dict, NamedTuple, Optional, Sequence, Tuple
 
 import structlog
 
+from src.core.attention import fs_event_index
+from src.core.read_caches import one_pass
 from src.core.session_transcript_presence import is_racy, root_children
 
 logger = structlog.get_logger()
@@ -72,14 +74,20 @@ def corpus_stamp(root: Path) -> Optional[CorpusStamp]:
         return None
     key = str(root)
     now = _clock()
+    held = one_pass.held()
+    slot = ("corpus_stamp", key)
+    mine = held.get(slot) if held is not None else None
+    if mine is not None and mine.root_mtime_ns == root_stamp[0]:
+        return mine.stamp
     with _lock:
         hit = _stamps.get(key)
-    if hit is not None and now - hit.at < STAMP_REUSE_SECONDS and hit.root_mtime_ns == root_stamp[0]:
-        return hit.stamp
-    stamp = _measure_stamp(root, root_stamp)
-    with _lock:
-        _stamps[key] = _StampMemo(now, stamp, root_stamp[0])
-    return stamp
+    if hit is None or now - hit.at >= STAMP_REUSE_SECONDS or hit.root_mtime_ns != root_stamp[0]:
+        hit = _StampMemo(now, _measure_stamp(root, root_stamp), root_stamp[0])
+        with _lock:
+            _stamps[key] = hit
+    if held is not None:
+        held[slot] = hit
+    return hit.stamp
 
 
 def stamps_for(roots: Sequence[Path]) -> Optional[Tuple[CorpusStamp, ...]]:
@@ -111,3 +119,6 @@ def forget_all() -> None:
     with _lock:
         _stamps.clear()
         _absent.clear()
+    index = fs_event_index.current()
+    if index is not None:
+        index.distrust()

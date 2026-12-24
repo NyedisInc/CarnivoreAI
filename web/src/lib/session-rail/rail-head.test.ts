@@ -64,7 +64,7 @@ describe('a rail section header', () => {
     expect(JSON.stringify(written.at(-1)!.value)).toContain('"show_header":true');
   });
 
-  test('ticked on, the section wears the header, its bar goes up, and the x takes the copy out of the bar at once', () => {
+  test('ticked on, the section wears the header, its bar goes up, and the x takes the copy out of the bar at once', async () => {
     follow(RAIL_FIELD, one({ widget: 'core.notes', options: { show_header: true } }, { widget: 'core.files' }));
     openNotes();
     const head = section().querySelector('[data-widget-head]')!;
@@ -74,8 +74,8 @@ describe('a rail section header', () => {
     expect(parts).toEqual(['icon', 'name', 'bar', 'sep', 'close']);
     expect(section().querySelector('[data-rail-body] [data-probe-bar]')).toBeNull();
     head.querySelector<HTMLButtonElement>('[data-head-close]')!.click();
+    await vi.waitFor(() => expect(railStores.side.layout.sections[0]!.map((item) => item.widget)).toEqual(['core.files']));
     flushSync();
-    expect(railStores.side.layout.sections[0]!.map((item) => item.widget)).toEqual(['core.files']);
     expect(railSlideout.shown('side')).toEqual([]);
   });
 

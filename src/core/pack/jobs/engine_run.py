@@ -12,10 +12,11 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
 
 import structlog
 
-from src.core.pack.jobs import bundle_io, engine_agent, gitio, install as install_mod, land, load_store, member_link, needs_policy, paths, policy as policy_mod, precheck_learn, snapshot, target
+from src.core.computers import direction
+from src.core.pack.jobs import bundle_io, engine_agent, gitio, install as install_mod, land, load_store, member_link, needs_policy, paths, policy as policy_mod, precheck_learn, recipe, snapshot, target
 from src.core.pack.placement.needs import Need
 from src.core.pack.relay import member_reach
-from src.core.pack.jobs.types import (AdmitBody, DepDirWire, JobError, JobRecord, JobRequest, JobState, LandResult, HostState, StartBody)
+from src.core.pack.jobs.types import (AdmitBody, DepDir, DepDirWire, JobError, JobRecord, JobRequest, JobState, LandResult, HostState, StartBody)
 
 log = structlog.get_logger(__name__)
 T = TypeVar("T")
@@ -120,8 +121,7 @@ class RunMixin:
 
 
     def _behind(self, side: str, head: str, prerequisites: List[str]) -> int:
-        known = [s for s in prerequisites
-                 if gitio.run(["cat-file", "-e", f"{s}^{{commit}}"], git_dir=side, check=False).returncode == 0]
+        known = bundle_io.known_commits(side, prerequisites)
         cp = gitio.run(["rev-list", "--count", head, *(["--not", *known] if known else [])], git_dir=side, check=False)
         text = gitio.out(cp)
         return int(text) if cp.returncode == 0 and text.isdigit() else 10 ** 9
@@ -138,6 +138,10 @@ class RunMixin:
 
     def _setup_needs(self, project_uid: str, folder: str, root: str, pol: Any) -> List[Need]:
         return needs_policy.setup_filters([folder, root], pol.setup, self._air_gap(project_uid))
+
+    def setup_shown(self, rec: JobRecord) -> List[str]:
+        deps = [DepDir(**dep) for dep in (load_ctx(rec).get("snap") or {}).get("dep_dirs") or []]
+        return recipe.shown_steps(deps, policy_mod.get(self.store, rec.project_uid).setup, self._air_gap(rec.project_uid))
 
     def _start_body(self, rec: JobRecord, ctx: Dict[str, Any], blob_id: str, air_gap: bool = False, send_identity: bool = False) -> StartBody:
         req, snap = request_of(ctx), ctx["snap"]
@@ -341,12 +345,21 @@ class RunMixin:
     def _member_job(ctx: Dict[str, Any]) -> bool:
         return bool(ctx.get("member"))
 
+    @staticmethod
+    def _peer_left(rec: JobRecord) -> JobError:
+        return JobError("peer_left", f"{rec.peer_label or 'the other computer'} was set to one way or left the Pack; its result was not applied")
+
+    def _refuse_contained(self, rec: JobRecord) -> None:
+        if direction.contained(rec.peer_install_id or ""):
+            raise self._peer_left(rec)
+
     async def _check_member(self, rec: JobRecord, ctx: Dict[str, Any]) -> None:
+        self._refuse_contained(rec)
         if not self._member_job(ctx):
             return
         verdict = await self._member_verdict(rec)
         if verdict is False:
-            raise JobError("peer_left", f"{rec.peer_label or 'the other computer'} was set to one way or left the Pack; its result was not applied")
+            raise self._peer_left(rec)
         if verdict is None:
             raise Lost()
 
@@ -376,10 +389,11 @@ class RunMixin:
             await self._check_member(rec, ctx)
             self.store.set_state(job_id, JobState.LANDING, note=f"{answer.changed} changed", result_commit=fetched)
             async with self._key_lock("land:" + snap["toplevel"]):
+                self._refuse_contained(rec)
                 landed = await asyncio.to_thread(land.land, snap["toplevel"], side, rec.snapshot_commit or "", fetched, job_id,
                                                  outputs=outputs_of(req, pol, snap["scope"]), snapshot_at=rec.snapshot_at or 0.0,
                                                  skip=snapshot.harness_paths(snap["scope"]) if isinstance(req, engine_agent.AgentRequest) or hostile else ())
-        note = f"done; a change to {', '.join(landed.dropped)} stayed on the worker's computer (harness settings never come back)" if landed.dropped else "done"
+        note = f"done; not written here: {', '.join(landed.dropped)} (harness files never come back; they are kept on {landed.ref})" if landed.dropped else "done"
         self._end(job_id, JobState.DONE, detail=note, result_commit=answer.result_commit or None, land_json=json.dumps(dataclasses.asdict(landed)),
                   **engine_agent.collect_fields(answer))
 

@@ -155,7 +155,7 @@ def test_a_reopen_parked_on_the_trust_prompt_says_so(env):
     assert res["outcome"] == "reopened", "it did come back; the outcome is not downgraded"
     assert res["startup_gate"] == "awaiting_startup_prompt"
     assert res["detail"].startswith("reopened - waiting on the folder trust prompt")
-    assert 'choose "Yes, I trust this folder"' in res["detail"]
+    assert 'choose the row that starts with "Yes, I trust"' in res["detail"]
 
 
 def test_a_reopen_at_a_normal_prompt_is_plain_reopened(env):

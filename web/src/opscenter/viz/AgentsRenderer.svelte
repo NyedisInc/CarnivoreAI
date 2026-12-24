@@ -18,7 +18,6 @@
   import { planQuery } from './plan-query.svelte';
   import VizSettings from './VizSettings.svelte';
   import { watchVisible } from './visible';
-  import { wholeItems } from './whole-items';
 
   let { config, tier }: { config: ChartConfig; tier: Tier } = $props();
   let root = $state<HTMLElement | undefined>();
@@ -73,7 +72,7 @@
       {#if rows.length === 0}
         {#if live.data}<p class="viz-agents__idle" role="status">{t('agents.live_idle')}</p>{/if}
       {:else}
-        <div class="viz-agents__room" use:wholeItems>
+        <div class="viz-agents__room" data-agents-room>
           <ol class="viz-agents__rows">
             {#each rows as row (row.key)}
               <li class="viz-agents__row" data-agent={row.key}>
@@ -97,15 +96,15 @@
 
     .viz-agents__head { justify-content: flex-end; }
 
-    .viz-agents__plot { flex: 3 1 0; min-height: 110px; }
+    .viz-agents__plot { flex: 1 1 0; min-height: 110px; }
 
     .viz-agents__note { color: var(--oc-text-muted); }
 
-    .viz-agents__live { display: flex; flex: 2 1 0; flex-direction: column; min-height: 0; margin: 0 var(--oc-widget-inset) var(--oc-space-1); box-shadow: 0 -1px 0 var(--oc-line-rule); }
+    .viz-agents__live { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 45%; margin: 0 var(--oc-widget-inset) var(--oc-space-1); box-shadow: 0 -1px 0 var(--oc-line-rule); }
 
     .viz-agents__livehead { flex: none; padding: var(--oc-space-1) 0; color: var(--oc-text-muted); font-size: var(--oc-fs-micro); letter-spacing: .08em; text-transform: uppercase; }
 
-    .viz-agents__room { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+    .viz-agents__room { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 
     .viz-agents__rows { margin: 0; padding: 0; list-style: none; }
 
@@ -123,7 +122,7 @@
 
     @media (max-width: 700px) {
       .viz-agents__plot { flex: none; height: 11rem; }
-      .viz-agents__live { flex: none; }
+      .viz-agents__live { flex: none; max-height: none; }
       .viz-agents__room { flex: none; overflow: visible; }
     }
   }

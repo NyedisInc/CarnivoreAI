@@ -22,6 +22,7 @@
   } from './meta';
   import { showsStatusLight } from '../../../lib/sessions/agent-marks';
   import { t } from '../../../lib/i18n/index.svelte';
+  import { SCROLLBACK_ROWS } from '../../../lib/terminal-lines';
   import State from '../../../lib/base/State.svelte';
   import { useTabPane } from '../../shell/frame-header.svelte';
   import { viewport } from '../../engine/viewport.svelte';
@@ -118,7 +119,7 @@
     fontSize: 14,
     fontWeight: 'normal',
     fontWeightBold: 'bold',
-    scrollback: 50000,
+    scrollback: SCROLLBACK_ROWS,
     disableStdin: !VIEWER_ACCEPTS_INPUT,
     cursorBlink: false,
     cursorStyle: 'bar',

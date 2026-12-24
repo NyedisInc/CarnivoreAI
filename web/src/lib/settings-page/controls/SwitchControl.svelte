@@ -32,7 +32,7 @@
         }
         if (c.kind === 'auto-sleep') return !!autoSleep.data?.enabled;
         if (c.kind === 'auto-sleep-unread') return !(autoSleep.data?.unread_blocks_sleep ?? false);
-        if (c.kind === 'auto-sleep-leads') return autoSleep.data?.leads_sleep ?? false;
+        if (c.kind === 'auto-sleep-leads') return autoSleep.data?.leads_sleep ?? true;
         if (c.kind === 'animations') return animationsState.on;
         if (c.kind === 'quiet-watched') return quietWatched.on;
         if (c.kind === 'optional-alerts') return optionalAlerts.on;

@@ -82,7 +82,7 @@ describe('panel views as widgets', () => {
         const frame = document.querySelector<HTMLIFrameElement>('iframe[data-cplug-view="game"]');
         expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
         expect(document.querySelector('[data-cplug-name]')).toBeNull();
-        expect(document.querySelector('[data-cplug-mark]')?.textContent).toBe('unverified');
+        expect(document.querySelector('[data-cplug-mark]')).toBeNull();
         expect(document.querySelector('[data-cplug-box] img')).toBeNull();
         setPanels([row({ enabled: false })]);
         flushSync();

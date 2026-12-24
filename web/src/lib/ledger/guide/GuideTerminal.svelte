@@ -8,19 +8,20 @@
 
     const { sessionId, label, t }: { sessionId: string; label: string; t: Translate } = $props();
 
-    const slot = $derived(`guide:${sessionId}`);
+    const id = $derived(sessionId);
+    const slot = $derived(`guide:${id}`);
     let body = $state<HTMLDivElement | null>(null);
     let missing = $state(false);
 
     $effect(() => {
         const host = body;
         const owner = slot;
-        const id = sessionId;
+        const key = id;
         if (!host) return;
         const pane = document.createElement('div');
         pane.classList.add('guide-term__pane', 'xterm-host');
         host.appendChild(pane);
-        const live = startLiveTerminal(pane, owner, { id, session: { id } });
+        const live = startLiveTerminal(pane, owner, { id: key, session: { id: key } });
         missing = !live;
         if (!live) {
             pane.remove();

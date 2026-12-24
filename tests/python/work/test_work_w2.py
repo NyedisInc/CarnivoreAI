@@ -41,7 +41,7 @@ def test_walking_w2_keeps_the_held_row_and_moves_the_name() -> None:
     names = _table_names(conn)
     assert tables.HELD_SENDS in names and "work_held_tells" not in names
     assert conn.execute(f"SELECT list_key, target, since, deadline FROM {tables.HELD_SENDS}").fetchall() == [("12", "ses_a", 1.0, 2.0)]
-    assert names == set(tables.STORED)
+    assert names == set(tables.STORED) - set(tables.LADDER_ONLY)
 
 
 def test_the_walk_at_boot_takes_a_w1_file_to_the_current_rung_and_a_second_walk_changes_nothing(tmp_path: Path) -> None:

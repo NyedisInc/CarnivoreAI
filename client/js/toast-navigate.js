@@ -94,12 +94,27 @@
 
     var ASK_KIND = 'PermissionRequest';
 
+    var PLUGIN_NOTICE = 'plugin.notice';
+
     function isAskToast(toast) {
         return !!(toast && toast.kind === ASK_KIND && toast.session_id);
     }
 
     /* could not be read */
     function open(toast) {
+        var web = window.CloudeWeb;
+        if (toast && toast.notify_type === PLUGIN_NOTICE && web && typeof web.openPluginToast === 'function') {
+            return Promise.resolve(web.openPluginToast(toast)).then(function (handled) {
+                return handled === true ? true : openByKind(toast);
+            }, function (err) {
+                console.warn('[ToastNavigate] plugin toast open failed', err && err.message);
+                return openByKind(toast);
+            });
+        }
+        return openByKind(toast);
+    }
+
+    function openByKind(toast) {
         var web = window.CloudeWeb;
         if (!isAskToast(toast) || !web || typeof web.openApprovalFor !== 'function') return go(toast);
         return Promise.resolve(web.openApprovalFor(toast.session_id)).then(function (outcome) {

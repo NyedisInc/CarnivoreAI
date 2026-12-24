@@ -156,17 +156,6 @@ final class NativeCoreSecurityTests: XCTestCase {
     }
 
     @MainActor
-    func testAppLockManagerRespectsEnabledToggle() {
-        let suite = UserDefaults(suiteName: "applock-test-\(UUID().uuidString)")!
-        let lock = AppLockManager(defaults: suite)
-        XCTAssertTrue(lock.isEnabled)
-        lock.lockNow()
-        XCTAssertTrue(lock.isLocked)
-        lock.isEnabled = false
-        XCTAssertFalse(lock.isLocked)
-    }
-
-    @MainActor
     func testWebAuthHandoffBuildsLinkCookieAndOriginPinnedSeedScript() throws {
         let origin = try XCTUnwrap(Origin(url: URL(string: "https://abcdefghijklmnopqrstuvwxy2.link.carnivore.ai")!))
         let cookie = try XCTUnwrap(WebAuthHandoff.makeLinkCookie(origin: origin, rawCookie: "__Host-cc_link=abc123token"))

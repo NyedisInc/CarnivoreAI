@@ -27,6 +27,7 @@ class LinkDeclaration:
     nonce: Optional[str] = None
     expires_at: Optional[int] = None
     content_key: Optional[bytes] = field(default=None, repr=False)
+    instance: Optional[str] = None
 
 
 def publish_token(

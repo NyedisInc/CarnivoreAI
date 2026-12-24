@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { knownListRatchet, stripComments, walkSources } from './source-scan';
@@ -13,8 +14,10 @@ describe('source-scan', () => {
   });
 
   it('walkSources finds this folder\'s files and honors skipDirs and exclude', () => {
-    expect(walkSources(__dirname, /\.ts$/)).toEqual(['source-scan.test.ts', 'source-scan.ts']);
-    expect(walkSources(__dirname, /\.ts$/, { exclude: /\.test\./ })).toEqual(['source-scan.ts']);
+    const here = fs.readdirSync(__dirname).filter((name) => name.endsWith('.ts')).sort();
+    expect(here).toEqual(expect.arrayContaining(['source-scan.test.ts', 'source-scan.ts']));
+    expect(walkSources(__dirname, /\.ts$/)).toEqual(here);
+    expect(walkSources(__dirname, /\.ts$/, { exclude: /\.test\./ })).toEqual(here.filter((name) => !name.includes('.test.')));
     expect(walkSources(path.dirname(__dirname), /^source-scan\.ts$/, { skipDirs: /^test-support$/ })).toEqual([]);
   });
 });

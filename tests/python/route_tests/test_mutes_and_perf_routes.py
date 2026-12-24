@@ -4,6 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from starlette.types import ASGIApp
+from structlog.testing import capture_logs
 
 from src.api import notification_mute_routes, perf_routes
 from src.core.perf_hooks.monitor import PERF
@@ -109,3 +111,58 @@ def test_perf_routes_need_auth() -> None:
     assert client.put("/dev/perf", json={"enabled": True}).status_code in (401, 403)
     assert client.post("/dev/perf/profile", json={}).status_code in (401, 403)
     assert PERF.enabled is False
+    assert client.post("/dev/perf/switches", json=SWITCHES).status_code in (401, 403)
+
+
+SWITCHES = {"records": [{"what": "agent", "how": "sidebar", "details_ms": 40, "screen_ms": 310, "history": "gave_up", "remote": True}]}
+
+
+def test_switches_write_one_line_each_with_the_hooks_off(perf_client) -> None:
+    assert perf_client.get("/dev/perf").json()["enabled"] is False
+    with capture_logs() as logs:
+        assert perf_client.post("/dev/perf/switches", json=SWITCHES).status_code == 204
+    assert [line for line in logs if line["event"] == "switch_timing"] == [
+        {"event": "switch_timing", "log_level": "info", **SWITCHES["records"][0]}
+    ]
+
+
+@pytest.mark.parametrize("record", [
+    {"what": "agent", "how": "sidebar", "name": "cloude_x"},
+    {"what": "project", "how": "sidebar"},
+    {"what": "agent", "how": "/Users/someone"},
+    {"what": "agent", "how": "sidebar", "screen_ms": 600_001},
+    {"what": "agent", "how": "sidebar", "screen_ms": -1},
+    {"what": "agent", "how": "sidebar", "screen_ms": 1.5},
+    {"what": "agent", "how": "sidebar", "screen_ms": "12"},
+    {"what": "agent", "how": "sidebar", "history": "a line of text"},
+])
+def test_switches_refuse_anything_outside_the_vocabulary(perf_client, record: dict) -> None:
+    with capture_logs() as logs:
+        assert perf_client.post("/dev/perf/switches", json={"records": [record]}).status_code == 422
+    assert not [line for line in logs if line["event"] == "switch_timing"]
+
+
+def test_switches_refuse_an_empty_or_oversized_batch(perf_client) -> None:
+    one = SWITCHES["records"][0]
+    for body in ({"records": []}, {"records": [one] * 21}, {"records": [one], "note": "x"}):
+        assert perf_client.post("/dev/perf/switches", json=body).status_code == 422
+    assert perf_client.post("/dev/perf/switches", json={"records": [one] * 20}).status_code == 204
+
+
+@pytest.mark.parametrize("tag", ["via_peer_link", "mesh_peer"])
+def test_switches_refuse_a_linked_computer(perf_client, tag: str) -> None:
+    app = perf_client.app
+
+    def tagged(inner: ASGIApp) -> ASGIApp:
+        async def call(scope, receive, send) -> None:
+            await inner({**scope, tag: True}, receive, send)
+        return call
+
+    app.add_middleware(tagged)
+    answer = perf_client.post("/dev/perf/switches", json=SWITCHES)
+    assert answer.status_code == 403 and answer.json()["detail"]["code"] == "switch_timing_owner_only"
+
+
+def test_switches_refuse_a_script_key(perf_client) -> None:
+    answer = perf_client.post("/dev/perf/switches", json=SWITCHES, headers={"Authorization": "Bearer cak_fixture"})
+    assert answer.status_code == 403 and answer.json()["detail"]["code"] == "switch_timing_owner_only"

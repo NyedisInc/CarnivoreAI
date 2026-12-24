@@ -68,9 +68,10 @@ class DialogAnswerResponse(BaseModel):
 
 
 class DialogResponse(BaseModel):
-    """``GET /sessions/{id}/dialog``: the extracted dialog or null."""
+    """``GET /sessions/{id}/dialog``: the extracted dialog or null; ``pane`` only when a fresh look was asked for."""
 
     dialog: Optional[Dict[str, Any]] = None
+    pane: Optional[Literal["open", "clear", "unreadable"]] = None
 
 
 class ApprovalItem(BaseModel):

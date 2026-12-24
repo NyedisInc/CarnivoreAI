@@ -9,7 +9,9 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 import structlog
 
+from src.core.event_hub import FRAME_TOO_BIG
 from src.core.listing_push.diff import KeyedRows, diff, keyed
+from src.core.listing_push.pass_timing import PassTimer, lap
 
 logger = structlog.get_logger()
 
@@ -103,15 +105,19 @@ class ListingPublisher:
         changes: Dict[str, Any] = {}
         new_rows: Dict[str, KeyedRows] = {}
         new_status: Dict[str, Dict[str, Any]] = {}
+        timer = PassTimer()
 
         async def _build_and_diff(collection: Collection) -> Optional[tuple]:
-            try:
-                result = await collection.build(context)
-            except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
-                logger.warning("listing_push_build_failed", collection=collection.name,
-                               error=str(exc), error_type=type(exc).__name__)
-                return None
-            rows, change = await asyncio.to_thread(self._keyed_diff, collection, result.rows)
+            with timer.collection(collection.name) as clock:
+                try:
+                    result = await collection.build(context)
+                except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                    logger.warning("listing_push_build_failed", collection=collection.name,
+                                   error=str(exc), error_type=type(exc).__name__)
+                    return None
+                rows, change = await asyncio.to_thread(self._keyed_diff, collection, result.rows)
+                lap("diff")
+                clock.rows = len(rows)
             status = result.status_dict()
             if status != self._status.get(collection.name):
                 change = dict(change or {})
@@ -142,6 +148,8 @@ class ListingPublisher:
                     changes[name] = change
                 new_rows[name] = rows
                 new_status[name] = status
+        first = self._computed_at is None
+        timer.finish(first)
         self._rows.update(new_rows)
         self._status.update(new_status)
         self._computed_at = time.monotonic()
@@ -149,11 +157,17 @@ class ListingPublisher:
         if not changes:
             return None
         self.seq += 1
-        frame = {"type": FRAME_TYPE, "stream": self.stream, "seq": self.seq, "changes": changes}
-        self._publish(frame)
+        frame = self._frame({} if first else changes)
+        if self._publish(frame) == FRAME_TOO_BIG:
+            self.seq += 1
+            frame = self._frame({})
+            self._publish(frame)
         if self._on_change is not None:
             self._on_change(changes)
         return frame
+
+    def _frame(self, changes: Dict[str, Any]) -> Dict[str, Any]:
+        return {"type": FRAME_TYPE, "stream": self.stream, "seq": self.seq, "changes": changes}
 
     def _keyed_diff(self, collection: Collection, result_rows: List[Dict[str, Any]]):
         rows = keyed(result_rows, collection.key_of)

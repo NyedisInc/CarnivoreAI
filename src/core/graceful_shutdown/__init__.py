@@ -9,6 +9,7 @@ import structlog
 import uvicorn
 
 from src.core.mcp import channel as channel_events
+from src.core.shared_helpers.pool import HELPERS
 
 logger = structlog.get_logger()
 
@@ -22,7 +23,7 @@ def is_shutting_down() -> bool:
 def begin() -> None:
     global _shutting_down
     _shutting_down = True
-    ended = channel_events.REGISTRY.end_all()
+    ended = channel_events.REGISTRY.end_all() + HELPERS.end_calls()
     if ended:
         logger.info("streams_ended_for_shutdown", streams=ended)
 

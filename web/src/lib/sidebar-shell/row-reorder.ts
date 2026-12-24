@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.svelte';
+import { switchTiming } from '../switch-timing';
 import { announce } from './interaction-globals';
 import { activateRow, armAsleepRow } from './row-activate';
 import {
@@ -92,6 +93,7 @@ export function onRowKeydown(e: KeyboardEvent, row: HTMLElement): void {
         e.preventDefault();
         const ctrl = drawer();
         if (!ctrl) return;
+        switchTiming()?.from('keyboard');
         if (!armAsleepRow(row)) void activateRow(ctrl, row);
     }
 }

@@ -114,7 +114,7 @@ test('Shift+F10 on the bar handle opens the strip menu with the pin', () => {
   expect(emptyMenuNodes().map((n) => n.id)).toContain('pin-bar');
 });
 
-test('no icon menu offers a pin: a bar key, a rail key; the sidebar rail itself offers pin rail', () => {
+test('no icon menu offers a pin: a bar key, a rail key; the sidebar rail itself offers its pin', () => {
   rightClick(keyIn('side', 'core.files'));
   expect(menuIds().length).toBeGreaterThan(0);
   expect(menuIds().filter((id) => /pin/.test(id ?? ''))).toEqual([]);
@@ -122,7 +122,7 @@ test('no icon menu offers a pin: a bar key, a rail key; the sidebar rail itself 
   railMenu.keyId = 'core.files';
   expect(railMenuItems().some((n) => /pin/.test(n.id))).toBe(false);
   railMenu.keyId = null;
-  expect(railMenuItems().find((n) => n.id === 'pin-bar')?.label).toBe('pin rail');
+  expect(railMenuItems().find((n) => n.id === 'pin-bar')?.label).toBe('unpin rail');
 });
 
 const navOf = (edge: 'side' | 'bottom'): HTMLElement => document.getElementById(RAIL_SPECS[edge].id)!;

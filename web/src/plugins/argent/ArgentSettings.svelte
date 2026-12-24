@@ -17,6 +17,7 @@
         settings: { server_url: string; gateway_url: string; ca_path: string; enabled: boolean; refuse_direct_launch: boolean; codex_auth_mode: string };
         state: string;
         refusal: { code: string; message: string } | null;
+        relay_refused?: '' | 'certificate' | 'tenant';
         login: { state: string; display_name: string; flow: { state: string; user_code?: string; verification_uri?: string; reason?: string } };
     }
 
@@ -143,6 +144,9 @@
         <p class="tm__sub" role="status" data-argent="login">
             {t(`argent.shell.login.${login}`, { name: status.login.display_name })}
         </p>
+        {#if status.relay_refused}
+            <p class="tm__sub" data-argent="relay-refused">{t(`argent.shell.relay_refused.${status.relay_refused}`)}</p>
+        {/if}
         {#if login === 'pending' && flow?.user_code}
             <p class="tm__sub" data-argent="code">{t('argent.shell.login.code', { code: flow.user_code })}</p>
             {#if blockedUrl}

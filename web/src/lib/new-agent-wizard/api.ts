@@ -1,10 +1,12 @@
 import { authFetch } from '../../opscenter/api/auth.svelte';
-import { createLaunchProfilesApi, type ProfileRow } from '../launch-profiles-page/api';
+import type { ProfileRow } from '../launch-profiles-page/api';
 import type { CreatedSession } from '../launchpad/create-host';
 import { refusedWith } from '../launchpad/refusal-shape';
 import { UNIQUE_NAME_ATTEMPTS, type KeyedError } from '../launchpad/open-folder-flow';
 import { PROJECT_CREATE_KEYS } from '../../../../client/js/labels/project-create.js';
-import { filterProfilesForWizard, type WizardAccount, type WizardComputer, type WizardProject } from './model';
+import type { SameTitleMatch } from './same-title';
+import type { WizardAccount, WizardComputer, WizardProject } from './model';
+import { cachedBoot, loadBoot, type BootPart } from './boot';
 
 export interface BrowseEntry {
     name: string;
@@ -34,7 +36,8 @@ export interface ClonedProjectResult {
 }
 
 export interface WizardApi {
-    loadBootstrap(): Promise<WizardBootstrap>;
+    cachedBootstrap?(): BootPart;
+    loadBootstrap(apply: (part: BootPart) => void): Promise<void>;
     browseFolder(path?: string): Promise<BrowseResult>;
     createFolder(path: string): Promise<BrowseResult>;
     probeWorktree(workingDir: string): Promise<{ isGit: boolean; suggestedBranch: string }>;
@@ -46,6 +49,7 @@ export interface WizardApi {
         projectName?: string;
         description?: string;
     }): Promise<ClonedProjectResult>;
+    findSameTitle?(workingDir: string, title: string): Promise<SameTitleMatch[]>;
     createSession(payload: Record<string, unknown>): Promise<CreatedSession>;
     loadRecentFolders(): string[];
     rememberRecentFolder(path: string): void;
@@ -53,42 +57,6 @@ export interface WizardApi {
 
 const RECENT_STORAGE_KEY = 'carnivore.new_agent.recent_folders';
 const MAX_RECENTS = 6;
-
-interface RawProjectRow {
-    id: number;
-    name: string;
-    path?: string;
-    root?: string;
-    default_launch_profile?: string | null;
-    company_id?: number | null;
-    color?: string | null;
-    archived_at?: string | null;
-}
-
-interface RawSessionRow {
-    session?: { working_dir?: string | null };
-    working_dir?: string | null;
-}
-
-interface RawMachineRow {
-    key?: string;
-    host_key?: string;
-    label?: string;
-    name?: string;
-    online?: boolean;
-    status?: string;
-}
-
-interface RawAccountRow {
-    id?: string;
-    name?: string;
-    provider?: string;
-}
-
-function inferHomeDir(path: string): string | null {
-    const m = /^(\/Users\/[^/]+|\/home\/[^/]+)/.exec(path || '');
-    return m ? (m[1] ?? null) : null;
-}
 
 export function loadRecentFolders(seed: readonly string[] = []): string[] {
     const out: string[] = [];
@@ -128,66 +96,8 @@ export function rememberRecentFolder(path: string): void {
 }
 
 export const liveWizardApi: WizardApi = {
-    async loadBootstrap(): Promise<WizardBootstrap> {
-        const profilesApi = createLaunchProfilesApi();
-        const [projRes, sessRes, profRes, machRes, acctRes, browseRes] = await Promise.allSettled([
-            authFetch<RawProjectRow[]>('/projects'),
-            authFetch<RawSessionRow[]>('/sessions/list'),
-            profilesApi.list(),
-            authFetch<{ machines?: RawMachineRow[] } | RawMachineRow[]>('/pack/machines'),
-            authFetch<RawAccountRow[]>('/provider-ledger/accounts'),
-            authFetch<BrowseResult>('/filesystem/browse'),
-        ]);
-
-        const rawProjects = projRes.status === 'fulfilled' && Array.isArray(projRes.value) ? projRes.value : [];
-        const projects: WizardProject[] = rawProjects
-            .filter((p) => !p.archived_at)
-            .map((p) => ({
-                id: p.id,
-                name: p.name,
-                path: p.path || p.root || '',
-                root: p.root || p.path || '',
-                defaultLaunchProfile: p.default_launch_profile ?? null,
-                companyId: p.company_id ?? null,
-                color: p.color ?? null,
-            }));
-
-        const activeProjectRoots = new Set<string>();
-        if (sessRes.status === 'fulfilled' && Array.isArray(sessRes.value)) {
-            for (const row of sessRes.value) {
-                const wd = (row.session?.working_dir || row.working_dir || '').replace(/\/+$/, '');
-                if (wd) activeProjectRoots.add(wd);
-            }
-        }
-
-        const allProfiles = profRes.status === 'fulfilled' ? profRes.value.profiles : [];
-        const profiles = filterProfilesForWizard(allProfiles);
-
-        const computers: WizardComputer[] = [{ key: 'local', label: '', online: true }];
-        if (machRes.status === 'fulfilled') {
-            const list = Array.isArray(machRes.value) ? machRes.value : (machRes.value?.machines ?? []);
-            for (const m of list) {
-                const key = m.key || m.host_key || '';
-                if (!key || key === 'local') continue;
-                const online = m.online !== undefined ? m.online : m.status === 'online' || m.status === 'up';
-                computers.push({ key, label: m.label || m.name || key, online });
-            }
-        }
-
-        const accounts: WizardAccount[] = [];
-        if (acctRes.status === 'fulfilled' && Array.isArray(acctRes.value)) {
-            for (const a of acctRes.value) {
-                if (a.id && a.name) {
-                    accounts.push({ id: a.id, name: a.name, provider: a.provider || 'claude' });
-                }
-            }
-        }
-
-        const defaultDir = browseRes.status === 'fulfilled' && browseRes.value?.path ? browseRes.value.path : '/tmp';
-        const homeDir = inferHomeDir(defaultDir);
-
-        return { projects, activeProjectRoots, profiles, computers, accounts, defaultDir, homeDir };
-    },
+    cachedBootstrap: cachedBoot,
+    loadBootstrap: loadBoot,
 
     browseFolder(path?: string): Promise<BrowseResult> {
         const qs = path ? `?path=${encodeURIComponent(path)}` : '';
@@ -266,6 +176,12 @@ export const liveWizardApi: WizardApi = {
             method: 'POST',
             body: JSON.stringify(body),
         });
+    },
+
+    async findSameTitle(workingDir: string, title: string): Promise<SameTitleMatch[]> {
+        const query = new URLSearchParams({ working_dir: workingDir, title });
+        const body = await authFetch<{ matches?: SameTitleMatch[] }>(`/sessions/same-title?${query.toString()}`);
+        return body.matches ?? [];
     },
 
     createSession(payload: Record<string, unknown>): Promise<CreatedSession> {

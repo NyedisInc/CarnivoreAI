@@ -3,7 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import re
+import subprocess
+from pathlib import Path
 from typing import Any, Mapping, Optional, Tuple
+
+from src.core.swarm.gitrun import run_git
 
 PROOF_RE = re.compile(r"^proof: landed ([0-9a-f]{7,40})\b", re.MULTILINE)
 SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
@@ -45,15 +49,10 @@ def landed_sha(text: str) -> Optional[str]:
 
 async def _git(repo: str, *args: str) -> int:
     try:
-        proc = await asyncio.create_subprocess_exec("git", "-C", repo, *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-    except OSError:
+        done = await asyncio.to_thread(run_git, Path(repo), *args, timeout=GIT_TIMEOUT_S, optional_locks=False, untrusted_repo=True)
+    except (OSError, subprocess.TimeoutExpired):
         return 125
-    try:
-        return await asyncio.wait_for(proc.wait(), GIT_TIMEOUT_S)
-    except asyncio.TimeoutError:
-        proc.kill()
-        await proc.wait()
-        return 125
+    return done.returncode
 
 
 async def refusal(text: str, repo: Optional[str]) -> Optional[str]:

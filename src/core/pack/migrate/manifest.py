@@ -3,20 +3,27 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import sqlite3
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 import structlog
 
 from src.core.companion_shell.rows import exclude_clause
 from src.core.db import transaction
+from src.core.launch_profiles.agent_resume import valid_resume_id
 from src.core.pack.migrate import task_manager_side
+from src.core.pack.transport import repo_guard
+from src.core.project_move.paths import is_within
+from src.core.session_name_claim import sanitize_tmux_name
+from src.core.swarm import memory
 from src.core.trail_entry import utc_now
 
 logger = structlog.get_logger()
 
 MAX_FILES_BYTES = 2 * 1024 * 1024
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 SESSION_COLUMNS = ("session_uuid", "project_attribution", "origin", "agent_type", "agent_family", "agent_family_source", "model",
                    "claude_session_uuid", "claude_session_uuid_source", "title", "claude_title", "pinned_theme", "created_at")
 _AGENT_SKIP = frozenset({"id", "parent_id", "session_row_id", "project_id", "company_id", "state", "turn_authority", "turn_opened_at",
@@ -28,6 +35,25 @@ class ManifestError(Exception):
     def __init__(self, code: str, detail: str) -> None:
         super().__init__(detail)
         self.code, self.detail = code, detail
+
+
+def identity_problem(row: Mapping[str, Any]) -> Optional[str]:
+    conversation, family, name = row.get("claude_session_uuid"), row.get("agent_family"), row.get("tmux_name")
+    if conversation is not None and not (isinstance(conversation, str) and (
+            _UUID.fullmatch(conversation) or (family not in ("claude", "codex") and valid_resume_id(conversation) == conversation))):
+        return "the conversation id of that session is not a valid id; start it fresh on the computer that holds it, then send it again"
+    if name is not None:
+        clean = name.replace("#", "_") if isinstance(name, str) else ""
+        if not clean or sanitize_tmux_name(clean) != clean:
+            return "the session name has characters tmux cannot hold; rename the session on the computer that holds it, then send it again"
+    return None
+
+
+def check_sessions(manifest: Mapping[str, Any]) -> None:
+    for row in manifest["sessions"]:
+        problem = identity_problem(row)
+        if problem:
+            raise ManifestError("bad_session_row", problem)
 
 
 def reroot(path: Optional[str], old_root: str, new_root: str) -> str:
@@ -111,12 +137,41 @@ def summary(manifest: Mapping[str, Any]) -> Dict[str, int]:
             "agent_files": len(manifest["agent_files"])}
 
 
+def _inside(path: str, root: str) -> bool:
+    return is_within(os.path.realpath(path), os.path.realpath(root))
+
+
 def _under(root: str, rel: str) -> str:
     if rel == ".":
         return root
-    if os.path.isabs(rel) or ".." in Path(rel).parts:
-        raise ManifestError("bad_path", "the project's rows name a folder outside the project")
+    if os.path.isabs(rel) or ".." in Path(rel).parts or not _inside(os.path.join(root, rel), root):
+        raise ManifestError("bad_path", "a session or agent of this project works in a folder outside the project (or behind a link out of it); "
+                                        "move it to a folder inside the project, then move again")
     return os.path.join(root, rel)
+
+
+def _agent_file_writes(manifest: Mapping[str, Any], root: str) -> List[Tuple[str, str, bytes]]:
+    try:
+        slugs = [memory.require_slug(a["slug"]) for a in manifest["agents"]]
+    except memory.SwarmFileError as exc:
+        raise ManifestError("bad_agent", "an agent of this project has a name that cannot be a file name; rename it, then move again") from exc
+    exact = {name for s in slugs for name in (f".claude/agents/{s}.md", f".codex/agents/{s}.toml")}
+    folders = tuple(memory.memory_dir(Path(), s, scope).as_posix() + "/" for s in slugs for scope in (memory.SCOPE_PROJECT, memory.SCOPE_LOCAL))
+    real_root, out = os.path.realpath(root), []
+    for rel, blob in manifest["agent_files"].items():
+        parts = rel.split("/")
+        if "\0" in rel or any(p in ("", ".", "..") for p in parts) or repo_guard.git_control(rel) or not (rel in exact or rel.startswith(folders)):
+            raise ManifestError("bad_path", f"{rel[:200]} is not an agent file or agent memory this computer accepts; "
+                                            "remove it from the agent's memory folder, then move again")
+        folder = os.path.realpath(os.path.join(root, *parts[:-1]))
+        if not is_within(folder, real_root) or repo_guard.git_control(os.path.relpath(folder, real_root)):
+            raise ManifestError("bad_path", f"a folder on the way to {rel[:200]} is a link out of the project; make it a real folder, then move again")
+        out.append((rel, os.path.join(folder, parts[-1]), base64.b64decode(blob)))
+    landed = [os.path.relpath(dest, real_root) for _rel, dest, _data in out]
+    found = repo_guard.bare_folders(repo_guard.with_siblings(real_root, landed))
+    if found:
+        raise ManifestError("bare_repo_layout", repo_guard.refusal(found[0]))
+    return out
 
 
 def _insert(conn: sqlite3.Connection, table: str, values: Mapping[str, Any]) -> int:
@@ -127,6 +182,7 @@ def _insert(conn: sqlite3.Connection, table: str, values: Mapping[str, Any]) -> 
 def apply(conn: sqlite3.Connection, manifest: Mapping[str, Any], *, project_id: int, target_root: str,
           state_dir: str, undo: Dict[str, Any]) -> Dict[str, Any]:
     stamp = utc_now()
+    agent_files = _agent_file_writes(manifest, target_root)
     company_id = conn.execute("SELECT company_id FROM projects WHERE id = ?", (project_id,)).fetchone()[0]
     undo.setdefault("session_ids", [])
     undo.setdefault("session_before", {})
@@ -140,6 +196,9 @@ def apply(conn: sqlite3.Connection, manifest: Mapping[str, Any], *, project_id: 
                 found = conn.execute("SELECT * FROM sessions WHERE session_uuid = ?", (s["session_uuid"],)).fetchone()
                 values = {c: s[c] for c in SESSION_COLUMNS if c != "session_uuid"}
                 values.update(working_dir=working_dir, project_id=project_id, lifecycle="stopped", updated_at=stamp)
+                if found is not None and found["project_id"] != project_id:
+                    raise ManifestError("session_conflict", "a session here with the same id belongs to another project, so it was not changed; "
+                                                            "delete it here or file it under this project, then move again")
                 if found is None:
                     undo["session_ids"].append(_insert(conn, "sessions", {"session_uuid": s["session_uuid"], **values}))
                 else:
@@ -151,6 +210,9 @@ def apply(conn: sqlite3.Connection, manifest: Mapping[str, Any], *, project_id: 
             for a in ordered:
                 key = thread_key_here(a, project_id)
                 found = conn.execute("SELECT * FROM swarm_agents WHERE thread_key = ? AND torn_down_at IS NULL", (key,)).fetchone()
+                if found is not None and found["project_id"] != project_id:
+                    raise ManifestError("agent_conflict", "an agent here with the same thread belongs to another project, so it was not changed; "
+                                                          "retire it here, then move again")
                 have = {r[1] for r in conn.execute("PRAGMA table_info(swarm_agents)")}
                 values = {k: v for k, v in a.items() if k in have and k not in _AGENT_SKIP and k != "source_id"}
                 values.update(repo_dir=_under(target_root, a["repo_dir_rel"]),
@@ -174,13 +236,15 @@ def apply(conn: sqlite3.Connection, manifest: Mapping[str, Any], *, project_id: 
     except sqlite3.IntegrityError as exc:
         logger.warning("pack_migrate_row_refused", error=str(exc)[:120])
         raise ManifestError("agent_conflict", "this computer already holds a different agent or session that conflicts with the project's") from exc
-    for rel, blob in manifest["agent_files"].items():
-        dest = Path(target_root) / rel
-        if ".." in Path(rel).parts or rel.startswith("/") or dest.exists():
+    for rel, dest, data in agent_files:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        try:
+            handle = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o666)
+        except FileExistsError:
             continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(base64.b64decode(blob))
         undo["files"].append(rel)
+        with os.fdopen(handle, "wb") as out:
+            out.write(data)
     undo["huddle"] = task_manager_side.import_list(state_dir, str(project_id), manifest["huddle"], agent_map)
     return {**summary(manifest), "task_files_not_copied": list(undo["huddle"].get("task_files_dropped", []))}
 
@@ -197,6 +261,8 @@ def undo_rows(conn: sqlite3.Connection, undo: Mapping[str, Any], *, target_root:
             conn.execute(f"UPDATE swarm_agents SET {', '.join(f'{k} = ?' for k in before)} WHERE id = ?", (*before.values(), int(aid)))
     if target_root:
         for rel in undo.get("files", []):
-            (Path(target_root) / rel).unlink(missing_ok=True)
+            path = Path(target_root) / rel
+            if _inside(str(path.parent), target_root):
+                path.unlink(missing_ok=True)
     if undo.get("huddle") is not None and project_id is not None:
         task_manager_side.undo(state_dir, str(project_id), undo["huddle"])

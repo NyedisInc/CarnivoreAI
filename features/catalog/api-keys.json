@@ -9,7 +9,7 @@
   "examples": [
     "Make a key named crate sync on the mini, copy it into 1Password, and run the crate cli with --token-op pointing at that item: export and restore run headless with no sign in.",
     "Revoke a key from the list behind a warning: the script using it gets 401 on its next request.",
-    "A leaked key cannot make another key, revoke yours, mint an mcp token or sign in."
+    "A leaked key cannot make another key, sign in, approve for you, switch off a guard or add a computer or a login. It can start and drive sessions until you revoke it."
   ],
   "how_to": [
     "Open settings, remote and security, api keys.",
@@ -19,7 +19,8 @@
   ],
   "id": "api-keys",
   "issues": [
-    1066
+    1066,
+    3616
   ],
   "keywords": [
     "api key",
@@ -36,9 +37,9 @@
   "name": "API keys for scripts",
   "since": "2026-10-20",
   "status": "beta",
-  "summary": "long-lived api keys for your own scripts: made and revoked in settings, stored only as a hash, valid on every api route except key management, sign in and mcp token minting.",
+  "summary": "long-lived api keys for your own scripts: made and revoked in settings, stored only as a hash, refused on the routes that approve for you, switch off a guard, or add a computer or a login. a key can start and drive sessions, so a leaked one is as strong as your login until revoked.",
   "surfaces": [],
-  "updated": "2026-10-29",
+  "updated": "2026-12-22",
   "where": [
     "Settings, remote and security, api keys."
   ]

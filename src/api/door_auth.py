@@ -26,7 +26,7 @@ async def door_totp_ok(code: str) -> bool:
         logger.warning("door_totp_rate_limited")
         return False
     try:
-        await check_totp_code(code)
+        await check_totp_code(code, local=True)
     except HTTPException:
         return False
     except FileNotFoundError:

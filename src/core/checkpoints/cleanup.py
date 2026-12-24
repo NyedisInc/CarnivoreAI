@@ -8,7 +8,7 @@ from typing import Iterable, List, Optional
 
 import structlog
 
-from src.core.checkpoints.capture import REF_PREFIX, SCRATCH_DIRNAME, repo_lock
+from src.core.checkpoints.capture import REF_PREFIX, SCRATCH_DIRNAME, drop_empty_store, repo_lock
 from src.core.checkpoints.shadow import GIT_TIMEOUT_S, SHADOW_DIRNAME
 from src.core.checkpoints.store import KIND_SAFETY, KIND_TURN, Checkpoint, CheckpointStore
 from src.core.swarm.gitrun import run_git
@@ -54,16 +54,30 @@ def purge_session(store: CheckpointStore, session_uuid: str) -> int:
     return drop(store, store.for_session(session_uuid))
 
 
-def _orphan_refs(store: CheckpointStore, root: Path) -> int:
-    wanted = {(r.shadow, r.ref) for s in store.sessions() for r in store.for_session(s)}
+def _last_capture(shadow: Path) -> float:
+    try:
+        return (shadow / "info" / "exclude").stat().st_mtime
+    except OSError:
+        return shadow.lstat().st_mtime
+
+
+def _tidy_stores(store: CheckpointStore, state_root: Path, now: float) -> int:
+    root = state_root / SHADOW_DIRNAME
     dropped = 0
     for shadow in sorted(root.glob("*.git")) if root.is_dir() else []:
-        listed = run_git(shadow, "for-each-ref", "--format=%(refname)", REF_PREFIX, timeout=GIT_TIMEOUT_S)
-        orphans = [ref for ref in listed.stdout.split() if (str(shadow), ref) not in wanted] if listed.returncode == 0 else []
-        for ref in orphans:
-            run_git(shadow, "update-ref", "-d", ref, timeout=GIT_TIMEOUT_S)
-        if orphans:
-            with repo_lock(shadow):
+        with repo_lock(shadow):
+            if not shadow.is_dir():
+                continue
+            wanted = store.refs(shadow)
+            if not wanted:
+                if now - _last_capture(shadow) > SCRATCH_MAX_AGE_S:
+                    dropped += drop_empty_store(store, shadow, state_root)
+                continue
+            listed = run_git(shadow, "for-each-ref", "--format=%(refname)", REF_PREFIX, timeout=GIT_TIMEOUT_S)
+            orphans = [ref for ref in listed.stdout.split() if ref not in wanted] if listed.returncode == 0 else []
+            for ref in orphans:
+                run_git(shadow, "update-ref", "-d", ref, timeout=GIT_TIMEOUT_S)
+            if orphans:
                 run_git(shadow, "gc", "--auto", "--quiet", timeout=GIT_TIMEOUT_S * 4, low_priority=True)
         dropped += len(orphans)
     return dropped
@@ -72,7 +86,7 @@ def _orphan_refs(store: CheckpointStore, root: Path) -> int:
 def at_start(store: CheckpointStore, state_root: Path, now: Optional[float] = None) -> int:
     when = time.time() if now is None else now
     removed = sum(prune_session(store, s, when) for s in store.sessions())
-    removed += _orphan_refs(store, state_root / SHADOW_DIRNAME)
+    removed += _tidy_stores(store, state_root, when)
     scratch = state_root / SHADOW_DIRNAME / SCRATCH_DIRNAME
     if scratch.is_dir():
         for entry in scratch.iterdir():

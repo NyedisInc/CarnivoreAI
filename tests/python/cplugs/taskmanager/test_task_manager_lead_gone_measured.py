@@ -119,11 +119,10 @@ def test_a_second_open_question_on_the_list_is_withdrawn_and_the_answer_clears_b
 
 
 def test_an_open_question_offers_the_projects_sessions_by_title_and_the_pick_is_carried_out(app, ctx, client, monkeypatch):
-    give_rows(app, [])
+    give_rows(app, [aged("ses_b", 12, 1)])
     RoleStore(store_of(app)).set_lead("12", LEAD, lead.BY_AUTO)
     asyncio.run(gone.check(ctx))
-    assert set(options_of(client, open_questions(app)[0])) == {gone.KEEP, "later"}
-    give_rows(app, [aged("ses_b", 12, 1)])
+    assert set(options_of(client, open_questions(app)[0])) == {gone.option_id("ses_b"), gone.KEEP}
     give_asleep(monkeypatch, [{"session_uuid": "u-sleepy", "project_id": 12, "name": "Agent - Sleepy"}])
     asyncio.run(gone.check(ctx))
     [question] = open_questions(app)
@@ -142,3 +141,11 @@ def test_a_pick_that_is_no_longer_a_session_of_the_project_asks_again(app, ctx, 
     client.post(f"{BASE}/questions/{question['id']}/answer", json={"answers": {"q1": {"choice": gone.option_id("ses_b")}}})
     [again] = open_questions(app)
     assert seat_of(app).lead_key == "swarm:1" and gone.option_id("ses_c") in options_of(client, again)
+
+
+def test_a_gone_lead_with_no_session_to_offer_asks_nothing(app, ctx):
+    give_rows(app, [])
+    RoleStore(store_of(app)).set_lead("12", LEAD, lead.BY_AUTO)
+    acted = asyncio.run(gone.check(ctx))
+    assert acted[0]["asked"] is None and seat_of(app).lead_key == "swarm:1"
+    assert open_questions(app) == [] and carriers(app) == []

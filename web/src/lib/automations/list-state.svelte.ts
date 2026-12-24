@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.svelte';
+import { unattendedAgent } from './agent-defaults';
 import * as api from './api';
 import { cronWords } from './cron-words';
 import { refusalText } from './format';
@@ -104,22 +105,19 @@ export function runNow(a: api.Automation): Promise<void> {
   });
 }
 
-function isUnattendedAgent(target: api.AutomationTarget): boolean {
-  const t = target as { kind?: string; permission?: string };
-  return t.kind === 'agent' && t.permission === 'unattended';
-}
-
 export async function duplicate(a: api.Automation): Promise<void> {
   const name = `${a.name} ${t('automations.page.report.copy')}`;
-  if (isUnattendedAgent(a.target)) {
-    const { acknowledge_unattended: _typed, ...copied } = JSON.parse(JSON.stringify(a.target)) as api.AutomationTarget & { acknowledge_unattended?: unknown };
-    openNew({ target: copied as api.AutomationTarget, projectId: a.project_id, name });
+  const target = JSON.parse(JSON.stringify(a.target)) as api.AutomationTarget;
+  const agent = unattendedAgent(target);
+  if (agent) {
+    delete agent.acknowledge_unattended;
+    openNew({ target, projectId: a.project_id, name });
     return;
   }
   const draft: api.AutomationDraft = {
     name,
     cron: a.trigger.cron,
-    target: JSON.parse(JSON.stringify(a.target)) as api.AutomationTarget,
+    target,
     delivery: { ...a.delivery },
     enabled: false,
     description: a.description,

@@ -50,6 +50,7 @@ def markdown_runs_code(path: Path) -> bool:
 
 SCRIPT_EXTENSIONS = frozenset({
     ".py", ".sh", ".bash", ".zsh", ".fish", ".js", ".mjs", ".cjs", ".ts",
+    ".ecma", ".es",
     ".rb", ".pl", ".php", ".ps1", ".bat", ".cmd", ".lua", ".r", ".tcl",
     ".awk", ".command",
 })

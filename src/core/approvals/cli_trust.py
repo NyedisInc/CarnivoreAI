@@ -5,6 +5,7 @@ import os
 import re
 from typing import Any, List, Optional, Tuple
 
+from src.core.approvals.bounds import clip_body
 from src.core.approvals.extract import BODY_MAX_BYTES, FAMILY_CUSTOM, KIND_TRUST, ROLE_OPTION, Dialog, Row, fingerprint_for, squash
 from src.core.session_startup_gate import SCREEN_TRUST
 from src.core.timers.redact import redact
@@ -74,7 +75,7 @@ def _run(lines: List[str], start: int, pattern: "re.Pattern[str]") -> Tuple[List
 
 def _build(lines: List[str], head: int, rows: List[str], cursor: int, question: str, shown: Optional[str]) -> Dialog:
     body_lines = [lines[head], question] + ([shown] if shown else [])
-    body = redact("\n".join(body_lines)).encode("utf-8")[:BODY_MAX_BYTES].decode("utf-8", "ignore")
+    body = clip_body(redact("\n".join(body_lines)), BODY_MAX_BYTES)
     substance = squash("".join(body_lines))
     return Dialog(
         family=FAMILY_CUSTOM, kind=KIND_TRUST, question=redact(question), body=body,

@@ -122,10 +122,10 @@ async def _main_prov(main: Side, join: Side, kind: str, grant: str = "gj", **kw)
                                          joiner=join.peer_id(grant, "studio"), kind=kind, pack=main.pack, **kw)
 
 
-async def _join_prov(main: Side, join: Side, res, kind: str, own_grant: str = "gj"):
+async def _join_prov(main: Side, join: Side, res, kind: str, own_grant: str = "gj", link_port: int = 47110):
     await commit.joiner_provisional(join.open_db, join.links, identity=join.identity, own_iid=JOIN,
                                     main=main.peer_id(res.grant_id, "air"), own_grant_id=own_grant, kind=kind,
-                                    settings=res.settings, addresses=["10.0.0.5"], link_port=47110, pack=join.pack)
+                                    settings=res.settings, addresses=["10.0.0.5"], link_port=link_port, pack=join.pack)
 
 
 def _counts(side: Side):

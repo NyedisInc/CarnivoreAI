@@ -9,7 +9,7 @@ import time
 from types import SimpleNamespace
 from contextlib import closing
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
 import httpx
 import pydantic
@@ -29,6 +29,8 @@ from src.models import Session, SessionInfo, SessionStatus
 logger = structlog.get_logger()
 
 DEADLINE_SECONDS = 1.5
+ANSWER_SECONDS = 60.0
+MAX_PAUSE_SECONDS = 30.0
 FRESH_SECONDS = 1.5
 STALE_SECONDS = 4.5
 _UNKNOWN = "unknown"
@@ -51,7 +53,8 @@ _OWNER_IDS: Dict[str, Dict[str, str]] = {}
 def owner_session_id(peer_key: str, tmux_name: str) -> Optional[str]:
     return _OWNER_IDS.get(peer_key, {}).get(tmux_name)
 _INFLIGHT: Dict[str, "asyncio.Task[None]"] = {}
-_FAILED: Dict[str, float] = {}
+_ANSWERED: Dict[str, asyncio.Event] = {}
+_PAUSE: Dict[str, Tuple[float, float]] = {}
 
 
 def reset() -> None:
@@ -61,7 +64,8 @@ def reset() -> None:
     _PUSHED_AT.clear()
     _OWNER_IDS.clear()
     _INFLIGHT.clear()
-    _FAILED.clear()
+    _ANSWERED.clear()
+    _PAUSE.clear()
     _NO_ASLEEP.clear()
 
 
@@ -71,7 +75,8 @@ def forget(peer_install_id: str) -> None:
     PUSHED.discard(peer_install_id)
     _PUSHED_AT.pop(peer_install_id, None)
     _INFLIGHT.pop(peer_install_id, None)
-    _FAILED.pop(peer_install_id, None)
+    _ANSWERED.pop(peer_install_id, None)
+    _PAUSE.pop(peer_install_id, None)
 
 
 def accept(raw: Any, peer_install_id: str) -> bool:
@@ -338,7 +343,7 @@ async def _asleep_reply(client: Any, key: str) -> Any:
     if time.monotonic() - _NO_ASLEEP.get(key, -1e9) < NO_ASLEEP_SECONDS:
         return None
     try:
-        reply = await client.request("GET", "/sessions/asleep", max_body=peer_http.MAX_LISTING_BODY)
+        reply = await client.request("GET", "/sessions/asleep", max_body=peer_http.MAX_LISTING_BODY, timeout=ANSWER_SECONDS)
     except (PeerUnreachable, PeerRefused, httpx.HTTPError):
         return None
     if reply.status_code != 200:
@@ -353,10 +358,9 @@ _NO_MERGED: Dict[str, float] = {}
 async def _merged_reply(client: Any, key: str) -> Optional[tuple]:
     if time.monotonic() - _NO_MERGED.get(key, -1e9) < NO_ASLEEP_SECONDS:
         return None
-    try:
-        reply = await client.request("GET", "/sessions/list-and-asleep", max_body=peer_http.MAX_LISTING_BODY)
-    except (PeerUnreachable, PeerRefused, httpx.HTTPError):
-        return None
+    reply = await client.request("GET", "/sessions/list-and-asleep", max_body=peer_http.MAX_LISTING_BODY, timeout=ANSWER_SECONDS)
+    if reply.status_code in (429, 503):
+        raise PeerUnreachable(f"busy (http_{reply.status_code})")
     if reply.status_code != 200:
         if reply.status_code in (403, 404, 405):
             _NO_MERGED[key] = time.monotonic()
@@ -377,17 +381,32 @@ def _superseded(key: str, started: float) -> bool:
     return key in PUSHED or _PUSHED_AT.get(key, -1e18) > started
 
 
-async def _fetch(peer: "peer_hosts.PeerRow", client: Any, open_db: Callable[[], sqlite3.Connection]) -> None:
+def _note_pause(key: str, failed: bool, took: float) -> None:
+    if failed:
+        length = max(FRESH_SECONDS, _PAUSE.get(key, (0.0, 0.0))[1] * 2)
+    elif took > DEADLINE_SECONDS:
+        length = took
+    else:
+        _PAUSE.pop(key, None)
+        return
+    length = min(MAX_PAUSE_SECONDS, length)
+    _PAUSE[key] = (time.monotonic() + length, length)
+
+
+async def _fetch(peer: "peer_hosts.PeerRow", client: Any, open_db: Callable[[], sqlite3.Connection], answered: asyncio.Event) -> None:
     key, started = peer.peer_install_id, time.monotonic()
     relayed: Optional[Dict[str, List[SessionInfo]]] = None
+    took = 0.0
     try:
-        merged = await asyncio.wait_for(_merged_reply(client, key), DEADLINE_SECONDS)
+        merged = await asyncio.wait_for(_merged_reply(client, key), ANSWER_SECONDS)
         if merged is not None:
             response, asleep = merged
         else:
             response, asleep = await asyncio.wait_for(asyncio.gather(
-                client.request("GET", "/sessions/list", max_body=peer_http.MAX_LISTING_BODY), _asleep_reply(client, key)),
-                DEADLINE_SECONDS)
+                client.request("GET", "/sessions/list", max_body=peer_http.MAX_LISTING_BODY, timeout=ANSWER_SECONDS),
+                _asleep_reply(client, key)), ANSWER_SECONDS)
+        answered.set()
+        took = time.monotonic() - started
         rows = None
         if _superseded(key, started):
             return
@@ -401,9 +420,8 @@ async def _fetch(peer: "peer_hosts.PeerRow", client: Any, open_db: Callable[[], 
         rows = None
     if _superseded(key, started):
         return
-    if rows is None:
-        _FAILED[key] = time.monotonic()
-    else:
+    _note_pause(key, rows is None, took)
+    if rows is not None:
         _SNAPSHOTS[key] = Snapshot(rows)
         if relayed is not None:
             _RELAYED_SNAPSHOTS[key] = {origin: Snapshot(items) for origin, items in relayed.items()}
@@ -460,10 +478,14 @@ async def refresh(peer: "peer_hosts.PeerRow", links: "peer_links.PeerLinks",
     task = _INFLIGHT.get(key)
     if task is None or task.done() or task.get_loop() is not asyncio.get_running_loop():
         snap = _SNAPSHOTS.get(key)
-        if not force and ((snap is not None and now - snap.at < FRESH_SECONDS) or now - _FAILED.get(key, -1e9) < FRESH_SECONDS):
+        if not force and ((snap is not None and now - snap.at < FRESH_SECONDS) or now < _PAUSE.get(key, (0.0, 0.0))[0]):
             return
-        task = _INFLIGHT[key] = asyncio.get_running_loop().create_task(_fetch(peer, client, open_db))
-    await asyncio.shield(task)
+        answered = _ANSWERED[key] = asyncio.Event()
+        task = _INFLIGHT[key] = asyncio.get_running_loop().create_task(_fetch(peer, client, open_db, answered))
+    await asyncio.wait({task}, timeout=DEADLINE_SECONDS)
+    answered = _ANSWERED.get(key)
+    if not task.done() and answered is not None and answered.is_set():
+        await asyncio.shield(task)
 
 
 def _cold_rows(open_db: Callable[[], sqlite3.Connection], peer: "peer_hosts.PeerRow") -> List[SessionInfo]:

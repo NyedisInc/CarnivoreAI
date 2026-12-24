@@ -56,6 +56,7 @@ import { startWatchedSession } from './lib/notifications/quiet-watched.svelte';
 import { closeBlueprintsScreen, openBlueprintsScreen, wireBlueprintsDeepLink } from './lib/blueprints/screen-host';
 import { openBlueprintPicker } from './lib/blueprints/blueprint-picker';
 import { askLeaderConfirm } from './lib/leader-confirm/confirm';
+import { askLastSessionLead } from './lib/last-session-lead/confirm';
 import { confirmPositional } from './lib/confirm-ok/confirm-ok';
 import { offloadPromptForLegacy } from './lib/offload-prompt/legacy';
 import { closePluginsScreen, openPluginsScreen, wirePluginsDeepLink } from './lib/plugins-page/screen-host';
@@ -479,6 +480,7 @@ const CloudeWeb = {
     closeBlueprintsScreen,
     openBlueprintPicker,
     askLeaderConfirm,
+    askLastSessionLead,
     openPluginsScreen,
     closePluginsScreen,
     openPluginStudioScreen: openPluginStudio,

@@ -38,7 +38,7 @@ export function actionDataOf(item: HuddleItem, wait?: WaitLine): Mk2ActionData {
   const rows: Mk2Row[] = [];
   const review = reviewOf(item);
   if (item.needs_action && !isStatusEcho(item.needs_action)) rows.push({ labelKey: 'opscenter.cell.task_manager_mk2.tab.needs', value: item.needs_action });
-  const waitText = wait?.on ? [wait.on, wait.check, wait.extended].filter(Boolean).join(' / ') : item.wait?.waiting_on;
+  const waitText = wait?.on ? [wait.on, wait.next, wait.check, wait.extended].filter(Boolean).join(' / ') : item.wait?.waiting_on;
   if (waitText) rows.push({ labelKey: 'opscenter.cell.task_manager_mk2.tab.waiting_on', value: waitText });
   if (review?.where) rows.push({ labelKey: 'opscenter.cell.task_manager_mk2.tab.where', value: review.where });
   if (review?.link && review.link !== item.github_issue) rows.push({ labelKey: 'opscenter.cell.task_manager_mk2.tab.link', value: review.link });

@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import tomllib
 from typing import Any, Optional
 
+from src.core.pack.skills import scan_cache
 from src.core.secret_scan import FILE_DETECTORS, scan_content
 
 DENY_PATTERNS: tuple[str, ...] = (
@@ -54,9 +56,13 @@ def settings_problem(path: str, data: bytes) -> Optional[str]:
 def content_problem(path: str, data: bytes) -> Optional[str]:
     if len(data) > SCAN_MAX_BYTES:
         return None
+    digest = hashlib.sha256(data).hexdigest()
+    if scan_cache.is_clean(digest):
+        return None
     findings, _ = scan_content(path, data.decode("utf-8", errors="replace"), FILE_DETECTORS, excerpts=False, honour_pragma=False)
     if findings:
         return f"credential pattern in {path} line {findings[0].line}"
+    scan_cache.mark_clean(digest)
     return None
 
 

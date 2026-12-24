@@ -72,8 +72,8 @@ class AutoSleepState(BaseModel):
         description="idle minutes an unread session needs before it is slept; used only when unread_blocks_sleep is false",
     )
     leads_sleep: bool = Field(
-        False,
-        description="true lets a project lead sleep by the normal idle rules; false keeps every lead awake. A keep-awake session never sleeps either way",
+        True,
+        description="true (the default) lets a project lead sleep by the normal idle rules; false keeps every lead awake. A keep-awake session never sleeps either way",
     )
     min_idle_minutes: int = Field(..., description="the smallest idle_minutes accepted")
     max_idle_minutes: int = Field(..., description="the largest idle_minutes accepted")

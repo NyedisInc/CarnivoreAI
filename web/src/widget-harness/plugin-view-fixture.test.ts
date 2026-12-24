@@ -20,9 +20,12 @@ describe('the plugin view fixture', () => {
     expect(record.fixtures).toEqual(['data', 'empty']);
   });
 
-  test('the empty fixture is the plugin turned off, its kind still registered', () => {
+  test('the empty fixture is the plugin turned off: its kind is gone, the catalog entry stays with the same sizes', () => {
+    registerPluginViewFixture(true);
+    const on = harnessWidget('core.plugin-view');
     registerPluginViewFixture(false);
     expect(panelOf(FIXTURE_KIND)).toBeUndefined();
-    expect(harnessWidget('core.plugin-view')?.slot).toBe(FIXTURE_SLOT);
+    expect(harnessWidget('core.plugin-view')).toEqual(on);
+    expect(on?.slot).toBe(FIXTURE_SLOT);
   });
 });

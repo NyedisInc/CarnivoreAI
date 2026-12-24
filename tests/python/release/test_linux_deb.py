@@ -23,7 +23,7 @@ def _run(cmd: list[str], env: dict[str, str] | None = None, **kw) -> subprocess.
 def test_deb_config_contract() -> None:
     deb = PKG["build"]["deb"]
     depends = " ".join(deb["depends"])
-    for needed in ("libsecret-tools", "lsof", "rsync", "libsecret-1-0", "libnss3"):
+    for needed in ("libsecret-tools", "lsof", "rsync", "bubblewrap", "libsecret-1-0", "libnss3"):
         assert needed in depends
     for bundled_or_dropped in ("python3", "sqlite3", "tmux", "zsh"):
         assert bundled_or_dropped not in depends

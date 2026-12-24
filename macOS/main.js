@@ -15,6 +15,7 @@ if (!hasSingleInstanceLock) {
   app.quit();
   return;
 }
+require('./web-cache').wireWebCache(app);
 const crashReports = require('./crash-reports');
 crashReports.start({ app, crashReporter: require('electron').crashReporter, fs: require('fs') });
 crashReports.wire({ app, process, fs: require('fs'), logPath: path.join(app.getPath('userData'), 'logs', 'crash-events.log') });
@@ -230,7 +231,7 @@ const quitGate = require('./quit-gate').createQuitGate({ app, appWindow, dockVis
 app.on('before-quit', quitGate.onBeforeQuit);
 const { quitWithoutNotice, quitAndStopEngine } = quitGate;
 const trayPresence = createTrayPresence({
-  Tray, nativeImage, nativeTheme, iconPath: path.join(__dirname, 'assets', 'iconTemplate.png'),
+  Tray, nativeImage, nativeTheme, iconPath: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'iconTemplate.png'),
   updateIconPath: path.join(__dirname, 'assets', 'iconUpdate.png'),
   onTheme: () => {
     if (trayMenu) trayMenu.invalidateIcons();
@@ -332,15 +333,7 @@ app.whenReady().then(async () => {
   serverManager = new ServerManager();
   serverManager.onStartNote = (note) => loadStrings().then((t) => { if (!serverManager.startWait) return; serverManager.startNoteText = t(note.key, note.params); console.log(`[server] ${serverManager.startNoteText}`); refreshTray(); });
   startAutoUpdate();
-  if (process.platform === 'darwin') {
-    launchAgentInstaller = new LaunchAgentInstaller();
-    loginService = require('./engine-host/service-control').createServiceControl({ app, execFile: require('child_process').execFile, uid: process.getuid() });
-  } else {
-    const cp = require('child_process');
-    launchAgentInstaller = require('./engine-host/inert-installer').createInertInstaller();
-    loginService = process.platform === 'linux' ? require('./engine-host/service-control-systemd').createSystemdServiceControl({
-      execFile: cp.execFile, execFileSync: cp.execFileSync, getSpec: () => require('./engine/spawn-env').engineUnitSpec(serverManager), home: require('os').homedir(), user: require('os').userInfo().username }) : null;
-  }
+  ({ launchAgentInstaller, loginService } = require('./engine-host/platform-service').createPlatformServices({ app, LaunchAgentInstaller, serverManager }));
   engineHostModule.setHostFromSettings({ env: process.env, userData: app.getPath('userData'), service: loginService, log: console.log });
   require('./engine-host/teardown').installTermHandler({ proc: process, role: 'window', quit: () => app.quit(), onSignal: () => { systemQuit = true; }, log: console.log });
   serverManager.serviceOwnsEngine = () => engineHostModule.getHost().serviceOwnsEngine();
@@ -375,6 +368,12 @@ app.whenReady().then(async () => {
       console.log('[bootstrap]', state);
     },
   });
+
+  if (bootstrapResult.status === 'wsl-missing') {
+    await require('./engine-host/platform-service').showWslMissingDialog({ dialog, clipboard, details: bootstrapResult.details });
+    quitWithoutNotice();
+    return;
+  }
 
   if (bootstrapResult.status === 'python-missing') {
     const { dialog, clipboard } = require('electron');

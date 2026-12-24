@@ -292,4 +292,40 @@
   .scc-row--nested .scc-owner-kind {
     visibility: hidden;
   }
+
+  .scc .scc-subhead {
+    padding: var(--oc-space-1) var(--oc-space-3);
+    font-size: var(--oc-fs-micro);
+    letter-spacing: var(--oc-tracking-label);
+    text-transform: uppercase;
+    color: var(--oc-text-dim);
+    box-shadow: 0 1px 0 0 var(--oc-line-rule);
+  }
+
+  .scc .scc-spawned-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--oc-space-1-5);
+  }
+
+  .scc .scc-spawned-status[data-spawned-state='active'] {
+    color: var(--oc-green-bright);
+  }
+
+  .scc .scc-spawned-status[data-spawned-state='idle'] {
+    color: var(--oc-text-dim);
+  }
+
+  .scc .scc-spawned-main {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--oc-space-2);
+    min-width: 0;
+  }
+
+  .scc .scc-spawned-model {
+    flex: none;
+    font-size: var(--oc-fs-micro);
+    color: var(--oc-text-dim);
+  }
 }

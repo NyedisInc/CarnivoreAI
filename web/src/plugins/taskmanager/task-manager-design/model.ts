@@ -12,6 +12,7 @@ export interface Resource {
   id: string; type?: string; icon?: string; kind?: string; name: string; rev?: string; source?: number;
   text?: string; href?: string; image?: string; unavailable?: boolean; reason?: string;
   versions?: { rev: string; label: string; text: string }[];
+  /* the plugin's own */
   shared?: Shared;
 }
 export interface ReviewCheck {
@@ -36,6 +37,7 @@ export interface Task {
   workPlan?: { phase: string; source: string; updated: string; steps: { text: string; status: string }[] };
   githubIssue?: { url: string; repo: string; number: number; title: string };
   list?: string;
+  /* the plugin's own */
   asks?: TaskManagerMessage[];
   hiddenCount?: number;
   /* the Task Manager */

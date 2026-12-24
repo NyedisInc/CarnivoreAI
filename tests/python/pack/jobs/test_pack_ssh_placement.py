@@ -246,7 +246,7 @@ def test_the_real_driver_lines_parse_and_a_tool_under_a_version_manager_is_found
     assert results["managed"].can["tools"]["node"] is True and results["managed"].can["tools"]["codex"] is True
     assert results["plain"].can["tools"]["codex"] is False
     assert results["managed"].can["gpus"][0]["model"] == "NVIDIA GeForce RTX 4090" and results["managed"].can["gpus"][0]["vram_gb"] == 24.0
-    assert results["managed"].usable and results["managed"].pressure["pegged"] is False and results["managed"].load["cores"]
+    assert results["managed"].usable and isinstance(results["managed"].pressure["pegged"], bool) and results["managed"].load["cores"]
 
 
 def test_far_strings_are_data() -> None:

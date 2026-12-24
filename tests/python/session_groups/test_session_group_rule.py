@@ -47,6 +47,9 @@ def test_the_rule_round_trips_and_clears(client):
     r = client.put(f"/api/v1/session-groups/{made}/rule", json={"flags": ["coffee", "running", "running"], "prefix": " api ", "suffix": None})
     assert r.status_code == 200
     assert _group(client, made)["rule"] == {"flags": ["running", "coffee"], "prefix": "api", "suffix": ""}
+    r2 = client.put(f"/api/v1/session-groups/{made}/rule", json={"flags": ["error", "active", "waiting", "idle"]})
+    assert r2.status_code == 200
+    assert _group(client, made)["rule"] == {"flags": ["active", "waiting", "error", "idle"], "prefix": "", "suffix": ""}
     client.put(f"/api/v1/session-groups/{made}/rule", json={"flags": [], "prefix": "", "suffix": ""})
     assert _group(client, made)["rule"] is None
 

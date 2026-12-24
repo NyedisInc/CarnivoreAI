@@ -21,6 +21,12 @@ export const written: { field: string; value: unknown }[] = [];
 
 export const batches: string[][] = [];
 
+const saveListeners = new Set<(name: string, value: unknown, record: { state: string }) => void>();
+
+function saved(field: string, value: unknown): void {
+  for (const state of ['pending', 'committed']) for (const listener of [...saveListeners]) listener(field, value, { state });
+}
+
 const followers: Record<string, (value: unknown) => void> = {};
 let hosts: HTMLElement[] = [];
 let instances: unknown[] = [];
@@ -106,12 +112,20 @@ export function mountRails(): void {
   railSlideout.reload();
   railSlideout.close();
   layoutEditor.active = false;
+  (globalThis as { Preferences?: unknown }).Preferences = {
+    subscribe: (listener: (name: string, value: unknown, record: { state: string }) => void) => {
+      saveListeners.add(listener);
+      return () => saveListeners.delete(listener);
+    },
+    stateFor: () => 'committed',
+  };
   (globalThis as { PreferenceBridge?: unknown }).PreferenceBridge = {
     read: () => null,
     write: async (field: string, value: unknown) => {
       expect([RAIL_FIELD, BOTTOM_FIELD, HIDDEN_ICONS_FIELD]).toContain(field);
       written.push({ field, value });
       batches.push([field]);
+      saved(field, value);
       return { status: 'committed' };
     },
     writeMany: async (entries: { field: string; value: unknown }[]) => {
@@ -120,6 +134,7 @@ export function mountRails(): void {
         written.push({ field, value });
       }
       batches.push(entries.map((entry) => entry.field));
+      for (const { field, value } of entries) saved(field, value);
       return { status: 'committed' };
     },
     follow: (field: string, apply: (value: unknown) => void) => {

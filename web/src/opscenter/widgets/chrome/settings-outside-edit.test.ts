@@ -68,7 +68,7 @@ test('an analytics chart on the grid: config opens its own panel with edit layou
   expect(configureSheet.slot).toBeNull();
 });
 
-test('a widget in the sidebar widget area: settings... is an item of its icon menu in edit layout; the hover gear and the header gear are gone (item 685)', () => {
+test('a widget in the sidebar widget area: settings... is an item of its icon menu in and out of edit layout; the hover gear and the header gear are gone (item 685)', () => {
   layoutEditor.active = true;
   layoutEditor.page = 'home';
   const root = place(PlacementBody, { host: 'drawer', manifest: CORE_MANIFESTS['core.activity-log']! });
@@ -84,8 +84,10 @@ test('a widget in the sidebar widget area: settings... is an item of its icon me
   const plain = place(PlacementBody, { host: 'drawer', manifest: CORE_MANIFESTS['core.activity-log']! });
   plain.querySelector<HTMLButtonElement>('[data-corner]')!.click();
   flushSync();
-  expect(document.querySelector('[data-node="settings"]')).toBeNull();
   expect(document.querySelector('[data-node="remove-widget"]')).not.toBeNull();
+  document.querySelector<HTMLElement>('[data-node="settings"]')!.click();
+  flushSync();
+  expect(document.querySelector('[data-settings-overlay="core.activity-log"]'), 'it opens outside edit layout too').not.toBeNull();
 });
 
 test('a glance placement: no hover gear; a right-click opens its menu, and settings... opens the options outside edit layout', () => {

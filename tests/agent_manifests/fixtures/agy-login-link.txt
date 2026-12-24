@@ -1,0 +1,17 @@
+
+     ▄▀▀▄
+    ▀▀▀▀▀▀
+   ▀▀▀▀▀▀▀▀
+  ▄▀▀    ▀▀▄
+ ▄▀▀      ▀▀▄
+
+ Your browser should open automatically. If not:
+
+https://accounts.example.com/o/oauth2/auth?sample=1&redirect_uri=sample
+sample-link-continues-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+sample-link-continues-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+sample-link-continues-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  (1–13 of 19 lines)
+
+  shift+up/down Navigate
+Gemini Helium (High) · ░░░░░░░░░░ 0%

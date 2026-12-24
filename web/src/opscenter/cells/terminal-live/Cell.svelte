@@ -9,6 +9,7 @@
   import { untrack } from 'svelte';
   import type { CellProps } from '../../lib/cell';
   import { legacyGlobal } from '../../../lib/legacy-globals';
+  import { switchTiming } from '../../../lib/switch-timing';
   import { atLeast } from '../../lib/states';
   import { sessions, statusHue, statusLabel, type StatusHue } from '../../api';
   import { hostOffline, usageLimitLabel } from '../../../lib/led';
@@ -102,6 +103,7 @@
     const owner = untrack(() => terminalLayout.session);
     const key = parkKey(slot, terminalKey);
     const kept = unpark(owner, key);
+    if (kept) switchTiming()?.reuse([kept.handle.client]);
     const el = kept?.host ?? paneElement();
     body.appendChild(el);
     let handle: LiveTerminal | null = kept?.handle ?? untrack(() => startLiveTerminal(el, slot, target));
@@ -118,7 +120,7 @@
     ));
     return () => {
       stopActions();
-      if (handle && shouldPark(owner, terminalLayout.session)) park(owner, key, el, handle);
+      if (handle && shouldPark(owner, terminalLayout.session)) park(owner, key, el, handle, false, terminalLayout.session);
       else if (handle && shouldHoldForMove()) park(owner, key, el, handle, true);
       else {
         handle?.dispose();

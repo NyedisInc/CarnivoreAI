@@ -1,4 +1,4 @@
-
+<!-- the plugin's own -->
 <script lang="ts">
     import type { Translate } from '../sessions/types';
     import type { CplugItem } from '../plugins-page/cplugs-adapter';

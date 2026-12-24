@@ -81,8 +81,9 @@ def test_changed_row_is_small_delta_idle_is_silent_and_reconnect_resyncs() -> No
         hub.register()
 
         first = await publisher.run_pass()
-        assert first is not None and first["type"] == FRAME_TYPE and first["seq"] == 1
-        full_bytes = len(json.dumps(first))
+        assert first == {"type": FRAME_TYPE, "stream": publisher.stream, "seq": 1, "changes": {}}
+        base = await publisher.snapshot()
+        full_bytes = len(json.dumps(base))
 
         for row in source.rows:
             row["stats"]["uptime_seconds"] += 2
@@ -118,9 +119,9 @@ def test_changed_row_is_small_delta_idle_is_silent_and_reconnect_resyncs() -> No
         assert [r["session"]["id"] for r in rows] == [r["session"]["id"] for r in source.rows]
         assert snap["collections"]["list"]["ok"] is True
 
-        state: Dict[str, Dict[str, Any]] = {}
-        order: List[str] = []
-        for frame in frames:
+        state: Dict[str, Dict[str, Any]] = {r["session"]["id"]: copy.deepcopy(r) for r in base["collections"]["list"]["rows"]}
+        order: List[str] = list(state)
+        for frame in frames[1:]:
             order = _apply(state, order, frame["changes"]["list"])
         def unclocked(rs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             out = copy.deepcopy(rs)
@@ -160,12 +161,17 @@ def test_failed_collection_is_a_named_state() -> None:
     async def scenario() -> None:
         hub = EventHub()
         frames: List[Dict[str, Any]] = []
+        failed = False
 
         async def failing(context: Dict[str, Any]) -> CollectionResult:
+            if not failed:
+                return CollectionResult()
             return CollectionResult(ok=False, status=503, detail={"listing_reason": "probe_error"})
 
         publisher = ListingPublisher([Collection("attachable", failing, lambda r: r.get("name"))],
                                      frames.append, lambda: 1)
+        await publisher.run_pass()
+        failed = True
         frame = await publisher.run_pass()
         assert frame["changes"]["attachable"]["status"]["ok"] is False
         assert frame["changes"]["attachable"]["status"]["status"] == 503

@@ -11,6 +11,12 @@ logger = structlog.get_logger()
 
 QOS_CLASS_USER_INTERACTIVE = 0x21
 
+THREAD_TURN_S = 0.001
+
+
+def shorten_thread_turns() -> None:
+    sys.setswitchinterval(THREAD_TURN_S)
+
 
 def request_user_interactive(label: str) -> bool:
     if sys.platform != "darwin":

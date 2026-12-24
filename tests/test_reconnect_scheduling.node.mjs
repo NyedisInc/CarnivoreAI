@@ -358,6 +358,22 @@ test('a second 4404 in one episode falls through to the plain retry', () => {
     assert.equal(timers.length, 1, 'and the second went to the retry ladder');
 });
 
+test('a retry timer that fires after a click opens no second socket for the next agent', async () => {
+    for (const [clicked, sockets] of [[true, 0], [false, 1]]) {
+        const { self, timers, opened, NG } = makeController();
+        self._connGen = 1;
+        self._navToken = NG.current();
+        self.attemptReconnect();
+        if (clicked) {
+            self._navToken = NG.begin('session:b');
+            self._connGen = 2;
+            self._currentSession = { id: 'ses_b' };
+        }
+        await runTimers(timers);
+        assert.equal(opened.length, sockets, `clicked ${clicked}`);
+    }
+});
+
 test('index.html serves the policy module before terminal.js', () => {
     const order = [...INDEX_HTML.matchAll(/\/static\/js\/([A-Za-z0-9._\-/]+\.js)/g)]
         .map((m) => m[1]);

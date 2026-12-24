@@ -17,7 +17,7 @@ logger = structlog.get_logger()
 
 TableReader = Callable[[], Optional[Sequence[ProcessRow]]]
 
-_OTHER = "other"
+OTHER = "other"
 
 
 def _agent_family(command: str) -> Optional[str]:
@@ -26,11 +26,11 @@ def _agent_family(command: str) -> Optional[str]:
     if is_codex_command(command):
         return CODEX_FAMILY
     if is_agent_command(command) or (cli_name(command) or "") in known_cli_names():
-        return _OTHER
+        return OTHER
     return None
 
 
-def _nearest_family(root_pid: int, table: Sequence[ProcessRow]) -> Optional[str]:
+def nearest_families(root_pid: int, table: Sequence[ProcessRow]) -> Set[str]:
     children: Dict[int, List[ProcessRow]] = {}
     for row in table:
         children.setdefault(row.ppid, []).append(row)
@@ -50,11 +50,16 @@ def _nearest_family(root_pid: int, table: Sequence[ProcessRow]) -> Optional[str]
                 families.add(family)
             next_frontier.extend(child.pid for child in children.get(pid, ()))
         if families:
-            return next(iter(families)) if len(families) == 1 and _OTHER not in families else None
+            return families
         frontier = next_frontier
         if not frontier:
             break
-    return None
+    return set()
+
+
+def _nearest_family(root_pid: int, table: Sequence[ProcessRow]) -> Optional[str]:
+    families = nearest_families(root_pid, table)
+    return next(iter(families)) if len(families) == 1 and OTHER not in families else None
 
 
 def _measure(pane_row: Mapping[str, object], read_table: Optional[TableReader]) -> Optional[str]:

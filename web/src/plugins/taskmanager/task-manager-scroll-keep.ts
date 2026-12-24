@@ -18,16 +18,6 @@ const FALLBACK_ROWS = 5;
 
 export const TOP_SLACK_PX = 4;
 
-const ownScrolls = new WeakMap<HTMLElement, number>();
-
-/* the event fired */
-export function isKeeperScroll(box: HTMLElement): boolean {
-  const mark = ownScrolls.get(box);
-  if (mark === undefined) return false;
-  ownScrolls.delete(box);
-  return Math.abs(box.scrollTop - mark) < 1;
-}
-
 export function stickyBottomOf(box: HTMLElement): number {
   let line = box.getBoundingClientRect().top;
   const heads = Array.from(box.querySelectorAll<HTMLElement>(`[${HEAD_ATTR}]`), (el) => el.getBoundingClientRect()).sort((x, y) => x.top - y.top);
@@ -97,7 +87,6 @@ export function createScrollKeeper(box: HTMLElement): () => void {
     const drift = anchors.length === 0 ? 0 : driftOf(box, anchors, moved);
     if (drift !== 0) {
       box.scrollTop += drift;
-      ownScrolls.set(box, box.scrollTop);
     }
     record();
   };
@@ -119,6 +108,5 @@ export function createScrollKeeper(box: HTMLElement): () => void {
     changed.disconnect();
     resized?.disconnect();
     box.removeEventListener('scroll', record);
-    ownScrolls.delete(box);
   };
 }

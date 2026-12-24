@@ -8,6 +8,8 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
+from src.core.approvals.bounds import CUT_HEAD, CUT_MIDDLE, fit_text
+
 LINK_TTL_SECONDS = 900
 MAX_LINKS = 200
 TOMBSTONE_SECONDS = 3600
@@ -135,7 +137,17 @@ SOURCES = ("dialog", "agent_action")
 
 
 def _one_line(text: Any, limit: int = 200) -> str:
-    return " ".join(str(text or "").split())[:limit]
+    return fit_text(" ".join(str(text or "").split()), limit)
+
+
+def requester_of(item: Dict[str, Any]) -> str:
+    names = ("requester", "external_client", "caller") if item.get("source") == "agent_action" else ("session_name", "caller", "session_id")
+    return next((str(item[name]) for name in names if item.get(name)), "an agent")
+
+
+def is_cut(body: Any) -> bool:
+    text = str(body or "")
+    return text.startswith(CUT_HEAD) or CUT_MIDDLE in text
 
 
 def choices_for(item: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -149,10 +161,7 @@ def choices_for(item: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     summary = _one_line(item.get("summary") or item.get("question"), 200)
     if source == "agent_action":
-        shown = item.get("display") or {}
-        effects = shown.get("consequences") if isinstance(shown, dict) else None
-        effect = _one_line("; ".join(str(e) for e in effects), 300) if isinstance(effects, list) and effects else ""
-        return [row(CHOICE_APPROVE, "approve", effect or f"runs: {summary}"),
+        return [row(CHOICE_APPROVE, "approve", f"runs: {summary}"),
                 row(CHOICE_DENY, "deny", "nothing runs and the agent is told no")]
     out: List[Dict[str, Any]] = []
     if item.get("plain_yes"):

@@ -10,6 +10,7 @@ import structlog
 
 from src.core.app_alerts import constants as AK
 from src.core.app_alerts import service
+from src.core.boot import quiet_gate
 from src.core.self_check import constants as K
 from src.core.self_check.checks import CheckResult, Context, SystemIO, agents_report, report_dict, run_checks
 
@@ -87,10 +88,13 @@ def run_once(ctx: Optional[Context] = None, io: Optional[SystemIO] = None) -> Li
 
 def _loop(ctx: Context) -> None:
     while True:
-        try:
-            run_once(ctx)
-        except (OSError, RuntimeError) as exc:
-            logger.error("self_check_run_failed", error=str(exc), error_type=type(exc).__name__)
+        with quiet_gate.turn_sync() as run:
+            if not run or _stop.is_set():
+                return
+            try:
+                run_once(ctx)
+            except (OSError, RuntimeError) as exc:
+                logger.error("self_check_run_failed", error=str(exc), error_type=type(exc).__name__)
         if _stop.wait(K.INTERVAL_SECONDS):
             return
 

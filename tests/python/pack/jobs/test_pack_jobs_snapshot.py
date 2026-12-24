@@ -167,6 +167,7 @@ def test_dep_dirs_and_inheritance_from_project_root(repo, jobs_root, tmp_path):
     py = repo / ".venv" / "bin" / "python"
     py.write_text("#!/bin/sh\necho 3.12\n")
     py.chmod(0o755)
+    (repo / ".venv" / "pyvenv.cfg").write_text("version = 3.12.1\n")
     g(repo, "add", "package-lock.json", "requirements.txt")
     g(repo, "commit", "-qm", "locks")
     wt = tmp_path / "wt dir"
@@ -187,14 +188,18 @@ def test_outside_symlink_listed(repo, jobs_root, tmp_path):
     assert snap.outside_links == ["link"]
 
 
-def test_custom_clean_filter_still_runs_but_project_git_dir_unchanged(repo, jobs_root, tmp_path):
-    marker = tmp_path / "marker"
-    g(repo, "config", "filter.mark.clean", f"sh -c 'echo ran >> \"{marker}\"; cat'")
-    (repo / ".gitattributes").write_text("*.dat filter=mark\n")
+def test_the_owners_clean_filter_runs_and_the_folders_own_does_not(repo, jobs_root, tmp_path, monkeypatch):
+    marker, own, config = tmp_path / "marker", tmp_path / "own-marker", tmp_path / "gitconfig"
+    config.write_text("[user]\n\tname = t\n\temail = t@t\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    g(repo, "config", "--file", str(config), "filter.mark.clean", f"sh -c 'echo ran >> \"{marker}\"; cat'")
+    g(repo, "config", "filter.mine.clean", f"sh -c 'echo ran >> \"{own}\"; cat'")
+    (repo / ".gitattributes").write_text("*.dat filter=mark\n*.own filter=mine\n")
+    (repo / "f.own").write_text("data\n")
     (repo / "f.dat").write_text("data\n")
     before = fingerprint(repo)
     snapshot.take(str(repo), UID, JOB, jobs_root=jobs_root)
-    assert marker.exists()
+    assert marker.exists() and not own.exists()
     assert fingerprint(repo) == before
 
 

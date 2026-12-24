@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Mapping, NamedTuple, Tuple
 from src.plugins.sdk import task_manager_seams as seams
 from src.plugins.taskmanager import guide_sections
 
-TASK_MANAGER_GUIDE_REV = 125
+TASK_MANAGER_GUIDE_REV = 128
 
 
 class Change(NamedTuple):
@@ -234,8 +234,23 @@ TASK_MANAGER_GUIDE_CHANGELOG: Tuple[Change, ...] = (
     Change(125, "2026-12-02, #3462: the Task Manager is a view, never the only place. Ask the owner in the terminal ALWAYS (your normal question or "
                 "AskUserQuestion) and never wait on a card alone; posting the card too is allowed. An answer from either place counts (task_manager_answered_set records a terminal "
                 "answer). Infos, progress and review hand-offs still go to the card AND anything the owner must know is also said in the terminal."),
+    Change(126, "#3584: task_manager_update (and a batch update, a fork's parent_state or fork_state) with state review is refused (task_manager_invalid, rule review_text_needed) "
+                "unless review_summary and review_description are both non-empty once the same write is applied; the message names the missing field. Set both in the same call "
+                "(a line for the card, and what to look at). The owner's moves are never refused. Also: the owner's close of an item that still has your unanswered question now asks him first; "
+                "if he closes it anyway, your question stays in his needs-you until he answers it."),
+    Change(127, "#3584: (5) the server itself tells you about the owner's answer or reply (tag, then owner session, then the list's lead; never a new session), also on a waiting or "
+                "scheduled item, and reminds you after 10 minutes, 1 hour and 4 hours until you post a message or write to the item. (6) When an active wait passes expect_by the server "
+                "tells you once to clear it, extend it with a reason, or check it; the hand-back at the deadline is unchanged. (7) Your update that changes an item's state, wait or text, "
+                "and task_manager_wait_update, is refused (task_manager_invalid, rule say_what_changed) while the owner's newest message has no message of yours after it: post a "
+                "task_manager_reply first. (8) Prefer a server wait_check over a polling loop you run yourself. The owner's close anyway marks your open question: only a marked one stays in "
+                "his needs-you."),
+    Change(128, "#3596: section 6: setting a timer (fire_at or repeat) ends your working claim, so the task reads scheduled; a claim with no write "
+        "or post of yours on that task for six hours drops itself, with a line on the thread. Still on it: post progress, or claim it again. "
+        "Section 31: a wait or a one-time timer, never both: your park on a task with a one-time timer, or a one-time timer on a waiting task, "
+        "is refused (rule one_mechanism); drop the other in the same call (park with fire_at \"\", or state open or todo with fire_at). A repeat may sit behind a wait. A wait of kind session needs a wait_check (item_state for "
+        "another agent's task, or session_idle), else it is refused (rule session_wait_needs_check); the item wire carries waited_on_by and the wait names its check_item."),
 )
-TASK_MANAGER_GUIDE_HASH = "3848ccf250f929a636e44e0ab0b1460efd207ae01ba4c60d32f71adc00800a21"
+TASK_MANAGER_GUIDE_HASH = "4cf5ad98068ca4df7f94d5d8975de8e52446c4b0b756213b0203b6076e02c6a0"
 
 GUIDE_PATH = Path(__file__).resolve().parents[2] / "core" / "skills" / "bundled" / "huddle" / "SKILL.md"
 

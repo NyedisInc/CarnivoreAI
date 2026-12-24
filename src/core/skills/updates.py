@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import structlog
 
-from src.core.skills.kinds import KIND_CPLUG, KIND_MOD
+from src.core.skills.kinds import KIND_CPLUG, KIND_MOD, KIND_PLUGIN
 from src.core.skills.ledger import SCOPE_GLOBAL, InstalledItem
 
 from src.core.skills.journal_recovery import (  # noqa: F401
@@ -79,6 +79,9 @@ def update_available(installed: InstalledItem, latest: ItemVersion) -> bool:
     return installed.digest != latest.digest
 
 
+NEVER_AUTO_UPDATE_KINDS: tuple[str, ...] = (KIND_MOD, KIND_CPLUG, KIND_PLUGIN)
+
+
 def auto_update_eligible(
     installed: InstalledItem,
     latest: ItemVersion,
@@ -112,7 +115,7 @@ def auto_update_eligible(
         return Eligibility(ok=False, reason=DEPRECATED)
     if not verified:
         return Eligibility(ok=False, reason=NOT_VERIFIED)
-    if latest.scripts > 0 or scripts_present or installed.kind in (KIND_MOD, KIND_CPLUG):
+    if latest.scripts > 0 or scripts_present or installed.kind in NEVER_AUTO_UPDATE_KINDS:
         return Eligibility(ok=False, reason=SCRIPTS_PRESENT)
     if review_writes_instructions(latest.review):
         return Eligibility(ok=False, reason=INSTRUCTIONS_WRITE)

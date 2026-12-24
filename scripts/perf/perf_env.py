@@ -20,6 +20,8 @@ from tmux_socket_file import PERF_SOCKET_PREFIX, kill_server_and_unlink, refuse_
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VENV_PYTHON = REPO_ROOT / "venv" / "bin" / "python3"
 
+DEAD_PROXY = "http://127.0.0.1:9"
+
 def _fresh_totp_secret() -> str:
     import pyotp
 
@@ -105,6 +107,9 @@ class PerfServer:
                 "CLOUDE_DB_INTEGRITY_CHECK": "0",
                 "CLOUDE_CORPUS_ROOT": str(self._corpus_root),
                 "LOG_LEVEL": "WARNING",
+                "HTTP_PROXY": DEAD_PROXY,
+                "HTTPS_PROXY": DEAD_PROXY,
+                "NO_PROXY": "localhost,127.0.0.1,::1",
             }
         )
         return env

@@ -28,6 +28,7 @@ def owner_jwt(monkeypatch) -> str:
             return getattr(real_settings, name)
 
     monkeypatch.setattr("src.api.auth.settings", _FakeSettings())
+    monkeypatch.setattr("src.api.body_limit.settings", _FakeSettings())
     token, _ = auth.create_access_token()
     return token
 

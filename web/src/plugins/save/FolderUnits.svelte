@@ -1,4 +1,4 @@
-
+<!-- the plugin's own -->
 <script lang="ts">
     import { t as reactiveT, type Translate } from '../sdk';
     import { Button, Check } from '../sdk/ui';

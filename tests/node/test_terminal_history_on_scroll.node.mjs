@@ -180,3 +180,18 @@ test('a paint that fires onScroll at the top while parsing never starts a second
     await new Promise((res) => setTimeout(res, 80));
     assert.equal(r.requests.length, 1, 'the paint own onScroll is not the user reaching the top');
 });
+
+test('programmatic onScroll at row 0 (e.g. AGY ESC[3J clear or resize) does not trigger history fetch without a user gesture', async () => {
+    const r = realm({ available: 12000, held: 5000 });
+    let gestureActive = false;
+    r.ctx.TerminalScroll = { isGestureActive: () => gestureActive };
+    r.S.attach(r.ctl);
+    r.term.listeners[0]();
+    await new Promise((res) => setTimeout(res, 30));
+    assert.equal(r.requests.length, 0, 'must not auto-fetch history without a user scroll gesture');
+
+    gestureActive = true;
+    r.term.listeners[0]();
+    await new Promise((res) => setTimeout(res, 30));
+    assert.equal(r.requests.length, 1, 'real user scroll at top still fetches older history');
+});

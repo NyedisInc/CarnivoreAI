@@ -1,5 +1,6 @@
 import type { HuddleItem, TaskManagerMessage } from './huddle-model';
 import { isApproved } from './huddle-model';
+import { POST_KINDS, postKindOf, unreadCount } from './task-manager-posts';
 
 export type Undo = () => void;
 
@@ -49,6 +50,24 @@ export function applyMarkRead(item: HuddleItem, through?: number): Undo {
     item.needs_action = null;
   }
   return undo;
+}
+
+export function applyPostRead(item: Parameters<typeof snapshot>[0], message: TaskManagerMessage): Undo | null {
+  const kind = postKindOf(message);
+  if (!kind || !message.unread) return null;
+  const undo = snapshot(item);
+  const meta = POST_KINDS[kind];
+  const left = Math.max(0, unreadCount(item, kind) - 1);
+  message.unread = false;
+  item[meta.countField] = left;
+  item[meta.flagField] = left > 0;
+  const stillUnread = item.thread.some((m) => m.unread && m.author !== 'joe');
+  item.unread = stillUnread;
+  if (!stillUnread && item.needs_action === 'read') {
+    item.needs_you = false;
+    item.needs_action = null;
+  }
+  return () => { undo(); message.unread = true; };
 }
 
 export function applyReviewCheck(item: HuddleItem, checkId: string, checked: boolean): Undo {

@@ -47,7 +47,7 @@ def answers_own_dev_channels(dialog: Any) -> bool:
 
 def default_seams() -> rules.Seams:
     return rules.Seams(_read_process_rows, carried_trust.carried_op_for, carried_trust.carried_imports_for, projects.in_projects_db,
-                       in_agent_slot=projects.in_agent_slot_db)
+                       in_agent_slot=projects.in_agent_slot_db, slot_repository=projects.slot_repository_db)
 
 
 async def will_answer(dialog: Any, info: Any) -> bool:

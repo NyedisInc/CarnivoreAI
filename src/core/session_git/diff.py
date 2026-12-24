@@ -13,6 +13,7 @@ from typing import List
 import structlog
 
 from src.core.message_model_secrets import EXTRA_VENDOR_DETECTORS, VENDOR_DETECTORS, scan_text
+from src.core.pack.transport import hardened
 from src.core.swarm.gitrun import run_git
 from src.core.session_git.secret_names import is_secret_path
 from src.models.session_git import GitFile, SessionGitDiff
@@ -132,7 +133,7 @@ def read_file_diff(root: Path, entry: GitFile, *, staged: bool, unborn: bool) ->
         else:
             base += ["--cached"] if staged or unborn else ["HEAD"]
         specs = [p for p in (entry.orig_path, rel) if p]
-        done = run_git(root, *base, "--", *specs, timeout=TIMEOUT_S, optional_locks=False,
+        done = run_git(root, *hardened.lfs_stand_in(), *base, "--", *specs, timeout=TIMEOUT_S, optional_locks=False,
                        untrusted_repo=True, max_out=MAX_BYTES + 1)
     except subprocess.TimeoutExpired:
         log.warning("session_git_diff_timeout", path=rel)

@@ -5,12 +5,15 @@
     import type { Translate } from '../sessions/types';
     import type { ProfileRow } from '../launch-profiles-page/api';
     import { reasonOf } from '../launchpad/failure-reason';
+    import { currentNav } from '../launchpad/nav-generation';
+    import { switchTiming } from '../switch-timing';
     import { cloneFailure } from '../../../../client/js/labels/project-create.js';
     import ModalShell from '../dialog-frame/ModalShell.svelte';
     import Button from '../base/Button.svelte';
     import Field from '../base/Field.svelte';
     import Icon from '../../opscenter/ui/Icon.svelte';
     import { liveWizardApi, loadRecentFolders, type WizardApi } from './api';
+    import { freshProject, keepChosen, settledProfile, type BootPart } from './boot';
     import {
         buildWizardSessionPayload,
         extractRepoName,
@@ -34,6 +37,8 @@
     import ProjectKindStep from './ProjectKindStep.svelte';
     import CloneProjectStep from './CloneProjectStep.svelte';
     import OpenFolderStep from './OpenFolderStep.svelte';
+    import SameTitleNotice from './SameTitleNotice.svelte';
+    import { findSameTitle, reopenSameTitle, sameTitleTarget, type SameTitleMatch } from './same-title';
 
     type FolderTarget = 'new_project' | 'disposable' | 'clone_project' | 'open_folder';
 
@@ -95,13 +100,18 @@
     let profiles = $state<ProfileRow[]>([]);
     let computers = $state<WizardComputer[]>([{ key: 'local', label: '', online: true }]);
     let accounts = $state<WizardAccount[]>([]);
-    let defaultDir = $state('/tmp');
+    let defaultDir = $state('');
     let homeDir = $state<string | null>(null);
     let recentFolders = $state<string[]>([]);
 
     let projectQuery = $state('');
     // svelte-ignore state_referenced_locally
     let selectedProject = $state<WizardProject | null>(initialProject);
+    // svelte-ignore state_referenced_locally
+    let projectFromCaller = Boolean(initialProject);
+    // svelte-ignore state_referenced_locally
+    let callerRow = initialProject;
+    let fromDefault = '';
     // svelte-ignore state_referenced_locally
     let selectedProjectDot = $state<'orange' | 'cyan' | 'yellow' | 'violet' | 'green' | 'muted'>(
         initialProject ? projectDotRole(initialProject.color, true, 0) : 'cyan',
@@ -131,6 +141,7 @@
     // svelte-ignore state_referenced_locally
     let agentName = $state(initialAgentName);
     let selectedProfileId = $state('');
+    let profilePicked = false;
     let selectedComputerKey = $state('local');
     let model = $state('');
     let selectedAccountId = $state<string | null>(null);
@@ -139,53 +150,78 @@
 
     let submitting = $state(false);
     let submitError = $state('');
+    let sameTitle = $state<SameTitleMatch | null>(null);
 
     onMount(() => {
+        const nav = currentNav();
+        const usable = () => void tick().then(() => { if (stepHost) switchTiming()?.mark('open_ms', nav); });
+        if (rootView === 'step1') usable();
         if (initialProject) {
             void probeProjectWorktree(initialProject);
         }
-        void (async () => {
-            try {
-                const boot = await api.loadBootstrap();
-                projects = boot.projects;
-                activeProjectRoots = boot.activeProjectRoots;
-                profiles = boot.profiles;
-                computers = boot.computers;
-                accounts = boot.accounts;
-                defaultDir = boot.defaultDir;
-                homeDir = boot.homeDir;
-                if (!newProjectParent) newProjectParent = boot.defaultDir;
-                if (!cloneParentDir) cloneParentDir = boot.defaultDir;
-                if (selectedProject) {
-                    const normTarget = (selectedProject.path || selectedProject.root || '').replace(/\/+$/, '');
-                    const matched = boot.projects.find(
-                        (p) =>
-                            (selectedProject!.id > 0 && p.id === selectedProject!.id) ||
-                            (normTarget && (p.path || p.root || '').replace(/\/+$/, '') === normTarget),
-                    );
-                    if (matched) {
-                        selectedProject = {
-                            ...selectedProject,
-                            id: matched.id,
-                            defaultLaunchProfile: selectedProject.defaultLaunchProfile ?? matched.defaultLaunchProfile,
-                            companyId: selectedProject.companyId ?? matched.companyId,
-                            color: selectedProject.color ?? matched.color,
-                        };
-                        selectedProjectDot = projectDotRole(selectedProject.color, true, 0);
-                    }
-                    selectedProfileId = defaultProfileFor(selectedProject);
-                } else if (!selectedProfileId && boot.profiles.length > 0) {
-                    selectedProfileId = boot.profiles[0]!.id;
-                }
-                recentFolders = loadRecentFolders([
-                    boot.defaultDir,
-                    ...boot.projects.slice(0, 4).map((p) => p.path || p.root).filter(Boolean),
-                ]);
-            } finally {
+        applyBoot(api.cachedBootstrap?.() ?? {});
+        if (!loadingBoot) usable();
+        void api
+            .loadBootstrap((part) => {
+                applyBoot(part);
+                if (!loadingBoot) usable();
+            })
+            .finally(() => {
+                if (loadingBoot) settleProfile();
                 loadingBoot = false;
-            }
-        })();
+                usable();
+            });
     });
+
+    const answered = { projects: false, profiles: false };
+
+    function applyBoot(part: BootPart): void {
+        if (part.activeProjectRoots) activeProjectRoots = part.activeProjectRoots;
+        if (part.computers) {
+            computers = keepChosen(part.computers, computers, selectedComputerKey, (c) => c.key, (c) => ({ ...c, online: false }));
+        }
+        if (part.accounts) accounts = keepChosen(part.accounts, accounts, selectedAccountId, (a) => a.id);
+        if (part.defaultDir) {
+            defaultDir = part.defaultDir;
+            homeDir = part.homeDir ?? null;
+        }
+        if (part.profiles) {
+            profiles = part.profiles;
+            answered.profiles = true;
+        }
+        if (part.projects) {
+            projects = part.projects;
+            answered.projects = true;
+            if (selectedProject) {
+                const color = selectedProject.color;
+                selectedProject = freshProject((projectFromCaller && callerRow) || selectedProject, projects, projectFromCaller);
+                if (projectFromCaller || selectedProject.color !== color) {
+                    selectedProjectDot = projectDotRole(selectedProject.color, true, 0);
+                }
+            }
+        }
+        if (answered.projects && answered.profiles) {
+            if (part.projects || part.profiles) settleProfile();
+            loadingBoot = false;
+        }
+        if (part.projects || part.defaultDir) {
+            recentFolders = loadRecentFolders(
+                [defaultDir, ...projects.slice(0, 4).map((p) => p.path || p.root)].filter(Boolean),
+            );
+        }
+    }
+
+    function settleProfile(): void {
+        const onProject = view === 'existing_launch';
+        const wanted = onProject ? selectedProject?.defaultLaunchProfile : null;
+        selectedProfileId = settledProfile(profiles, selectedProfileId, profilePicked || !!selectedAccountId || !!model, wanted, onProject ? fromDefault : '');
+        if (wanted && selectedProfileId === wanted) fromDefault = wanted;
+    }
+
+    function pickProfile(id: string): void {
+        selectedProfileId = id;
+        profilePicked = true;
+    }
 
     const modalTitle = $derived.by(() => {
         if (entryContext === 'project_start') return t('newagent.project_title');
@@ -205,7 +241,9 @@
     const splitProjects = $derived(splitProjectsAZ(filteredProjects, activeProjectRoots));
 
     const newProjectTargetPath = $derived(
-        joinChildPath(newProjectParent || defaultDir, slugifyProjectName(newProjectName)),
+        newProjectParent || defaultDir
+            ? joinChildPath(newProjectParent || defaultDir, slugifyProjectName(newProjectName))
+            : '',
     );
 
     const cloneEffectiveName = $derived(
@@ -213,7 +251,9 @@
     );
 
     const cloneTargetPreviewPath = $derived(
-        joinChildPath(cloneParentDir || defaultDir, extractRepoName(cloneRepoUrl) || slugifyProjectName(cloneEffectiveName)),
+        cloneParentDir || defaultDir
+            ? joinChildPath(cloneParentDir || defaultDir, extractRepoName(cloneRepoUrl) || slugifyProjectName(cloneEffectiveName))
+            : '',
     );
 
     const stepBadge = $derived.by(() => {
@@ -265,13 +305,17 @@
 
     function defaultProfileFor(project: WizardProject | null): string {
         if (project?.defaultLaunchProfile && profiles.some((p) => p.id === project.defaultLaunchProfile)) {
+            profilePicked = false;
+            fromDefault = project.defaultLaunchProfile;
             return project.defaultLaunchProfile;
         }
+        fromDefault = '';
         return selectedProfileId || profiles[0]?.id || '';
     }
 
     function resetLaunchTransient(): void {
         submitError = '';
+        sameTitle = null;
         moreOpen = false;
         useWorktree = false;
         worktreeBranch = '';
@@ -293,13 +337,14 @@
 
     async function probeProjectWorktree(project: WizardProject): Promise<void> {
         const dir = project.path || project.root;
-        await probeWorktreeDir(dir, () => selectedProject?.id === project.id && (selectedProject?.path || selectedProject?.root) === dir);
+        await probeWorktreeDir(dir, () => (selectedProject?.path || selectedProject?.root) === dir);
     }
 
     function goContinueAdjacent(): void {
         if (!adjacent) return;
         resetLaunchTransient();
-        selectedProject = adjacent.project;
+        selectedProject = callerRow = adjacent.project;
+        projectFromCaller = true;
         selectedProjectDot = projectDotRole(adjacent.project.color, true, 0);
         selectedProfileId = defaultProfileFor(adjacent.project);
         agentName = '';
@@ -318,6 +363,7 @@
     function pickExistingProject(project: WizardProject, inDrawer: boolean, idx: number): void {
         resetLaunchTransient();
         selectedProject = project;
+        projectFromCaller = false;
         selectedProjectDot = projectDotRole(project.color, inDrawer, idx);
         selectedProfileId = defaultProfileFor(project);
         agentName = '';
@@ -329,7 +375,6 @@
     function goNewSetup(): void {
         submitError = '';
         newProjectNameError = '';
-        if (!newProjectParent) newProjectParent = defaultDir;
         navigateTo('new_setup');
     }
 
@@ -348,7 +393,6 @@
     function goCloneSetup(): void {
         submitError = '';
         cloneRepoUrlError = '';
-        if (!cloneParentDir) cloneParentDir = defaultDir;
         navigateTo('clone_setup');
     }
 
@@ -445,25 +489,47 @@
         return true;
     }
 
-    async function launch(branch: 'existing' | 'new_project' | 'disposable' | 'clone' | 'open_folder'): Promise<void> {
+    function reopenStopped(): void {
+        const match = sameTitle;
+        if (!match) return;
+        const dir = selectedProject ? selectedProject.path || selectedProject.root : openFolderPath.trim();
+        if (reopenSameTitle(match, dir)) close(null);
+    }
+
+    function launchFolder(branch: string): string | null {
+        if (branch === 'existing') return selectedProject ? selectedProject.path || selectedProject.root : null;
+        return branch === 'open_folder' ? openFolderPath.trim() : null;
+    }
+
+    async function launch(
+        branch: 'existing' | 'new_project' | 'disposable' | 'clone' | 'open_folder',
+        skipSameTitle = false,
+    ): Promise<void> {
         if (submitting || !selectedProfileId) return;
         submitting = true;
         submitError = '';
+        sameTitle = null;
         let projectSaved = false;
         let cloneStage = false;
+        const profileId = selectedProfileId;
+        const newProjectPath = newProjectTargetPath;
 
         try {
+            if (!skipSameTitle) {
+                const target = sameTitleTarget(selectedComputerKey, agentName, launchFolder(branch));
+                sameTitle = await findSameTitle(api, target);
+                if (sameTitle) return;
+            }
             let effectiveBranch: 'existing' | 'new_project' | 'disposable' =
                 branch === 'clone' || branch === 'open_folder' ? 'existing' : branch;
             let effectiveProject: WizardProject | null = selectedProject;
 
             if (branch === 'new_project') {
                 const pname = newProjectName.trim();
-                const targetPath = newProjectTargetPath;
                 if (!selectedComputerKey || selectedComputerKey === 'local') {
-                    await api.createFolder(targetPath);
+                    await api.createFolder(newProjectPath);
                     try {
-                        await api.createProject({ name: pname, path: targetPath });
+                        await api.createProject({ name: pname, path: newProjectPath });
                     } catch (err) {
                         const status = (err as { status?: number })?.status;
                         if (status !== 409) throw err;
@@ -526,14 +592,14 @@
             const payload = buildWizardSessionPayload({
                 branch: effectiveBranch,
                 agentName,
-                profileId: selectedProfileId,
+                profileId,
                 model: model.trim() || null,
                 computerKey: selectedComputerKey,
                 accountId: selectedAccountId,
                 storyRef,
                 project: effectiveProject,
                 newProjectName,
-                newProjectPath: newProjectTargetPath,
+                newProjectPath,
                 disposableCustomPath,
                 useWorktree,
                 worktreeBranch,
@@ -772,6 +838,10 @@
                 </div>
             </div>
 
+            {#if sameTitle}
+                <SameTitleNotice match={sameTitle} {t} onReopen={reopenStopped} onStartNew={() => launch('existing', true)} />
+            {/if}
+
             {#if submitError}
                 <div class="naw-error" role="alert">{submitError}</div>
             {/if}
@@ -779,7 +849,7 @@
             <LaunchFields
                 {profiles}
                 {selectedProfileId}
-                onSelectProfile={(id) => (selectedProfileId = id)}
+                onSelectProfile={pickProfile}
                 bind:agentName
                 agentNamePlaceholder={t('newagent.agent_name_placeholder', {
                     sample: `${slugifyProjectName(selectedProject.name)}-fix`,
@@ -838,14 +908,16 @@
                 <span class="naw-section-label">{t('newagent.folder_path_label')}</span>
                 <div class="naw-path-box">
                     <span class="naw-path-value" title={newProjectParent || defaultDir}>
-                        {newProjectParent || defaultDir}
+                        {newProjectParent || defaultDir || t('newagent.loading')}
                     </span>
                     <Button variant="secondary" size="sm" onclick={() => openFolderPicker('new_project')}>
                         {t('newagent.browse_folders')}
                     </Button>
                 </div>
                 <span class="naw-path-hint" title={newProjectTargetPath}>
-                    {t('newagent.project_folder_preview', { path: shortenPath(newProjectTargetPath, homeDir) })}
+                    {t('newagent.project_folder_preview', {
+                        path: shortenPath(newProjectTargetPath, homeDir) || t('newagent.loading'),
+                    })}
                 </span>
             </div>
 
@@ -892,7 +964,7 @@
             <div class="naw-title-block">
                 <h2 class="naw-heading">{t('newagent.launch_in', { project: cloneEffectiveName })}</h2>
                 <span class="naw-context-path" title={cloneTargetPreviewPath}>
-                    {shortenPath(cloneTargetPreviewPath, homeDir)}
+                    {shortenPath(cloneTargetPreviewPath, homeDir) || t('newagent.loading')}
                 </span>
             </div>
 
@@ -903,7 +975,7 @@
             <LaunchFields
                 {profiles}
                 {selectedProfileId}
-                onSelectProfile={(id) => (selectedProfileId = id)}
+                onSelectProfile={pickProfile}
                 bind:agentName
                 agentNamePlaceholder={t('newagent.agent_name_placeholder', {
                     sample: `${slugifyProjectName(cloneEffectiveName)}-init`,
@@ -927,7 +999,7 @@
                 <Button
                     variant="confirm"
                     size="auto"
-                    disabled={submitting || !selectedProfileId}
+                    disabled={submitting || !selectedProfileId || !cloneTargetPreviewPath}
                     onclick={() => launch('clone')}
                 >
                     <span class="naw-cta-inner">
@@ -957,6 +1029,10 @@
                 </span>
             </div>
 
+            {#if sameTitle}
+                <SameTitleNotice match={sameTitle} {t} onReopen={reopenStopped} onStartNew={() => launch('open_folder', true)} />
+            {/if}
+
             {#if submitError}
                 <div class="naw-error" role="alert">{submitError}</div>
             {/if}
@@ -964,7 +1040,7 @@
             <LaunchFields
                 {profiles}
                 {selectedProfileId}
-                onSelectProfile={(id) => (selectedProfileId = id)}
+                onSelectProfile={pickProfile}
                 bind:agentName
                 agentNamePlaceholder={t('newagent.agent_name_placeholder', {
                     sample: `${slugifyProjectName(openFolderName)}-dev`,
@@ -1005,7 +1081,7 @@
             <div class="naw-title-block">
                 <h2 class="naw-heading">{t('newagent.launch_in', { project: newProjectName.trim() })}</h2>
                 <span class="naw-context-path" title={newProjectTargetPath}>
-                    {shortenPath(newProjectTargetPath, homeDir)}
+                    {shortenPath(newProjectTargetPath, homeDir) || t('newagent.loading')}
                 </span>
             </div>
 
@@ -1016,7 +1092,7 @@
             <LaunchFields
                 {profiles}
                 {selectedProfileId}
-                onSelectProfile={(id) => (selectedProfileId = id)}
+                onSelectProfile={pickProfile}
                 bind:agentName
                 agentNamePlaceholder={t('newagent.agent_name_placeholder', {
                     sample: `${slugifyProjectName(newProjectName)}-init`,
@@ -1040,7 +1116,7 @@
                 <Button
                     variant="confirm"
                     size="auto"
-                    disabled={submitting || !selectedProfileId}
+                    disabled={submitting || !selectedProfileId || !newProjectTargetPath}
                     onclick={() => launch('new_project')}
                 >
                     <span class="naw-cta-inner">
@@ -1060,7 +1136,7 @@
             <LaunchFields
                 {profiles}
                 {selectedProfileId}
-                onSelectProfile={(id) => (selectedProfileId = id)}
+                onSelectProfile={pickProfile}
                 bind:agentName
                 agentNamePlaceholder={t('newagent.agent_name_scratch_placeholder')}
                 profilesFirst={true}

@@ -236,25 +236,29 @@ def capped_page(pw: Any, base: str) -> Any:
     return tab
 
 
-def wait_capped_settled(tab: Any, min_ms: int = 600, stable_ms: int = 300, max_ms: int = 6000) -> None:
+def wait_capped_settled(tab: Any, min_ms: int = 600, stable_ms: int = 300, max_ms: int = 60000) -> None:
     tab.wait_for_timeout(min_ms)
-    tab.evaluate(
+    settled = tab.evaluate(
         """([stableMs, maxMs]) => new Promise((resolve) => {
           const log = document.querySelector('[data-sc-log]');
           const t0 = performance.now();
-          let lastSig = '';
-          let since = performance.now();
-          const poll = () => {
-            const sig = `${log ? log.scrollHeight : 0}:${window.__chatFeed ? window.__chatFeed.log.length : 0}`;
+          let last = '';
+          let since = t0;
+          let frames = 0;
+          const look = () => {
+            const feed = window.__chatFeed;
             const now = performance.now();
-            if (sig !== lastSig) { lastSig = sig; since = now; }
-            if (now - since >= stableMs || now - t0 >= maxMs) resolve();
-            else setTimeout(poll, 100);
+            const sig = `${log.scrollHeight}:${feed.log.length}:${feed.open}`;
+            if (sig !== last || feed.open > 0) { last = sig; since = now; frames = 0; } else frames += 1;
+            if (frames >= 5 && now - since >= stableMs) resolve(true);
+            else if (now - t0 >= maxMs) resolve(false);
+            else requestAnimationFrame(() => setTimeout(look, 0));
           };
-          poll();
+          look();
         })""",
         [stable_ms, max_ms],
     )
+    assert settled, f"the chat never stood still within {max_ms} ms, so nothing was measured"
 
 
 def test_history_goes_back_to_the_first_message_past_the_memory_bound_and_one_click_returns(base: str) -> None:
@@ -281,15 +285,43 @@ def test_history_goes_back_to_the_first_message_past_the_memory_bound_and_one_cl
             if tab.query_selector(f'[data-sc-key="{first_key}"]') is not None:
                 break
             tab.evaluate(f"{HAND}; document.querySelector('[data-sc-log]').scrollTop = 0")
-            wait_capped_settled(tab, min_ms=400, stable_ms=200, max_ms=4000)
+            wait_capped_settled(tab, min_ms=400, stable_ms=200)
         assert tab.query_selector(f'[data-sc-key="{first_key}"]') is not None, "the first message must be reachable"
         assert tab.query_selector("[data-sc-hint]") is None, "no older control once the first message is reached"
         tab.click("button:has-text('latest') >> nth=0")
-        tab.wait_for_timeout(2500)
+        wait_capped_settled(tab)
         back = view(tab)
         print(f"CAPPED back {back}")
         assert tab.query_selector(f'[data-sc-key="{newest_key}"]') is not None
         assert abs(back["gap"]) <= TOLERANCE and back["latest"] is False
+
+
+def test_his_scroll_back_counts_although_the_page_was_busy_when_it_came(page: Any) -> None:
+    settle(page)
+    assert view(page)["latest"] is False, "he must be at the newest line first"
+    page.evaluate(
+        f"() => {{ const log = document.querySelector('[data-sc-log]'); {HAND}; log.scrollTop = log.scrollHeight / 2;"
+        " const until = performance.now() + 700; while (performance.now() < until) { /* the page is busy */ } }"
+    )
+    settle(page)
+    now = view(page)
+    print(f"BUSY {now}")
+    assert now["gap"] > now["view"] and now["latest"] is True
+
+
+def test_a_wheel_turn_that_moved_nothing_is_no_hand_for_a_clamp_that_comes_later(page: Any) -> None:
+    settle(page)
+    page.evaluate(f"() => {{ {HAND}; return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 800)))); }}")
+    clamped = page.evaluate(
+        "() => { const log = document.querySelector('[data-sc-log]'); const last = [...log.querySelectorAll('.sc-text')].pop();"
+        " last.style.display = 'none'; void log.scrollTop; last.style.display = '';"
+        " return log.scrollHeight - log.scrollTop - log.clientHeight; }"
+    )
+    settle(page)
+    now = view(page)
+    print(f"CLAMP left the view {clamped} px above the end, then {now}")
+    assert clamped > 100, "the browser must really have clamped the view, or this proves nothing"
+    assert abs(now["gap"]) <= TOLERANCE and now["latest"] is False
 
 
 SAMPLE_FRAMES = """([key, want, ms]) => new Promise((resolve) => {
@@ -299,7 +331,7 @@ SAMPLE_FRAMES = """([key, want, ms]) => new Promise((resolve) => {
     if (el) { const d = Math.abs(el.getBoundingClientRect().top - log.getBoundingClientRect().top - want); worst = Math.max(worst, d); if (d > 5) bad += 1; }
     frames += 1;
     const elapsed = performance.now() - t0;
-    if (elapsed < ms || (frames < 4 && elapsed < Math.max(ms, 5000))) requestAnimationFrame(after); else resolve({ worst, bad, frames });
+    if (elapsed < ms || (frames < 4 && elapsed < 60000)) requestAnimationFrame(after); else resolve({ worst, bad, frames });
   };
   const after = () => setTimeout(tick, 0);
   requestAnimationFrame(after);

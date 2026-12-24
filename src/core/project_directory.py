@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import os
+import stat
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional, Sequence
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 import structlog
 
@@ -38,6 +40,31 @@ def _real(path: str) -> str:
     return os.path.realpath(os.path.abspath(os.path.expanduser(path)))
 
 
+def _real_all(paths: Mapping[str, str]) -> Dict[str, str]:
+    known: Dict[str, str] = {}
+
+    def resolve(path: str) -> str:
+        parent, name = os.path.split(path)
+        if not name:
+            return os.sep
+        if path not in known:
+            joined = os.path.join(resolve(parent), name)
+            try:
+                linked = stat.S_ISLNK(os.lstat(joined).st_mode)
+            except OSError:
+                linked = False
+            known[path] = os.path.realpath(joined) if linked else joined
+        return known[path]
+
+    out: Dict[str, str] = {}
+    for key, path in paths.items():
+        try:
+            out[key] = resolve(os.path.abspath(os.path.expanduser(path)))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
 def canonical_path(path: str) -> str:
     return _real(path)
 
@@ -54,19 +81,32 @@ def within_roots(path: str, roots: Sequence[str]) -> bool:
     return any(_is_within(path, root) for root in roots)
 
 
+ENCLOSING_REUSE_SECONDS = 60.0
+_enclosing_held: Optional[Tuple[Tuple[Tuple[str, str], ...], float, Dict[str, List[str]]]] = None
+
+
 def enclosing_projects(paths: Mapping[str, str]) -> Dict[str, List[str]]:
-    real: Dict[str, str] = {}
-    for key, path in paths.items():
-        try:
-            real[key] = _real(path)
-        except (OSError, ValueError):
-            continue
+    global _enclosing_held
+    asked = tuple(sorted(paths.items()))
+    now = time.monotonic()
+    held = _enclosing_held
+    if held is not None and held[0] == asked and now - held[1] < ENCLOSING_REUSE_SECONDS:
+        return {key: list(parents) for key, parents in held[2].items()}
+    real = _real_all(paths)
+    at: Dict[str, List[str]] = {}
+    for key, root in real.items():
+        at.setdefault(root, []).append(key)
     out: Dict[str, List[str]] = {}
     for key, root in real.items():
-        parents = [other for other, other_root in real.items() if other_root != root and _is_within(root, other_root)]
+        parents: List[str] = []
+        folder, above = root, os.path.dirname(root)
+        while above != folder:
+            parents += at.get(above, ())
+            folder, above = above, os.path.dirname(above)
         if parents:
-            out[key] = sorted(parents, key=lambda other: len(Path(real[other]).parts), reverse=True)
-    return out
+            out[key] = parents
+    _enclosing_held = (asked, now, out)
+    return {key: list(parents) for key, parents in out.items()}
 
 
 def projects_root(settings=None) -> str:

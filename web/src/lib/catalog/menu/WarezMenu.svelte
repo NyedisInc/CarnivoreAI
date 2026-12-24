@@ -1,7 +1,7 @@
 
 <script lang="ts">
     import { ELITE_KEYS } from '../../../../../client/js/labels/warez-elite.js';
-    import { openEliteScreen } from '../../elite/elite-host';
+    import { openEliteScreen, preloadEliteScreen } from '../../elite/elite-host';
     import KindMark from '../KindMark.svelte';
     import Icon from '../../../opscenter/ui/Icon.svelte';
     import SearchField from '../../../opscenter/ui/SearchField.svelte';
@@ -23,6 +23,10 @@
     const { sources, node, phone = false, find = '', onClearFind, onNavigate, t }: Props = $props();
 
     const readonly = isReadonly();
+
+    $effect(() => {
+        if (!readonly) void preloadEliteScreen();
+    });
 
     let typed = $state('');
     const query = $derived(phone ? typed : find);

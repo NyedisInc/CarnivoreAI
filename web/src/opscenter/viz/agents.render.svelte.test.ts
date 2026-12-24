@@ -159,6 +159,18 @@ describe('the live list', () => {
     expect(target.querySelector('.viz-agents__idle')!.textContent).toBe('no running agent is using tokens right now');
   });
 
+  test('many running agents stay visible inside the scrollable room (never hidden by wholeItems clipping)', async () => {
+    const many = Array.from({ length: 12 }, (_, i): [string, string, number] => [`c${i}`, `agent ${i}`, 1200 - i * 50]);
+    feed.data = live(many);
+    listing.data = many.map(([id]) => session(id));
+    const target = await show(CONFIG, answer(2));
+    const room = target.querySelector<HTMLElement>('[data-agents-room]');
+    expect(room).not.toBeNull();
+    const rows = [...room!.querySelectorAll<HTMLElement>('[data-agent]')];
+    expect(rows).toHaveLength(12);
+    expect(rows.every((row) => !row.hasAttribute('data-whole-off') && row.style.visibility !== 'hidden')).toBe(true);
+  });
+
   test('liveAgents ranks by rate and the top row fills the bar', () => {
     const rows = liveAgents(live([['a', 'a', 10], ['b', 'b', 40]]) as never, [session('a'), session('b')] as never);
     expect(rows.map((row) => [row.name, row.share])).toEqual([['b', 1], ['a', 0.25]]);

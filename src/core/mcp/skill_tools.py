@@ -5,6 +5,7 @@ import asyncio
 import json
 from typing import Any
 
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError, _ok
 from src.core.mcp.write_tools import _request, _via_route, park
@@ -40,14 +41,15 @@ async def skill_copy(manager: Any, caller: AgentCaller, args: dict) -> dict:
     q = json.dumps
 
     def names(items: list) -> str:
-        shown = ", ".join(q(i[:120]) for i in items[:10])
-        return (shown + (f" and {len(items) - 10} more" if len(items) > 10 else "")) if items else "none"
+        shown = ", ".join(q(cut(i, 120)) for i in items[:10])
+        return ((f"({len(items) - 10} more not shown) " if len(items) > 10 else "") + shown) if items else "none"
 
-    plan = "; ".join(f"{q(r['label'][:80])} ({r['status']}"
+    unseen = len(preview["results"]) - 20
+    plan = (f"({unseen} more folders not shown) " if unseen > 0 else "") + "; ".join(f"{q(cut(r['label'], 80))} ({r['status']}"
                      + (f", shared by logins {names(r['accounts_sharing'])}" if len(r.get("accounts_sharing", [])) > 1 else "") + ")"
                      for r in preview["results"][:20])
     summary = (f"copy the local skill {q(src['name'])} (folder {q(src['folder'])}, {src['files']} files) from "
-               f"{q(src['label'][:80])} ({src['scope']}, {src['harness']}) to: {plan}. "
+               f"{q(cut(src['label'], 80))} ({src['scope']}, {src['harness']}) to: {plan}. "
                f"Scripts copied as they are: {names(src['scripts'])}; executable files: {names(src['exec_files'])}. "
                "A replaced folder moves to that root's trash.")
 
@@ -76,8 +78,8 @@ async def skill_remove(manager: Any, caller: AgentCaller, args: dict) -> dict:
     if col is None or hit is None:
         raise ToolError("unknown or stale skill location")
     q = json.dumps
-    summary = (f"move the local skill {q(hit[0]['name'][:120])} (folder {q(hit[1]['folder'][:120])}) out of "
-               f"{q(col['label'][:80])} ({col['scope']}, {col['harness']}) into that skills folder's trash. It is not deleted.")
+    summary = (f"move the local skill {q(cut(hit[0]['name'], 120))} (folder {q(cut(hit[1]['folder'], 120))}) out of "
+               f"{q(cut(col['label'], 80))} ({col['scope']}, {col['harness']}) into that skills folder's trash. It is not deleted.")
 
     async def run(approved: bool) -> dict:
         return _ok(await _via_route(routes.post_remove(_request(manager), body)))

@@ -15,6 +15,7 @@ from src.core.attention.manifest_reader import ManifestReading, read_manifest
 from src.core.attention.registry_index import registry_for_session
 from src.core.attention.resolve import resolve_attention
 from src.core.attention.transcript_facts import FACTS_NO_RECORD, TranscriptFacts
+from src.core.screens.triggers import TRIGGER_MANIFEST_NO_MATCH, triggers_for
 from src.core.session_status import LIVENESS_LIVE
 
 FIXTURES = Path(__file__).with_name("fixtures")
@@ -38,6 +39,10 @@ def test_every_shipped_rule_file_loads_with_rules_and_a_version():
 @pytest.mark.parametrize("cli,fixture,state", [
     ("agy", "agy-onboarding-theme", "blocked"),
     ("agy", "agy-onboarding-tos", "blocked"),
+    ("agy", "agy-trust", "blocked"),
+    ("agy", "agy-login-method", "blocked"),
+    ("agy", "agy-login-link", "blocked"),
+    ("agy", "agy-login-code", "blocked"),
     ("opencode", "opencode-working", "working"),
     ("opencode", "opencode-idle", None),
     ("opencode", "opencode-interrupted", None),
@@ -51,6 +56,13 @@ def test_every_shipped_rule_file_loads_with_rules_and_a_version():
 def test_live_screens_give_the_state_the_cli_was_in(cli, fixture, state):
     match = engine.evaluate(_manifest(cli), _screen(fixture))
     assert (match.state if match else None) == state
+
+
+@pytest.mark.parametrize("fixture", ["agy-trust", "agy-login-link"])
+def test_agy_prompt_words_further_up_the_screen_do_not_block_an_idle_prompt(fixture):
+    screen = _screen(fixture) + "answer line\n" * 20 + "%s\n>\n%s\n" % ("─" * 40, "─" * 40)
+    match = engine.evaluate(_manifest("agy"), screen)
+    assert match is not None and match.state == "idle"
 
 
 def test_the_process_table_names_the_cli_under_the_pane_and_nothing_outside_it():
@@ -86,6 +98,15 @@ def test_the_resolver_turns_a_reading_into_a_light_and_no_match_into_unknown():
     blocked = resolve_attention(_evidence(ManifestReading("opencode", "v", "blocked", "permission_required")))
     assert (blocked.state, blocked.reason) == (STATE_NEEDS_USER, "permission")
     assert resolve_attention(_evidence(ManifestReading("opencode", "v"))).state == STATE_UNKNOWN
+
+
+@pytest.mark.parametrize("fixture", ["agy-trust", "agy-login-method", "agy-login-link", "agy-login-code"])
+def test_agy_trust_and_sign_in_screens_wait_on_the_owner_and_file_no_new_screen(fixture):
+    snap = type("Snap", (), {"parents": {5: 4}, "commands": {5: "/h/bin/agy"}})()
+    evidence = _evidence(read_manifest(4, snap, lambda: _screen(fixture)))
+    assert resolve_attention(evidence).state == STATE_NEEDS_USER
+    assert triggers_for(evidence) == ()
+    assert triggers_for(_evidence(ManifestReading("agy", "v"))) == (TRIGGER_MANIFEST_NO_MATCH,)
 
 
 def test_a_working_or_idle_reading_proves_no_dialog_is_up_so_a_confirmed_ask_can_clear():

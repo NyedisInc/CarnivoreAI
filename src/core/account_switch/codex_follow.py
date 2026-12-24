@@ -77,10 +77,15 @@ def _real(home: str) -> str:
     return os.path.realpath(os.path.expanduser(home))
 
 
+def _has_live_active(config_path: Path, accounts: List[ProviderAccount]) -> bool:
+    pointer = store.read_switch(config_path).active_for("codex")
+    active = find_account(accounts, pointer, "codex") if pointer is not None else None
+    return active is not None and session_pin.is_launchable(active)
+
+
 def kept_home(config_path: Path, home: Optional[str]) -> Optional[KeptHome]:
     accounts = session_pin.all_accounts(config_path)
-    pointer = store.read_switch(config_path).active_for("codex")
-    if pointer is not None and find_account(accounts, pointer, "codex") is not None:
+    if _has_live_active(config_path, accounts):
         return None
     target = _real(home or DEFAULT_CODEX_HOME)
     if not home_logged_in(target):
@@ -113,6 +118,8 @@ def rollout_home(config_path: Path, thread_uuid: Optional[str]) -> Optional[Kept
     if not tid:
         return None
     accounts = session_pin.all_accounts(config_path)
+    if _has_live_active(config_path, accounts):
+        return None
     seen: set[str] = set()
     best: Optional[tuple[tuple[int, int], KeptHome]] = None
 

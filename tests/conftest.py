@@ -153,6 +153,8 @@ def isolated_auth_config(
     monkeypatch.setattr(settings, "auth_config_file", str(config_path))
     settings.drop_auth_config_cache()
     request.addfinalizer(settings.drop_auth_config_cache)
+    if budget := sys.modules.get("src.api.totp_budget"):
+        budget.budget.reset()
 
 
 @pytest.fixture(autouse=True)

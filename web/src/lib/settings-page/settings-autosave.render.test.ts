@@ -15,7 +15,7 @@ let handle: Record<string, unknown> | null = null;
 const server = {
     workspace: { development_root: '~/dev', default_shell: '/bin/zsh', default_editor: 'code -w', env: { A: '1' } as Record<string, string> },
     server_prefs: { bind_host: '', effective_bind_host: '127.0.0.1' },
-    autoSleep: { enabled: true, idle_minutes: 60, min_idle_minutes: 5, max_idle_minutes: 10080, unread_blocks_sleep: false, unread_idle_minutes: 180, leads_sleep: false, keep_awake: [], keep_awake_session_uuids: [], mac_awake: false },
+    autoSleep: { enabled: true, idle_minutes: 60, min_idle_minutes: 5, max_idle_minutes: 10080, unread_blocks_sleep: false, unread_idle_minutes: 180, leads_sleep: true, keep_awake: [], keep_awake_session_uuids: [], mac_awake: false },
     refuse: null as string | null,
     patches: [] as Array<Record<string, Record<string, unknown>>>,
     puts: [] as Array<Record<string, unknown>>,
@@ -82,7 +82,7 @@ beforeEach(() => {
     server.server_prefs = { bind_host: '', effective_bind_host: '127.0.0.1' };
     server.autoSleep.idle_minutes = 60;
     server.autoSleep.unread_blocks_sleep = false;
-    server.autoSleep.leads_sleep = false;
+    server.autoSleep.leads_sleep = true;
     server.refuse = null;
     server.patches = [];
     server.puts = [];
@@ -313,35 +313,27 @@ test('"also sleep unread sessions" reads like the main switch: on = sleeps, stor
     const root = await openTab('#settings/sessions/auto_sleep');
     expect(unreadSwitch(root).getAttribute('aria-checked')).toBe('true');
     unreadSwitch(root).click();
-    await settle();
-    await settle();
+    await vi.waitFor(() => expect(unreadSwitch(root).getAttribute('aria-checked')).toBe('false'));
     expect(server.puts).toEqual([{ unread_blocks_sleep: true }]);
-    expect(unreadSwitch(root).getAttribute('aria-checked')).toBe('false');
     for (let i = 0; i < 6; i += 1) await settle();
 
     unreadSwitch(root).click();
-    await settle();
-    await settle();
+    await vi.waitFor(() => expect(unreadSwitch(root).getAttribute('aria-checked')).toBe('true'));
     expect(server.puts).toEqual([{ unread_blocks_sleep: true }, { unread_blocks_sleep: false }]);
-    expect(unreadSwitch(root).getAttribute('aria-checked')).toBe('true');
 });
 
 const leadsSwitch = (root: HTMLElement): HTMLButtonElement =>
     root.querySelector<HTMLButtonElement>('[data-setting-id="auto_sleep_leads"] button[role="switch"]')!;
 
-test('"also sleep project leads" is off by default and stores leads_sleep straight (on = leads sleep)', async () => {
+test('"also sleep project leads" is on by default and stores leads_sleep straight (on = leads sleep)', async () => {
     settingsView.setTab('sessions', 'auto_sleep');
     const root = await openTab('#settings/sessions/auto_sleep');
-    expect(leadsSwitch(root).getAttribute('aria-checked')).toBe('false');
-    leadsSwitch(root).click();
-    await settle();
-    await settle();
-    expect(server.puts).toEqual([{ leads_sleep: true }]);
     expect(leadsSwitch(root).getAttribute('aria-checked')).toBe('true');
+    leadsSwitch(root).click();
+    await vi.waitFor(() => expect(leadsSwitch(root).getAttribute('aria-checked')).toBe('false'));
+    expect(server.puts).toEqual([{ leads_sleep: false }]);
     for (let i = 0; i < 6; i += 1) await settle();
     leadsSwitch(root).click();
-    await settle();
-    await settle();
-    expect(server.puts).toEqual([{ leads_sleep: true }, { leads_sleep: false }]);
-    expect(leadsSwitch(root).getAttribute('aria-checked')).toBe('false');
+    await vi.waitFor(() => expect(leadsSwitch(root).getAttribute('aria-checked')).toBe('true'));
+    expect(server.puts).toEqual([{ leads_sleep: false }, { leads_sleep: true }]);
 });

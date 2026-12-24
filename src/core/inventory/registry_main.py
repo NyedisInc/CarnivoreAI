@@ -121,7 +121,9 @@ CLAIMS: Tuple[Claim, ...] = (
           keys=("bundle_id", "project_uid", "session_uuid"),
           note="an export bundle's record; the bundle file itself lives outside Carnivore"),
     Claim(M, "spectator_links", S, col_in("session_id", APP_IDS), keys=("session_id",),
-          secret=("token_sha256", "link_nonce"), note="share links to a session; the token hash is a secret and the link is re-minted, never carried"),
+          secret=("token_sha256", "link_nonce"), ignored=("tmux_instance",),
+          note="share links to a session; the token hash is a secret and the link is re-minted, never carried; tmux_instance names the pane the "
+          "link was made for and is only compared, session_id is the key"),
     Claim(M, "session_groups", S, via(M, "session_group_membership", "id", "group_id"), keys=("id", "group_uuid"), ignored=("parent_key",),
           note="the groups the subject's membership rows point at; parent_key names a drawer container (pinned, a company, a project), not a session"),
     Claim(M, "session_group_styles", S, via(M, "session_groups", "group_id", "id"), keys=("group_id",)),
@@ -282,6 +284,7 @@ EXCLUSIONS: Tuple[Exclusion, ...] = (
     _excl("messaging_providers", K.GLOBAL, "chat providers of this install, with cursors and credentials references"),
     _excl("meta", K.GLOBAL, "install id and schema version: read on import to check compatibility, never copied"),
     _excl(T.META, K.UNKEYED, "the Task Manager's change sequence counter and its work ladder version, no subject"),
+    _excl(T.VIEWED, K.GLOBAL, "which board revisions and files the owner opened, by ref and not by task (#3586): a view mark, not a subject row; a move of an install shows the icons lit again, which is safe"),
     _excl(T.IMPORTS, K.GLOBAL, "the record of the one-way import from huddle.db (issue #1711, P2): counts and digests, no subject rows"),
     _excl("migration_trail", K.GLOBAL, "the datastore's own schema history, with its backup paths"),
     _excl("message_projection_ledger", K.DORMANT, _REASON_RETIRED_CORPUS, absent_ok=True),

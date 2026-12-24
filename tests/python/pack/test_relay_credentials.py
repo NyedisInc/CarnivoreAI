@@ -746,6 +746,7 @@ def test_active_account_reaches_a_member_paired_after_the_owner_list_and_the_mem
     monkeypatch.setattr(adopt_active.settings, "auth_config_file", str(tmp_path / "config.json"), raising=False)
     (tmp_path / "config.json").write_text("{}")
     monkeypatch.setattr(adopt_active, "_own_login_present", lambda provider: False)
+    monkeypatch.setattr(adopt_active, "_record_path", lambda: tmp_path / "state" / "pack" / adopt_active.RECORD_NAME)
     name = target_side.relay_profile_name("main", "iid-owner")
     profile = tmp_path / "home" / ".carnivore" / "accounts" / name
     profile.mkdir(parents=True)

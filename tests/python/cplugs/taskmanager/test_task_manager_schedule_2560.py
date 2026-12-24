@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import asyncio
 
-from src.plugins.taskmanager import lifecycle, schedule, triggers
+import pytest
+
+from src.plugins.taskmanager import lifecycle, one_mechanism, schedule, triggers
+from src.plugins.taskmanager.rules import TaskManagerInvalid
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app, client, note  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_schedule import ITEMS, env, iso  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_nudge_position import make_row
@@ -81,13 +84,16 @@ def test_part3_a_failed_delivery_posts_its_reason_too(client, env):  # noqa: F81
     assert len(lines) == 1 and "not sent: nobody home" in lines[0]
 
 
-def test_part4_parking_a_scheduled_item_waiting_is_accepted_with_expect_by_after_the_fire(client, env):  # noqa: F811
-    from tests.python.cplugs.taskmanager.test_task_manager_waits import park
+def test_part4_an_agents_park_on_a_one_time_timer_is_refused(client, env):  # noqa: F811
+    from tests.python.cplugs.taskmanager.test_task_manager_waits import INSTALL, park
     note(env.app, "ses_old", "12", 100.0)
     item = env.add(client, text="timed")["id"]
     client.patch(f"{ITEMS}/{item}", json={"fire_at": iso(1800)})
-    assert park(env.store, item, expect_by=iso(7200))["state"] == "waiting"
-    assert env.store.update(item, actor="claude", fire_at=iso(900), state="waiting")["state"] == "waiting"
+    with pytest.raises(TaskManagerInvalid) as refused:
+        park(env.store, item, expect_by=iso(7200))
+    assert refused.value.rule == one_mechanism.RULE
+    assert env.store.update(item, actor="claude", fire_at="", state="waiting", wait={**INSTALL, "expect_by": iso(7200)},
+                            wait_by="u-1")["state"] == "waiting"
 
 
 

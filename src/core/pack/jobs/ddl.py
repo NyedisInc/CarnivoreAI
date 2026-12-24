@@ -86,6 +86,12 @@ ADDED_COLUMNS = {
 }
 
 
+_CALLER_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS jobs_caller_peer ON jobs(caller_session) WHERE peer_install_id IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS jobs_caller_usage ON jobs(caller_session) WHERE body='agent' AND usage_json IS NOT NULL",
+)
+
+
 def migrate(conn: sqlite3.Connection) -> None:
     for table, columns in ADDED_COLUMNS.items():
         have = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
@@ -97,6 +103,8 @@ def migrate(conn: sqlite3.Connection) -> None:
             except sqlite3.OperationalError as exc:
                 if "duplicate column" not in str(exc):
                     raise
+    for stmt in _CALLER_INDEXES:
+        conn.execute(stmt)
     if conn.execute("INSERT OR IGNORE INTO schema_marks (name) VALUES ('wipe_slow_command_runs_2026_11_20')").rowcount:
         conn.execute("DELETE FROM command_runs WHERE seconds>=60")
     if conn.execute("INSERT OR IGNORE INTO schema_marks (name) VALUES ('wipe_poisoned_shapes_2026_11_23')").rowcount:

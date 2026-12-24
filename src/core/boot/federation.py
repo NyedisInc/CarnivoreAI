@@ -11,6 +11,7 @@ import structlog
 
 from src.config import settings
 from src.core import resource_push
+from src.core.boot import quiet_gate
 from src.core.boot.steps import BootStep, FailureMode, teardown_slot
 from src.core.boot.teardown import stop_task
 from src.core.setup_state import current_setup_state
@@ -114,7 +115,12 @@ def _byoai_feature_steps() -> list[BootStep]:
         _response_questions.register_feature()
         from src.api.skill_card_art_backfill import queue_missing as _queue_card_art
 
-        ctx.app.state.card_art_backfill = asyncio.create_task(_queue_card_art(ctx.app))
+        async def _backfill_card_art() -> None:
+            async with quiet_gate.turn() as run:
+                if run:
+                    await _queue_card_art(ctx.app)
+
+        ctx.app.state.card_art_backfill = asyncio.create_task(_backfill_card_art())
 
     return [BootStep(name="byoai_features", order=630, start=start)]
 

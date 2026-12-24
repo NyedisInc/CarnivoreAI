@@ -8,13 +8,14 @@ const { appendEngineLog } = require('../engine/detached-spawn');
 const detached = require('./strategies/detached');
 const launchdAgent = require('./strategies/launchd-agent');
 const systemdUser = require('./strategies/systemd-user');
+const wslSystemd = require('./strategies/wsl-systemd');
 const { isServiceStrategy } = require('./constants');
 const child = require('./strategies/child');
 
 const KICKSTART_FILE = 'engine-service-kickstarts.json';
 const KICKSTART_WINDOW_MS = 30 * 60 * 1000;
 
-const STRATEGY_MODULES = Object.freeze({ detached, 'launchd-agent': launchdAgent, 'systemd-user': systemdUser, child });
+const STRATEGY_MODULES = Object.freeze({ detached, 'launchd-agent': launchdAgent, 'systemd-user': systemdUser, 'wsl-systemd': wslSystemd, child });
 
 function createEngineHost({ name, service = null, log = () => {}, kickstartGuard = null }) {
   const strategy = STRATEGY_MODULES[name] || detached;
@@ -54,7 +55,12 @@ function clearCarriedQuietly(userData, log) {
 }
 
 function setHostFromSettings({ env, userData, service = null, log = () => {} }) {
-  const pick = pickStrategy({ env, userData, systemdUsable: service && service.strategy === 'systemd-user' ? service.usable : null });
+  const pick = pickStrategy({
+    env,
+    userData,
+    systemdUsable: service && service.strategy === 'systemd-user' ? service.usable : null,
+    wslUsable: service && service.strategy === 'wsl-systemd' ? service.usable : null,
+  });
   if (pick.warning) log(`[engine-host] ${pick.warning}`);
   if (pick.name === 'detached' && service && service.isEnabled()) {
     if (pick.source === 'default') {

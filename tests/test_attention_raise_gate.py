@@ -27,8 +27,8 @@ class _Policy:
     generation: Optional[int] = 7
 
 
-def _gate(kind, *, store=False, policy=None):
-    return resolve_raise(kind, policy_store_attached=store, policy=policy)
+def _gate(kind, *, store=False, policy=None, notify_type=None):
+    return resolve_raise(kind, policy_store_attached=store, policy=policy, notify_type=notify_type)
 
 
 
@@ -60,13 +60,14 @@ def test_an_unreadable_policy_with_NO_store_attached_still_raises():
     "kind", [EVENT_STOP, EVENT_NOTIFICATION, EVENT_PERMISSION_REQUEST]
 )
 def test_a_mute_covers_every_toast_kind_including_a_permission(kind):
-    verdict = _gate(kind, store=True, policy=_Policy(suppresses=True))
+    verdict = _gate(kind, store=True, policy=_Policy(suppresses=True), notify_type="session.attention")
     assert verdict.suppressed_by == SUPPRESSED_NOTIFICATIONS_MUTED
     assert verdict.log_event == LOG_MUTED
     assert verdict.log_fields == {
         "policy": "muted",
         "policy_generation": 7,
         "toast_kind": kind,
+        "notify_type": "session.attention",
     }
 
 

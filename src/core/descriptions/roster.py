@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from src.core import session_sleep, session_store
 from src.core.hosts.ddl import LOCAL_HOST_KEY
+from src.core.sessions.session_rows import ROW_STATE_COLUMNS
 
 SCOPE_ONLINE = "online"
 SCOPE_AROUND = "around"
@@ -27,6 +28,10 @@ STATUS_ARCHIVED = "archived"
 WAKE_HINT = "archived: waking it is a deliberate act; ask the owner before you wake or message it"
 
 
+_COLUMNS = ROW_STATE_COLUMNS + (
+    "id", "host_key", "project_id", "title", "claude_title", "session_uuid", "short_description", "long_description")
+
+
 class RosterRefused(ValueError):
     pass
 
@@ -40,7 +45,7 @@ class RosterContext:
 
 
 def read_context(conn: sqlite3.Connection) -> RosterContext:
-    rows = [r for r in session_store.list_sessions(conn, include_archived=True, include_automated=False)
+    rows = [r for r in session_store.list_sessions(conn, include_archived=True, include_automated=False, columns=_COLUMNS)
             if (r.get("host_key") or LOCAL_HOST_KEY) == LOCAL_HOST_KEY]
     projects = {int(r[0]): {"id": int(r[0]), "name": r[1], "short_description": r[2], "long_description": r[3],
                             "archived_at": r[4], "company_id": r[5]}

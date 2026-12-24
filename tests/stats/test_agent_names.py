@@ -183,3 +183,77 @@ def test_external_harness_names_resolve_and_fold_subagents_in_timeline_and_live(
     assert live_by_name["Carnivore Owned"] == 25
     assert agent_names.UNNAMED not in live_by_name
 
+
+def test_external_names_never_use_raw_prompt_text(tmp_path):
+    import json
+
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    store = StatsStore(state_dir)
+    store.initialize()
+    config.ensure_schema(store)
+
+    app = sqlite3.connect(db_path_for(state_dir))
+    app.execute("CREATE TABLE sessions (id INTEGER PRIMARY KEY, session_uuid TEXT, claude_session_uuid TEXT, title TEXT, tmux_name TEXT)")
+    app.commit()
+    app.close()
+
+    agy_home = tmp_path / ".gemini" / "antigravity-cli"
+    agy_ids = ("agy-plan", "agy-zombie", "agy-no-ws", "agy-prompt-title")
+    agy_logs = {}
+    for cid in agy_ids:
+        p = agy_home / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
+        p.parent.mkdir(parents=True)
+        p.write_text("{}\n", encoding="utf-8")
+        agy_logs[cid] = p
+    agy_db = sqlite3.connect(agy_home / "conversation_summaries.db")
+    agy_db.execute("CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, title TEXT, agent_name TEXT, preview TEXT, workspace_uris TEXT, parent_conversation_id TEXT)")
+    agy_db.executemany("INSERT INTO conversation_summaries VALUES (?,?,?,?,?,?)", [
+        ("agy-plan", "", "", "/plan Your sole assignment is to revise this scene module.", '["file:///Users/alice/dispatch/sculpt219/tabby"]', ""),
+        ("agy-zombie", "", "", "Carnivore detected sustained pegged CPU on this computer.", '["file:///Users/alice"]', ""),
+        ("agy-no-ws", "", "", "/plan Orphan prompt with no workspace", "", ""),
+        ("agy-prompt-title", "/plan Do not leak this prompt title", "", "", '["file:///Users/alice/dispatch/redwall218/merlot"]', ""),
+    ])
+    agy_db.commit()
+    agy_db.close()
+
+    codex_home = tmp_path / ".codex"
+    codex_sess = codex_home / "sessions" / "2026" / "12" / "20"
+    codex_sess.mkdir(parents=True)
+    codex_prompt_log = codex_sess / "rollout-prompt.jsonl"
+    codex_named_log = codex_sess / "rollout-named.jsonl"
+    codex_prompt_log.write_text(json.dumps({"type": "session_meta", "payload": {"cwd": "/tmp/my-project"}}) + "\n", encoding="utf-8")
+    codex_named_log.write_text("{}\n", encoding="utf-8")
+    codex_db = sqlite3.connect(codex_home / "state_5.sqlite")
+    codex_db.execute("CREATE TABLE threads (id TEXT PRIMARY KEY, name TEXT, title TEXT, cwd TEXT)")
+    codex_db.executemany("INSERT INTO threads VALUES (?,?,?,?)", [
+        ("codex-prompt", None, "Read /Users/alice/notes.md and fix everything", "/Users/alice/my-project"),
+        ("codex-named", "Compare document alignment", "# Files mentioned by the user:\n...", "/Users/alice/docs"),
+    ])
+    codex_db.commit()
+    codex_db.close()
+
+    with store.connect() as db:
+        db.executemany(
+            "INSERT INTO plugin_cursors (path, conversation_id, family, file_kind, offset, lines, inherit_state, inherited_start, inherited_end, updated_at) "
+            "VALUES (?,?,?,?,0,1,'{}',0,0,0.0)",
+            [
+                (str(agy_logs["agy-plan"]), "agy-plan", "agy", "session"),
+                (str(agy_logs["agy-zombie"]), "agy-zombie", "agy", "session"),
+                (str(agy_logs["agy-no-ws"]), "agy-no-ws", "agy", "session"),
+                (str(agy_logs["agy-prompt-title"]), "agy-prompt-title", "agy", "session"),
+                (str(codex_prompt_log), "codex-prompt", "codex", "session"),
+                (str(codex_named_log), "codex-named", "codex", "session"),
+            ],
+        )
+
+    agent_names.forget()
+    names = agent_names.names_for(store)
+    assert names["agy-plan"] == "Antigravity: tabby"
+    assert names["agy-zombie"] == "Antigravity: alice"
+    assert "agy-no-ws" not in names
+    assert names["agy-prompt-title"] == "Antigravity: merlot"
+    assert names["codex-prompt"] == "Codex: my-project"
+    assert names["codex-named"] == "Codex: Compare document alignment"
+
+

@@ -83,10 +83,10 @@ def _outside_project(working_dir: Optional[str], root: str) -> bool:
 def dirty_files(root: str) -> List[str]:
     index = gitio.out(gitio.run(["rev-parse", "--path-format=absolute", "--git-path", "index"], cwd=root, timeout=30.0)).strip()
     with tempfile.TemporaryDirectory(prefix="carnivore-index-") as scratch:
-        env = {}
+        env = {"GIT_INDEX_FILE": os.path.join(scratch, "index")}
         if os.path.isfile(index):
-            shutil.copyfile(index, os.path.join(scratch, "index"))
-            env = {"GIT_INDEX_FILE": os.path.join(scratch, "index")}
+            shutil.copyfile(index, env["GIT_INDEX_FILE"])
+        gitio.run(["update-index", "-q", "--refresh"], cwd=root, env=env, check=False, quiet_fail=True, timeout=60.0)
         changed = gitio.out(gitio.run(["diff", "--name-only", "--no-ext-diff", "--no-textconv", "HEAD"], cwd=root, env=env, timeout=60.0)).splitlines()
         untracked = gitio.out(gitio.run(["ls-files", "--others", "--exclude-standard", "--full-name"], cwd=root, env=env, timeout=60.0)).splitlines()
     return sorted({line for line in [*changed, *untracked] if line.strip()})
@@ -178,7 +178,7 @@ async def _start_remote(plan: SessionPlacement, project: Dict[str, Any], req: Pl
     head, branch, dirty = await asyncio.to_thread(_git_facts, project["root"])
     try:
         sent = PeerCreateBody(request_id=rid, project_uid=plan.project_uid or project["uid"], home_head=head, branch=branch, family=req.family,
-                              profile_name=req.profile_name, posture=_posture(starter), model=body.model or starter.model, account_key=starter.account_key,
+                              profile_name=req.profile_name, posture=_posture(starter), model=body.model or starter.model, effort=req.effort, account_key=starter.account_key,
                               label=(body.label or "")[:120], cols=body.cols, rows=body.rows)
     except pydantic.ValidationError as exc:
         raise JobError("bad_request", "this session's settings do not fit a create on another computer", 422) from exc

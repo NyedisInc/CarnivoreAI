@@ -36,7 +36,8 @@ QUESTION_EXCERPT_MAX_CHARS: int = 700
 BODY_MAX_CHARS: int = 4000
 MIN_RESPONSE_CHARS: int = 12
 DECIDE_TIMEOUT_SECONDS: float = 6.0
-MIN_CONFIDENCE: float = 0.65
+MIN_CONFIDENCE: float = 0.80
+MIN_MANUAL_ACTION_CONFIDENCE: float = 0.88
 MAX_ACTIVE: int = 128
 MAX_HISTORY: int = 512
 
@@ -44,20 +45,22 @@ VALID_KINDS: Tuple[str, ...] = ("question", "decision", "manual_action")
 
 DECIDE_QUESTIONS: Dict[str, Dict[str, Any]] = {
     "waiting_on_human": byoai_decide.yes_no(
-        "Is the agent explicitly blocked and asking the HUMAN USER directly to answer a specific question, "
-        "make a decision, supply missing info, or perform a manual step right now? "
-        "Answer false if the agent finished its work, is only giving a status update, is offering optional "
-        "follow-ups ('let me know if you want...'), OR is waiting on another AI agent, peer session, subagent, "
-        "automated judge/audit, build, deploy, or background job rather than the human."
+        "Is the agent explicitly paused mid-task and blocked waiting on the HUMAN USER to reply right now with an "
+        "answer, a decision, missing info, or confirmation of a prerequisite step before the agent can continue? "
+        "Answer false if the agent finished its work and is only explaining how the user can use, test, open, or "
+        "click through the result ('go into the app and...', 'close that banner and click...'), is only giving a "
+        "status update, is offering optional follow-ups ('let me know if you want...', 'if any account gives you "
+        "static...'), OR is waiting on another AI agent, peer session, subagent, automated judge/audit, build, "
+        "deploy, or background job rather than the human."
     ),
     "kind": byoai_decide.choice(
         ["question", "decision", "manual_action", "none"],
-        "What is the agent asking the HUMAN USER to do?",
+        "What is the agent explicitly blocked waiting on the HUMAN USER to reply with?",
         {
-            "question": "asking the human user for specific information or clarification",
-            "decision": "asking the human user to approve, choose an option, or say yes/no",
-            "manual_action": "asking the human user to run a command, change a setting, or perform an external step and confirm",
-            "none": "not asking the human user anything; done, informational status update, or waiting on another agent/peer/job",
+            "question": "asking the human user for specific missing information or clarification before continuing",
+            "decision": "asking the human user to approve, choose an option, or say yes/no before continuing",
+            "manual_action": "paused mid-task and cannot continue until the human runs a prerequisite command, logs in, or changes a setting and replies to confirm (NOT post-completion how-to or usage instructions)",
+            "none": "not blocked on the human user; finished work, usage instructions, informational status update, optional follow-up offer, or waiting on another agent/peer/job",
         },
     ),
 }
@@ -323,7 +326,8 @@ async def classify_response(
     prob = _true_probability(wait_ans)
     if not waiting or kind not in VALID_KINDS:
         return Classification(waiting=False, kind="none", confidence=prob)
-    if prob is not None and prob < MIN_CONFIDENCE:
+    threshold = MIN_MANUAL_ACTION_CONFIDENCE if kind == "manual_action" else MIN_CONFIDENCE
+    if prob is not None and prob < threshold:
         return Classification(waiting=False, kind="none", confidence=prob)
     return Classification(waiting=True, kind=kind, confidence=prob)
 

@@ -13,6 +13,7 @@ from src.plugins.taskmanager.cards import state_log
 from src.plugins.taskmanager.rules import TaskManagerInvalid
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
 from tests.python.cplugs.taskmanager.test_task_manager_owner_guards import _item, _reply, _review
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 PLUGIN = "fakeguard"
 REASON = "the fake rule says no"
@@ -77,17 +78,17 @@ def test_the_guard_is_asked_what_the_write_says(manager):
     guard = FakeGuard(reason=None)
     seams.register_write_guard(PLUGIN, guard)
     store, item = _item(manager, "the item words")
-    store.update(item, actor="claude", state="review", review_fields={"review_summary": "summary words"})
+    store.update(item, actor="claude", state="review", review_fields={"review_summary": "summary words", "review_description": "description words"})
     write = guard.asked[-1]
     assert (write.op, write.item_id, write.state_before, write.state_after) == (seams.UPDATE, item, "open", "review")
-    assert "the item words" in write.texts and "summary words" in write.texts and write.written == ("summary words",)
+    assert "the item words" in write.texts and "summary words" in write.texts and set(write.written) == {"summary words", "description words"}
 
 
 def test_the_owner_is_never_asked_and_never_refused(manager):
     guard = FakeGuard()
     seams.register_write_guard(PLUGIN, guard)
     store, item = _item(manager)
-    assert store.update(item, actor="joe", state="review")["state"] == "review"
+    assert store.update(item, actor="joe", state="review", review_fields=REVIEW_TEXT)["state"] == "review"
     assert guard.asked == []
 
 

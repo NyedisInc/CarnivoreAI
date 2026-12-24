@@ -14,7 +14,7 @@ import structlog
 from src.core.pack.identity.home import ProjectMovedAway
 from src.config.provider_account_switch import ProviderAccountSwitchConfig
 from src.config.provider_accounts import ProviderAccount
-from src.core.account_switch import limit_detect, limit_rotate, pane_account, store
+from src.core.account_switch import decide, limit_detect, limit_rotate, pane_account, store
 from src.core.account_switch.rotate_state import RotationState
 from src.core.attention.codex_reader import HINT_CODEX_TURN_FAILED
 from src.core.attention.screen_read import capture_screen, read_screen, shared_screens
@@ -60,6 +60,56 @@ _RUNNING = False
 _SKIP_LOGGED: Dict[str, Tuple[str, float]] = {}
 
 _STATE = RotationState()
+
+_PANE_STOP_FIRST_SEEN: Dict[str, datetime] = {}
+
+
+def _pane_stop_timestamp(uuid: str, now: datetime) -> datetime:
+    cutoff = now - timedelta(seconds=MAX_RECORD_AGE_SECONDS)
+    stale = [k for k, seen_at in _PANE_STOP_FIRST_SEEN.items() if seen_at < cutoff]
+    for k in stale:
+        del _PANE_STOP_FIRST_SEEN[k]
+    return _PANE_STOP_FIRST_SEEN.setdefault(uuid, now)
+
+
+def _reconcile_mismatched_caps(
+    state: RotationState,
+    rows: List[Any],
+    *,
+    threshold: float,
+    now: datetime,
+) -> None:
+    now_ts = now.timestamp()
+    by_id = {row.id: row for row in rows}
+    tolerance_s = 3600.0
+    for account_id in list(state.capped_accounts()):
+        cap_until = state.cap_until(account_id)
+        if cap_until is None:
+            continue
+        row = by_id.get(account_id)
+        if row is None or not decide.eligible(row, now, threshold):
+            continue
+        own_resets = [
+            w.resets_at.timestamp()
+            for w in row.windows
+            if w.resets_at is not None and w.resets_at > now
+        ]
+        if any(abs(r - cap_until) <= tolerance_s for r in own_resets):
+            continue
+        peer_matches = any(
+            w.resets_at is not None and abs(w.resets_at.timestamp() - cap_until) <= tolerance_s
+            for other in rows
+            if other.id != account_id
+            for w in other.windows
+        )
+        if (cap_until - now_ts) > decide.SHORT_MAX_SECONDS or peer_matches:
+            if state.clear_cap(account_id):
+                logger.warning(
+                    "limit_rotation_mismatched_cap_cleared",
+                    account_id=account_id,
+                    recorded_reset_epoch=cap_until,
+                    peer_reset_match=peer_matches,
+                )
 
 
 @dataclass(frozen=True)
@@ -130,9 +180,10 @@ class SessionEvidence:
             return None
         now = datetime.now(timezone.utc)
         conversation = await asyncio.to_thread(self._manager.claude_uuid_for_tmux_name, info.tmux_session)
+        pane_uuid = f"{limit_detect.PANE_STOP_PREFIX}{conversation or info.tmux_session}:{label}:{now.date().isoformat()}"
         return LimitStop(
-            uuid=f"{limit_detect.PANE_STOP_PREFIX}{conversation or info.tmux_session}:{label}:{now.date().isoformat()}",
-            timestamp=now, resets_at=None, rate_limit_type=None,
+            uuid=pane_uuid,
+            timestamp=_pane_stop_timestamp(pane_uuid, now), resets_at=None, rate_limit_type=None,
         )
 
     async def _codex_limit_stop(self, info: Any, *, row: Optional[Dict[str, Any]] = None, force: bool = False) -> Optional[LimitStop]:
@@ -145,9 +196,10 @@ class SessionEvidence:
             return None
         now = datetime.now(timezone.utc)
         conversation = await asyncio.to_thread(self._manager.claude_uuid_for_tmux_name, info.tmux_session)
+        pane_uuid = f"{limit_detect.PANE_STOP_PREFIX}codex:{conversation or info.tmux_session}:{label}:{now.date().isoformat()}"
         return LimitStop(
-            uuid=f"{limit_detect.PANE_STOP_PREFIX}codex:{conversation or info.tmux_session}:{label}:{now.date().isoformat()}",
-            timestamp=now, resets_at=None, rate_limit_type=None,
+            uuid=pane_uuid,
+            timestamp=_pane_stop_timestamp(pane_uuid, now), resets_at=None, rate_limit_type=None,
         )
 
     async def _codex_rollout_stop(self, info: Any) -> Optional[LimitStop]:
@@ -316,6 +368,9 @@ def _ready(info: Any) -> bool:
 async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence, read_profile,
                 current_switch, rotation, state) -> List[Restart]:
     rows_by_provider = {p: [row for row in snapshot.accounts if row.provider == p] for p in PROVIDERS}
+    for provider_rows in rows_by_provider.values():
+        if provider_rows:
+            _reconcile_mismatched_caps(state, provider_rows, threshold=switch.threshold_percent, now=now)
     socket = manager.tmux_socket_name()
     made: List[Restart] = []
     jobs: List[_Job] = []
@@ -369,7 +424,9 @@ async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence
         if account_id is None:
             skip("account_unknown")
             continue
-        if stop.resets_at is not None and stop.resets_at > now:
+        started = await evidence.body_started_at(info)
+        already_restarted = started is not None and started > stop.timestamp
+        if not already_restarted and stop.resets_at is not None and stop.resets_at > now:
             state.note_cap(account_id, stop.resets_at.timestamp())
         session_uuid = await rotation.session_uuid(info)
         if session_uuid is None:
@@ -391,8 +448,7 @@ async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence
         if quiet is None or quiet < QUIET_SECONDS:
             skip("quiet_window", quiet_seconds=None if quiet is None else int(quiet))
             continue
-        started = await evidence.body_started_at(info)
-        if started is not None and started > stop.timestamp:
+        if already_restarted:
             if not _ready(info):
                 skip("restarted_not_ready", status=info.activity_status)
                 continue

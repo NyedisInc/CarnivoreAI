@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from src.core.mcp import route_adapters as ra
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.common import ToolError
 from src.core.notifications.catalog_lines import read_prefixed
 
@@ -82,14 +83,14 @@ async def _remove(call: ra.Call) -> Any:
 
 
 def _load_summary(args: dict, _target: Any) -> str:
-    where = f"folder {str(args.get('path'))[:200]}" if "path" in args else f"git {str(args.get('git_url'))[:200]}"
+    where = f"folder {cut(args.get('path'), 200)}" if "path" in args else f"git {cut(args.get('git_url'), 200)}"
     if args.get("ref"):
-        where += f" at {str(args['ref'])[:64]}"
+        where += f" at {cut(args['ref'], 64)}"
     return f"sideload a plugin (unreviewed code) from {where}. warning: {SIDELOAD_WARNING}"
 
 
 def _remove_summary(args: dict, _target: Any) -> str:
-    return f"remove the sideloaded plugin {str(args.get('name'))[:64]}"
+    return f"remove the sideloaded plugin {cut(args.get('name'), 64)}"
 
 
 SPECS = (

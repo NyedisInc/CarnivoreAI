@@ -14,6 +14,7 @@
     ['applied', (job.applied ?? []).join(', ')],
     ['deleted', (job.deleted ?? []).join(', ')],
     ['clashes', (job.clashes ?? []).join(', ')],
+    ['held', (job.dropped ?? []).join(', ')],
     ['ref', job.ref ?? ''],
     ['question', job.question ?? ''],
     ['result', job.result_text ?? ''],

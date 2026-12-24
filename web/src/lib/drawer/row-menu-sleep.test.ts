@@ -4,6 +4,7 @@ import { autoAnswerConfirm, type AutoAnswer } from '../../test-support/auto-answ
 import {
     offerFresh, pickAndWake, releaseThisTab, runArchive, runKillAsleep, runReopen, runSleep, runWake,
 } from './row-menu-sleep';
+import { noteViewedSession, RECENT_SESSIONS_KEY } from './recent-sessions';
 
 const reach = vi.hoisted(() => vi.fn());
 vi.mock('../../opscenter/api/sessions.svelte', () => ({ reachWokenSession: reach }));
@@ -36,7 +37,7 @@ afterEach(() => {
     for (const k of ['API', 'App', 'Launchpad', 'SessionSidebar', 'SessionRestartPicker', 'TerminalController', 'NavigationGeneration', 'WakeFocus', 'CloudeI18n']) delete win[k];
     vi.restoreAllMocks();
 });
-beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+beforeEach(() => { localStorage.removeItem(RECENT_SESSIONS_KEY); vi.spyOn(console, 'error').mockImplementation(() => {}); });
 
 const CTX = { name: 'carnivore_a', sessionUuid: 'u-a' };
 
@@ -65,6 +66,43 @@ describe('runSleep', () => {
         expect(close).toHaveBeenCalled();
         expect(tc.ws).toBeNull();
         expect(events).toEqual([{ type: 'cloude:primary-session-gone', detail: { tmuxName: 'carnivore_a' } }]);
+    });
+
+    it('sleeping the on-screen session lands on the session viewed just before it, and the close is marked deliberate BEFORE the server is asked (issue 2954)', async () => {
+        const tc: Win = { sessionActive: true, stopReconnecting: vi.fn(), ws: { close: vi.fn() } };
+        let markedDuringCall: unknown = null;
+        const open = vi.fn(() => true);
+        standUp({ sleepSession: async () => { markedDuringCall = tc._intentionalClose; return { status: 'asleep' }; } }, {
+            TerminalController: tc,
+            CloudeWeb: { launchpad: { openRunningSession: open } },
+        });
+        win.SessionSidebar.rows = () => [
+            { name: 'carnivore_a', session_id: 'ses_a' }, { name: 'carnivore_b', session_id: 'ses_b' }, { name: 'carnivore_c', session_id: 'ses_c', asleep: true },
+        ];
+        noteViewedSession('ses_c', 'carnivore_c'); noteViewedSession('ses_b', 'carnivore_b'); noteViewedSession('ses_a', 'carnivore_a');
+        await runSleep(CTX);
+        expect(markedDuringCall).toBe(true);
+        expect(open).toHaveBeenCalledWith('ses_b', 'carnivore_b', { gesture: false });
+        expect(events).toEqual([]);
+    });
+
+    it('a refused sleep of the on-screen session takes the deliberate mark back', async () => {
+        const tc: Win = { sessionActive: true, ws: { close: vi.fn() } };
+        standUp({ sleepSession: async () => ({ status: 'refused', detail: 'no' }) }, { TerminalController: tc });
+        win.SessionSidebar.rows = () => [];
+        await runSleep(CTX);
+        expect(tc._intentionalClose).toBe(false);
+    });
+
+    it('sleeping a session that is not on screen marks and moves nothing', async () => {
+        const tc: Win = { sessionActive: true, ws: { close: vi.fn() } };
+        const open = vi.fn(() => true);
+        standUp({ sleepSession: async () => ({ status: 'asleep' }) }, { TerminalController: tc, CloudeWeb: { launchpad: { openRunningSession: open } } });
+        win.SessionSidebar.activeTmuxName = () => 'carnivore_other';
+        await runSleep(CTX);
+        expect(tc._intentionalClose).toBeUndefined();
+        expect(open).not.toHaveBeenCalled();
+        expect(events).toEqual([]);
     });
 
     it('releases nothing when another session is the one on screen', () => {

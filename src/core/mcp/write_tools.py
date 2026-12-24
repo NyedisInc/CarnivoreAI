@@ -19,19 +19,19 @@ from src.core.db import DatastoreUnreadableError
 from src.core.session_delivery import input_lock
 from src.core.launch_profiles import resume_refusal
 from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
-from src.core.mcp import beast_mode, federated, held_peer_gate, in_use as in_use_mod, pending, place_args, restart_account_args, session_creators, session_target
+from src.core.mcp import beast_mode, federated, held_peer_gate, in_use as in_use_mod, key_gate, pending, place_args, restart_account_args, session_creators, session_target
 from src.core.mcp.approvals import call_context, runtime as approval_runtime, wording
+from src.core.mcp.approvals.launch_words import launch_words
 from src.core.mcp.caller import AgentCaller
 from src.core.swarm import delivery as swarm_delivery
 from src.core.mcp.common import _TARGET_SCHEMA, ToolError, _fail, _ok
-from src.models.activity_status import blocked_on_owner
 
 logger = structlog.get_logger()
 
 MAX_CREATED_PER_AGENT = 5
 MAX_CREATED_TOTAL = 20
 CREATE_ARGS = frozenset({"working_dir", "project", "agent_type", "launch_profile", "name", "peer", "account", "always_use_account",
-                         "placement", "needs"})
+                         "placement", "needs", "helper"})
 MAX_KEYS_TEXT = 1000
 MAX_KEY_NAMES = 20
 MAX_NOTE_CHARS = 100_000
@@ -140,6 +140,13 @@ async def counted_create(live_ids: Callable[[], Awaitable[set]], caller: AgentCa
     return session
 
 
+HELPER_IGNORED_REASON = "helper only applies to a session that runs on this computer; this one is a normal session there"
+
+
+def _helper_note(helper: bool, applied: bool) -> dict:
+    return {"helper": "ignored", "helper_note": HELPER_IGNORED_REASON} if helper and not applied else {}
+
+
 async def session_create(manager: Any, caller: AgentCaller, args: dict) -> dict:
     from src.api.session_crud_routes import create_session
     from src.models import CreateSessionRequest
@@ -156,6 +163,9 @@ async def session_create(manager: Any, caller: AgentCaller, args: dict) -> dict:
     pin_account = args.get("always_use_account", False)
     if not isinstance(pin_account, bool):
         raise ToolError("always_use_account must be true or false")
+    helper = args.get("helper", False)
+    if not isinstance(helper, bool):
+        raise ToolError("helper must be true or false")
     if pin_account and account is None:
         raise ToolError("always_use_account needs account")
     if account is not None and "peer" in args:
@@ -175,7 +185,7 @@ async def session_create(manager: Any, caller: AgentCaller, args: dict) -> dict:
                             "(claude, codex or shell) and resolves it with its own launch profiles")
         if working_dir is None:
             raise ToolError("a create on a paired computer needs working_dir (a path on that computer), not project")
-        return await _create_on_peer(manager, caller, _text_arg(args, "peer", 200), _text_arg(args, "working_dir", 4096), fields)
+        return await _create_on_peer(manager, caller, _text_arg(args, "peer", 200), _text_arg(args, "working_dir", 4096), fields, helper=helper)
     if project is not None:
         working_dir = await _project_path(_text_arg(args, "project", 200))
     working_dir = os.path.realpath(os.path.expanduser(_text_arg({"w": working_dir}, "w", 4096)))
@@ -189,20 +199,23 @@ async def session_create(manager: Any, caller: AgentCaller, args: dict) -> dict:
         await _check_account(request)
     elif "placement" not in args and "needs" not in args and await place_args.agent_default_auto(working_dir):
         placement = "auto"
+    here = request if picked is not None else _self_started(request)
     if placement == "auto":
-        return await _create_placed(manager, caller, request, needs)
+        return await _create_placed(manager, caller, request, needs, helper=helper, here_type=here.agent_type)
+    request = here
 
     async def run(_approved: bool) -> dict:
         async with session_creators.project_context(manager, caller):
             session = await counted_create(manager.live_ids_now, caller, lambda: _via_route(create_session(_request(manager), request)))
         await session_creators.record(manager, session.id, caller)
+        await session_creators.note_cross_project(manager, session.id, caller)
         from src.core.sessions import ghost_mode
-        await ghost_mode.mark_ghost(_request(manager).app.state, session_id=session.id)
+        await ghost_mode.mark_ghost(_request(manager).app.state, session_id=session.id, helper=helper)
         logger.info("mcp_session_created", session_id=session.id, creator=caller.tmux_name, launch_profile=picked)
         return _ok({"id": session.id, "working_dir": session.working_dir, "launch": _launch_shown(request.agent_type)})
 
-    summary = f"create a session in {working_dir}"
-    shown = {"working_dir": working_dir, "agent_type": request.agent_type, "name": request.label}
+    summary = f"create a session in {working_dir}{launch_words(request.agent_type, working_dir)}"
+    shown = {"working_dir": working_dir, "agent_type": request.agent_type, "name": request.label, **({"helper": True} if helper else {})}
     if account is not None:
         shown["account"] = account + (" (always)" if pin_account else "")
     if beast_mode.approval_skip("session_create"):
@@ -211,11 +224,19 @@ async def session_create(manager: Any, caller: AgentCaller, args: dict) -> dict:
     return await park(manager, caller, "", "", "session_create", summary, shown, run)
 
 
+def _self_started(request: Any) -> Any:
+    from src.config import settings  # noqa: PLC0415
+    from src.core.launch_profiles import self_started  # noqa: PLC0415
+
+    agent_type = self_started.for_settings(settings, request.agent_type)
+    return request if agent_type == request.agent_type else request.model_copy(update={"agent_type": agent_type})
+
+
 def _session_id(session: Any) -> str:
     return str(session.get("id") if isinstance(session, dict) else session.id)
 
 
-async def _create_placed(manager: Any, caller: AgentCaller, request: Any, needs: list) -> dict:
+async def _create_placed(manager: Any, caller: AgentCaller, request: Any, needs: list, *, helper: bool = False, here_type: Optional[str] = None) -> dict:
     import uuid
 
     from src.api.session_crud_routes import create_session
@@ -230,7 +251,7 @@ async def _create_placed(manager: Any, caller: AgentCaller, request: Any, needs:
 
     async def local(body: Any) -> Any:
         async with session_creators.project_context(manager, caller):
-            return await _via_route(create_session(_request(manager), body))
+            return await _via_route(create_session(_request(manager), body.model_copy(update={"agent_type": here_type})))
 
     async def run(_approved: bool) -> dict:
         async with _create_lock:
@@ -252,24 +273,29 @@ async def _create_placed(manager: Any, caller: AgentCaller, request: Any, needs:
                     _created[_session_id(placed.session)] = (caller.tmux_name, time.monotonic())
         sid = _session_id(placed.session)
         await session_creators.record(manager, sid, caller)
+        await session_creators.note_cross_project(manager, sid, caller)
         if placed.placement.get("decision") == "here":
             from src.core.sessions import ghost_mode
-            await ghost_mode.mark_ghost(app.state, session_id=sid)
+            await ghost_mode.mark_ghost(app.state, session_id=sid, helper=helper)
         logger.info("mcp_session_created", session_id=sid, creator=caller.tmux_name, decision=placed.placement.get("decision"))
         shown_dir = placed.session.get("working_dir") if isinstance(placed.session, dict) else placed.session.working_dir
-        result = {"id": sid, "working_dir": shown_dir, "placement": placed.placement}
+        result = {"id": sid, "working_dir": shown_dir, "placement": placed.placement,
+                  **_helper_note(helper, placed.placement.get("decision") == "here")}
         if placed.placement.get("decision") == "here":
-            result["launch"] = _launch_shown(request.agent_type)
+            result["launch"] = _launch_shown(here_type)
         return _ok(result)
 
-    summary = place_args.summary_of(plan, f"create a session in {request.working_dir}")
-    shown_base = {"working_dir": request.working_dir, "agent_type": request.agent_type, "name": request.label}
+    summary = place_args.summary_of(plan, f"create a session in {request.working_dir}"
+                                    + ("" if plan.decision == "remote" else launch_words(here_type, request.working_dir)))
+    shown_base = {"working_dir": request.working_dir, "agent_type": request.agent_type if plan.decision == "remote" else here_type, "name": request.label,
+                  **({"helper": True} if helper else {}),
+                  **({"account": request.account_id + (" (always)" if request.account_pinned else "")} if request.account_id else {})}
     shown_key = {**shown_base, "needs": list(needs)}
     shown = place_args.card_args(plan, starter, shown_base)
     if beast_mode.approval_skip("session_create"):
         return await beast_mode.run_unprompted(caller, "session_create", lambda: run(True), summary=summary, args=shown)
     return await park(manager, caller, "", "", "session_create", summary, shown, run,
-                      dedupe_key=place_args.dedupe_key(shown_key), supersede=True)
+                      dedupe_key=place_args.dedupe_key(shown_key), supersede=True, live_arg=place_args.LIVE_ARG)
 
 
 async def _check_account(request: Any) -> None:
@@ -304,7 +330,7 @@ def _launch_shown(agent_type: Optional[str]) -> dict:
     return {key: shown[key] for key in ("id", "label", "harness", "account", "model", "permissions_badge")}
 
 
-async def _create_on_peer(manager: Any, caller: AgentCaller, peer_name: str, working_dir: str, fields: dict) -> dict:
+async def _create_on_peer(manager: Any, caller: AgentCaller, peer_name: str, working_dir: str, fields: dict, *, helper: bool = False) -> dict:
     peer = await federated.find_peer(peer_name)
     body = {"working_dir": working_dir, **({"agent_type": fields["agent_type"]} if "agent_type" in fields else {}),
             **({"label": fields["name"]} if "name" in fields else {})}
@@ -328,10 +354,11 @@ async def _create_on_peer(manager: Any, caller: AgentCaller, peer_name: str, wor
                 if created is not None:
                     _created[created["id"]] = (caller.tmux_name, time.monotonic())
         logger.info("mcp_session_created", session_id=created["id"], creator=caller.tmux_name, peer=peer.key)
-        return _ok({"id": created["id"], "working_dir": created.get("working_dir")})
+        return _ok({"id": created["id"], "working_dir": created.get("working_dir"), **_helper_note(helper, False)})
 
     key = hashlib.sha256(json.dumps([peer.key, body], sort_keys=True).encode()).hexdigest()
-    shown = {"peer": peer.label, "working_dir": working_dir, **{k: fields[k] for k in ("agent_type", "name") if k in fields}}
+    shown = {"peer": peer.label, "working_dir": working_dir, **{k: fields[k] for k in ("agent_type", "name") if k in fields},
+             **({"helper": True} if helper else {})}
     extra = "".join(f", {k} {json.dumps(shown[k])}" for k in ("agent_type", "name") if k in shown)
     summary = f"create a session on {peer.label} in {json.dumps(working_dir)[1:-1]}{extra}"
     if beast_mode.approval_skip("session_create"):
@@ -405,14 +432,8 @@ async def _pane_live(app: Any, info: Any) -> bool:
     return dead != "1"
 
 
-async def _own_dialog_open(app: Any, info: Any) -> bool:
-    fresh = await app.state.session_manager.get_session_info(session_id=info.session.id)
-    if fresh is None:
-        return True
-    return blocked_on_owner(fresh)
-
-
-async def _do_send_keys(app: Any, target_id: str, epoch: Optional[int], data: bytes) -> dict:
+async def _do_send_keys(app: Any, target_id: str, epoch: Optional[int], data: bytes,
+                        seen: key_gate.Pane = key_gate.Pane()) -> dict:
     info = await _resolved_again(app, target_id, epoch)
     held = hold_check(info.session_row_id, data.decode("utf-8"), info.activity_status, info.startup_gate)
     if held.held:
@@ -423,8 +444,14 @@ async def _do_send_keys(app: Any, target_id: str, epoch: Optional[int], data: by
         raise ToolError("the Swarm could not record who sent this; nothing was done") from None
     keys = data.decode("utf-8")
     async def send(held: str) -> object:
+        try:
+            await key_gate.require(app, info, seen)
+        except ToolError:
+            logger.warning("mcp_held_keys_dropped_dialog_open", session_id=target_id)
+            return False
         return await app.state.session_manager.send_input(held, session_id=target_id)
 
+    await key_gate.require(app, info, seen)
     if input_lock.admit(info.tmux_session, keys, send) is input_lock.Admission.HELD:
         return _ok({"sent_bytes": len(data), "held_until_send_ends": True})
     await app.state.session_manager.send_input(keys, session_id=target_id)
@@ -473,9 +500,10 @@ async def _do_stop(app: Any, target_id: str, epoch: Optional[int]) -> dict:
     return _ok({"status": result.status, "detail": result.detail})
 
 
-async def _do_send_keys_remote(target_id: str, epoch: Optional[int], data: bytes) -> dict:
+async def _do_send_keys_remote(target_id: str, epoch: Optional[int], data: bytes,
+                               seen: key_gate.Pane = key_gate.Pane()) -> dict:
     info = await federated.resolved_again(target_id, epoch)
-    await federated.send_input(info, data)
+    await federated.send_input(info, data, lambda: key_gate.require(None, info, seen))
     return _ok({"sent_bytes": len(data)})
 
 
@@ -504,21 +532,24 @@ async def _as_result(call: Awaitable[dict]) -> dict:
 
 async def _gated(
     manager: Any, caller: AgentCaller, info: Any, action: str, summary: str, args: dict,
-    run: Callable[[bool], Awaitable[dict]], *, guard_own_dialog: bool = False, dedupe_key: str = "", hold_held_peer: bool = False,
+    run: Callable[[bool], Awaitable[dict]], *, dialog: Optional[key_gate.Pane] = None, dedupe_key: str = "", hold_held_peer: bool = False,
 ) -> dict:
     remote = federated.is_remote(info)
     own = not remote and (info.tmux_session == caller.tmux_name or info.session.id in (caller.session_id, caller.current_session_id))
-    if remote:
-        summary = f"on {info.host_label}: {summary}"
-    elif own:
-        if not (guard_own_dialog and await _own_dialog_open(_request(manager).app, info)):
-            return await run(False)
-        summary = f"YOUR OWN open dialog: {summary}"
-        return await park(manager, caller, info.session.id, info.tmux_session or "", action, summary, args, run,
-                          dedupe_key, beast_eligible=False)
-    if hold_held_peer and not remote and await held_peer_gate.shows_held_peer_message(_request(manager).app, info):
+    waiting = dialog is not None and dialog.open
+    where = f"on {info.host_label}: " if remote else ""
+    if own and not waiting:
+        return await run(False)
+    if hold_held_peer and not remote and not own and await held_peer_gate.shows_held_peer_message(_request(manager).app, info):
         return await park(manager, caller, info.session.id, info.tmux_session or "", action,
                           f"a held peer message is open: {summary}", args, run, dedupe_key, beast_eligible=False)
+    if waiting:
+        shows = "YOUR OWN open dialog" if own else "an open dialog" if dialog.fingerprint else "a screen that waits or cannot be read"
+        return await park(manager, caller, info.session.id, info.tmux_session or "", action,
+                          f"{where}{shows}: {summary}",
+                          {**args, "dialog": dialog.fingerprint[:12]}, run, f"{dedupe_key}:{dialog.fingerprint}",
+                          beast_eligible=not own and dialog.beast_ok)
+    summary = where + summary
     usage = in_use_mod.summarize(info, _request(manager).app.state.services.registry) if action in in_use_mod.IN_USE_ACTIONS else None
     if not remote and not own and await _swarm_agent_skip(manager, caller, action, info.session.id):
         return await beast_mode.run_unprompted(
@@ -563,7 +594,7 @@ async def _swarm_agent_skip(manager: Any, caller: AgentCaller, action: str, targ
 async def park(
     manager: Any, caller: AgentCaller, target_id: str, target_tmux: str, action: str, summary: str, args: dict,
     run: Callable[[bool], Awaitable[dict]], dedupe_key: str = "", beast_eligible: bool = True,
-    confirm_text: str = "", in_use: Optional[dict] = None, supersede: bool = False, max_wait: Optional[float] = None,
+    confirm_text: str = "", in_use: Optional[dict] = None, supersede: bool = False, max_wait: Optional[float] = None, live_arg: str = "",
 ) -> dict:
     epoch, name = await approval_runtime.pin(manager, target_id)
     replay = call_context.take_replay()
@@ -592,7 +623,7 @@ async def park(
             action=action, args_summary=summary, execute=lambda: _as_result(run(True)), args=args,
             dedupe_key=dedupe_key, external_client=caller.token_name,
             beast_eligible=beast_eligible and not confirm_text and not in_use_mod.blocks_beast(in_use, action), extra=extra,
-            supersede=supersede,
+            supersede=supersede, live_arg=live_arg,
         )
     except pending.PendingLimitError as exc:
         raise ToolError(str(exc)) from exc
@@ -608,6 +639,8 @@ def _item_result(item: pending.PendingAction, status: str) -> dict:
         return item.result
     if status == pending.DENIED:
         raise ToolError("the owner denied this action")
+    if status == pending.SUPERSEDED:
+        raise ToolError(f"{item.reason}; call approval_wait with the new id")
     if status == pending.REFUSED:
         raise ToolError(f"refused when the owner approved: {item.reason}; nothing was done")
     if item.in_use:
@@ -620,10 +653,12 @@ async def session_send_keys(manager: Any, caller: AgentCaller, args: dict) -> di
     data, shown = _keys_payload(args)
     epoch = info.session.tmux_created_epoch
     summary = f"type {len(shown['text'])} chars of text and press {shown['keys'] or 'no keys'}"
-    run = ((lambda approved: _do_send_keys_remote(info.session.id, epoch, data)) if federated.is_remote(info)
-           else (lambda approved: _do_send_keys(_request(manager).app, info.session.id, epoch, data)))
+    remote = federated.is_remote(info)
+    seen = await key_gate.look(_request(manager).app, info, data)
+    run = ((lambda approved: _do_send_keys_remote(info.session.id, epoch, data, seen)) if remote
+           else (lambda approved: _do_send_keys(_request(manager).app, info.session.id, epoch, data, seen)))
     return await _gated(manager, caller, info, "session_send_keys", summary, shown, run,
-                        guard_own_dialog=True, dedupe_key=hashlib.sha256(data).hexdigest(), hold_held_peer=True)
+                        dialog=seen, dedupe_key=hashlib.sha256(data).hexdigest(), hold_held_peer=True)
 
 
 async def session_restart(manager: Any, caller: AgentCaller, args: dict) -> dict:
@@ -680,13 +715,14 @@ TOOLS: dict[str, tuple[str, dict, list, Callable[..., Awaitable[dict]]]] = {
         ["target", "body", "expected_revision"], session_notes_put,
     ),
     "session_create": (
-        "Start a new session in a folder or project (on a paired computer: peer plus working_dir there; waits for the owner). In an auto-delegate project placement defaults to auto: the computer with room, else here; say here or peer to choose; commit first. Limits: 5 live per agent, 20 in total.",
+        "Start a new session in a folder or project (on a paired computer: peer plus working_dir there; waits for the owner). In an auto-delegate project placement defaults to auto: the computer with room, else here; say here or peer to choose; commit first. helper=true marks your own helper (quiet under the owner's helpers-only ghost mode). Limits: 5 live per agent, 20 in total.",
         {"working_dir": {"type": "string"}, "project": {"type": "string"}, "peer": {"type": "string"},
          "agent_type": {"type": "string"},
          "launch_profile": {"type": "string", "description": "A launch profile id from launch_profiles_list; with agent_type they must agree."},
          "name": {"type": "string"},
          "account": {"type": "string", "description": "A claude account id from launch_accounts_list; the agent launches on it instead of the active account. Not with peer."},
          "always_use_account": {"type": "boolean", "description": "With account: save it as this agent's account (restarts and wakes use it)."},
+         "helper": {"type": "boolean", "description": "true: this session is your own helper. Default false (a normal visible session)."},
          "placement": {"type": "string", "enum": list(place_args.PLACEMENTS), "description": "auto (the default in an auto-delegate project): the computer with room is picked, here when none has. here (the default elsewhere): this computer. Not with peer or account."},
          "needs": {"type": "array", "items": {"type": "string", "maxLength": place_args.MAX_NEED_CHARS}, "maxItems": place_args.MAX_NEEDS,
                    "description": "With auto: words the computer must have, such as xcode."}},
@@ -698,7 +734,7 @@ TOOLS: dict[str, tuple[str, dict, list, Callable[..., Awaitable[dict]]]] = {
         ["target", "text"], session_send_message,
     ),
     "session_send_keys": (
-        "Type text and press named keys in a session. Aimed at another session, or any session on a paired computer, it waits for the owner's approval; a Swarm agent restarting a session of this computer runs at once. While a message send is between its paste and its Enter the keys are held and delivered right after it (the answer says held_until_send_ends: true); a lone Escape stops that send.",
+        "Type text and press named keys in a session. If the pane (yours too) shows a dialog or startup screen it waits for the owner: use session_dialog_answer. A paired session waits for the owner; another local one only with the cross-session hold on. Keys sent while a message is between its paste and Enter are held, then delivered (held_until_send_ends: true); a lone Escape stops that send.",
         {"target": _TARGET_SCHEMA, **_KEYS_SCHEMA}, ["target"], session_send_keys,
     ),
     "session_restart": (

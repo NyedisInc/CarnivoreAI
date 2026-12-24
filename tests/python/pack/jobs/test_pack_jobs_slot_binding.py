@@ -136,6 +136,36 @@ def test_plain_guard_allows_a_live_slot_and_declines_a_finished_one(world):
         r._measured_folder, r.plain_dialog_folder, r.shows_folder = r_measured, r_plain, r_shows
 
 
+def test_a_slots_repository_is_known_only_through_gits_link_and_carried_trust(world, tmp_path: Path):
+    slot, main = _hold(world), tmp_path / "app"
+    link = main / ".git" / "worktrees" / "slot1"
+    link.mkdir(parents=True)
+    (slot / ".git").write_text(f"gitdir: {link}\n")
+    (link / "gitdir").write_text(f"{slot / '.git'}\n")
+    ask = lambda: projects.slot_repository_db(str(slot / "src"))  # noqa: E731
+    assert ask() is None
+
+    def carry(uid: str) -> None:
+        with world.conn:
+            world.conn.execute("INSERT OR REPLACE INTO pack_carried_trust (folder, project_uid, source_install_id, op_id, created_at, imports_ok) "
+                               "VALUES (?, ?, 'IID', 'op1', '2026-01-01T00:00:00Z', 0)", (os.path.realpath(main), uid))
+
+    carry(UID)
+    assert ask() == os.path.realpath(main)
+    carry("uid-of-another-project")
+    assert ask() is None
+    carry(UID)
+    (slot / "src" / ".git").mkdir()
+    assert ask() is None
+    (slot / "src" / ".git").rmdir()
+    (link / "gitdir").write_text("/somewhere/else/.git\n")
+    assert ask() is None
+    (link / "gitdir").write_text(f"{slot / '.git'}\n")
+    assert ask() is not None
+    world.store.host_set(JOB, state=HostState.STOPPED)
+    assert ask() is None and projects.slot_repository_db(str(main)) is None
+
+
 def _slot_ctx(folder: str, in_slot, monkeypatch: pytest.MonkeyPatch):
     seams = rules.Seams(lambda: None, lambda _f: None, lambda _f: False, lambda _f: False, in_agent_slot=in_slot)
 

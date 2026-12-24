@@ -5,10 +5,13 @@ import glob
 import os
 import sqlite3
 import threading
+import time
 from collections import OrderedDict
 from typing import Any, Callable, Dict, Hashable, List, Optional, Tuple, TypeVar
 
 import structlog
+
+from src.core.read_caches.one_pass import once
 
 logger = structlog.get_logger()
 
@@ -22,6 +25,9 @@ _lock = threading.Lock()
 _dir_matches: "OrderedDict[Tuple[str, str], Tuple[int, List[str]]]" = OrderedDict()
 _rollouts: "OrderedDict[Tuple[str, str], Tuple[str, Tuple[Optional[int], ...]]]" = OrderedDict()
 _db_answers: "OrderedDict[Hashable, Tuple[Tuple[_Sig, _Sig], object]]" = OrderedDict()
+_listings: "OrderedDict[str, Tuple[float, Tuple[Tuple[str, Optional[int]], ...], Tuple[str, ...]]]" = OrderedDict()
+
+LISTING_REUSE_SECONDS = 2.0
 
 
 def clear() -> None:
@@ -29,6 +35,7 @@ def clear() -> None:
         _dir_matches.clear()
         _rollouts.clear()
         _db_answers.clear()
+        _listings.clear()
 
 
 def _put(cache: "OrderedDict", key: Hashable, value: object) -> None:
@@ -73,6 +80,50 @@ def glob_in_dir(directory: str, pattern: str) -> List[str]:
     matches = glob.glob(os.path.join(directory, pattern))
     _put(_dir_matches, key, (mtime, matches))
     return list(matches)
+
+
+def _mtime(path: str) -> Optional[int]:
+    try:
+        return os.stat(path).st_mtime_ns
+    except OSError:
+        return None
+
+
+def rollout_listing(sessions: str) -> Tuple[str, ...]:
+    return once(("codex_rollouts", sessions), lambda: _checked_listing(sessions))
+
+
+def _checked_listing(sessions: str) -> Tuple[str, ...]:
+    held = _get(_listings, sessions)
+    if held is not None and time.monotonic() - held[0] < LISTING_REUSE_SECONDS:
+        if all(_mtime(folder) == stamp for folder, stamp in held[1]):
+            return held[2]
+    chain: List[Tuple[str, Optional[int]]] = []
+    level = [sessions]
+    found: List[str] = []
+    for depth in range(_ROLLOUT_ANCESTORS):
+        if not level:
+            break
+        newest = max(level)
+        chain.append((newest, _mtime(newest)))
+        below: List[str] = []
+        for folder in level:
+            try:
+                with os.scandir(folder) as entries:
+                    for entry in entries:
+                        if entry.name.startswith("."):
+                            continue
+                        if depth < _ROLLOUT_ANCESTORS - 1:
+                            if entry.is_dir():
+                                below.append(entry.path)
+                        elif entry.name.startswith("rollout-") and entry.name.endswith(".jsonl"):
+                            found.append(entry.path)
+            except OSError as exc:
+                logger.debug("codex_rollout_folder_unreadable", folder=folder, error=str(exc))
+        level = below
+    listed = tuple(sorted(found))
+    _put(_listings, sessions, (time.monotonic(), tuple(chain), listed))
+    return listed
 
 
 _ROLLOUT_ANCESTORS = 4

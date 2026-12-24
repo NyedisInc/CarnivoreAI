@@ -49,6 +49,7 @@ def build_catalog_services(
     trust_root: Optional[TrustRoot] = None,
     index_cache: Optional[IndexCache] = None,
     staged_plans: Optional[StagedPlanStore] = None,
+    read_db: Optional[Callable[[], sqlite3.Connection]] = None,
 ) -> CatalogServices:
     from src.core.catalog.trust_root import production_trust_root
 
@@ -61,6 +62,7 @@ def build_catalog_services(
             trust_root=resolved_root,
             clock=clock,
             open_db=open_db,
+            read_db=read_db,
         )
     )
     resolved_plans = (

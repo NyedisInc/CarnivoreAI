@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from src.config import settings
 from src.core import db
 from src.core.crosstalk import peer_create
+from src.core.launch_profiles import self_started
 from src.core.pack.span import memory_mirror
 from src.core.pack.trust_carry import store as trust_store
 from src.core.swarm.types import CreateRefused
@@ -187,7 +188,7 @@ async def host(request: Any, home_install_id: str, packet: BodyPacket) -> Dict[s
     if live_row is not None:
         return await _recreate(request, state_dir, live_row, _relay_env(packet.account_key, home_install_id), argv)
     try:
-        made = await peer_create.create_pane(request, target_dir=repo, agent_type=packet.launch_profile or packet.harness,
+        made = await peer_create.create_pane(request, target_dir=repo, agent_type=launch_as(packet),
                                              label=packet.display_name, model=packet.model, extra_args=argv,
                                              extra_env=_relay_env(packet.account_key, home_install_id))
     except peer_create.PeerCreateRefused as exc:
@@ -197,6 +198,10 @@ async def host(request: Any, home_install_id: str, packet: BodyPacket) -> Dict[s
     made.pop("row_id", None)
     logger.info("swarm_remote_body_hosted", home_agent=packet.home_agent_id, rank=packet.rank)
     return made
+
+
+def launch_as(packet: BodyPacket) -> str:
+    return packet.launch_profile or self_started.for_settings(settings, packet.harness)
 
 
 def _record(state_dir: Path, home_install_id: str, packet: BodyPacket, row_id: int) -> None:

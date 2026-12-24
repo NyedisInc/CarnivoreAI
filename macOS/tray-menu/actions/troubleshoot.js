@@ -128,6 +128,10 @@ function handlers(ctx) {
         ctx.dialog.showErrorBox(ctx.t('menubar.dialog.log.missing_title'), ctx.t('menubar.dialog.log.missing_detail', { path: sm.logFile }));
         return;
       }
+      if (process.platform === 'win32') {
+        void ctx.shell.openPath(sm.logFile);
+        return;
+      }
       ctx.execFile('/usr/bin/open', ['-a', 'Console', sm.logFile], (error) => {
         if (error) ctx.dialog.showErrorBox(ctx.t('menubar.dialog.log.console_failed'), error.message);
       });

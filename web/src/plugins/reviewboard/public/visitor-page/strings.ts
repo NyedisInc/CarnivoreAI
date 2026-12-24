@@ -1,3 +1,4 @@
+/* the plugin's own */
 import slice from '../../catalog.en.js';
 
 const MESSAGES = slice as Record<string, unknown>;

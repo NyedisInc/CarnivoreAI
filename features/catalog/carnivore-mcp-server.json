@@ -4,7 +4,8 @@
     "src/api/crosstalk_routes.py",
     "src/api/mcp_routes.py",
     "src/api/descriptions_routes.py",
-    "src/api/mcp_usage_routes.py"
+    "src/api/mcp_usage_routes.py",
+    "src/api/shared_helper_routes.py"
   ],
   "area": "sessions",
   "docs": [
@@ -43,7 +44,8 @@
     2918,
     3465,
     3468,
-    3470
+    3470,
+    3660
   ],
   "keywords": [
     "mcp",
@@ -58,7 +60,7 @@
   "status": "beta",
   "summary": "claude and codex sessions use carnivore tools to inspect sessions, act with owner approval, and exchange durable crosstalk messages.",
   "surfaces": [],
-  "updated": "2026-12-02",
+  "updated": "2026-12-23",
   "where": [
     "Inside any claude or codex pane: the agent lists a server named carnivore."
   ]

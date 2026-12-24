@@ -7,12 +7,12 @@ const SERVICE_NAME = `${SERVICE_LABEL}.plist`;
 const SERVICE_PLIST_SOURCE = path.join(__dirname, SERVICE_NAME);
 const SERVICE_ARG = '--engine-service';
 const UNREGISTER_ARG = '--unregister-login-service';
-const STRATEGIES = Object.freeze(['detached', 'launchd-agent', 'systemd-user', 'child']);
+const STRATEGIES = Object.freeze(['detached', 'launchd-agent', 'systemd-user', 'wsl-systemd', 'child']);
 const DEFAULT_STRATEGY = 'detached';
 const CARRIED_BY = 'R2-06';
 
 function isServiceStrategy(strategy) {
-  return strategy === 'launchd-agent' || strategy === 'systemd-user';
+  return strategy === 'launchd-agent' || strategy === 'systemd-user' || strategy === 'wsl-systemd';
 }
 
 function loginServiceReady(strategy) {

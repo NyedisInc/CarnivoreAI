@@ -1,14 +1,27 @@
 
 from __future__ import annotations
 
+import itertools
 import sqlite3
 import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, Hashable, Optional, Tuple
+from typing import Any, Callable, Dict, Hashable, Iterator, Optional, Tuple
 
 import structlog
 
+from src.core.listing_push.pass_timing import waited
+
 logger = structlog.get_logger()
+
+
+@contextmanager
+def _timed(lock: "threading.RLock") -> Iterator[None]:
+    queued = time.perf_counter()
+    with lock:
+        waited("lock", time.perf_counter() - queued)
+        yield
 
 
 class ChangeCache:
@@ -16,23 +29,14 @@ class ChangeCache:
     def __init__(self) -> None:
         self._guard = threading.Lock()
         self._locks: Dict[Path, threading.RLock] = {}
+        self._flights: Dict[Tuple[Path, Hashable], threading.RLock] = {}
+        self._clock = itertools.count()
         self._watchers: Dict[Path, Tuple[Tuple[int, int], sqlite3.Connection]] = {}
-        self._entries: Dict[Path, Dict[Hashable, Tuple[int, Any]]] = {}
+        self._entries: Dict[Path, Dict[Hashable, Tuple[int, int, Any]]] = {}
         self._opened: Dict[Hashable, Path] = {}
 
     def fetch(self, db_path: Path, key: Hashable, load: Callable[[], Any]) -> Any:
-        with self._guard:
-            lock = self._locks.setdefault(db_path, threading.RLock())
-        with lock:
-            version = self._version(db_path)
-            if version is None:
-                return load()
-            hit = self._entries.get(db_path, {}).get(key)
-            if hit is not None and hit[0] == version:
-                return hit[1]
-            value = load()
-            self._entries.setdefault(db_path, {})[key] = (version, value)
-            return value
+        return self._shared(db_path, key, lambda: (load(), db_path))
 
     def fetch_opened(self, opener: Hashable, key: Hashable, load: Callable[[], Tuple[Any, Optional[Path]]]) -> Any:
         with self._guard:
@@ -41,18 +45,33 @@ class ChangeCache:
             value, real = load()
             self._learn(opener, real)
             return value
-        with self._guard:
-            lock = self._locks.setdefault(path, threading.RLock())
-        with lock:
-            version = self._version(path)
-            hit = self._entries.get(path, {}).get((opener, key))
-            if version is not None and hit is not None and hit[0] == version:
-                return hit[1]
+
+        def reload() -> Tuple[Any, Optional[Path]]:
             value, real = load()
-            if version is not None and real == path:
-                self._entries.setdefault(path, {})[(opener, key)] = (version, value)
-            else:
+            if real != path:
                 self._learn(opener, real)
+            return value, real
+
+        return self._shared(path, (opener, key), reload)
+
+    def _shared(self, db_path: Path, key: Hashable, load: Callable[[], Tuple[Any, Optional[Path]]]) -> Any:
+        arrived = next(self._clock)
+        with self._guard:
+            lock = self._locks.setdefault(db_path, threading.RLock())
+            flight = self._flights.setdefault((db_path, key), threading.RLock())
+        with _timed(flight):
+            with _timed(lock):
+                version = self._version(db_path)
+                watcher = self._watchers.get(db_path)
+                hit = self._entries.get(db_path, {}).get(key)
+            if version is not None and hit is not None and (hit[0] == version or hit[1] > arrived):
+                return hit[2]
+            started = next(self._clock)
+            value, real = load()
+            if version is not None and real == db_path:
+                with lock:
+                    if self._watchers.get(db_path) is watcher:
+                        self._entries.setdefault(db_path, {})[key] = (version, started, value)
             return value
 
     def _learn(self, opener: Hashable, real: Optional[Path]) -> None:

@@ -18,6 +18,7 @@ from src.core.lineage import graph as lineage_graph
 from src.core.session_conversations.classify import read_head
 from src.core.session_notes_store import SessionNotesUnavailable, read_note
 from src.core.stream_redactor import redact_whole
+from src.core.swarm.gitrun import run_git
 from src.core.transcript_source.recent_messages import Message, extract_recent_messages, recent_from_lines
 
 logger = structlog.get_logger()
@@ -199,14 +200,8 @@ def extract_recent_and_files(
 
 def read_git_snapshot(working_dir: str, *, timeout_s: float = GIT_TIMEOUT_S) -> Optional[GitSnapshot]:
     try:
-        status_proc = subprocess.run(
-            ["git", "status", "--short", "--branch"],
-            cwd=working_dir,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            check=False,
-        )
+        status_proc = run_git(Path(working_dir), "status", "--short", "--branch", timeout=timeout_s,
+                              optional_locks=False, untrusted_repo=True, optional_filters=True)
         if status_proc.returncode != 0:
             return None
         raw_status = [line for line in status_proc.stdout.splitlines() if line.strip()]
@@ -217,14 +212,8 @@ def read_git_snapshot(working_dir: str, *, timeout_s: float = GIT_TIMEOUT_S) -> 
                 branch = line[3:].strip()
             else:
                 status_lines.append(line)
-        log_proc = subprocess.run(
-            ["git", "log", "-n", "5", "--oneline"],
-            cwd=working_dir,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            check=False,
-        )
+        log_proc = run_git(Path(working_dir), "log", "-n", "5", "--oneline", timeout=timeout_s,
+                           optional_locks=False, untrusted_repo=True)
         log_lines = [line.strip() for line in log_proc.stdout.splitlines() if line.strip()] if log_proc.returncode == 0 else []
         head = log_lines[0].split(" ", 1)[0] if log_lines else ""
         return GitSnapshot(

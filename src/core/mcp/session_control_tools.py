@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.core.mcp import federated, restart_account_args, route_adapters as ra, session_target
+from src.core.mcp import federated, key_gate, restart_account_args, route_adapters as ra, session_target
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import _TARGET_SCHEMA, ToolError, _ok
 
@@ -175,15 +175,19 @@ async def session_interrupt(manager: Any, caller: AgentCaller, args: dict) -> di
         raise ToolError("session_interrupt takes only target")
     info = await session_target.live_info(manager, args, "session_interrupt")
     request = ra.route_request(manager)
+    seen = await key_gate.look(request.app, info)
 
     async def run(_approved: bool) -> dict:
         if federated.is_remote(info):
-            return _ok(await federated.forward(info, "POST", "/sessions/{session_id}/interrupt", {"confirm": True}))
+            fresh = await federated.resolved_again(info.session.id, info.session.tmux_created_epoch)
+            await key_gate.require(request.app, fresh, seen)
+            return _ok(await federated.forward(fresh, "POST", "/sessions/{session_id}/interrupt", {"confirm": True}))
+        await key_gate.require(request.app, info, seen)
         answer = await _via_route(session_interrupt_routes.interrupt_session(request, info.session.id,
                                                                              InterruptRequest(confirm=True)))
         return _ok(answer.model_dump())
 
-    return await _gated(manager, caller, info, "session_interrupt", "press Escape once (interrupt the agent)", {}, run, hold_held_peer=True)
+    return await _gated(manager, caller, info, "session_interrupt", "press Escape once (interrupt the agent)", {}, run, dialog=seen, hold_held_peer=True)
 
 
 WRITE_TOOLS["session_interrupt"] = (

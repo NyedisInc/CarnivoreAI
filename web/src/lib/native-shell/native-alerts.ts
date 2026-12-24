@@ -124,7 +124,7 @@ export async function ensureNativeAlertsRegistered(
     try {
         devices = await listNativeDevices(fetcher);
     } catch {
-        return false;
+        return false; // not signed in yet
     }
     const stored = readStoredRowId();
     if (stored && devices.some((d) => d.id === stored)) {

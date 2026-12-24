@@ -42,10 +42,10 @@ def test_v115_migration_adds_agent_managed_column_idempotently() -> None:
 
 
 def test_ghost_mode_preference_defaults_on_and_respects_explicit_false() -> None:
-    assert ghost_mode.enabled(None) is True
-    assert ghost_mode.enabled(SimpleNamespace(ui_preferences_store=SimpleNamespace(read=lambda: {"values": {}}))) is True
-    assert ghost_mode.enabled(SimpleNamespace(ui_preferences_store=SimpleNamespace(read=lambda: {"values": {"mute_agent_spawned_sessions": True}}))) is True
-    assert ghost_mode.enabled(SimpleNamespace(ui_preferences_store=SimpleNamespace(read=lambda: {"values": {"mute_agent_spawned_sessions": False}}))) is False
+    assert ghost_mode.mode(None) == "all"
+    assert ghost_mode.mode(SimpleNamespace(ui_preferences_store=SimpleNamespace(read=lambda: {"values": {}}))) == "all"
+    assert ghost_mode.mode(SimpleNamespace(ui_preferences_store=SimpleNamespace(read=lambda: {"values": {"mute_agent_spawned_sessions": True}}))) == "all"
+    assert ghost_mode.mode(SimpleNamespace(ui_preferences_store=SimpleNamespace(read=lambda: {"values": {"mute_agent_spawned_sessions": False}}))) == "off"
 
 
 def test_policy_store_and_explicit_unmute_takeover() -> None:

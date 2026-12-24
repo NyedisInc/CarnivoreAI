@@ -20,6 +20,7 @@ from src.plugins.sdk.manifest import TIERS
 from src.core.deepsearch import fallback_hook
 from src.plugins.sdk import settings_aliases
 from src.plugins.sdk.routing import router_prefix
+from src.plugins.runtime import sandbox
 from src.plugins.sdk.storage import CoreStorageSpec, CplugSchemaError, CplugStorage
 from src.plugins.host import developer_mode, run_capability
 from src.core.catalog import first_party_listing
@@ -458,8 +459,11 @@ class Host:
         if enabled:
             if getattr(d.manifest, "tier", None) == "catalog":
                 await live.index.ensure()
-            await live.supervisor.activate(self.sidecar_spec(d))
-            await live.mcp_health_switched(d.id, not any(live.safe_mode().values()))
+            try:
+                await live.supervisor.activate(self.sidecar_spec(d))
+                await live.mcp_health_switched(d.id, not any(live.safe_mode().values()))
+            except sandbox.SandboxUnavailable as exc:
+                logger.warning("cplug_activate_failed", cplug=d.id, error_type=type(exc).__name__)
         else:
             await live.supervisor.disable(d.id)
             await live.mcp_health_switched(d.id, False)
@@ -490,11 +494,15 @@ class Host:
         if getattr(manifest, "tier", None) == "catalog":
             await live.index.ensure()
         spec = self.sidecar_spec(d)
-        state = (
-            await live.supervisor.restart(spec)
-            if stop_timeout is None
-            else await live.supervisor.restart(spec, stop_timeout=stop_timeout)
-        )
+        try:
+            state = (
+                await live.supervisor.restart(spec)
+                if stop_timeout is None
+                else await live.supervisor.restart(spec, stop_timeout=stop_timeout)
+            )
+        except sandbox.SandboxUnavailable as exc:
+            logger.warning("cplug_activate_failed", cplug=d.id, error_type=type(exc).__name__)
+            return None
         await live.mcp_health_switched(d.id, not any(live.safe_mode().values()))
         return state
 

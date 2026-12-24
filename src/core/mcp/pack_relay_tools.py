@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from src.core.mcp import route_adapters as ra
+from src.core.mcp.approvals.cut import cut, listed
 from src.core.mcp.common import ToolError
 
 
@@ -38,7 +39,7 @@ SPECS = (
                     "machines": {"type": "array", "items": {"type": "string", "maxLength": 64}, "maxItems": 32,
                                  "description": "install ids or labels of the target computers"}},
         required=("account", "machines"), invoke=_set,
-        summary=lambda args, _t: f"relay account {str(args.get('account'))[:64]} to {len(args.get('machines') or [])} computer(s)",
+        summary=lambda args, _t: f"relay account {cut(args.get('account'), 64)} to {listed([str(m) for m in args.get('machines') or []])}",
         example={"account": "larkspur", "machines": []},
     ),
     ra.RouteTool(
@@ -48,7 +49,7 @@ SPECS = (
                     "Running sessions are not touched.",
         properties={"account": {"type": "string", "maxLength": 80, "description": "the provider-ledger account id, e.g. a relayed row's id"}},
         required=("account",), invoke=_use,
-        summary=lambda args, _t: f"make Claude account {str(args.get('account'))[:80]} the default for new sessions",
+        summary=lambda args, _t: f"make Claude account {cut(args.get('account'), 80)} the default for new sessions",
         example={"account": "0123456789ab-larkspur-relay"},
     ),
 )

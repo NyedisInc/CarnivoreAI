@@ -14,7 +14,7 @@ from src.config import settings
 from src.core.account_switch import store
 from src.core.agy import accounts as agy_accounts, auto_capture
 from src.core.launch_profiles import codex_setup
-from src.core.provider_ledger import accounts_store, poller
+from src.core.provider_ledger import accounts_store, login_kind, poller
 from src.core.provider_setup import agy_login, agy_start, login_files, terminal_state
 from src.core.provider_setup.attempts import BOOK, AddRefusal, Attempt, ProviderAttempts, new_attempt
 from src.core.provider_setup.decide import Decision, decide
@@ -253,7 +253,10 @@ async def _open_agy(request: Request, attempts: ProviderAttempts) -> Attempt:
         held = live is not None
     except agy_accounts.AgyAccountError:
         live, held = None, True
-    session = await session_crud_routes.create_session(request, CreateSessionRequest(agent_type=profile_id, auto_start_claude=True))
+    folder = await asyncio.to_thread(agy_start.sign_in_folder)
+    session = await session_crud_routes.create_session(
+        request, CreateSessionRequest(agent_type=profile_id, auto_start_claude=True, working_dir=str(folder)))
+    await asyncio.to_thread(login_kind.stamp_login_session, request.app.state.session_manager, session.id)
     attempt = new_attempt(request.app.state.session_manager, session.id, known_ids=known, held_login=held)
     if attempt.tmux:
         TYPED.watch(attempt.tmux)

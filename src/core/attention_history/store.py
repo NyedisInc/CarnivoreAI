@@ -43,12 +43,13 @@ class AttentionHistoryStore:
         with self._lock, closing(sqlite3.connect(path, timeout=10.0)) as conn:
             conn.execute("PRAGMA synchronous=NORMAL")
             try:
-                ino = path.stat().st_ino
+                info = path.stat()
+                ino, empty = info.st_ino, info.st_size == 0
             except OSError:
-                ino = 0
+                ino, empty = 0, True
             key = (str(path.resolve()), ino)
             with _INIT_LOCK:
-                needs_init = key not in _INITIALIZED_DBS
+                needs_init = empty or key not in _INITIALIZED_DBS
             if needs_init:
                 conn.execute("PRAGMA journal_mode=WAL")
                 conn.executescript(_SCHEMA)

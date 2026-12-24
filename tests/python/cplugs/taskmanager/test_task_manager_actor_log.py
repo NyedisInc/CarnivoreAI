@@ -11,6 +11,7 @@ from src.plugins.taskmanager.store import TaskManagerStore
 from src.core.work.ladder import MIGRATIONS, SCHEMA_VERSION
 from src.core.work.storage import WorkStorage
 from tests.python.cplugs.taskmanager.test_task_manager_mcp import call, huddle_store, manager  # noqa: F401
+from tests.python.cplugs.taskmanager.review_text import REVIEW_TEXT
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +39,7 @@ def test_add_update_reply_ask_and_move_each_record_the_acting_session(manager):
     store = huddle_store(manager)
     ok, item = call(manager, "task_manager_add", {"list": "12", "text": "work"})
     assert ok
-    assert call(manager, "task_manager_update", {"item": item["id"], "state": "review"})[0]
+    assert call(manager, "task_manager_update", {"item": item["id"], "state": "review", **REVIEW_TEXT})[0]
     assert call(manager, "task_manager_reply", {"item": item["id"], "text": "note", "kind": "info"})[0]
     assert call(manager, "task_manager_ask", {"item": item["id"], "text": "which one?"})[0]
     assert call(manager, "task_manager_move", {"item": item["id"], "list": "all"})[0]

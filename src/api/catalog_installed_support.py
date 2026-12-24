@@ -20,7 +20,7 @@ from src.core.catalog import publisher_rename
 from src.core.skills.cplug_targets import live_targets
 from src.core.skills.required import mark_declined
 from src.core.skills.legacy_trash import trash_root_for
-from src.core.skills.kinds import KIND_CPLUG, KIND_MOD
+from src.core.skills.kinds import KIND_CPLUG, KIND_MOD, KIND_PLUGIN
 from src.core.skills.install_types import (
     AUTO_UPDATE_GLOBAL_ONLY,
     STALE_REVISION,
@@ -177,6 +177,12 @@ def patch_now(
                 "mod_never_auto_updates",
                 "a mod is code that runs with your permissions, so it never updates itself; "
                 "update it by hand and read the sheet again",
+            )
+        if body.auto_update and current.kind == KIND_PLUGIN:
+            raise refuse_409(
+                "plugin_never_auto_updates",
+                "a plugin's skill, agent and command text is read by your agent and can change while the file you approved "
+                "stays the same, so it never updates itself; update it by hand and read the sheet again",
             )
         if body.auto_update and current.scope != SCOPE_GLOBAL:
             logger.info(

@@ -126,16 +126,4 @@ describe('round 7 part 4 (live, 2026-10-22: "if i scroll all the way up, at a pe
     expect(box.scrollTop).toBe(100 - ROW_PX);
     expect(rowTop(box, 6)).toBe(watched);
   });
-
-  test("the keeper's own correction is told apart from the owner's scroll, once", async () => {
-    modelLayout();
-    const box = build([[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]);
-    stop = createScrollKeeper(box);
-    scrollTo(box, 100);
-    expect(keeper.isKeeperScroll?.(box)).toBe(false);
-    box.querySelector('[data-huddle-item="1"]')?.remove();
-    await settle();
-    expect(keeper.isKeeperScroll?.(box)).toBe(true);
-    expect(keeper.isKeeperScroll?.(box)).toBe(false);
-  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { MAX_DRAFTS, readDraft, refusedWords, restoreDraft, saveDraft, watchDraft } from './reply-drafts';
+import { MAX_DRAFTS, readDraft, refusedWords, restoreDraft, saveDraft, watchDraft, forgetDraft, watchCleared } from './reply-drafts';
 
 describe('reply drafts', () => {
   test('a saved draft is read back, per task, and an unknown task reads empty', () => {
@@ -51,5 +51,19 @@ describe('a refused reply that comes back', () => {
   test('the notice quotes only the start of long words', () => {
     expect(refusedWords('short')).toBe('short');
     expect(refusedWords('x'.repeat(90))).toBe(`${'x'.repeat(60)}...`);
+  });
+});
+
+describe('a send forgets the draft in every open box', () => {
+  test('forgetDraft empties the kept draft and tells each open box of that task only', () => {
+    saveDraft(31, 'sent');
+    let mine = 0;
+    let other = 0;
+    const stopMine = watchCleared(31, () => { mine += 1; });
+    const stopOther = watchCleared(32, () => { other += 1; });
+    forgetDraft(31);
+    stopMine();
+    stopOther();
+    expect([readDraft(31), mine, other]).toEqual(['', 1, 0]);
   });
 });

@@ -40,6 +40,9 @@ def gh_calls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GhCalls:
             subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
             subprocess.run(["git", "-C", kwargs["cwd"], "remote", "add", "origin", str(bare)], check=True)
             return subprocess.CompletedProcess(list(argv), 0, b"", b"")
+        if "push" in argv:
+            assert kwargs["env"]["GIT_ALLOW_PROTOCOL"] == "https:ssh"
+            kwargs["env"] = {**kwargs["env"], "GIT_ALLOW_PROTOCOL": "file"}
         return real_run(argv, **kwargs)
 
     monkeypatch.setattr(github_account, "gh_path", lambda: "/stub/gh")

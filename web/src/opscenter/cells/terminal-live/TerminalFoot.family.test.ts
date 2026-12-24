@@ -69,3 +69,13 @@ test('a plain shell keeps its own folder bar, not the stats bar', () => {
   expect(root.querySelector('[data-shell-foot]')).not.toBeNull();
   expect(root.querySelector('.oc-tf-slot')).toBeNull();
 });
+
+test('known Antigravity (custom + agent_type=antigravity) reserves the foot bar on frame 1 before token-usage arrives', () => {
+  state.rows = [{ session: { id: 'ses_1' }, agent_family: 'custom', agent_type: 'antigravity', tmux_session: 'cloude_agy' }];
+  const target = document.createElement('div');
+  document.body.appendChild(target);
+  mounted.push(mount(TerminalFoot, { target, props: { sessionId: 'ses_1', width: 1200 } }));
+  flushSync();
+  expect(target.querySelector('.oc-tf-slot')).not.toBeNull();
+  expect(state.usageCalls).toBeGreaterThan(0);
+});

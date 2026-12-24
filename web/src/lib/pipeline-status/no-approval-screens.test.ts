@@ -53,7 +53,11 @@ describe('Settings, pipeline', () => {
         const items = settingsIn('log_processor');
         expect(items.length, 'the registry names the pipeline section\'s controls').toBeGreaterThan(0);
         expect(items.map((item) => item.control.kind)).toEqual(['pipeline-status', 'deepsearch-scope']);
-        expect(SETTINGS.some((item) => /grant|approv|data_?view|start_?point|slow|backfill/i.test(item.id))).toBe(false);
+        const named = SETTINGS.filter((item) => /grant|approv|data_?view|start_?point|slow|backfill/i.test(item.id));
+        expect(named.map((item) => [item.id, item.section, item.control.kind])).toEqual([
+            ['sidebar_waiting_group_approvals', 'appearance', 'sidebar-waiting-group'],
+            ['bell_group_approvals', 'appearance', 'bell-group'],
+        ]);
     });
 
     test('the panel draws the line and one rebuild button per plugin, no governance control', async () => {

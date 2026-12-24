@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from src.core.crosstalk import bus, directory, spawn_rules, store
 from src.core.flow_data import spawn_links
+from src.core.mcp.approvals.cut import cut
 from src.core.mcp.caller import AgentCaller
 from src.core.mcp.common import ToolError
 
@@ -143,8 +144,6 @@ async def spawn(view: Any, caller: AgentCaller, body: SpawnRequest, *, owner_app
 
     if body.parent and not owner_approved:
         raise ToolError('parent is for the owner route only')
-    if body.provider == 'claude' and body.effort in ('xhigh', 'max'):
-        raise ToolError('claude effort is low, medium or high')
     if body.peer is not None:
         from src.core.crosstalk import spawn_remote
         return await spawn_remote.spawn(view, caller, body, owner_approved=owner_approved)
@@ -166,7 +165,11 @@ async def spawn(view: Any, caller: AgentCaller, body: SpawnRequest, *, owner_app
         if await place_args.agent_default_auto(folder):
             body = body.model_copy(update={'placement': 'auto'})
     parent_epoch = parent.session.tmux_created_epoch if parent else None
-    summary = f"spawn {body.provider} in {folder} for: {body.task[:160]}"
+    from src.config import settings
+    from src.core.launch_profiles import self_started
+    from src.core.mcp.approvals.launch_words import launch_words
+    launch_type = self_started.for_settings(settings, body.provider)
+    summary = f"spawn {body.provider}{launch_words(launch_type, folder)} in {folder} for: {cut(body.task, 160)}"
     shown = body.model_dump(exclude_none=True, exclude=None if body.placement == 'auto' else {'placement', 'needs'})
     task = spawn_rules.task_with_report_back(body.task, body.report_back)
     spawn_rules.validate_paste_text(task)
@@ -179,6 +182,8 @@ async def spawn(view: Any, caller: AgentCaller, body: SpawnRequest, *, owner_app
             return await spawn_remote.spawn(view, caller, body, owner_approved=owner_approved, auto=auto)
         summary, shown = place_args.summary_of(auto.plan, summary), place_args.card_args(auto.plan, auto.starter, shown)
         extra = {'placement': auto.plan.wire()}
+    if launch_type != body.provider:
+        shown = {**shown, 'launch_profile': launch_type}
 
     async def run(_approved: bool) -> dict:
         from src.api.session_crud_routes import create_session_with_extra
@@ -200,7 +205,7 @@ async def spawn(view: Any, caller: AgentCaller, body: SpawnRequest, *, owner_app
             if total >= write_tools.MAX_CREATED_TOTAL:
                 raise ToolError(f'{total} agent-created sessions are live (limit {write_tools.MAX_CREATED_TOTAL})')
             target_dir = await _worktree(folder, body.name or body.provider) if body.worktree else folder
-            request = CreateSessionRequest(working_dir=target_dir, agent_type=body.provider,
+            request = CreateSessionRequest(working_dir=target_dir, agent_type=launch_type,
                                            project_name=os.path.basename(target_dir),
                                            label=body.name, model=body.model)
             created = await _via_route(create_session_with_extra(_request(fresh), request,
@@ -217,6 +222,6 @@ async def spawn(view: Any, caller: AgentCaller, body: SpawnRequest, *, owner_app
         return await beast_mode.run_unprompted(caller, 'agent_spawn', lambda: run(True),
                                                 target_id=parent_id, target_tmux=parent.tmux_session if parent else '',
                                                 summary=summary, args=shown)
-    auto_key = {'dedupe_key': place_args.dedupe_key(body.model_dump(exclude_none=True, exclude={'peer'})), 'supersede': True} if body.placement == 'auto' else {}
+    auto_key = {'dedupe_key': place_args.dedupe_key(body.model_dump(exclude_none=True, exclude={'peer'})), 'supersede': True, 'live_arg': place_args.LIVE_ARG} if body.placement == 'auto' else {}
     return await write_tools.park(view, caller, parent_id, parent.tmux_session if parent else '',
                                   'agent_spawn', summary, shown, run, **auto_key)

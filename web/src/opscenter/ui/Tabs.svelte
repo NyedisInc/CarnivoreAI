@@ -52,10 +52,12 @@
     }
 
     $effect(() => {
+        void tabs;
         const el = scroller;
         if (!el || typeof ResizeObserver === 'undefined') return;
         const observer = new ResizeObserver(measureFade);
         observer.observe(el);
+        for (const tab of el.querySelectorAll('[role="tab"]')) observer.observe(tab);
         return () => observer.disconnect();
     });
 

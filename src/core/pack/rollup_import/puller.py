@@ -20,6 +20,8 @@ logger = structlog.get_logger()
 
 ROLLUP_PATH = "/federation/pack/rollup"
 MIN_INTERVAL_SECONDS = 15.0
+SLOW_SECONDS = 10.0
+MAX_PAUSE_SECONDS = 300.0
 V2_REFRESH_INTERVAL_SECONDS = 60.0
 PAGE_BYTES = 512 * 1024
 BULK_MAX_BODY = 1024 * 1024 + 64 * 1024
@@ -52,6 +54,7 @@ class RollupImporter:
         self._self_id = self_id
         self._busy: Set[str] = set()
         self._last_attempt: Dict[str, float] = {}
+        self._pause: Dict[str, Tuple[float, float]] = {}
         self._noted: Set[Tuple[str, str]] = set()
         self.members: FrozenSet[str] = frozenset()
         self.member_caps: Dict[str, List[str]] = {}
@@ -130,6 +133,24 @@ class RollupImporter:
         with closing(self._open_db()) as conn, transaction(conn):
             relay_store.replace_names(conn, peer_id, names, homes)
 
+    def _paused(self, peer_id: str) -> bool:
+        return self._clock() < self._pause.get(peer_id, (0.0, 0.0))[0]
+
+    def _watched(self, peer_id: str, post: PostFn) -> PostFn:
+        async def call(method: str, path: str, body: Optional[dict]) -> Tuple[int, Any]:
+            started, status = self._clock(), 0
+            try:
+                status, data = await post(method, path, body)
+                return status, data
+            finally:
+                if status == 200 and self._clock() - started <= SLOW_SECONDS:
+                    self._pause.pop(peer_id, None)
+                else:
+                    length = min(MAX_PAUSE_SECONDS, max(MIN_INTERVAL_SECONDS, self._pause.get(peer_id, (0.0, 0.0))[1] * 2))
+                    self._pause[peer_id] = (self._clock() + length, length)
+
+        return call
+
     async def maybe_pull(self, peer_id: str, snapshot: Any) -> None:
         if peer_id in self._busy:
             return
@@ -150,16 +171,17 @@ class RollupImporter:
         if not (caps_mod.mesh_on() and caps_mod.has(caps, caps_mod.CAP_MESH) and caps_mod.has(caps, caps_mod.CAP_PIPELINE_ROLLUP)):
             self._note_once(peer_id, "member_unsigned")
             return
-        if peer_id in self._busy:
+        if peer_id in self._busy or self._paused(peer_id):
             return
         self._busy.add(peer_id)
+        post = self._watched(peer_id, post)
         try:
             now = self._clock()
             if now - self._last_attempt.get(peer_id, float("-inf")) >= MIN_INTERVAL_SECONDS:
                 self._last_attempt[peer_id] = now
                 await self._pull(peer_id, post, await asyncio.to_thread(self._read_state, peer_id))
             relay_key = peer_id + "#relay"
-            if caps_mod.has(caps, caps_mod.CAP_ROLLUP_RELAY) and self._clock() - self._last_attempt.get(relay_key, float("-inf")) >= MIN_INTERVAL_SECONDS:
+            if not self._paused(peer_id) and caps_mod.has(caps, caps_mod.CAP_ROLLUP_RELAY) and self._clock() - self._last_attempt.get(relay_key, float("-inf")) >= MIN_INTERVAL_SECONDS:
                 self._last_attempt[relay_key] = self._clock()
                 await relay_pull.pull_relay(self, peer_id, post)
         except asyncio.CancelledError:
@@ -207,15 +229,16 @@ class RollupImporter:
         if not (own_due or relay_due):
             return
         post = self._post_for(peer_id)
-        if post is None:
+        if post is None or self._paused(peer_id):
             return
+        post = self._watched(peer_id, post)
         now = self._clock()
         own_interval = MIN_INTERVAL_SECONDS if usage_or_init_due else V2_REFRESH_INTERVAL_SECONDS
         if own_due and now - self._last_attempt.get(peer_id, float("-inf")) >= own_interval:
             self._last_attempt[peer_id] = now
             await self._pull(peer_id, post, state)
         relay_key = peer_id + "#relay"
-        if relay_due and now - self._last_attempt.get(relay_key, float("-inf")) >= MIN_INTERVAL_SECONDS:
+        if relay_due and not self._paused(peer_id) and now - self._last_attempt.get(relay_key, float("-inf")) >= MIN_INTERVAL_SECONDS:
             self._last_attempt[relay_key] = now
             await relay_pull.pull_relay(self, peer_id, post)
 

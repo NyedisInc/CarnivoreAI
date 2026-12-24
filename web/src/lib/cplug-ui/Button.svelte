@@ -1,4 +1,4 @@
-
+<!-- the plugin's own -->
 <script lang="ts">
     import { Button as BaseButton } from '../base';
     import { errorCode } from './api';

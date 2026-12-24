@@ -31,9 +31,17 @@ EXTRA_SHELL_NAMES: tuple[str, ...] = ("popout.html",)
 
 KEYED_PAGE_NAMES: tuple[str, ...] = (*EXTRA_SHELL_NAMES, "style-guide.html", "setup.html")
 
-UNKEYED_MODULE_ENTRIES: frozenset[str] = frozenset(
-    {"/static/dist/app.js", "/static/dist/popout.js", "/static/dist/style-guide.js"}
-)
+MODULE_DIR = "dist"
+
+MODULE_FAMILIES: dict[str, str] = {
+    "app.js": "chunk-",
+    "popout.js": "popout-chunk-",
+    "style-guide.js": "style-guide-chunk-",
+}
+
+_MODULE_PATH = re.compile(rf"{MODULE_DIR}/@([0-9a-f]{{{KEY_LENGTH}}})/([^/]+)")
+
+_MODULE_BUILDS: dict[tuple[str, str], tuple[str, dict[str, str]]] = {}
 
 _KEY_CACHE: dict[str, tuple[int, int, str]] = {}
 
@@ -92,11 +100,44 @@ def url_to_path(url: str, client_dir: Path) -> Optional[Path]:
     return candidate
 
 
+def module_build_key(entry: str, client_dir: Path, *, stat_file: StatFile = Path.stat) -> str:
+    root, prefix = client_dir / MODULE_DIR, MODULE_FAMILIES[entry]
+    try:
+        names = sorted(n for n in os.listdir(root) if n == entry or (n.startswith(prefix) and n.endswith(".js")))
+    except OSError:
+        return ""
+    files = {name: content_key(root / name, stat_file=stat_file) or "" for name in names}
+    if entry not in files or not all(files.values()):
+        return ""
+    folded = "".join(f"{name} {key}\n" for name, key in files.items())
+    build = hashlib.sha256(folded.encode("utf-8")).hexdigest()[:KEY_LENGTH]
+    with _LOCK:
+        _MODULE_BUILDS[(str(client_dir), entry)] = (build, files)
+    return build
+
+
+def split_module_path(path: str) -> tuple[str, str]:
+    match = _MODULE_PATH.fullmatch(path)
+    return (f"{MODULE_DIR}/{match[2]}", match[1]) if match else (path, "")
+
+
+def module_cache_control(path: str, build: str, client_dir: Path) -> str:
+    name = path.rpartition("/")[2]
+    with _LOCK:
+        held = next((files[name] for (root, _), (key, files) in _MODULE_BUILDS.items()
+                     if key == build and root == str(client_dir) and name in files), "")
+    return cache_control_for(client_dir / path, held)
+
+
 def render(html: str, client_dir: Path, *, stat_file: StatFile = Path.stat) -> str:
     def rewrite(match: "re.Match[str]") -> str:
         url = match.group(1)
-        if "?" in url or url in UNKEYED_MODULE_ENTRIES:
+        if "?" in url:
             return match.group(0)
+        folder, _, name = url.rpartition("/")
+        if folder == STATIC_PREFIX + MODULE_DIR and name in MODULE_FAMILIES:
+            build = module_build_key(name, client_dir, stat_file=stat_file)
+            return match.group(0).replace(url, f"{folder}/@{build}/{name}", 1) if build else match.group(0)
         path = url_to_path(url, client_dir)
         if path is None:
             return match.group(0)
@@ -177,3 +218,4 @@ def reset_for_tests() -> None:
         _KEY_CACHE.clear()
         _PATH_CACHE.clear()
         _SHELL_PATHS_CACHE.clear()
+        _MODULE_BUILDS.clear()

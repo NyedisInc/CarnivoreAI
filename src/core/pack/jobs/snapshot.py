@@ -23,7 +23,13 @@ _REQ = re.compile(r"^requirements.*\.txt$")
 HARNESS_CONFIG_PATHS = (
     ".claude/settings.json", ".claude/settings.local.json", ".mcp.json", ".codex/config.toml",
     ".agents/hooks.json", ".agent/hooks.json", "_agents/hooks.json", "_agent/hooks.json",
+    ".codex/hooks.json", ".gemini/settings.json", ".cursor/hooks.json", ".cursor/mcp.json",
 )
+_HARNESS_DIRS = frozenset({".claude", ".codex", ".agents", ".agent", ".gemini", ".cursor", ".copilot", ".amp", ".factory", ".kilo",
+                           ".kilocode", ".opencode", ".pi"})
+_HARNESS_FILES = frozenset({".mcp.json", "opencode.json", "opencode.jsonc", "kilo.json", "kilo.jsonc"})
+_AGY = ("hooks.json", "mcp_config.json", "agents", "rules", "skills", "workflows", "plugins")
+_HARNESS_INSIDE = {"_agents": _AGY, "_agent": _AGY, ".github": ("hooks", "agents", "skills", "copilot", "extensions", "mcp.json", "lsp.json"), ".vscode": ("mcp.json",)}
 
 
 def harness_paths(scope: str) -> List[str]:
@@ -32,18 +38,25 @@ def harness_paths(scope: str) -> List[str]:
     return list(dict.fromkeys(f"{lv}/{p}" if lv else p for lv in levels for p in HARNESS_CONFIG_PATHS))
 
 
+def is_harness_file(rel: str) -> bool:
+    parts = guards.fold(rel).split("/")
+    if parts[-1] in _HARNESS_FILES or parts[-1] in _HARNESS_INSIDE or any(p in _HARNESS_DIRS for p in parts):
+        return True
+    return any(child in _HARNESS_INSIDE.get(parent, ()) for parent, child in zip(parts, parts[1:]))
+
+
 def blocked_names(paths: Sequence[str]) -> Tuple[set, set]:
-    names = {p.casefold() for p in paths}
+    names = {guards.fold(p) for p in paths}
     return names, {"/".join(n.split("/")[:i]) for n in names for i in range(1, len(n.split("/")))}
 
 
 def harness_link(toplevel: str, paths: Sequence[str], entries: Iterable[Tuple[str, str]] = ()) -> Optional[str]:
-    risky = {p.casefold() for m, p in entries if m in ("120000", "160000")}
+    risky = {guards.fold(p) for m, p in entries if m in ("120000", "160000")}
     for path in paths:
         parts = path.split("/")
         steps = ["/".join(parts[:i]) for i in range(1, len(parts) + 1)]
         for step in steps:
-            if step.casefold() in risky:
+            if guards.fold(step) in risky:
                 return step
         for i, step in enumerate(steps):
             try:
@@ -70,7 +83,7 @@ def _listing(raw: bytes, staged: bool) -> List[Tuple[str, str, str]]:
 
 def _pin_harness_config(git: Callable[..., "subprocess.CompletedProcess[bytes]"], head: Optional[str], scope: str) -> None:
     names, parents = blocked_names(harness_paths(scope))
-    hit = lambda rel: rel.casefold() in names or rel.casefold() in parents
+    hit = lambda rel: guards.fold(rel) in names or guards.fold(rel) in parents
     for _mode, _sha, rel in _listing(git("ls-files", "-s", "-z").stdout, True):
         if hit(rel):
             git("update-index", "--force-remove", "--", rel)
@@ -101,13 +114,16 @@ def _file_size(path: str) -> int:
 
 
 def _py_version(venv_dir: str) -> Optional[str]:
-    try:
-        cp = subprocess.run([os.path.join(venv_dir, "bin", "python"), "-c", "import sys;print('%d.%d' % sys.version_info[:2])"],
-                            capture_output=True, timeout=10, shell=False)
-    except (OSError, subprocess.SubprocessError):
+    path = os.path.join(venv_dir, "pyvenv.cfg")
+    if not os.path.isfile(path):
         return None
-    text = cp.stdout.decode().strip()
-    return text if cp.returncode == 0 and re.match(r"^\d+\.\d+$", text) else None
+    try:
+        with open(path, "rb") as fh:
+            text = fh.read(4096).decode("utf-8", "replace")
+    except OSError:
+        return None
+    found = re.search(r"^version(?:_info)?[ \t]*=[ \t]*([0-9]{1,2}\.[0-9]{1,3})(?![0-9])", text, re.M)
+    return found.group(1) if found else None
 
 
 def _sha(path: str) -> str:

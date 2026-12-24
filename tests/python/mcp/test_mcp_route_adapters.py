@@ -162,6 +162,7 @@ def test_custom_adapters_call_their_routes(world, monkeypatch):
     from src.models.background_work import InterruptResponse
     from src.models.dialogs import DialogAnswerResponse, DialogResponse
 
+    from src.core.approvals import dialog_gate
     from src.core.mcp import held_peer_gate
 
     arm_beast(monkeypatch, lambda: True)
@@ -171,6 +172,11 @@ def test_custom_adapters_call_their_routes(world, monkeypatch):
         return "just a prompt\n❯ "
 
     monkeypatch.setattr(held_peer_gate, "pane_text", ordinary_pane)
+
+    async def no_dialog(app_state, session_id, capture=None):
+        return dialog_gate.CLEAR
+
+    monkeypatch.setattr(dialog_gate, "dialog_verdict", no_dialog)
 
     async def interrupt(request, session_id, body):
         seen.append(("interrupt", session_id, body.confirm))

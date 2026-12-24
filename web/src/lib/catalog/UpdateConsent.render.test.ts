@@ -329,8 +329,17 @@ describe('the update of a plugin (cplug)', () => {
         await cplugSheet();
         expect(document.querySelector('.confirm__document')?.textContent).toBe('{"id": "a/b"}');
         expect(document.querySelector('.cplugfacts')?.textContent).toContain('net.fetch');
-        expect(document.body.textContent).toContain(i18n.t('skill.update.consent.cplug_lead'));
+        expect(document.querySelector('[data-update-versions]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('v0.9 \u2192 v1.0');
+        expect(document.querySelector('[data-update-status-pills]')?.textContent?.trim()).toBe('');
         expect(document.body.textContent).not.toContain(i18n.t('skill.update.consent.lead'));
+        expect(modalConfirm().disabled).toBe(true);
+    });
+
+    test('an answer without the plugin facts shows the box and keeps the confirm locked', async () => {
+        const recorder = hostFor({ body: '{"id": "a/b"}', body_sha: 'sha-c', digest: 'dg-c', script_files: [], requires_consent: true });
+        paint(recorder.host, vi.fn(), 'cplug');
+        await startUpdate();
+        expect(document.querySelector('.cplugfacts')).not.toBeNull();
         expect(modalConfirm().disabled).toBe(true);
     });
 

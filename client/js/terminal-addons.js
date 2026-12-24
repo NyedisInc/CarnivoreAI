@@ -39,7 +39,7 @@ console.log('[TerminalAddons Module] Loading...');
         var addon = new WebglAddon.WebglAddon();
         var before = canvasesOf(rec.term);
         rec.term.loadAddon(addon);
-        var canvas = canvasesOf(rec.term).filter(function (c) { return before.indexOf(c) < 0; })[0] || null;
+        var added = canvasesOf(rec.term).filter(function (c) { return before.indexOf(c) < 0; });
         rec.addon = addon;
         rec.live = true;
         if (rec.holder) rec.holder._webglAddon = addon;
@@ -57,7 +57,7 @@ console.log('[TerminalAddons Module] Loading...');
         var dispose = addon.dispose;
         addon.dispose = function () {
             var result = dispose.apply(addon, arguments);
-            loseContext(canvas);
+            added.forEach(loseContext);
             if (release()) { if (!rec.released) rec.retired = true; schedulePass(); }
             return result;
         };
@@ -150,11 +150,13 @@ console.log('[TerminalAddons Module] Loading...');
             if (!canObserveTransitions || !el.ownerDocument) {
                 return isPainted(el, doc);
             }
-            if (cachedPainted === null) {
+            if (cachedPainted === null || cachedPainted === false) {
                 cachedPainted = isPainted(el, doc);
             }
             return cachedPainted;
         }
+
+        if (rec) rec._notifyPainted = invalidate;
 
         function teardown() {
             if (bodyObserver) {
@@ -294,10 +296,21 @@ console.log('[TerminalAddons Module] Loading...');
         }
     }
 
+    function notifyPainted(term) {
+        if (!term) return;
+        for (var i = 0; i < records.length; i += 1) {
+            if (records[i].term === term) {
+                if (typeof records[i]._notifyPainted === 'function') records[i]._notifyPainted();
+                return;
+            }
+        }
+    }
+
     global.TerminalAddons = {
         loadWebgl: loadWebgl,
         loadUnicode11: loadUnicode11,
         isPainted: isPainted,
+        notifyPainted: notifyPainted,
         UNPAINTED_POLL_MS: UNPAINTED_POLL_MS,
         WEBGL_CONTEXT_CAP: WEBGL_CONTEXT_CAP,
         REARM_MIN_INTERVAL_MS: REARM_MIN_INTERVAL_MS,

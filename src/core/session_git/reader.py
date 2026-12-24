@@ -9,6 +9,7 @@ from typing import Dict, List, Optional, Tuple
 
 import structlog
 
+from src.core.pack.transport import hardened
 from src.core.swarm.gitrun import run_git
 from src.models.session_git import GitCounts, GitFile, GitFileKind, SessionGitStatus
 
@@ -106,7 +107,8 @@ def read_session_git(directory: Path) -> SessionGitStatus:
     deadline = time.monotonic() + TIMEOUT_S
 
     def git(repo: Path, *args: str) -> "subprocess.CompletedProcess[str]":
-        return run_git(repo, *args, timeout=max(0.1, deadline - time.monotonic()), optional_locks=False, untrusted_repo=True)
+        return run_git(repo, *hardened.lfs_stand_in(), *args, timeout=max(0.1, deadline - time.monotonic()), optional_locks=False,
+                       untrusted_repo=True, optional_filters=True)
 
     try:
         if not directory.is_dir() or not git_guard.git_available():

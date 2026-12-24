@@ -93,6 +93,7 @@ def test_alert_producers_are_the_known_set() -> None:
                 if name in ("raise_alert", "register_condition"):
                     found.add(str(path.relative_to(ROOT)))
     assert found == {
+        "src/api/totp_budget.py",
         "src/core/account_notice/runner.py",
         "src/core/app_alerts/conditions.py",
         "src/core/app_alerts/service.py",
@@ -155,7 +156,8 @@ def test_every_client_toast_kind_is_a_type_a_carrier_or_feedback() -> None:
             if path.suffix not in (".js", ".ts", ".svelte") or "test" in path.name:
                 continue
             found.update(pattern.findall(path.read_text(encoding="utf-8")))
-    found.pop("Stop", None)
+    for doc_example in ("Stop", "Notification"):
+        found.pop(doc_example, None)
     dedicated = {k for t in T.TYPES for k in t.match.client_kinds}
     assert found and "AutoSlept" in found and "WriteFailed" in found
     assert set(found) == dedicated | set(T.CARRIER_CLIENT_KINDS) | set(T.FEEDBACK_CLIENT_KINDS) | {"PermissionRequest"}

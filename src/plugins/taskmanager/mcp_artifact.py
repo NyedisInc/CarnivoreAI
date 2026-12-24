@@ -23,6 +23,8 @@ async def artifact(ctx: CplugContext, caller: AgentCaller, args: dict, *, run: R
         raise ToolError(f"unknown argument(s): {', '.join(unknown)}")
     if ("html" in args) == ("file_path" in args):
         raise ToolError("pass exactly one of html (the page text) or file_path (an absolute path to an .html file)")
+    if "file_path" in args and caller.from_token:
+        raise ToolError("file_path is read on this computer, so only a session running here may pass it; pass html instead")
     page = args["html"] if "html" in args else await run(lambda: read_page(args["file_path"]))
     board = await _as_board(ctx, caller, args, page, run=run, touched=touched, item_id=item_id)
     if board is not None:

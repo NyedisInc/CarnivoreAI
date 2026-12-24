@@ -1,4 +1,4 @@
-import { announceFailure, authFetch, openPage, postedPageOpener, t } from '../sdk';
+import { announceFailure, authFetch, noteFileViewed, openPage, postedPageOpener, t } from '../sdk';
 import type { TaskManagerArtifact } from './huddle-model';
 
 export interface ArtifactTicket {
@@ -14,6 +14,7 @@ function mintTicket(itemId: number, artifactId: string): Promise<ArtifactTicket>
 }
 
 export async function openArtifactInTab(itemId: number, artifact: TaskManagerArtifact): Promise<boolean> {
+  noteFileViewed(artifact.id);
   closeArtifact();
   try {
     const board = postedPageOpener();
@@ -29,6 +30,7 @@ export async function openArtifactInTab(itemId: number, artifact: TaskManagerArt
 let latest = 0;
 
 export async function openArtifact(itemId: number, artifact: TaskManagerArtifact): Promise<void> {
+  noteFileViewed(artifact.id);
   const mine = ++latest;
   Object.assign(artifactDialog, { open: true, title: artifact.title, url: '', failed: false });
   try {

@@ -59,7 +59,7 @@
  "client/js/terminal-tools-menu.js": 5,
  "client/js/terminal-viewer-resync.js": 1,
  "client/js/terminal-write-queue.js": 1,
- "client/js/terminal.js": 35,
+ "client/js/terminal.js": 34,
  "client/js/text-prompt-modal.js": 1,
  "client/js/theme-consent.js": 3,
  "client/js/themes/registry.js": 19,
