@@ -6,7 +6,6 @@ import base64
 import sqlite3
 from typing import Any, Dict, List, Optional
 
-import qrcode
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -66,6 +65,8 @@ class PairBody(BaseModel):
 
 
 def _qr_png(url: str) -> str:
+    import qrcode
+
     qr = qrcode.QRCode(version=None, box_size=8, border=0)
     qr.add_data(url)
     qr.make(fit=True)

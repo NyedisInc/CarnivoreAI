@@ -45,6 +45,7 @@
   const row = $derived(rowFor(sessions.data, sessionId));
   const wantsLists = $derived(!hideAgents || !hideShells || shellsInline);
   const key = $derived(refreshKey(row as Record<string, unknown> | null));
+  /* the pushed listing */
   const hasListingWork = $derived(
     (typeof row?.subagents_running === 'number' && row.subagents_running > 0)
     || (typeof row?.background_open === 'number' && row.background_open > 0)
@@ -54,6 +55,7 @@
   let agentRows = $state<SubagentRow[] | null>(null);
   let work = $state<SessionBackgroundWork | null>(null);
   let generation = 0;
+  /* the pushed listing */
   $effect(() => {
     void key;
     if (!wantsLists || auth.state === 'signed-out' || (!expanded && !hasListingWork)) {

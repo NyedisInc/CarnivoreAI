@@ -82,7 +82,7 @@ def _dimensions(call: ra.Call) -> Any:
     if dimension not in Dimension.__args__:
         raise ToolError(f"dimension must be one of {', '.join(Dimension.__args__)}")
     return call.route(
-        call.request, dimension=dimension, from_=_when(call.args, "from", required=False),
+        call.request, dimension=[dimension], from_=_when(call.args, "from", required=False),
         to=_when(call.args, "to", required=False), **_filters(call.args, extra=("account_id", "window")),
         scope="pack", limit=_int(call.args, "limit", DEFAULT_CONTRIBUTION_ROWS, 1, MAX_PAGE_ROWS),
         cursor=_int(call.args, "cursor", 0, 0, MAX_CURSOR))

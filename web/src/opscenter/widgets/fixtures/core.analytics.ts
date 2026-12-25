@@ -209,7 +209,7 @@ function data(): RouteTable {
     'GET /stats/live': live(),
     'GET /stats/coverage': coverage(),
     'GET /stats/dimensions*': (url: URL) => ({
-      items: (GROUPS[url.searchParams.get('dimension') ?? url.searchParams.get('name') ?? ''] ?? []).map((label) => ({ key: label, label, filter_value: label })),
+      dimensions: Object.fromEntries(url.searchParams.getAll('dimension').map((name) => [name, { items: (GROUPS[name] ?? []).map((label) => ({ key: label, label, filter_value: label })) }])),
     }),
     'GET /stats/event-log*': eventLog(),
     'GET /stats/events*': { items: [MARKER] },
@@ -227,7 +227,7 @@ function empty(): RouteTable {
     'POST /stats/query-batch': batch(emptyAnswer),
     'GET /stats/live': { state: 'ok', as_of: ago(20), metrics: {} },
     'GET /stats/coverage': { state: 'empty' },
-    'GET /stats/dimensions*': { items: [] },
+    'GET /stats/dimensions*': { dimensions: {} },
     'GET /stats/event-log*': { items: [] },
     'GET /stats/contributions*': { items: [] },
     'GET /stats/conversations*': { items: [], total: 0, truncated: false },

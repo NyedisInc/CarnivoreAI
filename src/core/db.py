@@ -21,13 +21,15 @@ logger = structlog.get_logger()
 
 DB_FILENAME = product_identity.DB_FILENAME
 
+MMAP_BYTES = 1 << 30
+
 CONNECTION_PRAGMAS = (
     "PRAGMA journal_mode=WAL",
     "PRAGMA foreign_keys=ON",
     "PRAGMA busy_timeout=30000",
     "PRAGMA cache_size=-16000",
     "PRAGMA temp_store=MEMORY",
-    "PRAGMA mmap_size=67108864",
+    f"PRAGMA mmap_size={MMAP_BYTES}",
     "PRAGMA journal_size_limit=67108864",
 )
 

@@ -36,8 +36,8 @@
   $effect(() => watchStillness());
   $effect(() => installFlushOnExit());
 
-  function refreshHomeAnalytics(): void {
-    void refreshAnalytics().then(() => (popout ? undefined : seedHomeAnalytics(homeLayout)));
+  function refreshHomeAnalytics(afterRunning = false): void {
+    void refreshAnalytics(afterRunning).then(() => (popout ? undefined : seedHomeAnalytics(homeLayout)));
   }
 
   onMount(() => {
@@ -45,7 +45,7 @@
     startEvents();
     refreshHomeAnalytics();
     const stopStatsFrames = followStatsFrames({
-      refreshAll: refreshHomeAnalytics,
+      refreshAll: () => refreshHomeAnalytics(true),
       apply: (changed) => void applyStatsChanged(changed),
     });
     startSwitchToasts();
@@ -78,7 +78,7 @@
   >
     
     {#if analytics.error}
-      <p class="oc-analytics-error" role="alert">{analytics.error} <button type="button" onclick={refreshHomeAnalytics}>{t('analytics.retry')}</button></p>
+      <p class="oc-analytics-error" role="alert">{analytics.error} <button type="button" onclick={() => refreshHomeAnalytics()}>{t('analytics.retry')}</button></p>
     {/if}
     {#if wallboard && surfaceStore.state.layout.rows.length === 0}
       <p class="oc-wallboard-empty" role="status">{t('opscenter.wallboard.empty')}</p>

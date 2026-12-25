@@ -1,3 +1,4 @@
+/* the pushed listing */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authFetch = vi.fn();
@@ -35,5 +36,19 @@ describe('listingRows', () => {
     authFetch.mockResolvedValue(structuredClone(ROWS));
     await listingRows('list', '/sessions/list');
     expect(authFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('hands out saved rows only to a lookup that finds its row in them, and asks the route for everybody else', async () => {
+    const saved = [{ session: { id: 'ses_a' }, provisional: true }];
+    const provisionalRows = vi.fn(async (): Promise<unknown[]> => saved);
+    (globalThis as { ListingPush?: unknown }).ListingPush = { rows: () => null, provisionalRows };
+    authFetch.mockImplementation(async () => structuredClone(ROWS));
+    const has = (id: string) => (rows: { session: { id: string } }[]): boolean => rows.some((row) => row.session.id === id);
+    expect(await listingRows('list', '/sessions/list', has('ses_a'))).toEqual(saved);
+    expect(authFetch).not.toHaveBeenCalled();
+    expect(await listingRows('list', '/sessions/list', has('ses_new'))).toEqual(ROWS);
+    expect(await listingRows('list', '/sessions/list')).toEqual(ROWS);
+    provisionalRows.mockResolvedValue([]);
+    expect(await listingRows('list', '/sessions/list', () => true)).toEqual(ROWS);
   });
 });

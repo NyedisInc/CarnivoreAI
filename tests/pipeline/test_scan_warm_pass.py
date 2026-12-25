@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 import json
 import os
 import shutil
@@ -80,7 +81,7 @@ def _identity(db: Path, serial: str) -> Tuple[Any, Any]:
 
 
 def _shape(result: Any) -> Dict[str, Any]:
-    return {"summary": result.summary(), "changed": [vars(r) for r in result.changed],
+    return {"summary": result.summary(), "changed": [asdict(r) for r in result.changed],
             "present": [r.path for r in result.present], "removed": [r.path for r in result.removed]}
 
 

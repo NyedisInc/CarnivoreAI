@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import dataclasses
 import uuid
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set
 
 import structlog
 
 from src.core.hosts.ssh_master import SshTransportError
 from src.core.pack.jobs.ssh.readings import FRESH_S, SshReading, shared
+from src.core.pack.jobs.store import JobStore
 from src.core.pack.jobs.target import SSH_PREFIX
 from src.core.pack.jobs.types import CAP_JOBS, JobError
 from src.core.pack.machines import restrictions as restrictions_mod
@@ -17,6 +18,7 @@ from src.core.pack.placement.rule import MachineInput
 log = structlog.get_logger(__name__)
 
 HOLD_S = 120.0
+SILENT_S = 120.0
 
 
 def snapshot_of(reading: SshReading) -> Dict[str, Any]:
@@ -50,7 +52,20 @@ def extend(view: Any, targets: Sequence[SshReading], now: Optional[float] = None
                                ssh_hold=hold if hold is not None else view.ssh_hold)
 
 
-def extend_live(view: Any) -> Any:
+def unread(store: JobStore, now: Optional[float] = None) -> List[Set[str]]:
+    import time
+
+    at = time.time() if now is None else now
+    last = {r.host_key: r for r in shared(store).cached()}
+    out: List[Set[str]] = []
+    for row in store.ssh_targets_all():
+        seen = last.get(row["host_key"])
+        if row["takes_work"] and row["pinned_fp"] and (seen is None or not 0 <= at - seen.taken_at < (FRESH_S if seen.usable else SILENT_S)):
+            out.append({SSH_PREFIX + row["host_key"], *([seen.label] if seen else [])})
+    return out
+
+
+def extend_live(view: Any, *, far: bool = True) -> Any:
     from src.core.pack.jobs import boot
 
     try:
@@ -61,7 +76,7 @@ def extend_live(view: Any) -> Any:
     if not store.ssh_targets_all():
         return view
     try:
-        got: List[SshReading] = readings.placement_blocking()
+        got: List[SshReading] = readings.placement_blocking() if far else readings.cached()
     except (JobError, SshTransportError) as exc:
         log.info("pack_ssh_placement_read_failed", error=type(exc).__name__)
         return view

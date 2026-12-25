@@ -26,6 +26,10 @@ console.log('[NavigationGeneration Module] Loading...');
         }
     }
 
+    function claim() {
+        lastGesture = generation;
+    }
+
     function current() {
         return generation;
     }
@@ -62,6 +66,7 @@ console.log('[NavigationGeneration Module] Loading...');
 
     window.NavigationGeneration = {
         begin: begin,
+        claim: claim,
         current: current,
         isCurrent: isCurrent,
         gestureSince: gestureSince,

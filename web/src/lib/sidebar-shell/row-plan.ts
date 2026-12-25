@@ -146,6 +146,13 @@ export interface LayoutMembersPlan {
     sleepingRows?: RowPlan[];
 }
 
+export interface FoldedRowPlan {
+    type: 'folded';
+    key: string;
+    name: { text: string };
+    provider: { svg: string };
+}
+
 export interface LayoutRowPlan {
     type: 'layout';
     key: string;
@@ -292,8 +299,16 @@ function sessionRowPlan(
     };
 }
 
+function rowMark(r: SidebarRow): ReturnType<typeof sessionMark> {
+    return sessionMark((r.agent_family as string | undefined) ?? null, (r as { agent_wrapper_icon?: string | null }).agent_wrapper_icon);
+}
+
+export function foldedRowPlan(r: SidebarRow, host: RowHost): FoldedRowPlan {
+    return { type: 'folded', key: r.name, name: { text: host.label?.resolve(r) ?? r.name }, provider: { svg: rowMark(r).svg } };
+}
+
 function providerPlan(r: SidebarRow): { chip: GlyphChip; leadHtml: string } {
-    const mark = sessionMark((r.agent_family as string | undefined) ?? null, (r as { agent_wrapper_icon?: string | null }).agent_wrapper_icon);
+    const mark = rowMark(r);
     const roles = roleMarks(r);
     return {
         chip: {

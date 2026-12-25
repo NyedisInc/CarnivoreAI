@@ -323,6 +323,9 @@ async def test_r6_bug2_hardened_callers_reject_ended_proc(tmp_path: Path, monkey
         def process(self, _pid: str) -> Any:
             return dead
 
+        async def settled(self, plugin_id: str) -> None:
+            pass
+
         async def ensure(self, _pid: str) -> Any:
             return dead
 

@@ -19,11 +19,18 @@ export function ledHtml(rows: LightRow[], collapsed: boolean, showLight?: boolea
     return led ? `<span class="session-sidebar-group__project-led">${led}</span>` : '';
 }
 
+const drawnIcons = new Map<string, string>();
+
 export function iconHtml(name: string | null): string {
     if (!name) return '';
+    const drawn = drawnIcons.get(name);
+    if (drawn) return drawn;
     const glyphs = (drawerEnv() as HeaderGlobals).CloudeGlyphs;
     const svg = glyphs && typeof glyphs.glyphSvg === 'function' ? glyphs.glyphSvg(name, HEADING_GLYPH_PX) : '';
-    return svg ? `<span class="session-sidebar-group__icon" aria-hidden="true">${svg}</span>` : '';
+    if (!svg) return '';
+    const html = `<span class="session-sidebar-group__icon" aria-hidden="true">${svg}</span>`;
+    drawnIcons.set(name, html);
+    return html;
 }
 
 const BAND_GLYPHS: Readonly<Record<string, string>> = {

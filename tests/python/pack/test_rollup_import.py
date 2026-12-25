@@ -143,19 +143,27 @@ def test_a_revision_bump_is_pulled_exactly_once_and_equals_the_source(tmp_path, 
     assert _totals(b_state) == _source_totals(peer.conn), "replaced rows, not doubled"
 
 
-def test_pulls_are_spaced_sixty_seconds_apart(tmp_path, b_state):
+def test_a_new_computer_is_pulled_at_once_a_failure_waits_fifteen_seconds_and_a_finished_pull_sixty(tmp_path, b_state):
     peer, clock = Peer(tmp_path), Clock()
-    _conversation(peer.conn, "c1", "p", [0])
     importer = _importer(b_state, peer, clock)
-    _run(importer.maybe_pull(PEER, peer.snapshot()))
-    _conversation(peer.conn, "c1", "p", [1])
-    peer.requests.clear()
-    clock.now += puller.MIN_INTERVAL_SECONDS - 5
-    _run(importer.maybe_pull(PEER, peer.snapshot()))
-    assert peer.requests == [], "inside MIN_INTERVAL_SECONDS the next beat retries, nothing is pulled"
-    clock.now += 6
-    _run(importer.maybe_pull(PEER, peer.snapshot()))
-    assert len(peer.requests) == 1
+
+    def asked_after(seconds: float) -> int:
+        _conversation(peer.conn, "c1", "p", [0], seed=int(clock.now))
+        peer.requests.clear()
+        clock.now += seconds
+        _run(importer.maybe_pull(PEER, peer.snapshot()))
+        return len(peer.requests)
+
+    peer.status = 500
+    assert asked_after(0) == 1, "the first pull of a new computer goes out at once"
+    peer.status = 200
+    assert (asked_after(14), asked_after(2)) == (0, 1), "RED WHEN: a failed pull waits a whole regular interval"
+    assert _totals(b_state)[0] == 1
+    assert (asked_after(55), asked_after(6)) == (0, 1), "RED WHEN: a working computer is asked for its usage more than once a minute (#3682)"
+    with closing(connect(db_path_for(b_state))) as conn:
+        peer_hosts.delete(conn, PEER)
+        peer_hosts.upsert(conn, install_id=PEER, label="studio", grant_id="g2", fid="f2", initiator=False)
+    assert asked_after(16) == 1, "RED WHEN: a computer paired again waits for the spacing of its earlier pulls"
 
 
 def test_the_pulled_revision_survives_a_restart_and_never_moves_backwards(tmp_path, b_state, monkeypatch):

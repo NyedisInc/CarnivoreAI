@@ -156,7 +156,7 @@ MAX_PROFILE_SECONDS = 60
 
 async def perf_profile(manager: Any, caller: AgentCaller, args: dict) -> dict:
     from src.core.mcp import lean_answers
-    from src.api.perf_routes import ProfileBody, post_profile
+    from src.api.perf_routes import MemoryBody, ProfileBody, post_memory, post_profile
 
     full = lean_answers.detail_flag(args)
     seconds = args.get("seconds", 20)
@@ -164,6 +164,13 @@ async def perf_profile(manager: Any, caller: AgentCaller, args: dict) -> dict:
     for name, value, high in (("seconds", seconds, MAX_PROFILE_SECONDS), ("top", top, MAX_ROWS)):
         if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= high:
             raise ToolError(f"{name} must be an integer from 1 to {high}")
+    memory = args.get("memory", False)
+    if not isinstance(memory, bool):
+        raise ToolError("memory must be true or false")
+    if memory:
+        if caller.external or caller.proxied_agent_id:
+            raise ToolError("the memory report answers only the owner and agents on this computer")
+        return _ok(scrub(await _route(post_memory(MemoryBody(top=top)))))
     result = await _route(post_profile(ProfileBody(seconds=seconds, top=top)))
     return _ok(scrub(result if full else lean_answers.profile(result, top)))
 
@@ -224,8 +231,10 @@ TOOLS: dict = {
     "perf_profile": (
         "Profile the Carnivore server's own CPU for a few seconds: CPU per thread, hottest Python stacks and "
         "functions, subprocess launches, directory reads, file opens and sqlite connects per calling line, GC time. "
-        "Top 15 rows, stacks cut to 8 frames; detail true gives 25 rows and whole stacks.",
+        "Top 15 rows, stacks cut to 8 frames; detail true gives 25 rows and whole stacks. memory true answers its memory "
+        "instead: bytes and counts by module, named holder and type, never a value.",
         {"seconds": {"type": "integer", "minimum": 1, "maximum": MAX_PROFILE_SECONDS},
+         "memory": {"type": "boolean", "description": "report memory instead of CPU"},
          "detail": {"type": "boolean", "description": "full answer instead of the lean default"},
          "top": {"type": "integer", "minimum": 1, "maximum": MAX_ROWS}},
         [], perf_profile,

@@ -18,14 +18,15 @@ from src.api.catalog_views import item_revocation_status
 from src.core.api_keys import gate as api_key_gate, store as api_key_store
 from src.plugins.host import (activity_log, consent as consent_mod, dependencies, destination_check, dev_routes, gate, github_install_routes, identity, inspector_routes, inspector_telemetry, net_routes, owner_switch, plugin_channels, secret_store, sideload, sideload_git, sideload_git_routes, sideload_routes, purge_guard, purge_kept, registry_routes, purge_owned, purge_removed,
                              risk, runtime, state as owner_state, system_lifecycle, ui_slots, update_consent)
-from src.plugins.host import absent_surfaces, unloaded_installs, renamed, renamed_entry, sidecar_routes, sidecar_task_manager_routes, sidecar_ui, sidecar_view, webhook_routes
+from src.plugins.host import absent_surfaces, parked, unloaded_installs, renamed, renamed_entry, sidecar_routes, sidecar_task_manager_routes, sidecar_ui, sidecar_view, webhook_routes
 from src.plugins.host.peer_refusal import refuse_peer_token_writes
 from src.plugins.host.sidecar_registry import SidecarDefinition
 from src.plugins.runtime import sandbox
-from src.plugins.runtime.supervisor import NEEDS_APPROVAL, safe_mode_from_env
+from src.plugins.runtime.supervisor import NEEDS_APPROVAL, STARTING, safe_mode_from_env
 from src.plugins.sdk import permission_registry as registry, settings_aliases
 from src.plugins.sdk.definition import CplugDefinition, SettingsVerdict, as_warning
 from src.plugins.sdk.manifest import ID_PATTERN
+from src.plugins.sdk.routing import router_prefix
 from src.api.auth import require_auth
 from src.core.db import connect, db_path_for
 from src.core.item_settings_schema import SettingsSchemaError, check_key, parse_schema
@@ -220,7 +221,7 @@ def cplug_row(host: runtime.Host, d: CplugDefinition) -> Dict[str, Any]:
         status, detail = "unavailable", (revocation_reason or "revoked")
     elif runtime_paused or process == "paused":
         status, detail = "paused", "paused"
-    elif sidecar and live is not None and process not in ("running", "idle", "declarative") and not ((needs or owed) and process in ("disabled", NEEDS_APPROVAL)):
+    elif sidecar and live is not None and process not in ("running", "idle", "declarative", STARTING) and not ((needs or owed) and process in ("disabled", NEEDS_APPROVAL)):
         status, detail = "unavailable", process
     elif needs or owed:
         status = "needs_approval"
@@ -259,7 +260,7 @@ def cplug_row(host: runtime.Host, d: CplugDefinition) -> Dict[str, Any]:
         "changed_files": sideload.items(host.state_dir).get(d.id, {}).get("changed", []) if sidecar and sideload.is_local(d.item_id) else [],
         "name": m.name if sidecar else None, "description": m.description if sidecar else None,
         "publisher": d.item_id.partition("/")[0] if sidecar else None,
-        "tools": ([t["name"] for t in m.tools] if process in ("running", "idle") else []) if sidecar else None,
+        "tools": ([t["name"] for t in m.tools] if process in ("running", "idle", STARTING) else []) if sidecar else None,
         "routes": list(m.routes) if sidecar else None,
         "declared_tools": [t["name"] for t in m.tools if isinstance(t, dict)] if sidecar else None,
         "install_key": _install_key(host, d.id) if sidecar else None,
@@ -477,6 +478,8 @@ async def put_cplug(cplug_id: str, body: UpdateBody, request: Request) -> Dict[s
     d = _shipped(cplug_id)
     async with dev_routes.reload_lock(host.state_dir, d.manifest.id):
         d = _shipped(cplug_id)
+        if body.settings is not None:
+            d = await runtime.load(cplug_id)
         _check(d, body)
         verdict = await run_in_threadpool(_own_check, d, body)
 
@@ -825,6 +828,11 @@ def assert_no_shadow(host_routes: APIRouter, plugin_router: APIRouter) -> None:
                             raise ValueError(f"plugin route {route.path}: {reserved} is a host route name")
 
 
+def _clear_of(ahead: APIRouter, plugin_router: APIRouter) -> APIRouter:
+    assert_no_shadow(ahead, plugin_router)
+    return plugin_router
+
+
 def build_router() -> APIRouter:
     router = APIRouter()
     router.include_router(host_router)
@@ -843,15 +851,22 @@ def build_router() -> APIRouter:
     router.include_router(webhook_routes.public_router)
     ahead = APIRouter()
     ahead.routes.extend([*host_router.routes, *inspector_routes.router.routes, *sidecar_routes.router.routes, *sidecar_ui.router.routes, *sidecar_view.router.routes, *sidecar_view.public_router.routes, *webhook_routes.public_router.routes])
+    slots = {d.id: (parked.RouteSlot(), parked.RouteSlot()) for d in runtime.definitions() if d.manifest.surfaces.routes}
+
+    def fill(d: CplugDefinition) -> None:
+        if d.id not in slots:
+            return
+        own, old = slots[d.id]
+        own.show(parked.gate(d.id, router_prefix(d.id)) if d.parked else _clear_of(ahead, d.router))
+        if d.manifest.renamed_from:
+            old.show(parked.gate(d.id, renamed.old_prefix(d)) if d.parked else _clear_of(ahead, renamed.alias_router(d)))
+
     for d in runtime.definitions():
-        if d.router is not None:
-            assert_no_shadow(ahead, d.router)
-            router.include_router(d.router)
-    for d in runtime.definitions():
-        moved = renamed.alias_router(d)
-        if moved is not None:
-            assert_no_shadow(ahead, moved)
-            router.include_router(moved)
+        fill(d)
+    for place in (0, 1):
+        for pair in slots.values():
+            router.include_router(pair[place].router)
+    runtime.on_loaded(fill)
     return router
 
 

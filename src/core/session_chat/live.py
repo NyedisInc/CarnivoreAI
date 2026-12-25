@@ -170,7 +170,7 @@ class LiveHost:
         return Subject(resolved.row.session_uuid, resolved.row_family)
 
     async def target(self, session_uuid: str) -> Optional[Target]:
-        from src.core.messaging.delivery import session_cards  # noqa: PLC0415
+        from src.core.session_delivery.cards import session_cards  # noqa: PLC0415
 
         card = (await session_cards(self.app)).get(session_uuid)
         if card is None:
@@ -196,7 +196,7 @@ class LiveHost:
             return None
 
     async def label(self, session_uuid: str) -> Optional[str]:
-        from src.core.messaging.delivery import session_cards  # noqa: PLC0415
+        from src.core.session_delivery.cards import session_cards  # noqa: PLC0415
 
         card = (await session_cards(self.app)).get(session_uuid)
         return str(card["name"]) if card is not None and card.get("name") else None

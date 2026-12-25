@@ -20,9 +20,13 @@ SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2
 
 MAX_BODY_BYTES = 256 * 1024
 MAX_BATCH = 20
-MAX_READ_BYTES = max([MAX_BODY_BYTES, *tools.LARGE_BODY_TOOLS.values()])
 
 logger = structlog.get_logger()
+
+
+def max_read_bytes() -> int:
+    return max([MAX_BODY_BYTES, *tools.LARGE_BODY_TOOLS.values()])
+
 
 PARSE_ERROR = -32700
 INVALID_REQUEST = -32600

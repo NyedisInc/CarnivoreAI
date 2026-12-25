@@ -70,8 +70,8 @@ FAMILIES: tuple[Family, ...] = (
         how=f"Pair a computer with computer_add (computer_add_preview shows what it will do first); these tools unlock after the join completes. {_RESTART}"),
     Family(
         key="messaging", label="messaging tools", kind=AUTOMATIC, names=_MESSAGING,
-        why="no messaging provider is connected",
-        how=f"The owner connects a provider in the app (settings > notifications > messaging); these tools unlock then. {_RESTART}"),
+        why="messaging is switched off, or no messaging provider is connected",
+        how=f"The owner switches messaging on (settings > features) and connects a provider (settings > notifications > messaging); these tools unlock then. {_RESTART}"),
     Family(
         key="ai", label="ai tools", kind=AUTOMATIC, names=_AI,
         why="no AI connection is saved",

@@ -194,6 +194,10 @@ def get(state_dir: Path, manifest: Manifest) -> CplugState:
     return state
 
 
+def must_load(state_dir: Path, manifest: Manifest) -> bool:
+    return _load(state_dir) is None or _stored_or_default(state_dir, manifest).enabled
+
+
 def _stored_or_default(state_dir: Path, manifest: Manifest) -> CplugState:
     stored = _read_file(state_dir)
     entry = stored.get(manifest.id)

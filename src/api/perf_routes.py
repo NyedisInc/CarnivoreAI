@@ -11,7 +11,7 @@ from src.api.auth import require_auth
 from src.api.pack_removed_logins_routes import owner_only
 from src.config import settings
 from src.core.event_hub import get_hub
-from src.core.perf_hooks import sampler
+from src.core.perf_hooks import memory_report, sampler
 from src.core.perf_hooks.monitor import PERF
 from src.api.error_response import api_error
 
@@ -31,6 +31,12 @@ class ProfileBody(BaseModel):
 
     seconds: float = Field(default=30.0, ge=sampler.MIN_SECONDS, le=sampler.MAX_SECONDS)
     hz: int = Field(default=sampler.DEFAULT_HZ, ge=sampler.MIN_HZ, le=sampler.MAX_HZ)
+    top: int = Field(default=sampler.DEFAULT_TOP, ge=1, le=sampler.MAX_TOP)
+
+
+class MemoryBody(BaseModel):
+    """The body of `POST /dev/perf/memory`: rows per table."""
+
     top: int = Field(default=sampler.DEFAULT_TOP, ge=1, le=sampler.MAX_TOP)
 
 
@@ -115,6 +121,19 @@ async def post_profile(body: ProfileBody) -> Dict[str, Any]:
         return await sampler.profile(sampler.ProfileRequest(seconds=body.seconds, hz=body.hz, top=body.top))
     except sampler.ProfileBusyError as exc:
         raise api_error(409, "conflict", exc, step="post_profile") from exc
+
+
+@router.post("/perf/memory", dependencies=[Depends(owner_only("memory_report_owner_only"))])
+async def post_memory(body: MemoryBody) -> Dict[str, Any]:
+    """What this server's memory holds, by module, named holder and type. Takes a few seconds on a large process.
+
+    Inputs: body (MemoryBody). Output: the `memory_report.report` dict: names from the code, counts and bytes, never a value.
+    Raises: HTTPException 409 while a profile or another report runs.
+    """
+    try:
+        return await memory_report.report(body.top)
+    except sampler.ProfileBusyError as exc:
+        raise api_error(409, "conflict", exc, step="post_memory") from exc
 
 
 @router.post("/perf/switches", status_code=204, dependencies=[Depends(owner_only("switch_timing_owner_only"))])

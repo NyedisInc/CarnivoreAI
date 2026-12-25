@@ -144,6 +144,22 @@ test('a toast for the session ALREADY attached does not navigate', async () => {
         + 'change exists to stop');
 });
 
+test('a press for the open session claims the screen, so a start cannot put Home back over it (#3689)', async () => {
+    const { navigations, w } = makeNavEnv('cloude_a', [row('A', 'cloude_a')]);
+    let claims = 0;
+    w.NavigationGeneration = { claim() { claims += 1; } };
+    assert.equal(await w.ToastNavigate.go({ session_id: 'A', session_name: 'cloude_a' }), true);
+    assert.equal(claims, 1, 'the owner chose this screen; an automatic step must be able to see it');
+    assert.equal(navigations.length, 0, 'and the live connection is left alone');
+});
+
+test('on Home a press opens the last agent too: it is named as attached but Home covers it (#3689)', async () => {
+    const { navigations, w } = makeNavEnv('cloude_a', [row('A', 'cloude_a')]);
+    w.App.currentScreen = 'launchpad';
+    await w.ToastNavigate.go({ session_id: 'A', session_name: 'cloude_a' });
+    assert.equal(navigations.length, 1);
+});
+
 test('NEGATIVE CONTROL: a toast for a DIFFERENT session DOES navigate', async () => {
     const { container, mgr, navigations } =
         makeNavEnv('cloude_a', [row('A', 'cloude_a'), row('B', 'cloude_b')]);
@@ -292,6 +308,21 @@ test('alreadyAttachedTo refuses only on a positive match', async () => {
     assert.equal(T.alreadyAttachedTo('cloude_a'), false,
         'no sidebar at all means navigate: not having been able to ask is '
         + 'not evidence the user is already there');
+});
+
+test('a session missing from the rows this browser saved is asked for at the server, never called gone', async () => {
+    const { container, mgr, navigations, w } = makeNavEnv(null, []);
+    const saved = [row('A', 'cloude_a')];
+    const served = [...saved, row('N', 'cloude_new')];
+    w.API.listSessions = async (options) => {
+        const ask = options && options.saved;
+        return ask === true || (ask && ask(saved)) ? saved : served;
+    };
+    mgr.add(toast('Stop', 'Your turn', null, 'N', 'cloude_new'));
+    await settle();
+    clickBubbling(cards(container)[0]);
+    await drain();
+    assert.deepEqual(navigations.map((r) => r.tmux_session), ['cloude_new']);
 });
 
 test('a local card action runs once and retires the card; a card without one draws no button', async () => {

@@ -1,3 +1,4 @@
+import { claimNav } from '../launchpad/nav-generation';
 import { handOpenRowToPane } from '../session-faces/open-row-focus';
 import { switchTiming } from '../switch-timing';
 import { activate as activateBrowserRow } from './browser-rows';
@@ -37,15 +38,16 @@ function alreadyPending(ctrl: ClickCtrl, name: string): boolean {
     return !nav || nav.isCurrent(pending.nav);
 }
 
-function handledWithoutSwitch(ctrl: ClickCtrl, rowEl: RowLike, name: string, viaClick: boolean): boolean {
+function handledWithoutSwitch(ctrl: ClickCtrl, rowEl: RowLike, name: string, options: ActivateOptions): boolean {
     const env = clickEnv();
     if (rowEl.dataset.asleep === '1') return true;
     if (activateBrowserRow(ctrl, name)) return true;
     if (env.SessionSidebarLayouts?.activate(ctrl, name)) return true;
     if (alreadyPending(ctrl, name)) return true;
     if (name === ctrl._activeTmuxName && !ctrl._pendingSelection && !(env.App && env.App.currentScreen === 'launchpad')) {
+        if (options.gesture) claimNav();
         ctrl._closeAfterSwitch();
-        if (viaClick) handOpenRowToPane(rowEl as unknown as Element);
+        if (options.viaClick) handOpenRowToPane(rowEl as unknown as Element);
         return true;
     }
     return false;
@@ -72,11 +74,10 @@ export interface ActivateOptions {
 }
 
 export async function activateRow(ctrl: ClickCtrl, rowEl: Element | null, options: ActivateOptions): Promise<void> {
-    const viaClick = options.viaClick === true;
     const row = rowEl as RowLike | null;
     const name = row && row.dataset.name;
-    if (viaClick) switchTiming()?.from('sidebar');
-    if (!row || !name || handledWithoutSwitch(ctrl, row, name, viaClick)) return;
+    if (options.viaClick) switchTiming()?.from('sidebar');
+    if (!row || !name || handledWithoutSwitch(ctrl, row, name, options)) return;
     const env = clickEnv();
     const sessionId = row.dataset.sessionId || null;
     if (sessionId && env.SoloWindow && await env.SoloWindow.focusIfOpen(sessionId)) return;

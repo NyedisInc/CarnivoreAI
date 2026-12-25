@@ -11,7 +11,8 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Scope
 
-from src.core import static_asset_keys, theme_paths
+from src.config import settings
+from src.core import static_asset_keys, static_cache, theme_paths
 from src.core.boot import shell_bundle
 from src.core.catalog import theme_migration
 from src.core.static_serving import (
@@ -105,6 +106,7 @@ def _mount_user_themes(app: FastAPI) -> None:
 
 def install_static(app: FastAPI) -> None:
     app.mount("/static", NoCacheStaticFiles(directory=str(client_dir)), name="static")
+    static_cache.keep_on_disk(settings.get_state_dir() / "cache" / "static-gzip")
 
     _warmed_count = warm_static_gzip_cache(
         client_dir,
@@ -122,5 +124,6 @@ def install_static(app: FastAPI) -> None:
 
 def warm_remaining_static_gzip_cache() -> int:
     count = warm_static_gzip_cache(client_dir, NoCacheStaticFiles._NO_CACHE_SUFFIXES, skip_dev=True)
+    static_cache.drop_unused_on_disk()
     logger.info("static_gzip_cache_background_warmed", files=count)
     return count

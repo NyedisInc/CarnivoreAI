@@ -21,12 +21,27 @@
         return false;
     }
 
+    var resumedFor = null;
+    var resumedApp = null;
+
+    function resumeKey() {
+        var up = CONSUMER_SCREEN_IDS.filter(function (id) {
+            var screen = document.getElementById(id);
+            return !!screen && screen.classList.contains('active');
+        });
+        var store = globalThis.localStorage;
+        return up.join(',') + '|' + ((store && store.getItem('claude_tunnel_token')) || '');
+    }
+
     function sync() {
         var app = bundle();
         if (!app) return;
         try {
-            if (wanted()) app.resumeHomePolls();
-            else app.pauseHomePolls();
+            var now = wanted() ? resumeKey() : null;
+            if (now === null) app.pauseHomePolls();
+            else if (now !== resumedFor || app !== resumedApp) app.resumeHomePolls();
+            resumedFor = now;
+            resumedApp = app;
         } catch (err) {
             console.warn('[DashboardPolls] the bundle refused a poll change', err);
         }

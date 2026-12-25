@@ -1,6 +1,7 @@
 import { authFetch } from '../../opscenter/api/auth.svelte';
 import { subscribe } from '../../opscenter/api/events.svelte';
 import { resourcePush } from '../resource-push/boot';
+import { PROJECT_LIST_TOPICS } from '../resource-push/projects-topics';
 import { whenListingPushBooted } from '../listing-push/boot';
 import type { HistoryApi, HistoryGroup, HistoryPage, HistoryProject } from '../projects-shared/history-api';
 import { MAX_PAGES } from '../projects-shared/history-query';
@@ -143,7 +144,7 @@ export class SessionsData implements Signals {
         void this.refresh();
         this.liveRows.start();
         this.#stops.push(
-            resourcePush().pushOrPoll(() => void this.refresh(), POLL_MS, ['projects']),
+            resourcePush().pushOrPoll(() => void this.refresh(), POLL_MS, PROJECT_LIST_TOPICS),
             subscribe('sessions.changed', () => void this.refresh()),
             subscribe('preferences.changed', () => void Promise.resolve().then(() => (this.pinTick += 1))),
         );

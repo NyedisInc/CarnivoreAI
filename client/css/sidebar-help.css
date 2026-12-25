@@ -846,6 +846,7 @@
     }
 }
 
+/* part of a word */
 .sidebar-help__releases mark {
     background: transparent;
     color: var(--oc-orange);

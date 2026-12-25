@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import structlog
 
 from src.core.db_reuse.kept_read import hot_read
-from src.core.pack.jobs import boot as jobs_boot, host_admit, load_store, metrics as jobs_metrics, miss_count, paths as jobs_paths, place as jobs_place, policy as jobs_policy, runner as jobs_runner
+from src.core.pack.jobs import boot as jobs_boot, full_flag, host_admit, load_store, metrics as jobs_metrics, miss_count, paths as jobs_paths, place as jobs_place, policy as jobs_policy, runner as jobs_runner
 from src.core.pack.jobs.types import TERMINAL, JobError
 from src.core.pack.load import process_tree
 from src.core.pack.placement import queue as spawn_queue, rule as placement_rule, workload as placement_workload, zombie_guard
@@ -104,7 +104,7 @@ class MetricsBeat:
             row = conn.execute("SELECT root FROM projects WHERE uid = ?", (uid,)).fetchone()
         if row is None:
             return False
-        view = jobs_place.live_view(row[0], uid)
+        view = jobs_place.live_view(row[0], uid, far=False)
         policy = jobs_policy.get(store, uid)
         kept = [p for p in view.peers if not jobs_place.drop_reason(p, policy, view)]
         decision = placement_rule.decide(kept, placement_workload.resolve({"kind": "suite"}), project_uid=uid, company_uid=view.company_uid) if kept else None
@@ -176,7 +176,8 @@ class MetricsBeat:
 async def run(app_state: Any, wired: Any, throttle: throttle_mod.Throttle, *, tick: float = throttle_mod.TICK_SECONDS,
               extra: Sequence[throttle_mod.Throttle] = (), gauge: Optional[pressure.Gauge] = None,
               metrics_beat: Optional[MetricsBeat] = None,
-              zombie: Optional[zombie_guard.ZombieGuard] = None) -> None:
+              zombie: Optional[zombie_guard.ZombieGuard] = None,
+              full: Optional[full_flag.FullFlag] = None) -> None:
     for each in (throttle, *extra):
         await asyncio.to_thread(each.boot_clear)
     while True:
@@ -188,6 +189,8 @@ async def run(app_state: Any, wired: Any, throttle: throttle_mod.Throttle, *, ti
                 covered += each.parked_cores
             if gauge is not None:
                 await asyncio.to_thread(gauge.tick)
+            if full is not None:
+                await asyncio.to_thread(full.tick)
             if zombie is not None:
                 try:
                     await asyncio.to_thread(zombie.tick)
@@ -240,7 +243,11 @@ def start(app: Any, wired: Any) -> "asyncio.Task[None]":
     demote = session_demote.build(wired)
     gauge = build_gauge(measure, (throttle, demote))
     wired.runtime.collector.add_extra("pressure", gauge.view)
-    return asyncio.create_task(run(app.state, wired, throttle, extra=(demote,), gauge=gauge,
+    full = full_flag.FullFlag()
+    full.clear()
+    task = asyncio.create_task(run(app.state, wired, throttle, extra=(demote,), gauge=gauge,
                                    metrics_beat=MetricsBeat(wired, gauge),
-                                   zombie=zombie_guard.ZombieGuard(wired.open_db, gauge)),
+                                   zombie=zombie_guard.ZombieGuard(wired.open_db, gauge), full=full),
                                name="pack-reserve-maintenance")
+    task.add_done_callback(lambda _task: full.clear())
+    return task

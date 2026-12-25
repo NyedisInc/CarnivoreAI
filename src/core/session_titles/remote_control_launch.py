@@ -118,6 +118,18 @@ def _last_name(args: Sequence[str]) -> Optional[str]:
     return None
 
 
+def installed_version() -> Optional[Tuple[int, int, int]]:
+    return _probed_version()
+
+
+def launch_config_dir(
+    profile_env: Optional[Mapping[str, str]] = None, account_dir: Optional[Callable[[Optional[str]], Optional[str]]] = None,
+) -> Optional[str]:
+    declared = _launch_config_dir.get()
+    return (profile_env or {}).get(CONFIG_DIR_ENV) or (
+        declared[0] if declared is not None else (account_dir or _config_dir_of_pane_env)(current_launch_account()))
+
+
 def add_to_args(
     args: Sequence[str], *, profile_flags: Sequence[str] = (), profile_env: Optional[Mapping[str, str]] = None,
     project_dir: Optional[str] = None,
@@ -130,10 +142,7 @@ def add_to_args(
         return out
     if any(flag in out or flag in profile_flags for flag in _ONE_SHOT_FLAGS):
         return out
-    declared = _launch_config_dir.get()
-    config_dir = (profile_env or {}).get(CONFIG_DIR_ENV) or (
-        declared[0] if declared is not None else (account_dir or _config_dir_of_pane_env)(current_launch_account()))
-    if not auto_connects(config_dir, project_dir):
+    if not auto_connects(launch_config_dir(profile_env, account_dir), project_dir):
         return out
     found = (version or _probed_version)()
     if found is None or found < MIN_VERSION:

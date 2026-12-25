@@ -32,6 +32,8 @@ beforeEach(() => {
     held: () => false,
     nav: () => navToken,
     keep: (token) => token === navToken,
+    chosenSince: () => false,
+    whenPageOpens: () => () => {},
     restore: restore as unknown as () => boolean,
     shownIsRestored: () => shownIsRestored,
     whenTerminalUp: (fn) => {

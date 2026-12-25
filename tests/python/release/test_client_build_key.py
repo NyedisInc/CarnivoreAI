@@ -52,6 +52,27 @@ def test_key_moves_when_the_popout_bundle_changes(client: Path) -> None:
     assert keys.client_build_key(client) != before
 
 
+def test_key_moves_when_only_a_chunk_changes_and_is_unknown_while_a_build_writes(client: Path) -> None:
+    chunk = client / "dist" / "chunk-chat.js"
+    chunk.write_text("one", encoding="utf-8")
+    before = keys.client_build_key(client)
+    chunk.write_text("two", encoding="utf-8")
+    after = keys.client_build_key(client)
+    assert before and after and after != before
+    (client / "dist" / "app.js").rename(client / "gone.js")
+    assert keys.client_build_key(client) == ""
+
+
+def test_the_watch_reads_the_key_at_most_every_few_seconds() -> None:
+    from src.core.resource_push.client_build import ClientBuildWatch
+
+    reads, now = [], [0.0]
+    watch = ClientBuildWatch(lambda: reads.append(now[0]) or "k", every_s=10.0, clock=lambda: now[0])
+    for now[0] in (0.0, 2.0, 9.9, 10.0, 12.0):
+        watch.check()
+    assert reads == [0.0, 10.0]
+
+
 def test_key_is_empty_when_the_shell_is_unreadable(tmp_path: Path) -> None:
     keys.reset_for_tests()
     assert keys.client_build_key(tmp_path) == ""

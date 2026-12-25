@@ -33,7 +33,12 @@ ACCOUNTS = [
 ]
 
 
-def _snapshot(work_pct: float = 100.0, side_pct: float = 83.0) -> LedgerSnapshot:
+def _snapshot(
+    work_pct: float = 100.0,
+    side_pct: float = 83.0,
+    *,
+    fetched_at: Optional[datetime] = None,
+) -> LedgerSnapshot:
     return LedgerSnapshot(
         accounts=[
             AccountUsage(
@@ -41,6 +46,7 @@ def _snapshot(work_pct: float = 100.0, side_pct: float = 83.0) -> LedgerSnapshot
                 name="Work",
                 provider="claude",
                 credential_state="ok",
+                fetched_at=fetched_at,
                 windows=[UsageWindow(kind="seven_day", label="7d", used_pct=work_pct, window_seconds=604800, resets_at=WORK_RESET)],
             ),
             AccountUsage(
@@ -48,6 +54,7 @@ def _snapshot(work_pct: float = 100.0, side_pct: float = 83.0) -> LedgerSnapshot
                 name="Side",
                 provider="claude",
                 credential_state="ok",
+                fetched_at=fetched_at,
                 windows=[UsageWindow(kind="seven_day", label="7d", used_pct=side_pct, window_seconds=604800, resets_at=SIDE_RESET)],
             ),
         ],
@@ -253,9 +260,172 @@ async def test_mismatched_poisoned_cap_is_cleared_against_live_ledger(tmp_path: 
 def test_real_matching_cap_on_own_window_is_preserved(tmp_path: Path):
     state = RotationState(path=tmp_path / "limit_rotation.json", clock=lambda: NOW.timestamp())
     state.note_cap("claude-code-side", SIDE_RESET.timestamp())
-    snap = _snapshot(work_pct=100.0, side_pct=96.0)
+    snap = _snapshot(work_pct=100.0, side_pct=96.0, fetched_at=NOW)
     auto_restart._reconcile_mismatched_caps(state, snap.accounts, threshold=99.0, now=NOW)
     assert "claude-code-side" in state.capped_accounts()
+
+
+@pytest.mark.asyncio
+async def test_lifted_cap_same_reset_cycle_clears_legacy_float_and_rotates(tmp_path: Path):
+    import json
+
+    state_file = tmp_path / "limit_rotation.json"
+    state_file.write_text(
+        json.dumps(
+            {
+                "_baseline": {"at": NOW.timestamp() - 3600, "done": True, "records": []},
+                "_caps": {
+                    "claude-code-work": WORK_RESET.timestamp(),
+                    "claude-code-side": SIDE_RESET.timestamp(),
+                },
+            }
+        )
+    )
+    state = RotationState(path=state_file, clock=lambda: NOW.timestamp())
+    assert state.capped_accounts() == {"claude-code-work", "claude-code-side"}
+
+    stop = LimitStop(
+        uuid="rec-work-3691",
+        timestamp=NOW - timedelta(minutes=10),
+        resets_at=WORK_RESET,
+        rate_limit_type="seven_day",
+    )
+    infos = [_info("pane_stuck", status="unknown")]
+    mgr = _StubManager(infos)
+    rot = _StubRotation()
+    ev = _StubEvidence(stops={"pane_stuck": stop}, started_at={"pane_stuck": NOW - timedelta(hours=2)})
+    profiles = {"pane_stuck": "/p/work"}
+
+    async def read_profile(_sock: str, name: str, _var: str) -> PaneProfile:
+        return PaneProfile(readable=True, value=profiles[name])
+
+    orig_respawn = mgr.respawn_session
+
+    async def respawn_and_move(name: str, **kwargs) -> dict:
+        res = await orig_respawn(name, **kwargs)
+        profiles[name] = "/p/side"
+        return res
+
+    mgr.respawn_session = respawn_and_move  # type: ignore[method-assign]
+
+    switch = ProviderAccountSwitchConfig(auto_switch=True, threshold_percent=99, active_claude="claude-code-side")
+    restarts = await auto_restart.restart_blocked_sessions(
+        mgr,
+        _snapshot(work_pct=100.0, side_pct=4.0, fetched_at=NOW - timedelta(seconds=30)),
+        ACCOUNTS,
+        switch,
+        now=NOW,
+        evidence=ev,
+        read_profile=read_profile,
+        current_switch=lambda: switch,
+        rotation=rot,
+        state=state,
+    )
+
+    assert "claude-code-side" not in state.capped_accounts()
+    assert "claude-code-work" in state.capped_accounts()
+    assert len(restarts) == 1
+    assert restarts[0].to_account_id == "claude-code-side"
+    assert restarts[0].ok is True
+
+
+def test_lifted_cap_dict_requires_fresh_ledger_after_noted_at(tmp_path: Path):
+    noted_at = NOW - timedelta(minutes=2)
+    state = RotationState(path=tmp_path / "limit_rotation.json", clock=lambda: NOW.timestamp())
+    state.note_cap(
+        "claude-code-side",
+        SIDE_RESET.timestamp(),
+        kind="seven_day",
+        observed_at=noted_at.timestamp(),
+    )
+
+    lagging_snap = _snapshot(work_pct=100.0, side_pct=4.0, fetched_at=NOW)
+    auto_restart._reconcile_mismatched_caps(state, lagging_snap.accounts, threshold=99.0, now=NOW)
+    assert "claude-code-side" in state.capped_accounts()
+
+    later = noted_at + timedelta(minutes=6)
+    fresh_snap = _snapshot(work_pct=100.0, side_pct=4.0, fetched_at=later)
+    auto_restart._reconcile_mismatched_caps(state, fresh_snap.accounts, threshold=99.0, now=later)
+    assert "claude-code-side" not in state.capped_accounts()
+
+
+def test_lifted_cap_preserves_model_specific_kind_not_present_in_ledger(tmp_path: Path):
+    noted_at = NOW - timedelta(hours=12)
+    state = RotationState(path=tmp_path / "limit_rotation.json", clock=lambda: NOW.timestamp())
+    state.note_cap(
+        "claude-code-side",
+        SIDE_RESET.timestamp(),
+        kind="seven_day_sonnet",
+        observed_at=noted_at.timestamp(),
+    )
+    snap = _snapshot(work_pct=100.0, side_pct=4.0, fetched_at=NOW)
+    auto_restart._reconcile_mismatched_caps(state, snap.accounts, threshold=99.0, now=NOW)
+    assert "claude-code-side" in state.capped_accounts()
+
+
+@pytest.mark.asyncio
+async def test_historical_lifted_stop_on_side_does_not_repoison_caps_in_same_pass(tmp_path: Path):
+    state = RotationState(path=tmp_path / "limit_rotation.json", clock=lambda: NOW.timestamp())
+    state.take_baseline({})
+
+    old_side_stop = LimitStop(
+        uuid="rec-old-side-lifted",
+        timestamp=NOW - timedelta(hours=12),
+        resets_at=SIDE_RESET,
+        rate_limit_type="seven_day",
+    )
+    work_stop = LimitStop(
+        uuid="rec-work-now",
+        timestamp=NOW - timedelta(minutes=10),
+        resets_at=WORK_RESET,
+        rate_limit_type="seven_day",
+    )
+
+    infos = [_info("pane_old_side", status="unknown"), _info("pane_stuck_work", status="unknown")]
+    mgr = _StubManager(infos)
+    rot = _StubRotation()
+
+    async def pin_for(session_uuid: str) -> Optional[str]:
+        return "claude-code-side" if session_uuid == "uuid_pane_old_side" else None
+
+    rot.pin_for = pin_for  # type: ignore[method-assign]
+    ev = _StubEvidence(
+        stops={"pane_old_side": old_side_stop, "pane_stuck_work": work_stop},
+        started_at={"pane_old_side": NOW - timedelta(days=2), "pane_stuck_work": NOW - timedelta(hours=2)},
+    )
+    profiles = {"pane_old_side": "/p/side", "pane_stuck_work": "/p/work"}
+
+    async def read_profile(_sock: str, name: str, _var: str) -> PaneProfile:
+        return PaneProfile(readable=True, value=profiles[name])
+
+    orig_respawn = mgr.respawn_session
+
+    async def respawn_and_move(name: str, **kwargs) -> dict:
+        res = await orig_respawn(name, **kwargs)
+        profiles[name] = "/p/side"
+        return res
+
+    mgr.respawn_session = respawn_and_move  # type: ignore[method-assign]
+
+    switch = ProviderAccountSwitchConfig(auto_switch=True, threshold_percent=99, active_claude="claude-code-side")
+    restarts = await auto_restart.restart_blocked_sessions(
+        mgr,
+        _snapshot(work_pct=100.0, side_pct=4.0, fetched_at=NOW - timedelta(seconds=30)),
+        ACCOUNTS,
+        switch,
+        now=NOW,
+        evidence=ev,
+        read_profile=read_profile,
+        current_switch=lambda: switch,
+        rotation=rot,
+        state=state,
+    )
+
+    assert "claude-code-side" not in state.capped_accounts()
+    assert len(restarts) == 1
+    assert restarts[0].tmux_session == "pane_stuck_work"
+    assert restarts[0].to_account_id == "claude-code-side"
+    assert restarts[0].ok is True
 
 
 def test_pane_stop_preserves_first_seen_timestamp_across_passes(monkeypatch):

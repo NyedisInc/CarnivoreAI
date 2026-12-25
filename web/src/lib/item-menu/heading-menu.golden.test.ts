@@ -4,6 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { setCollapsedMany } from '../drawer/store';
 import { goldenOfNodes, type GoldenEntry } from './golden-normalize';
+import { cplugEnablement } from '../../plugins/host/enablement.svelte';
+
+cplugEnablement.enabled = { taskmanager: true }; // off on a new install (#3664); these cases are about a computer that has it on
 
 const GOLDEN = path.join(__dirname, '__goldens__', 'heading-menus.json');
 

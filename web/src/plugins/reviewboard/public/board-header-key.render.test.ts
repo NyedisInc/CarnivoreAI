@@ -18,6 +18,7 @@ vi.mock('../../sdk', async (importOriginal) => ({ ...(await importOriginal<typeo
 import { resetBoardHeaderKeys } from '../board-header-keys';
 import BoardScreen from '../BoardScreen.svelte';
 import { reviewboardPopout } from '../popout';
+import { preloadLazy } from '../../sdk/lazy.svelte';
 
 let app: ReturnType<typeof mount> | null = null;
 
@@ -31,7 +32,7 @@ async function open(): Promise<void> {
   }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
   api.fetchBoard.mockResolvedValue(boardAnswer());
   api.fetchBoards.mockResolvedValue({ boards: [] });
@@ -39,6 +40,7 @@ beforeEach(() => {
   api.mintTicket.mockResolvedValue({ url: '/v/x', expires_in: 3600, view: 'main' });
   localStorage.clear();
   reviewboardPopout.start?.();
+  await preloadLazy('reviewboard');
 });
 
 afterEach(() => {

@@ -362,7 +362,7 @@ def _export_conversations(
         "JOIN dim_model m ON m.id = u.model "
         "JOIN dim_project p ON p.id = u.project "
         "GROUP BY s.conversation_id, p.name, m.name"
-    ).fetchall()
+    )
     for r in rows:
         proj = str(r[1])
         if not _project_allowed(proj, allow_projects, revoked_projects):

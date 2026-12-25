@@ -16,6 +16,7 @@ from src.core.db_migration import ensure_db_migrated
 from src.core.flow_data import mcp_events
 from src.core.mcp import agent_tool_switches, aliases, family_signals, protocol, read_only_hint, tool_families, tools
 from src.core.mcp.caller import AgentCaller
+from tests.python.cplugs.owner import task_manager_on_unless_stored, turn_on  # noqa: F401
 
 pytestmark = [pytest.mark.real_agent_tool_switches, pytest.mark.real_tool_family_signals]
 
@@ -45,6 +46,7 @@ def world(tmp_path, monkeypatch, cfg):
     config_file = tmp_path / "config.json"
     config_file.write_text("{}")
     monkeypatch.setattr(settings, "auth_config_file", str(config_file), raising=False)
+    turn_on(SimpleNamespace(state_dir=state), "messaging")
     family_signals.invalidate()
     yield SimpleNamespace(state=state, config_file=config_file,
                           db=lambda: closing(connect(db_path_for(state), create=False)))

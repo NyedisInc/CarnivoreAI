@@ -12,7 +12,7 @@ from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
 
 import structlog
 
-from src.core.db import db_path_for
+from src.core.db import MMAP_BYTES, db_path_for
 from src.core.db_models import META_INSTALL_ID
 from src.core.db_reuse.deadline_loan import DeadlineLoan
 from src.core.db_reuse.pooled_read import POOL_LIMIT, fresh_for_read
@@ -131,7 +131,7 @@ def _open_app_read(path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA cache_size=-16000")
     conn.execute("PRAGMA temp_store=MEMORY")
-    conn.execute("PRAGMA mmap_size=67108864")
+    conn.execute(f"PRAGMA mmap_size={MMAP_BYTES}")
     return conn
 
 

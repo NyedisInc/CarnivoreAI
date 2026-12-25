@@ -5,7 +5,6 @@ import os
 import re
 import shlex
 import sys
-import urllib.request
 
 EXEMPT = frozenset({"git", "gh", "ls", "cat", "head", "tail", "grep", "rg", "sed", "awk", "wc", "echo", "cd", "pwd", "mkdir", "mv", "cp", "rm",
                     "touch", "find", "which", "cut", "tr", "sort", "uniq", "seq", "xargs", "tee", "export", "set", "unset", "local", "break",
@@ -25,7 +24,16 @@ HEAVY_ARGS = {"npm": {"build", "test"}, "pnpm": {"build", "test"}, "yarn": {"bui
 MARK = "///"
 RED_MARK = "\x1b[31m///\x1b[0m"
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
-TIMEOUT_S = 0.25
+TIMEOUT_S = 1.5
+SHORT_TIMEOUT_S = 0.25
+FLAG_PATTERNS = ("|".join(sorted(HEAVY_PROGRAMS)), "(" + "|".join(sorted([*HEAVY_ARGS, "node"])) + ").*(build|test)",
+                 'timeout[^":]', '"timeout": *[0-9]{6}', '"run_in_background": *true')
+_SAFE_WORD = re.compile(r"^[A-Za-z0-9_.@:/-]{1,60}$")
+_INTERPRETERS = frozenset({"python", "python3", "python3.12", "python3.11", "node", "bun", "deno", "ruby", "perl", "bash", "sh", "zsh"})
+_INLINE_FLAGS = frozenset({"-c", "-e", "--eval"})
+_SCRIPT_ENDS = (".sh", ".py", ".mjs", ".js", ".ts")
+_HELPERS = frozenset({"curl", "uptime", "nc", "ping", "nl", "diff", "comm", "column", "du", "df", "vm_stat", "source"})
+_RANK_HEAVY, _RANK_SCRIPT, _RANK_INTERPRETER, _RANK_OTHER, _RANK_HELPER = 40, 30, 20, 10, 5
 _PUNCTUATION = ";&|()<>\n"
 _OPERATOR = re.compile(r"&&|\|\||\|&|;;|&>>?|[<>]+[&|]?|[;&|()\n]")
 _ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)(?:\[[^\]]*\])?\+?=(.*)", re.S)
@@ -196,17 +204,17 @@ def is_exempt(command):
     return True
 
 
+def _heavy_program(name, args):
+    name = name.lower()
+    return (name in HEAVY_PROGRAMS or bool(HEAVY_ARGS.get(name, set()) & set(args))
+            or (name in ("node", "bun") and any("build" in a for a in args)))
+
+
 def is_heavy(command):
     try:
-        parts = _programs(command)
+        return any(_heavy_program(name, args) for name, args in _programs(command))
     except ValueError:
         return False
-    for name, args in parts:
-        if name in HEAVY_PROGRAMS or (name in HEAVY_ARGS and HEAVY_ARGS[name] & set(args)):
-            return True
-        if name in ("node", "bun") and any("build" in a for a in args):
-            return True
-    return False
 
 
 def _seconds(text):
@@ -232,6 +240,99 @@ def expects_long(command, background=False, timeout_ms=None):
     return False
 
 
+def _is_generic_inline(name, args):
+    if name not in _INTERPRETERS:
+        return False
+    if not args:
+        return True
+    for arg in args:
+        if arg == "-" or arg in _INLINE_FLAGS:
+            return True
+        if arg == "-m" or not arg.startswith("-"):
+            break
+    return False
+
+
+def _module(args):
+    for i, arg in enumerate(args[:-1]):
+        if arg == "-m":
+            return args[i + 1]
+        if not arg.startswith("-"):
+            break
+    return ""
+
+
+def _segment_priority(name, args):
+    module = _module(args) if name in _INTERPRETERS else ""
+    if _heavy_program(name, args) or module in HEAVY_PROGRAMS:
+        return _RANK_HEAVY
+    if name in _HELPERS or module == "json.tool":
+        return _RANK_HELPER
+    script = next((a for a in args if not a.startswith("-")), "") if name in _INTERPRETERS else name
+    if script.endswith(_SCRIPT_ENDS) or "/" in name:
+        return _RANK_SCRIPT
+    if name in _INTERPRETERS:
+        return _RANK_INTERPRETER
+    return _RANK_OTHER
+
+
+def _format_shape(name, args):
+    words = [name]
+    positional = [a for a in args if not a.startswith("-")]
+    if name in _INTERPRETERS and args and args[0] == "-m" and len(args) >= 2:
+        mod = args[1]
+        words.append(re.sub(r"\d+", "N", mod) if _SAFE_WORD.match(mod) else "<arg>")
+    elif positional:
+        first = positional[0]
+        words.append("<path>" if first.startswith(("/", "~")) else (re.sub(r"\d+", "N", first) if _SAFE_WORD.match(first) else "<arg>"))
+        if name in ("npm", "pnpm", "yarn", "bun") and first == "run" and len(positional) > 1:
+            words.append(re.sub(r"\d+", "N", positional[1]) if _SAFE_WORD.match(positional[1]) else "<arg>")
+    words += sorted({a.split("=", 1)[0][:30] for a in args if a.startswith("-") and _SAFE_WORD.match(a.split("=", 1)[0].lstrip("-") or "x")})[:4]
+    return " ".join(words)[:120]
+
+
+def shape(command):
+    try:
+        parts = _programs(command)
+    except ValueError:
+        return None
+    candidates = []
+    unread = False
+    for idx, (name, args) in enumerate(parts):
+        if name in EXEMPT:
+            continue
+        if name.startswith("$") or _is_generic_inline(name, args):
+            unread = True
+            continue
+        candidates.append((_segment_priority(name, args), -idx, name, args))
+    if not candidates:
+        return None
+    rank, _, best_name, best_args = max(candidates)
+    if unread and rank <= _RANK_HELPER:
+        return None
+    return _format_shape(best_name, best_args)
+
+
+def known_heavy(command):
+    try:
+        return any(_segment_priority(name, args) == _RANK_HEAVY for name, args in _programs(command))
+    except ValueError:
+        return False
+
+
+def shape_lines(command_shape):
+    safe = re.sub(r"[^A-Za-z0-9_ ./@:<>-]", ".", command_shape)
+    name, _, rest = safe.partition(" ")
+    return [name + '[^"]' if rest else name, safe]
+
+
+def wanted(command, background, timeout_ms, flag_lines):
+    if known_heavy(command) or expects_long(command, background, timeout_ms):
+        return True
+    named = shape(command)
+    return named is not None and shape_lines(named)[1] in flag_lines
+
+
 def work_folder(command, cwd):
     try:
         parts = _programs(command)
@@ -249,16 +350,18 @@ def _env(name):
     return os.environ.get("CARNIVORE_" + name) or os.environ.get("CLOUDECODE_" + name) or ""
 
 
-def ask(path, payload):
+def ask(path, payload, wait=TIMEOUT_S):
     url, token, session = _env("HOOK_URL"), _env("HOOK_TOKEN"), _env("SESSION_ID")
     if not (url and token and session and "/api/v1/" in url):
         return None
+    import urllib.request
+
     base = url.split("/api/v1/", 1)[0]
     request = urllib.request.Request(base + "/api/v1/pack/jobs/" + path, data=json.dumps(payload).encode(),
                                      method="POST", headers={"Content-Type": "application/json", "Authorization": "Bearer " + token,
                                                              "X-Carnivore-Session": session})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+        with urllib.request.urlopen(request, timeout=wait) as response:
             return json.loads(response.read().decode())
     except Exception:  # noqa: BLE001
         return None
@@ -288,6 +391,14 @@ def main_agent(data):
     return 0
 
 
+def _flag_lines(path):
+    try:
+        with open(path, encoding="utf-8") as flag:
+            return flag.read().splitlines()
+    except (OSError, ValueError):
+        return []
+
+
 def main():
     try:
         data = json.load(sys.stdin)
@@ -302,12 +413,15 @@ def main():
         return 0
     if not command or is_exempt(command):
         return 0
+    heavy = wanted(command, tool.get("run_in_background"), tool.get("timeout"), _flag_lines(sys.argv[1]) if len(sys.argv) > 1 else [])
+    if len(sys.argv) > 1 and not heavy:
+        return 0
     if finished:
         if use_id:
-            ask("precheck/finished", {"tool_use_id": use_id})
+            ask("precheck/finished", {"tool_use_id": use_id}, SHORT_TIMEOUT_S)
         return 0
     answer = ask("precheck", {"command": command, "folder": folder, "tool_use_id": use_id, "background": tool.get("run_in_background") is True,
-                              "timeout_ms": tool.get("timeout") if isinstance(tool.get("timeout"), int) else None})
+                              "timeout_ms": tool.get("timeout") if isinstance(tool.get("timeout"), int) else None}, TIMEOUT_S if heavy else SHORT_TIMEOUT_S)
     if not answer or answer.get("decision") != "block":
         return 0
     where = answer.get("computer") or "another computer in the pack"

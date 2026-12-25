@@ -14,12 +14,12 @@ from src.core import session_notes_store
 from src.core.auto_sleep.sleeper import is_sleepable_agent
 from src.core.cross_session_search import strip_ansi
 from src.core.db import DatastoreUnreadableError, connect, db_path_for
-from src.plugins.host import mcp as cplug_mcp
+from src.plugins.host import mcp as cplug_mcp, runtime as cplug_runtime
 from src.core.mcp import (session_target, companion_shell_tools, dashboard_tools, description_tools, project_color_tools, color_tools, layout_tools, dialog_tools, notification_tools, preference_tools,
                           project_lifecycle_tools, project_replica_tools, session_control_tools, automation_tools, beast_mode, bookmark_tools, lineage_tools, timeline_tools, board_tools, byoai_tools, crosstalk_tools, federated, launch_profile_tools, notify_tools,
                           messaging_tools, card_capacity_tools, card_tools, card_validate_tools, company_tools, group_tools, swarm_memory_tools, swarm_tools, pin_tools, pipeline_tools, session_delete_tools, session_folder_move_tools, session_purge_tools, project_tools, project_pack_tools, catalog_tools, mod_tools, skill_tools, read_tools, swarm_order_tools, write_tools, computers_tools, pack_machines_tools, app_update_tools, plugin_sideload_tools, plugin_admin_tools, pack_relay_tools, api_key_tools, pack_skills_tools, pack_global_sync_tools, pack_leftovers_tools, pack_placement_tools, pack_transport_tools, pack_span_tools, pack_migrate_tools, pack_move_tools, browser_open_tools, files_open_tools, ui_show_tools, row_look_tools, pack_send_tools, usage_tools, session_usage_tools, sessions_data_tools, session_inspect_tools, session_recovery_tools, session_background_tools, session_keep_awake_tools, stats_tools, project_library_tools, swarm_switch_tools, swarm_lockdown_tools, argent_tools, swarm_member_tools, beast_tools, autonomy_tools, deepsearch_tools, wait_tools, pack_jobs_tools, pack_jobs_reply_tools, pack_jobs_metrics_tools, ssh_targets_tools, codex_helpers_tools, retention_tools, session_events_tools, run_tools, device_name_tools, connect_tools)
 from src.core.mcp.attachment_probe import tool as attachment_probe_tool
-from src.core.mcp import agent_tool_switches, aliases, merged_tools, pane_only, read_only_hint, tool_switches
+from src.core.mcp import agent_tool_switches, aliases, fingerprint_memo, merged_tools, pane_only, read_only_hint, tool_switches
 from src.core.mcp import lean_answers, reply_sentence
 from src.core.mcp.approvals import call_context
 from src.core.mcp.caller import AgentCaller
@@ -280,19 +280,38 @@ for _module in _ROUTE_MODULES:
     _TOOLS.update(_module.READ_TOOLS)
     _TOOLS.update(_module.WRITE_TOOLS)
 ROUTE_GATES = {s.name: s.gate for m in _ROUTE_MODULES for s in getattr(m, "SPECS", ())}
-_TOOLS.update(cplug_mcp.TOOLS)
-for _old, _merge in merged_tools.MERGED.items():
-    _TOOLS[_old] = (_merge.note, *_TOOLS[_merge.into][1:])
-
-
-WRITE_TOOLS = frozenset(write_tools.TOOLS) | frozenset(wait_tools.WRITE_TOOLS) | frozenset(pipeline_tools.TOOLS) | frozenset(project_tools.TOOLS) | frozenset(project_pack_tools.TOOLS) | frozenset(mod_tools.WRITE_TOOLS) | frozenset(skill_tools.WRITE_TOOLS) | frozenset(company_tools.TOOLS) | frozenset(pin_tools.WRITE_TOOLS) | frozenset(group_tools.WRITE_TOOLS) | frozenset(swarm_order_tools.WRITE_TOOLS) | frozenset(session_delete_tools.WRITE_TOOLS) | frozenset(session_folder_move_tools.WRITE_TOOLS) | frozenset(session_purge_tools.WRITE_TOOLS) | automation_tools.WRITE_TOOLS | frozenset(board_tools.WRITE_TOOLS) | frozenset(crosstalk_tools.WRITE_TOOLS) | frozenset(notify_tools.WRITE_TOOLS) | frozenset(bookmark_tools.WRITE_TOOLS) | swarm_tools.WRITE_TOOLS | card_tools.WRITE_TOOLS | card_validate_tools.WRITE_TOOLS | card_capacity_tools.WRITE_TOOLS | cplug_mcp.WRITE_TOOLS | frozenset().union(*(m.WRITE_TOOLS for m in _ROUTE_MODULES))
-BEAST_SCOPE_TOOLS = WRITE_TOOLS - cplug_mcp.INBOX_TOOLS
-_UNGATED_WRITES = frozenset({
+_CORE_TOOLS = dict(_TOOLS)
+_CORE_WRITES = frozenset(write_tools.TOOLS) | frozenset(wait_tools.WRITE_TOOLS) | frozenset(pipeline_tools.TOOLS) | frozenset(project_tools.TOOLS) | frozenset(project_pack_tools.TOOLS) | frozenset(mod_tools.WRITE_TOOLS) | frozenset(skill_tools.WRITE_TOOLS) | frozenset(company_tools.TOOLS) | frozenset(pin_tools.WRITE_TOOLS) | frozenset(group_tools.WRITE_TOOLS) | frozenset(swarm_order_tools.WRITE_TOOLS) | frozenset(session_delete_tools.WRITE_TOOLS) | frozenset(session_folder_move_tools.WRITE_TOOLS) | frozenset(session_purge_tools.WRITE_TOOLS) | automation_tools.WRITE_TOOLS | frozenset(board_tools.WRITE_TOOLS) | frozenset(crosstalk_tools.WRITE_TOOLS) | frozenset(notify_tools.WRITE_TOOLS) | frozenset(bookmark_tools.WRITE_TOOLS) | swarm_tools.WRITE_TOOLS | card_tools.WRITE_TOOLS | card_validate_tools.WRITE_TOOLS | card_capacity_tools.WRITE_TOOLS | frozenset().union(*(m.WRITE_TOOLS for m in _ROUTE_MODULES))
+_CORE_UNGATED_WRITES = frozenset({
     "session_notes_put",
     "notify",
     "review_send",
     "argent_story_declare",
-}) | frozenset(pin_tools.WRITE_TOOLS) | frozenset(group_tools.WRITE_TOOLS) | frozenset(swarm_order_tools.WRITE_TOOLS) | cplug_mcp.UNGATED_WRITES | bookmark_tools.UNGATED_WRITES | frozenset().union(*(m.UNGATED_WRITES for m in _ROUTE_MODULES))
+}) | frozenset(pin_tools.WRITE_TOOLS) | frozenset(group_tools.WRITE_TOOLS) | frozenset(swarm_order_tools.WRITE_TOOLS) | bookmark_tools.UNGATED_WRITES | frozenset().union(*(m.UNGATED_WRITES for m in _ROUTE_MODULES))
+
+
+def _join_plugins(_loaded: Any = None) -> None:
+    global _TOOLS, WRITE_TOOLS, BEAST_SCOPE_TOOLS, _UNGATED_WRITES, LARGE_BODY_TOOLS, GATED_TOOLS
+    rows = {**_CORE_TOOLS, **cplug_mcp.TOOLS}
+    for old, merge in merged_tools.MERGED.items():
+        rows[old] = (merge.note, *rows[merge.into][1:])
+    _TOOLS = rows
+    WRITE_TOOLS = _CORE_WRITES | cplug_mcp.WRITE_TOOLS
+    BEAST_SCOPE_TOOLS = WRITE_TOOLS - cplug_mcp.INBOX_TOOLS
+    _UNGATED_WRITES = _CORE_UNGATED_WRITES | cplug_mcp.UNGATED_WRITES
+    LARGE_BODY_TOOLS = cplug_mcp.BODY_LIMITS
+    GATED_TOOLS = call_context.GATED_TOOLS | cplug_mcp.INBOX_TOOLS
+    lead_tools.allow_table.cache_clear()
+    fingerprint_memo.clear()
+
+
+WRITE_TOOLS: frozenset
+BEAST_SCOPE_TOOLS: frozenset
+_UNGATED_WRITES: frozenset
+LARGE_BODY_TOOLS: dict[str, int]
+GATED_TOOLS: frozenset
+_join_plugins()
+cplug_runtime.on_loaded(_join_plugins)
 DIRECT_WRITES = frozenset({"swarm_switch_off", "autonomy_off", "beastmode_off", "argent_switch_off"})
 
 
@@ -319,12 +338,6 @@ def allowed(caller: Optional[AgentCaller], name: str, switches: Optional[agent_t
     ):
         return False
     return not (caller is not None and caller.scope == "read" and is_write(canonical, live))
-
-
-LARGE_BODY_TOOLS = cplug_mcp.BODY_LIMITS
-
-
-GATED_TOOLS = call_context.GATED_TOOLS | cplug_mcp.INBOX_TOOLS
 
 
 ALWAYS_LOAD = frozenset({"delegate"})
@@ -361,11 +374,11 @@ def tool_definitions(caller: Optional[AgentCaller] = None) -> list[dict]:
 
 
 def tool_names() -> list[str]:
-    return [*_TOOLS, *cplug_mcp.live_tools()]
+    return [*dict.fromkeys((*_TOOLS, *cplug_mcp._OWNERS)), *cplug_mcp.live_tools()]
 
 
 def has_tool(name: Any) -> bool:
-    return isinstance(name, str) and (name in _TOOLS or (cplug_mcp.SIDECAR_SEP in name and name in cplug_mcp.live_tools()))
+    return isinstance(name, str) and (name in _TOOLS or cplug_mcp.declared(name) or (cplug_mcp.SIDECAR_SEP in name and name in cplug_mcp.live_tools()))
 
 
 def result_chars(result: Any) -> int:

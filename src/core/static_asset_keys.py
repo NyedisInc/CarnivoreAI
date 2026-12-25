@@ -208,7 +208,13 @@ def client_build_key(client_dir: Path = DEFAULT_CLIENT_DIR, *, stat_file: StatFi
         paths += tuple(p for p in _shell_asset_paths(client_dir, name) if p not in previous)
     folded = hashlib.sha256()
     for path in paths:
-        folded.update((content_key(path, stat_file=stat_file) or "-").encode("ascii"))
+        if path.parent.name == MODULE_DIR and path.name in MODULE_FAMILIES:
+            key = module_build_key(path.name, path.parent.parent, stat_file=stat_file)
+            if not key:
+                return ""
+        else:
+            key = content_key(path, stat_file=stat_file) or "-"
+        folded.update(key.encode("ascii"))
         folded.update(b"\n")
     return folded.hexdigest()[:KEY_LENGTH]
 

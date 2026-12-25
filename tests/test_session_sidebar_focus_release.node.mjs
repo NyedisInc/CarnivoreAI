@@ -35,7 +35,7 @@ async function runQueue() {
 
 test('both terminal-arrival paths hand focus to the terminal', () => {
     const src = readClientJs('app.js');
-    assert.match(src, /focusTerminal\(names\)\s*\{/,
+    assert.match(src, /focusTerminal\(names, later = setTimeout\)\s*\{/,
         'App.focusTerminal() must exist');
     assert.match(src, /querySelector\('\.xterm-helper-textarea'\)/,
         'and must target the terminal input xterm actually creates');
@@ -67,7 +67,7 @@ test('both terminal-arrival paths hand focus to the terminal', () => {
 
 test('a deferred focus is dropped once a newer navigation began, so its first keys never reach the session just left (#3645)', () => {
     const src = readClientJs('app.js');
-    const start = src.indexOf('\n    focusTerminal(names) {');
+    const start = src.indexOf('\n    focusTerminal(names, later = setTimeout) {');
     const method = src.slice(start, src.indexOf('\n    }\n', start) + 6);
     for (const replaced of [false, true]) {
         let nav = 1;
@@ -80,6 +80,25 @@ test('a deferred focus is dropped once a newer navigation began, so its first ke
         if (replaced) nav = 2;
         timers.forEach((fn) => fn());
         assert.equal(announced.length, replaced ? 0 : 1);
+    }
+});
+
+test('on a switch between agents the keyboard arrives when the terminal binds, once, and after the timer when nothing binds (#3668)', () => {
+    const src = readClientJs('app-screen-entry.js');
+    const start = src.indexOf('    function whenBound(');
+    const code = src.slice(start, src.indexOf('\n    }\n', start) + 6);
+    for (const binds of [true, false]) {
+        const heard = new Set();
+        let timer = null;
+        let ran = 0;
+        const win = { addEventListener: (name, fn) => { assert.equal(name, 'cloude:primary-session-bound'); heard.add(fn); }, removeEventListener: (_, fn) => heard.delete(fn) };
+        new Function('window', 'setTimeout', 'clearTimeout', `${code}; return whenBound;`)(win, (fn, ms) => { timer = { fn, ms }; return 1; }, () => { timer = null; })(() => { ran += 1; }, 100);
+        assert.equal(timer.ms, 100);
+        assert.equal(ran, 0, 'not in the turn of the click');
+        if (binds) [...heard].forEach((fn) => fn()); else timer.fn();
+        assert.equal(ran, 1);
+        assert.equal(heard.size, 0, 'the next bind is not this switch');
+        if (binds) assert.equal(timer, null, 'the timer does not run it again');
     }
 });
 

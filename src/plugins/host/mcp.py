@@ -178,7 +178,7 @@ def build() -> Tuple[Dict[str, ToolRow], frozenset, frozenset]:
         if spec.gate == "agent":
             ungated.add(name)
     for d in runtime.definitions():
-        for old, new in d.manifest.mcp_tool_aliases.items():
+        for old, new in () if d.parked else d.manifest.mcp_tool_aliases.items():
             _desc, props, required, handler = tools[new]
             tools[old] = (ALIAS_DESCRIPTION.format(new=new), props, required, handler)
     return tools, with_aliases(writes), with_aliases(ungated)
@@ -244,6 +244,12 @@ def _live_handler(plugin_id: str, verb: str, name: str, gate: str) -> Any:
     return handler
 
 
+async def boot_judged() -> None:
+    live = runtime.current().sidecar_runtime() if sidecar_registry.listed() else None
+    if live is not None:
+        await live.supervisor.settled()
+
+
 def live_tools() -> Dict[str, LiveTool]:
     definitions = sidecar_registry.listed()
     if not definitions:
@@ -274,13 +280,29 @@ def register_denial_hooks() -> None:
                 pending.on_deny(old, hook)
 
 
-TOOLS, WRITE_TOOLS, UNGATED_WRITES = build()
-register_denial_hooks()
-BODY_LIMITS = {name: spec.max_body_bytes for name, (_d, spec) in _cplug_tools().items() if spec.max_body_bytes > 0}
-PANE_ONLY_ARGS = {name: frozenset(spec.pane_only_args) for name, (_d, spec) in _cplug_tools().items() if spec.pane_only_args}
-INBOX_TOOLS = with_aliases(name for name, (_d, spec) in _cplug_tools().items() if spec.gate == "inbox")
-_OWNERS = {name: d.id for name, (d, _spec) in _cplug_tools().items()}
-_OWNERS.update({old: d.id for d in runtime.definitions() for old in d.manifest.mcp_tool_aliases})
+def _read_plugins(_loaded: Optional[CplugDefinition] = None) -> None:
+    global TOOLS, WRITE_TOOLS, UNGATED_WRITES, BODY_LIMITS, PANE_ONLY_ARGS, INBOX_TOOLS
+    TOOLS, WRITE_TOOLS, UNGATED_WRITES = build()
+    specs = {name: spec for name, (_d, spec) in _cplug_tools().items()}
+    BODY_LIMITS = {name: spec.max_body_bytes for name, spec in specs.items() if spec.max_body_bytes > 0}
+    PANE_ONLY_ARGS = {name: frozenset(spec.pane_only_args) for name, spec in specs.items() if spec.pane_only_args}
+    INBOX_TOOLS = with_aliases(name for name, spec in specs.items() if spec.gate == "inbox")
+    register_denial_hooks()
+
+
+TOOLS: Dict[str, ToolRow]
+WRITE_TOOLS: frozenset
+UNGATED_WRITES: frozenset
+BODY_LIMITS: Dict[str, int]
+PANE_ONLY_ARGS: Dict[str, frozenset]
+INBOX_TOOLS: frozenset
+_read_plugins()
+runtime.on_loaded(_read_plugins)
+_OWNERS = {name: d.id for d in runtime.definitions() for name in (*d.manifest.surfaces.mcp_tools, *d.manifest.mcp_tool_aliases)}
+
+
+def declared(name: str) -> bool:
+    return name in _OWNERS
 
 
 def available(name: str, live: Optional[Dict[str, LiveTool]] = None, enabled_memo: Optional[Dict[str, bool]] = None) -> bool:
@@ -289,6 +311,8 @@ def available(name: str, live: Optional[Dict[str, LiveTool]] = None, enabled_mem
     owner = _OWNERS.get(name)
     if owner is None:
         return True
+    if name not in TOOLS:
+        return False
     if enabled_memo is None:
         return runtime.current().enabled(owner)
     if owner not in enabled_memo:

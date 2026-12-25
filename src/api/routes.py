@@ -201,7 +201,7 @@ from src.api import dev_shape_alerts_routes
 from src.api import perf_routes
 from src.api import agent_message_routes
 from src.api import mods_routes
-from src.api import messaging_agent_routes, messaging_routes
+from src.api import messaging_switch
 from src.api import descriptions_routes
 from src.api import hosts_routes
 from src.api import federation_discovery_routes, federation_mesh_routes, federation_peer_routes, federation_pending_routes, federation_routes
@@ -482,8 +482,7 @@ router.include_router(project_replica_routes.router)
 router.include_router(project_transport_routes.router)
 router.include_router(agent_message_routes.router)
 router.include_router(mods_routes.router)
-router.include_router(messaging_routes.router)
-router.include_router(messaging_agent_routes.router)
+router.include_router(messaging_switch.slot.router)
 router.include_router(descriptions_routes.router)
 from src.api import deepsearch_peer_routes, deepsearch_routes
 router.include_router(deepsearch_peer_routes.router)

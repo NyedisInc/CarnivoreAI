@@ -78,11 +78,16 @@ class SharedAnswers:
                     del self._done[old]
                 while len(self._done) >= self.max_held:
                     del self._done[next(iter(self._done))]
-                self._done[key] = (now + ttl, value)
+                kept = self._done[key] = (now + ttl, value)
+                asyncio.get_running_loop().call_later(ttl, self._drop, key, kept)
             return value
         finally:
             if self._running.get(key) is asyncio.current_task():
                 del self._running[key]
+
+    def _drop(self, key: Hashable, kept: Tuple[float, Any]) -> None:
+        if self._done.get(key) is kept:
+            del self._done[key]
 
 
 class MinAge:

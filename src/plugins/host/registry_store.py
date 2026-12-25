@@ -178,6 +178,7 @@ def normalize_document(doc: Mapping[str, Any], *, generation: int, migrated_at: 
     out.setdefault("non_sidecar_sideloads", {})
     block = out.get(MIGRATION_KEY) if isinstance(out.get(MIGRATION_KEY), dict) else {}
     out[MIGRATION_KEY] = {
+        **block,
         "version": MIGRATION_VERSION,
         MIGRATED_AT_KEY: block.get(MIGRATED_AT_KEY) or out.get(MIGRATED_AT_KEY) or stamp,
     }

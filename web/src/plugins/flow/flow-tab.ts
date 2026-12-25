@@ -1,6 +1,7 @@
-import type { DynamicTabDef } from '../sdk';
-import FlowBody from './FlowBody.svelte';
+import { lazyComponent, type DynamicTabDef } from '../sdk';
 import { flowPrefs } from './flow-prefs.svelte';
+
+const FlowBody = lazyComponent(() => import('./FlowBody.svelte'), 'flow');
 
 export const flowTab: DynamicTabDef = {
   id: 'flow',

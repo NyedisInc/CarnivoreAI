@@ -13,9 +13,9 @@ def _on(state_dir: Path, cplug_id: str) -> bool:
 
 
 def test_a_legacy_off_switch_becomes_an_off_plugin_and_the_rest_stay_on(tmp_path):
-    assert _on(tmp_path, "unread") and _on(tmp_path, "share")
+    assert _on(tmp_path, "unread")
     assert import_disabled_plugins(tmp_path, ["mark-unread"], MANIFESTS) == ["unread"]
-    assert not _on(tmp_path, "unread") and _on(tmp_path, "share")
+    assert not _on(tmp_path, "unread")
     assert owner_state.get(tmp_path, MANIFESTS["unread"]).stored
 
 

@@ -22,10 +22,10 @@ interface LegacyApi {
     getProjects(includeArchived: boolean): Promise<ProjectRow[]>;
     getProjectsPresence(): Promise<ProjectPresencePayload>;
     getProjectsAuthority(): Promise<ProjectAuthority>;
-    listAttachableSessions(): Promise<AttachableSession[]>;
+    listAttachableSessions(options?: { afterList: true }): Promise<AttachableSession[]>;
     listSessions?(): Promise<SessionListItem[]>;
     getCurrentSession(): Promise<SessionListItem | null>;
-    listSessionRecords(): Promise<SessionRecord[]>;
+    listSessionRecords(options?: { afterList: true }): Promise<SessionRecord[]>;
 }
 
 export function browserSessionHost(): SessionHost {
@@ -35,9 +35,9 @@ export function browserSessionHost(): SessionHost {
         getProjects: (includeArchived) => api().getProjects(includeArchived),
         getProjectsPresence: () => api().getProjectsPresence(),
         getProjectsAuthority: () => api().getProjectsAuthority(),
-        listAttachableSessions: () => api().listAttachableSessions(),
+        listAttachableSessions: () => api().listAttachableSessions({ afterList: true }),
         getCurrentSession: () => api().getCurrentSession(),
-        listSessionRecords: () => api().listSessionRecords(),
+        listSessionRecords: () => api().listSessionRecords({ afterList: true }),
     };
     Object.defineProperty(host, 'listSessions', {
         enumerable: true,

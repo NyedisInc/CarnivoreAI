@@ -8,6 +8,7 @@
   import { droppedTexts, releaseDropped, WaitingRows } from './panel-waiting.svelte';
   import { copyToClipboard } from '../sdk/copy-text';
   import type { RowAction } from './api';
+  import './delivery-line.css';
   import './chat.css';
   import './panel-waiting.css';
 

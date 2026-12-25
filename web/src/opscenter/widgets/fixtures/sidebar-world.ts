@@ -4,6 +4,7 @@ import { asleepRecords, attachableRows, companionList, liveRecords, projectList,
 import { appWorldRoutes, companyName, companyOfProject } from './app-world';
 import type { FixtureKind, RouteTable } from './types';
 
+/* the pushed listing */
 const COLLECTIONS = ['list', 'attachable', 'records', 'asleep', 'companions', 'recent'] as const;
 
 function collection(rows: unknown[]): Record<string, unknown> {
@@ -27,6 +28,7 @@ function sessionRoutes(kind: FixtureKind): Record<string, unknown> {
   };
 }
 
+/* the pushed listing */
 export function sidebarRoutes(kind: FixtureKind): RouteTable {
   const routes = sessionRoutes(kind);
   return { ...routes, 'GET /sessions/listing': listingSnapshot(routes) };

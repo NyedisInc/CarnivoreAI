@@ -2,8 +2,8 @@
 import { lazyComponent, type DynamicTabDef } from '../../sdk';
 import { LARGE_TAB } from './large-tab-id';
 
-const LargeRail = lazyComponent(() => import('./LargeRail.svelte'));
-const LargeReader = lazyComponent(() => import('./LargeReader.svelte'));
+const LargeRail = lazyComponent(() => import('./LargeRail.svelte'), 'taskmanager');
+const LargeReader = lazyComponent(() => import('./LargeReader.svelte'), 'taskmanager');
 
 export const largeTab: DynamicTabDef = {
   id: LARGE_TAB,

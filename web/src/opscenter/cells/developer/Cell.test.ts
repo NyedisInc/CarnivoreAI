@@ -58,7 +58,7 @@ beforeEach(() => {
   automationsAnswer = 'rows';
   projects = [{ id: 3, name: 'carnivore', path: '/p' }];
   globalThis.localStorage?.clear();
-  cplugEnablement.enabled = {};
+  cplugEnablement.enabled = { taskmanager: true }; // a new install starts without it (#3664)
   automations = [
     { automation_id: 'a1', name: 'nightly backup', enabled: true, next_fire_at: NOW + 3600, project_id: 3, target: { kind: 'recipe' },
       last_run: run('r2', 'nightly backup', 'succeeded', { trigger: 'run_now', notes: { by: { kind: 'mcp', tmux: 'carnivore_fix', name: 'fix login' } } }) },

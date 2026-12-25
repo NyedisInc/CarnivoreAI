@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
+import pytest
 from fastapi import APIRouter, FastAPI
 
 from src.plugins.host import renamed, runtime, state as owner_state
@@ -15,6 +16,18 @@ def turn_on(host: runtime.Host, cplug_id: str = "taskmanager") -> owner_state.Cp
     assert d is not None, cplug_id
     return owner_state.update(host.state_dir, d.manifest, None,
                               lambda st: replace(st, enabled=True, grants=tuple(d.manifest.permissions)))
+
+
+@pytest.fixture(autouse=True)
+def task_manager_on_unless_stored(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    shipped = owner_state.default_state
+
+    def default_state(manifest: Any) -> owner_state.CplugState:
+        state = shipped(manifest)
+        return replace(state, enabled=True, grants=tuple(manifest.permissions)) if manifest.id == "taskmanager" else state
+
+    monkeypatch.setattr(owner_state, "default_state", default_state)
+    yield
 
 
 def isolated_host(monkeypatch: Any, app: Any, state_dir: Path, on: Iterable[str] = ("taskmanager",)) -> runtime.Host:

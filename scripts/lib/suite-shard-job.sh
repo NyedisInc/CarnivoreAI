@@ -25,6 +25,9 @@ for d in web macOS; do
     npm ci --prefix "$d" --no-audit --no-fund >/dev/null || { echo "suite-shard-job: npm ci failed in $d (setup, not a test refusal)" >&2; exit 90; }
     echo "$want" > "$d/node_modules/.suite-lock-stamp"
 done
+if [ -f src/core/web_bundle/inputs.py ] && ! "$PY" src/core/web_bundle/inputs.py check; then
+    echo "suite-shard-job: run the shards on the commit scripts/release/bump.py makes (setup, not a test refusal)" >&2; exit 90
+fi
 for v in $(compgen -e | grep -E '^(CARNIVORE|CLOUDE|CLOUDECODE)_' | grep -v '^CLOUDE_HEAVY_RUN_'); do unset "$v"; done
 unset TMUX TMUX_PANE HOST PORT BUMP_SHARD_CAPACITY BUMP_SHARD_DURATIONS
 [ -x "$HOME/carnivore-suite/skew/tmux" ] && export CARNIVORE_SKEW_TMUX="$HOME/carnivore-suite/skew/tmux"

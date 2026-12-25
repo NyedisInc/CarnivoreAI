@@ -2,8 +2,8 @@ import { lazyComponent, openTabFlyout } from '../sdk';
 import type { DynamicTabDef } from '../sdk';
 import { listenForMenuRequests } from './menu-request';
 
-const LabMenu = lazyComponent(() => import('./LabMenu.svelte'));
-const LabViewer = lazyComponent(() => import('./LabViewer.svelte'));
+const LabMenu = lazyComponent(() => import('./LabMenu.svelte'), 'devwidgetlab');
+const LabViewer = lazyComponent(() => import('./LabViewer.svelte'), 'devwidgetlab');
 
 export const devwidgetlabTab: DynamicTabDef = {
   id: 'devwidgetlab',

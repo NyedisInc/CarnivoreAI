@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { t } from '../i18n/index.svelte';
   import { nonEmptyErrorMessageOr } from '../errors/failure-reason';
   import { codedSentence } from '../../opscenter/api/auth.svelte';
-  import { projects } from '../../opscenter/api/projects.svelte';
+  import { PROJECTS_POLL_MS } from '../../opscenter/api/projects.svelte';
+  import { resourcePush } from '../resource-push/boot';
+  import { PROJECT_LIST_TOPICS } from '../resource-push/projects-topics';
   import { ageWords } from '../computers/computers-format';
   import Button from '../base/Button.svelte';
   import Checkbox from '../base/Checkbox.svelte';
@@ -104,12 +107,7 @@
 
   void load();
 
-  let seen: number | null | undefined;
-  $effect(() => {
-    const stamp = projects.fetchedAt;
-    if (seen === undefined) { seen = stamp; return; }
-    if (stamp !== seen) { seen = stamp; void load(); }
-  });
+  onDestroy(resourcePush().pushOrPoll(() => void load(), PROJECTS_POLL_MS, PROJECT_LIST_TOPICS));
 </script>
 
 <div class="dk-tile" data-tile="auto-delegate" data-pt="autodelegate" data-err={error ? '' : undefined}>

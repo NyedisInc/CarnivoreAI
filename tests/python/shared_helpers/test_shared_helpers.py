@@ -34,7 +34,7 @@ from src.core import graceful_shutdown  # noqa: E402
 from src.core.account_switch import shared_mcp  # noqa: E402
 from src.core.mcp.caller import AgentCaller  # noqa: E402
 from src.core.sessions.hook_token_authority import HookTokenAuthority  # noqa: E402
-from src.core.shared_helpers import launch_file, pool, process  # noqa: E402
+from src.core.shared_helpers import launch_file, named, pool, process  # noqa: E402
 from src.main import app  # noqa: E402
 
 TINY = Path(__file__).with_name("tiny_stdio_server.py")
@@ -110,8 +110,8 @@ def panes(monkeypatch, tmp_path):
     tokens = HookTokenAuthority(lambda: tmp_path)
     live = {f"carnivore_{n}": [f"ses_{n}"] for n in "ab"}
     minted = {n: tokens.mint(f"ses_{n}", tmux_name=f"carnivore_{n}") for n in "ab"}
-    manager = SimpleNamespace(hook_tokens=tokens, _pending_agent_registration={},
-                              _registry=SimpleNamespace(registered_ids_for_tmux_name=lambda name: live.get(name, [])))
+    registry = SimpleNamespace(registered_ids_for_tmux_name=lambda name: live.get(name, []), sessions={}, backends={})
+    manager = SimpleNamespace(hook_tokens=tokens, _pending_agent_registration={}, _registry=registry, _attention_watcher=None)
     monkeypatch.setattr(app.state, "session_manager", manager, raising=False)
     config = SimpleNamespace(load_auth_config=lambda: SimpleNamespace(mcp=McpConfig()))
     monkeypatch.setattr("src.api.mcp_routes.settings", config)
@@ -311,12 +311,13 @@ def test_the_route_refuses_everyone_else(panes):
 
 
 def test_an_agent_that_leaves_while_the_helper_starts_leaves_no_process_behind():
-    entry = {"command": "/bin/sleep", "args": ["61.375"]}
+    helper = named.Helper("x", {"command": "/bin/sleep", "args": ["61.375"]})
+    agent = pool.Agent("ses_a", None, lambda: "carnivore_a")
     running = lambda: subprocess.run(["/usr/bin/pgrep", "-f", "^/bin/sleep 61.375"], capture_output=True, timeout=10).stdout  # noqa: E731
 
     async def leave() -> None:
         ask = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {}}
-        asking = asyncio.create_task(anext(pool.SharedHelpers().request("x", entry, "a", ask)))
+        asking = asyncio.create_task(anext(pool.SharedHelpers().request(helper, agent, "a", ask)))
         while not await asyncio.to_thread(running):
             await asyncio.sleep(0.05)
         asking.cancel()

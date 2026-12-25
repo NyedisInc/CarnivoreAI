@@ -59,4 +59,15 @@ describe('task manager list names follow project writes', () => {
     await settle();
     expect(huddle.lists.find((l) => l.key === '102')?.name).toBe('Fleet Console');
   });
+
+  test('a last worked time (`projects:work`) reads nothing: no list shows it', async () => {
+    rig.calls.length = 0;
+    rig.emit({ type: 'resources.changed', topics: ['projects:work'], seq: 2 });
+    await settle();
+    expect(rig.calls).toEqual([]);
+
+    rig.emit({ type: 'resources.changed', topics: ['projects'], seq: 3 });
+    await settle();
+    expect(rig.calls).toContain('/cplugs/huddle/lists');
+  });
 });

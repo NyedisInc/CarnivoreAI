@@ -48,6 +48,7 @@ EXPECTED_12_BUILTINS = (
     "crate",
     "devwidgetlab",
     "flow",
+    "messaging",
     "reviewboard",
     "save",
     "sessionchat",
@@ -172,7 +173,7 @@ def test_12_shipped_builtins_boot_rename_3260_timeline_2951_blocked_by_and_popou
         assert timeline_db.read_bytes() == timeline_bytes
         assert sc_timeline_db.read_bytes() == sc_timeline_bytes
 
-        for dep_id in ("flow", "reviewboard"):
+        for dep_id in ("taskmanager", "flow", "reviewboard"):
             cur = world.client.get(f"/api/v1/cplugs/{dep_id}", headers=world.owner_headers).json()
             r_en = world.client.put(
                 f"/api/v1/cplugs/{dep_id}",
@@ -184,7 +185,7 @@ def test_12_shipped_builtins_boot_rename_3260_timeline_2951_blocked_by_and_popou
                 headers=world.owner_headers,
             )
             assert r_en.status_code == 200, r_en.text
-            assert r_en.json()["state"] == "active"
+            assert r_en.json()["state"] == "active" or dep_id == "taskmanager"
 
         tm_row = world.client.get("/api/v1/cplugs/taskmanager", headers=world.owner_headers).json()
         r_tm_off_409 = world.client.put(

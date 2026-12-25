@@ -2,6 +2,7 @@
 import pytest
 
 from tests.helpers.structlog_defaults import default_structlog  # noqa: F401
+from tests.python.cplugs.owner import task_manager_on_unless_stored  # noqa: F401
 
 
 @pytest.fixture(autouse=True)

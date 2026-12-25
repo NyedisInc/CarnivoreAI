@@ -13,7 +13,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
 import structlog
 
 from src.core.computers import direction
-from src.core.pack.jobs import bundle_io, engine_agent, gitio, install as install_mod, land, load_store, member_link, needs_policy, paths, policy as policy_mod, precheck_learn, recipe, snapshot, target
+from src.core.pack.jobs import bundle_io, engine_agent, gitio, install as install_mod, land, load_store, locality, member_link, needs_policy, paths, policy as policy_mod, precheck_learn, recipe, snapshot, target
 from src.core.pack.placement.needs import Need
 from src.core.pack.relay import member_reach
 from src.core.pack.jobs.types import (AdmitBody, DepDir, DepDirWire, JobError, JobRecord, JobRequest, JobState, LandResult, HostState, StartBody)
@@ -149,7 +149,7 @@ class RunMixin:
         deps = [DepDirWire(path=d["path"], kind=d["kind"], locks=d.get("locks", {}), python=d.get("python")) for d in snap["dep_dirs"]]
         agent = engine_agent.agent_spec(req, send_identity)
         return StartBody(job_id=rec.id, project_uid=rec.project_uid, snapshot_commit=rec.snapshot_commit or "", snapshot_blob_id=blob_id,
-                         scope=snap["scope"], dep_dirs=deps, command=None if agent else req.command, agent=agent, kind=req.kind, est_cpu=req.est_cpu, est_ram_gb=req.est_ram_gb, env=req.env,
+                         scope=snap["scope"], dep_dirs=deps, command=None if agent else locality.plain_roots(req.command, snap["roots"]), agent=agent, kind=req.kind, est_cpu=req.est_cpu, est_ram_gb=req.est_ram_gb, env=req.env,
                          outputs=outputs_of(req, pol, snap["scope"]),
                          time_cap_s=req.time_cap_s, caller_roots=snap["roots"], setup=pol.setup, air_gap=air_gap)
 

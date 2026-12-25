@@ -21,6 +21,7 @@ export function merge(held: Pending, next: StatsChanged | undefined): Pending {
     coverage: orNamed(held.coverage, next.coverage),
     tripwires: orNamed(held.tripwires, next.tripwires),
     clock_only: Boolean(held.clock_only && next.clock_only),
+    charts: held.charts || next.charts,
   };
 }
 
@@ -35,6 +36,7 @@ export function followStatsFrames(deps: FrameDeps): () => void {
   let pending: Pending = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  /* the tab is hidden */
   function flush(): void {
     timer = null;
     if (pending === null || hidden()) return;
@@ -54,7 +56,14 @@ export function followStatsFrames(deps: FrameDeps): () => void {
   };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
   const offStats = subscribe('stats.changed', (frame: EventFrame) => queue((frame as { changed?: StatsChanged }).changed));
-  const offHello = subscribe('events.hello', () => queue(undefined));
+  let opened = false;
+  const offHello = subscribe('events.hello', () => {
+    if (opened) return queue(undefined);
+    opened = true;
+    pending = 'full';
+    if (timer !== null) clearTimeout(timer);
+    flush();
+  });
   return () => {
     offStats();
     offHello();

@@ -137,14 +137,17 @@ class CplugStorage:
                 state["conn"] = None
             if state.get("conn") is None:
                 state["placeholder"] = not self.db_path.exists()
-                state["conn"] = self._open(False) if state["placeholder"] else self._reads.lend(self.db_path)
+                state["conn"] = self._open(False) if state["placeholder"] else self._lend_read()
             return _SharedReadConnection(state["conn"])  # type: ignore[return-value]
         return self._open(write)
 
     def connect_read(self) -> sqlite3.Connection:
         if self._scope.__dict__.get("depth", 0) > 0 or not self.db_path.exists():
             return self.connect(False)
-        return self._reads.lend(self.db_path)  # type: ignore[return-value]
+        return self._lend_read()  # type: ignore[return-value]
+
+    def _lend_read(self) -> LentConnection:
+        return self._reads.lend(self.db_path)
 
     def _open(self, write: bool) -> sqlite3.Connection:
         path = self.db_path

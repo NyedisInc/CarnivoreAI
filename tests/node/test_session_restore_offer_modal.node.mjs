@@ -19,7 +19,7 @@ function load() {
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
     vm.runInContext(SRC, sandbox);
-    return { offer: sandbox.SessionRestoreOffer, overlays, body, trap };
+    return { offer: sandbox.SessionRestoreOffer, overlays, body, trap, sandbox };
 }
 
 test('render takes the modal trap, Escape declines, and closing releases the trap', () => {
@@ -47,4 +47,21 @@ test('the panel opens by itself only when the server says the offer is worth ope
     assert.equal(await ask({ worth_opening: false }, 'o1'), 0, 'nothing reopenable and no sign of an agent: no panel');
     assert.equal(await ask({ worth_opening: true }, 'o2'), 1, 'a lost agent opens it');
     assert.equal(await ask({}, 'o3'), 1, 'an older server without the field opens as before');
+});
+
+test('a page asks for the offer once: the timed ask is dropped when the socket\'s hello already got its answer (#3688)', async () => {
+    const asks = async (helloAnswers) => {
+        const { offer, sandbox } = load();
+        let timed = null;
+        sandbox.setTimeout = (fn) => { timed = fn; return 0; };
+        sandbox.ResourcePush = { pushOrPoll: (refresh) => { if (helloAnswers !== null) refresh(); } };
+        let sent = 0;
+        offer.start({ call: () => { sent += 1; return helloAnswers ? Promise.resolve({ offer: null, sessions: [] }) : Promise.reject(new Error('down')); } });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        timed();
+        return sent;
+    };
+    assert.equal(await asks(true), 1, 'the hello was answered: nothing left to ask');
+    assert.equal(await asks(false), 2, 'the hello\'s ask failed: the timed one still runs');
+    assert.equal(await asks(null), 1, 'no hello yet: the timed ask is the only one');
 });

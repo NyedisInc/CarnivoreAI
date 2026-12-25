@@ -69,6 +69,7 @@
   const listingRow = $derived(rowFor(sessions.data, sessionId) as Record<string, unknown> | null);
   const key = $derived(refreshKey(listingRow));
   const spawned = $derived(spawnedChildrenOf(sessions.data, listingRow as SessionInfo | null));
+  /* the pushed listing */
   const ports = $derived(portLines(listingRow));
   const portsRemote = $derived(isRemoteRow(listingRow));
   const timerLines = $derived(splitTimers(timers?.timers ?? [], nowMs));

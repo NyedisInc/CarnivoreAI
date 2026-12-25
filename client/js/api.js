@@ -208,13 +208,14 @@ class API {
             const was = known && { label: known.label, pinned_theme: known.pinned_theme };
             const answer = this.getSession(sessionId, { includeScrollback, cols, rows, scrollbackLines: scrollbackLines || window.CloudeTerminal?.SCROLLBACK_ROWS });
             if (known) answer.then((full) => window.AppScreenEntry?.catchUp(known, was, full, nav), () => {});
+            const remote = String(sessionId).startsWith('remote:');
             let refused = null;
             const pending = answer
                 .then((full) => (full && full.initial_scrollback_b64) || null, (err) => {
-                    if (known && String(sessionId).startsWith('remote:') && [502, 503, 504].includes(err?.status)) refused = err;
+                    if (known && remote && [502, 503, 504].includes(err?.status)) refused = err;
                     return known && err?.status === 404 ? { gone: err } : null;
                 });
-            const early = known && await Promise.race([pending, new Promise((r) => setTimeout(r, 150))]);
+            const early = known && remote && await Promise.race([pending, new Promise((r) => setTimeout(r, 150))]);
             if (early?.gone || refused) throw early?.gone || refused;
             const info = known || await this.getSession(sessionId);
             window.SwitchTiming?.mark('details_ms', nav, sessionId);
@@ -243,10 +244,11 @@ class API {
         return await this.call(`/sessions${q}`, { expectedStatuses: [404] });
     }
 
-    async listSessions() {
-        return await this._listingRead('list', '/sessions/list');
+    async listSessions(options) {
+        return await this._listingRead('list', '/sessions/list', options);
     }
 
+    /* the pushed listing */
     async _singleFlight(endpoint) {
         if (!this._flights) this._flights = new Map();
         let flight = this._flights.get(endpoint);
@@ -269,12 +271,14 @@ class API {
         return row && !row.hop && (row.host_state || 'up') === 'up' ? row : null;
     }
 
-    async _listingRead(name, endpoint) {
-        const live = this._pushed(name);
-        if (live) return live;
+    async _listingRead(name, endpoint, { saved, afterList } = {}) {
         const push = globalThis.ListingPush;
-        const cached = push && typeof push.provisionalRows === 'function' ? await push.provisionalRows(name) : null;
-        return cached || this._pushed(name) || await this._singleFlight(endpoint);
+        if ((saved || afterList) && !this._pushed(name) && push?.provisionalRows) {
+            const cached = await push.provisionalRows(name);
+            if (cached && saved && (saved === true || saved(cached))) return cached;
+            if (cached && afterList) await this._singleFlight('/sessions/list').catch(() => {}).then(() => push.landing?.());
+        }
+        return this._pushed(name) || await this._singleFlight(endpoint);
     }
 
     async getCurrentSession() {
@@ -362,6 +366,8 @@ class API {
             headers,
         });
         if (response.status === 401) {
+            const stored = this.getToken();
+            if (!_meta._retrying && stored && stored !== token) return this.rawCall(endpoint, init, _meta);
             if (!_meta._retrying && window.Auth && window.Auth.getRefreshToken()) {
                 const refreshed = await this._singleFlightRefresh();
                 if (refreshed === true) {

@@ -1,3 +1,4 @@
+/* the tab is hidden */
 import { authFetch } from '../api/auth.svelte';
 import { subscribe } from '../api/events.svelte';
 import { annotations } from '../cells/analytics/api';
@@ -26,6 +27,7 @@ function makeFeed<T>(read: () => Promise<T>, frames: Record<string, (frame: Even
     });
   }
 
+  /* the tab is hidden */
   async function refresh(force = false): Promise<void> {
     if (inFlight || document.visibilityState === 'hidden') { missed = true; return; }
     const wait = FEED_MIN_MS - (Date.now() - last);

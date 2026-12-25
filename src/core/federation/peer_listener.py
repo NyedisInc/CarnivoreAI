@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import os
 import stat
 from pathlib import Path
-from typing import Any, FrozenSet, Iterator, Optional, Tuple
+from typing import Annotated, Any, Dict, FrozenSet, Iterator, Optional, Tuple, TypeAliasType, get_origin
 
 import structlog
 import uvicorn
+from fastapi.params import Depends
 
 from src.core.federation.peer_http import PEER_KEEP_ALIVE_SECONDS
 
@@ -93,9 +95,27 @@ class PeerListener:
             os.unlink(self.path)
 
 
+def _may_take_peer(call: Any, known: Dict[Any, bool]) -> bool:
+    if hasattr(call, "peer_scope"):
+        return True
+    if call not in known:
+        known[call] = False
+        try:
+            params = inspect.signature(call, eval_str=True).parameters.values()
+        except Exception:
+            known[call] = True
+            return True
+        marks = [m for p in params for m in (p.default, *(p.annotation.__metadata__ if get_origin(p.annotation) is Annotated else ()))]
+        known[call] = any(isinstance(p.annotation, TypeAliasType) for p in params) or any(
+            m.dependency is None or _may_take_peer(m.dependency, known) for m in marks if isinstance(m, Depends))
+    return known[call]
+
+
 def peer_allowed_routes(app: Any, public: Optional[FrozenSet[str]] = None) -> list:
     from fastapi.routing import APIRoute, APIWebSocketRoute
     from starlette.routing import compile_path
+
+    known: Dict[Any, bool] = {}
 
     def calls(dependant: Any) -> Iterator[Any]:
         yield dependant.call
@@ -104,13 +124,20 @@ def peer_allowed_routes(app: Any, public: Optional[FrozenSet[str]] = None) -> li
 
     def walk(routes: Any, prefix: str = "") -> Iterator[Tuple[str, Any]]:
         for route in routes:
-            if hasattr(route, "original_router"):
-                yield from walk(route.original_router.routes, prefix + (route.include_context.prefix or ""))
-            elif isinstance(route, (APIRoute, APIWebSocketRoute)):
+            if isinstance(route, (APIRoute, APIWebSocketRoute)):
                 yield prefix + route.path, route
+            elif hasattr(route, "original_router"):
+                yield from walk(route.original_router.routes, prefix + (route.include_context.prefix or ""))
             elif hasattr(route, "routes"):
                 yield from walk(route.routes, prefix)
 
+    def takes_peer(path: str, route: Any) -> bool:
+        try:
+            return (any(_may_take_peer(call, known) for call in (route.endpoint, *(d.dependency for d in route.dependencies)))
+                    and any(hasattr(c, "peer_scope") for c in calls(route.dependant)))
+        except Exception as exc:
+            logger.error("peer_route_unreadable", path=path, error=f"{type(exc).__name__}: {exc}")
+            return False
+
     open_paths = public if public is not None else {"/api/v1/federation/token", "/api/v1/federation/prove"}
-    return [compile_path(path)[0] for path, r in walk(app.routes)
-            if path in open_paths or any(hasattr(c, "peer_scope") for c in calls(r.dependant))]
+    return [compile_path(path)[0] for path, r in walk(app.routes) if path in open_paths or takes_peer(path, r)]

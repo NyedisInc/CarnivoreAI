@@ -3,6 +3,7 @@ import { pageWindow } from './env';
 import type { SidebarPick } from '../legacy-globals';
 import { layouts } from '../layouts-bridge/api.svelte';
 import { openSession } from '../../opscenter/api/host';
+import { areSavedRows } from '../../opscenter/api/poll.svelte';
 
 export const LAST_VIEW_KEY = 'carnivore.session.lastView';
 
@@ -98,7 +99,7 @@ export function restoreLastView(options: { gesture: boolean }, deps: RestoreDeps
     if (rows.length === 0) return false;
     const row = rows.find((r) => !r.asleep && r.status !== 'dead' && r.status !== 'closed' && (view.sessionId ? r.session_id === view.sessionId : r.name === view.tmuxName));
     if (!row) {
-        forgetLastView();
+        if (!areSavedRows(rows)) forgetLastView();
         return false;
     }
     return deps.openSession(row.session_id ?? view.sessionId, row.name ?? view.tmuxName, options);

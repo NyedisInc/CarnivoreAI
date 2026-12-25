@@ -242,6 +242,50 @@ test('the buffer ends exactly as if history had been written first: scroll regio
     }
 });
 
+test('a pane resized while the history loads ends with every line once, and a resize by somebody else wins (#3666)', async () => {
+    const LINES = Array.from({ length: 30 }, (_, i) => 'line ' + i);
+    const history = LINES.join('\r\n');
+    const screen = '\x1b[H\x1b[2J' + LINES.slice(-5).join('\r\n');
+    for (const [cols, rows] of [[20, 4], [20, 2], [20, 8], [4, 5], [20, 5]]) {
+        const { Gate, open } = makeReal();
+        const want = open();
+        want.term.write(RESET + history + screen);
+        await want.parsed();
+        want.term.resize(cols, rows);
+        want.term.write('!');
+        await want.parsed();
+        const got = open();
+        const hist = deferred();
+        Gate.begin(got.ctl, hist.promise);
+        got.ctl.enqueue(frame(screen));
+        await got.parsed();
+        got.term.resize(cols, rows);
+        got.ctl.enqueue(frame('!'));
+        await got.parsed();
+        hist.resolve(b64Of(history));
+        await tick();
+        await got.parsed();
+        assert.deepEqual(dump(got.term), dump(want.term), cols + 'x' + rows);
+        assert.deepEqual([got.term.cols, got.term.rows], [cols, rows]);
+        if (cols === 20 && rows < 5) assert.deepEqual(dump(got.term).lines, [...LINES.slice(0, -1), 'line 29!']);
+    }
+    const { Gate, open } = makeReal();
+    const { term, ctl, parsed } = open();
+    const hist = deferred();
+    Gate.begin(ctl, hist.promise);
+    ctl.enqueue(frame(screen));
+    await parsed();
+    term.resize(20, 3);
+    hist.resolve(b64Of(history));
+    const resize = term.resize.bind(term);
+    let dragged = false;
+    term.resize = (c, r) => { resize(c, r); if (!dragged) { dragged = true; resize(20, 7); } };
+    await tick();
+    await parsed();
+    assert.equal(dragged, true);
+    assert.equal(term.rows, 7);
+});
+
 test('a query in a replayed frame is answered once, and typing works afterwards', async () => {
     const { Gate, open } = makeReal();
     const { term, ctl, sent, parsed } = open();
@@ -450,13 +494,17 @@ function openHeld(id = 'ses_1') {
     return held;
 }
 
-test('a quick capture is in hand before the row is handed back; a slow one holds it 150 ms at most', async () => {
-    const quick = openHeld();
+test('an agent of this computer opens at once; one on another computer waits for its answer, 150 ms at most', async () => {
+    const own = openHeld();
     await tick();
-    assert.equal(quick.done, false, 'the capture has its head start');
+    assert.equal(own.done, true, 'nothing on this computer waits for the old lines (#3668)');
+    assert.equal(own.timers.length, 0);
+    const quick = openHeld('remote:peer-1:ses_9');
+    await tick();
+    assert.equal(quick.done, false, 'that computer may not be able to serve the open');
     quick.calls[0].answer({ initial_scrollback_b64: 'QUJD' });
     assert.equal((await quick.p).tmux_session, 'carnivore_a');
-    const slow = openHeld();
+    const slow = openHeld('remote:peer-1:ses_9');
     await tick();
     assert.deepEqual(slow.timers.map((t) => t.ms), [150]);
     slow.timers[0].fire();
@@ -482,7 +530,7 @@ test('502, 503 and 504 inside the head start fail the open of an agent on anothe
 });
 
 test('a 404 inside the head start is thrown, so the screen never leaves the previous agent', async () => {
-    const held = openHeld();
+    const held = openHeld('remote:peer-1:ses_9');
     held.calls[0].missing();
     await assert.rejects(held.p, /No active session/);
 });

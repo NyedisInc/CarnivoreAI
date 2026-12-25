@@ -1,0 +1,19 @@
+schema = 2
+api_version = 1
+id = "messaging"
+name = "messaging destinations"
+description = "connects a session to a chat provider: its messages go out as texts and your replies come back in. off means none of it runs"
+name_key = "cplug.messaging.name"
+description_key = "cplug.messaging.description"
+version = "1.0.0"
+kind = "plugin"
+icon = "chat"
+author = "Carnivore"
+license = "MIT"
+min_app_version = "1.16.13"
+tier = "builtin"
+default_enabled = false
+data = []
+
+[owns]
+strings = ["cplug.messaging."]

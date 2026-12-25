@@ -51,7 +51,7 @@ def _company_uid(conn: sqlite3.Connection, project_uid: str) -> Optional[str]:
     return row[0] if row else None
 
 
-def live_view(project_root: str, project_uid: str) -> PlaceView:
+def live_view(project_root: str, project_uid: str, *, far: bool = True) -> PlaceView:
     from src.core.pack.machines import runtime as machines_runtime
 
     wired = machines_runtime.wiring()
@@ -65,7 +65,7 @@ def live_view(project_root: str, project_uid: str) -> PlaceView:
     caps = {p.install_id: list(p.capabilities) for p in wired.peers()}
     from src.core.pack.jobs.ssh import view as ssh_view
 
-    return ssh_view.extend_live(PlaceView(machines[0], machines[1:], caps, me.content_alpha(), company))
+    return ssh_view.extend_live(PlaceView(machines[0], machines[1:], caps, me.content_alpha(), company), far=far)
 
 
 def drop_reason(peer: rule.MachineInput, policy: Policy, view: PlaceView) -> Optional[str]:
@@ -251,4 +251,4 @@ def place(work: Workload, project_uid: str, policy: Policy, view: PlaceView, *, 
     if decision is not None:
         reasons += [f"{r['label']}: {r['filter']}" for r in decision.candidates if r["filter"]]
     return PlaceAnswer("here", None, None, f"no other computer can take it now ({'; '.join(reasons) or 'none is paired'})",
-                       decision.candidates if decision is not None else [])
+                       decision.candidates if decision is not None else [], full_here=True)

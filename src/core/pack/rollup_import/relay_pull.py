@@ -256,6 +256,7 @@ async def pull_relay(imp: Any, forwarder: str, post: Any) -> None:
             return
         if page.get("complete") is True:
             await asyncio.to_thread(_finish, imp, forwarder, until, started_digest, accepted, imp._clock(), name_proofs, not bad, v2_proofs)
+            imp.finished(forwarder + "#relay")
             logger.debug("pack_rollup_relay_pulled", peer=forwarder[:8], revision=until, origins=len(accepted))
             return
         nxt = page.get("next_cursor")

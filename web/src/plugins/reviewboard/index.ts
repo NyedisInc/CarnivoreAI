@@ -7,9 +7,9 @@ import { reviewboardsTab } from './boards-tab';
 import { sharePageRowAction } from './public/page-row-action';
 import { publicLinksOn } from './public/public-links-on';
 import { reviewWidget } from './review-widget';
-import TerminalReviewStrip from './TerminalReviewStrip.svelte';
 
-const ClosedReviews = lazyComponent(() => import('./ClosedReviews.svelte'));
+const TerminalReviewStrip = lazyComponent(() => import('./TerminalReviewStrip.svelte'), 'reviewboard');
+const ClosedReviews = lazyComponent(() => import('./ClosedReviews.svelte'), 'reviewboard');
 
 export const CLOSED_PANEL_ID = 'reviewboard.closed';
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from src.core.json_artifact import atomic_write_json, read_json_object
 
@@ -19,6 +19,21 @@ RETENTION_SECONDS = 9 * 24 * 3600
 
 CAPS_KEY = "_caps"
 BASELINE_KEY = "_baseline"
+
+
+def _parse_cap(raw: Any) -> Optional[Tuple[float, Optional[float], Optional[str]]]:
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        return (float(raw), None, None)
+    if isinstance(raw, dict):
+        until = raw.get("until")
+        if not isinstance(until, (int, float)) or isinstance(until, bool):
+            return None
+        noted_raw = raw.get("noted_at")
+        noted_at = float(noted_raw) if isinstance(noted_raw, (int, float)) and not isinstance(noted_raw, bool) else None
+        kind_raw = raw.get("kind")
+        kind = kind_raw if isinstance(kind_raw, str) and kind_raw else None
+        return (float(until), noted_at, kind)
+    return None
 
 
 def default_path() -> Path:
@@ -46,9 +61,12 @@ class RotationState:
         for key in [k for k, v in entries.items() if not k.startswith("_") and float(v.get("at", 0)) < horizon]:
             del entries[key]
         caps = entries.get(CAPS_KEY)
-        if caps is not None:
-            for account in [a for a, until in caps.items() if float(until) <= self._clock()]:
-                del caps[account]
+        if isinstance(caps, dict):
+            now = self._clock()
+            for account in list(caps):
+                parsed = _parse_cap(caps[account])
+                if parsed is None or parsed[0] <= now:
+                    del caps[account]
         atomic_write_json(self._path or default_path(), entries, log_event="limit_rotation_state_write_failed")
 
     def _entry(self, record_id: str) -> Dict[str, Any]:
@@ -114,25 +132,54 @@ class RotationState:
         self._save()
         return True
 
-    def note_cap(self, account_id: str, resets_at_epoch: float) -> None:
-        if resets_at_epoch <= self._clock():
+    def note_cap(
+        self,
+        account_id: str,
+        resets_at_epoch: float,
+        *,
+        kind: Optional[str] = None,
+        observed_at: Optional[float] = None,
+    ) -> None:
+        now = self._clock()
+        if resets_at_epoch <= now:
             return
         caps = self._all().setdefault(CAPS_KEY, {})
-        if float(caps.get(account_id, 0)) >= resets_at_epoch:
+        existing = _parse_cap(caps.get(account_id))
+        if existing is not None and existing[0] >= resets_at_epoch:
             return
-        caps[account_id] = resets_at_epoch
+        entry: Dict[str, Any] = {
+            "until": float(resets_at_epoch),
+            "noted_at": float(observed_at) if observed_at is not None else now,
+        }
+        if kind:
+            entry["kind"] = kind
+        caps[account_id] = entry
         self._save()
 
     def capped_accounts(self) -> set[str]:
         now = self._clock()
-        return {a for a, until in self._all().get(CAPS_KEY, {}).items() if float(until) > now}
+        caps = self._all().get(CAPS_KEY, {})
+        if not isinstance(caps, dict):
+            return set()
+        active: set[str] = set()
+        for account, raw in caps.items():
+            parsed = _parse_cap(raw)
+            if parsed is not None and parsed[0] > now:
+                active.add(account)
+        return active
+
+    def cap_info(self, account_id: str) -> Optional[Tuple[float, Optional[float], Optional[str]]]:
+        caps = self._all().get(CAPS_KEY, {})
+        if not isinstance(caps, dict):
+            return None
+        parsed = _parse_cap(caps.get(account_id))
+        if parsed is None or parsed[0] <= self._clock():
+            return None
+        return parsed
 
     def cap_until(self, account_id: str) -> Optional[float]:
-        raw = self._all().get(CAPS_KEY, {}).get(account_id)
-        if raw is None:
-            return None
-        val = float(raw)
-        return val if val > self._clock() else None
+        info = self.cap_info(account_id)
+        return info[0] if info is not None else None
 
     def clear_cap(self, account_id: str) -> bool:
         caps = self._all().get(CAPS_KEY)

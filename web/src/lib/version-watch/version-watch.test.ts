@@ -9,6 +9,7 @@ function state(overrides: Partial<VersionWatchState> = {}): VersionWatchState {
     pageClientBuild: 'aaa',
     latestClientBuild: '',
     dismissedClientBuild: '',
+    fileMissing: false,
     ...overrides,
   };
 }
@@ -91,6 +92,11 @@ describe('computeShowBanner', () => {
     expect(
       bannerKind(state({ latestServerVersion: 'v1.12.3', latestClientBuild: 'bbb' })),
     ).toBe('version');
+  });
+
+  test('a file that did not load offers a reload, and an update is named first', () => {
+    expect(bannerKind(state({ fileMissing: true }))).toBe('file');
+    expect(bannerKind(state({ fileMissing: true, latestClientBuild: 'bbb' }))).toBe('client');
   });
 
   test('dismissing a client build hides it, a further build reopens it', () => {

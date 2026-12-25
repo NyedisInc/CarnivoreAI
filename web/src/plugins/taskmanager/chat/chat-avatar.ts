@@ -1,8 +1,7 @@
 import { swarmRoster, type RosterAgent } from '../agents/agent-roster.svelte';
-import { colorBook } from '../swarm/agent-colors.svelte';
 import type { AgentColor } from '../swarm/characters';
 import { seedOf } from '../swarm/panel-state';
-import { floorSource } from '../../sdk';
+import { avatarColors } from './avatar-colors.svelte';
 
 export function rosterAgent(id: number | null): RosterAgent | null {
   return id === null ? null : (swarmRoster.agents.find((a) => a.id === id) ?? null);
@@ -18,7 +17,7 @@ export function rosterIdOfUuid(uuid: string): number | null {
 }
 
 export function avatarColorOf(agent: RosterAgent | null): AgentColor | null {
-  return agent ? colorBook(swarmRoster.agents, floorSource()).of(agent) : null;
+  return agent ? avatarColors().of(agent) : null;
 }
 
 export function avatarSeedOf(agent: RosterAgent | null, name: string): number | string {

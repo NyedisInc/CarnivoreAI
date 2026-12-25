@@ -68,11 +68,12 @@ describe('the computer select', () => {
 
 describe('an offline computer', () => {
   test('its dimension entry reads "<computer> through <time>"', async () => {
-    hoisted.authFetch.mockResolvedValue({ items: [
+    hoisted.authFetch.mockResolvedValue({ dimensions: { host: { items: [
       { key: 'local', label: 'mac', filter_value: 'local' },
       { key: 'install-studio', label: 'studio', filter_value: 'install-studio', through: '2026-10-12T14:05:00Z' },
-    ] });
-    const items = await dimensionValues('host', range.from, range.to);
-    expect(items.map((item) => item.label)).toEqual(['mac', `studio through ${clockLabel('2026-10-12T14:05:00Z')}`]);
+    ] }, model: { error: { code: 'stats_query_limit' } } } });
+    const found = await dimensionValues(['host', 'model']);
+    expect(Object.keys(found)).toEqual(['host']);
+    expect(found.host!.map((item) => item.label)).toEqual(['mac', `studio through ${clockLabel('2026-10-12T14:05:00Z')}`]);
   });
 });

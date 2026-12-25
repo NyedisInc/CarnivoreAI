@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers import built_bundle
+
 REPO = Path(__file__).resolve().parents[3]
 
 NODE_TIMEOUT_S = 120
@@ -19,7 +21,7 @@ SCRIPTS = sorted((REPO / "tests").rglob("*.node.mjs"))
 def run_node_script(script: Path, timeout_s: float = NODE_TIMEOUT_S) -> tuple[int, str]:
     try:
         done = subprocess.run(
-            ["node", str(script)], cwd=REPO, capture_output=True, text=True,
+            built_bundle.node_command(script), cwd=REPO, capture_output=True, text=True,
             timeout=timeout_s, check=False,
         )
     except subprocess.TimeoutExpired as err:

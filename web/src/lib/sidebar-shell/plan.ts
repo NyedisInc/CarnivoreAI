@@ -16,6 +16,7 @@ import { SEARCH_AGENTS_BAND, searchParts, type SearchAgentsPlan, type SearchConv
 import { activeCountFilter } from '../drawer/count-filter.svelte';
 import { linkMarkFor, type LinkState } from '../pack-machines/pack-meter-math';
 import { t } from '../i18n/index.svelte';
+import { areSavedRows } from '../../opscenter/api/poll.svelte';
 import { companySource, watchCompanies, type CompanySource } from './company-source.svelte';
 import { packSource, watchPack } from './pack-source.svelte';
 import { filterRowsByHost, offMachineIds } from './pack-filter';
@@ -28,7 +29,7 @@ import { parseAttrs } from './attr-string';
 import { NEW_GROUP_KEY } from './new-group-target';
 import { rollupHtml } from './subagent-rollup';
 import { rowHost, type RowHost } from './row-host';
-import { buildRowPlan, type GlyphChip, type RowPlan, type TextChip } from './row-plan';
+import { buildRowPlan, foldedRowPlan, type FoldedRowPlan, type GlyphChip, type RowPlan, type TextChip } from './row-plan';
 import { inactiveProjectIcon, movedAwayChip } from './row-chips';
 import { GHOST_PREFIX, ghostLeaderRows, placeLeaders, projectLeaderFirst, type LeaderIndex } from './leaders';
 import { GROUPS_FOLD_KEY, SPAWNED_FOLD_SUFFIX } from '../drawer/store-keys';
@@ -95,7 +96,7 @@ export interface SectionPlan {
     bodyId: string;
     heading: HeadingPlan;
     rows: RowPlan[];
-    sleepingRows?: RowPlan[];
+    sleepingRows?: RowPlan[] | FoldedRowPlan[];
     ghostRows?: RowPlan[];
     allAsleep?: boolean;
     sleepFoldManaged?: boolean;
@@ -306,7 +307,7 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
         heading.projectCount = visible.length;
         if (kids.length) heading.featuresCount = kids.length;
     } else if (key === 'pinned' || bandKind === 'group' || key === 'rogue') {
-        heading.countSummary = { live: liveCount, total: visible.length };
+        heading.countSummary = areSavedRows(visible) ? null : { live: liveCount, total: visible.length };
     }
     const ordered = archivedLast(orderBand(key, direct));
     const drawn = o.isProject ? projectLeaderFirst(ordered, ctx.leaders) : ordered;
@@ -333,7 +334,7 @@ function sectionPlan(ctx: Ctx, key: string, rows: SidebarRow[], o: SectionOpts):
         heading,
         rows: collapsed ? [] : uniqueKeys(liveDrawn.map(toPlan)),
         ...(ghostDrawn.length ? { ghostRows: uniqueKeys(ghostDrawn.map(toPlan)) } : {}),
-        ...(sleepDrawn.length ? { sleepingRows: uniqueKeys(sleepDrawn.map(toPlan)) } : {}),
+        ...(sleepDrawn.length ? { sleepingRows: isSleepFoldOpen(key) ? uniqueKeys(sleepDrawn.map(toPlan)) : uniqueKeys(sleepDrawn.map((r) => foldedRowPlan(r, ctx.host))) } : {}),
         spawned: kids.length && !collapsed ? spawnedPlan(ctx, key, kids) : null,
     };
 }
@@ -363,7 +364,7 @@ function spawnedPlan(ctx: Ctx, projectKey: string, kids: SidebarRow[]): SpawnedP
     };
 }
 
-function uniqueKeys(rows: RowPlan[]): RowPlan[] {
+function uniqueKeys<T extends { key: string }>(rows: T[]): T[] {
     const seen = new Map<string, number>();
     for (const r of rows) {
         const n = seen.get(r.key) || 0;
@@ -451,7 +452,7 @@ function companyPlan(
             ledHtml: PH.ledHtml(allRows, !open),
             pickedIconHtml: '',
             rollupHtml: '',
-            countSummary: { live: liveCount, total: countRows.length },
+            countSummary: areSavedRows(countRows) ? null : { live: liveCount, total: countRows.length },
             ...(orphaned ? {} : { menu: { kind: 'company', id: c.key, label: t('sidebar.company.menu.title', { name: label }) } as HeadingMenuPlan }),
             ...(tint ? { tint } : {}),
         },
@@ -588,7 +589,7 @@ function companyParts(
                 ledHtml: '',
                 pickedIconHtml: '',
                 rollupHtml: '',
-                countSummary: { live: liveCompanies, total: uniqueCompanyRows.length },
+                countSummary: areSavedRows(uniqueCompanyRows) ? null : { live: liveCompanies, total: uniqueCompanyRows.length },
             },
         });
         if (open) {

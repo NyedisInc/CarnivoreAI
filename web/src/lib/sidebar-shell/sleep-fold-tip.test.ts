@@ -63,4 +63,14 @@ describe('asleep fold tooltip (#3433)', () => {
         vi.advanceTimersByTime(SHOW_DELAY_MS + 50);
         expect(shownRows()).toHaveLength(2);
     });
+
+    it('draws the whole rows on the click that opens the line, and takes them away on the one that closes it', () => {
+        const toggle = (): HTMLElement => listEl.querySelector('[data-sleep-fold-toggle]') as HTMLElement;
+        const drawn = (): number => listEl.querySelectorAll('.sb-sleep-fold [data-asleep="1"]').length;
+        expect(drawn()).toBe(0);
+        toggle().click();
+        expect(drawn()).toBe(2);
+        toggle().click();
+        expect(drawn()).toBe(0);
+    });
 });

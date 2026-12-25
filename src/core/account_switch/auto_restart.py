@@ -72,6 +72,40 @@ def _pane_stop_timestamp(uuid: str, now: datetime) -> datetime:
     return _PANE_STOP_FIRST_SEEN.setdefault(uuid, now)
 
 
+CAP_LIFTED_MARGIN_PCT = 15.0
+
+CAP_LIFTED_LEDGER_LAG_SECONDS = 300.0
+
+
+def _cap_lifted_by_ledger(
+    row: Any,
+    cap_until: float,
+    noted_at: Optional[float],
+    cap_kind: Optional[str],
+    *,
+    threshold: float,
+    now: datetime,
+    tolerance_s: float = 3600.0,
+) -> bool:
+    fetched_at = getattr(row, "fetched_at", None)
+    if fetched_at is None:
+        return False
+    if noted_at is not None and fetched_at.timestamp() < noted_at + CAP_LIFTED_LEDGER_LAG_SECONDS:
+        return False
+    matching = [
+        w for w in row.windows
+        if w.resets_at is not None
+        and w.resets_at > now
+        and abs(w.resets_at.timestamp() - cap_until) <= tolerance_s
+    ]
+    if cap_kind:
+        matching = [w for w in matching if w.kind == cap_kind]
+    if not matching:
+        return False
+    clear_below = max(0.0, threshold - CAP_LIFTED_MARGIN_PCT)
+    return all(w.used_pct is not None and w.used_pct < clear_below for w in matching)
+
+
 def _reconcile_mismatched_caps(
     state: RotationState,
     rows: List[Any],
@@ -83,9 +117,10 @@ def _reconcile_mismatched_caps(
     by_id = {row.id: row for row in rows}
     tolerance_s = 3600.0
     for account_id in list(state.capped_accounts()):
-        cap_until = state.cap_until(account_id)
-        if cap_until is None:
+        info = state.cap_info(account_id)
+        if info is None:
             continue
+        cap_until, noted_at, cap_kind = info
         row = by_id.get(account_id)
         if row is None or not decide.eligible(row, now, threshold):
             continue
@@ -95,6 +130,23 @@ def _reconcile_mismatched_caps(
             if w.resets_at is not None and w.resets_at > now
         ]
         if any(abs(r - cap_until) <= tolerance_s for r in own_resets):
+            if _cap_lifted_by_ledger(
+                row,
+                cap_until,
+                noted_at,
+                cap_kind,
+                threshold=threshold,
+                now=now,
+                tolerance_s=tolerance_s,
+            ):
+                if state.clear_cap(account_id):
+                    logger.warning(
+                        "limit_rotation_lifted_cap_cleared",
+                        account_id=account_id,
+                        recorded_reset_epoch=cap_until,
+                        cap_kind=cap_kind,
+                        fetched_at=row.fetched_at.isoformat() if row.fetched_at is not None else None,
+                    )
             continue
         peer_matches = any(
             w.resets_at is not None and abs(w.resets_at.timestamp() - cap_until) <= tolerance_s
@@ -427,7 +479,22 @@ async def _pass(manager, snapshot, accounts, switch, *, now, monotonic, evidence
         started = await evidence.body_started_at(info)
         already_restarted = started is not None and started > stop.timestamp
         if not already_restarted and stop.resets_at is not None and stop.resets_at > now:
-            state.note_cap(account_id, stop.resets_at.timestamp())
+            row_for_account = next((r for r in rows if r.id == account_id), None)
+            observed_at = stop.timestamp.timestamp()
+            if row_for_account is None or not _cap_lifted_by_ledger(
+                row_for_account,
+                stop.resets_at.timestamp(),
+                observed_at,
+                stop.rate_limit_type,
+                threshold=switch.threshold_percent,
+                now=now,
+            ):
+                state.note_cap(
+                    account_id,
+                    stop.resets_at.timestamp(),
+                    kind=stop.rate_limit_type,
+                    observed_at=observed_at,
+                )
         session_uuid = await rotation.session_uuid(info)
         if session_uuid is None:
             skip("no_durable_key")

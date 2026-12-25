@@ -48,7 +48,7 @@ describe('the table', () => {
     expect(declared, 'tokens.css must declare --oc-foot-h').not.toBeNull();
     expect(Number(declared![1])).toBe(FOOT_H_PX);
     expect(source('opscenter/cells/terminal-live/TerminalFoot.svelte')).toMatch(/\.oc-tf \{[^}]*box-sizing: border-box;[^}]*min-height: var\(--oc-foot-h\);/);
-    expect(source('opscenter/cells/terminal-live/ShellFoot.svelte')).not.toContain('--oc-foot-h');
+    expect(source('opscenter/cells/terminal-live/ShellFoot.svelte')).toMatch(/min-height: calc\(var\(--oc-foot-h\) \+ 1px\);/);
     expect(HANDLE_PX).toBe(10);
   });
 

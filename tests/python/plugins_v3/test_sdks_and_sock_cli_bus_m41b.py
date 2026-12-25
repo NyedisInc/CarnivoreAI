@@ -327,6 +327,7 @@ on = ["pya:ping"]
     rt.supervisor.override_index("pya", True)
     rt.supervisor.override_index("pyb", True)
     await rt.start()
+    await rt.supervisor.settled()
     try:
         ctx_a = PluginContext(
             plugin_id="pya",
@@ -468,6 +469,7 @@ methods = ["hop"]
     rt.supervisor.override_index("tsbus", True)
     rt.supervisor.override_index("clibus", True)
     await rt.start()
+    await rt.supervisor.settled()
     try:
         ctx_ts = PluginContext(
             plugin_id="tsbus",

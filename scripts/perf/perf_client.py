@@ -1,9 +1,11 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Optional
 
 import httpx
@@ -39,7 +41,16 @@ def sample_process(pid: int) -> Optional[ProcessSample]:
     return ProcessSample(cpu_percent=cpu, rss_kb=rss_kb, child_count=child_count)
 
 
+def proc_stat_seconds(text: str, ticks_per_second: int) -> float:
+    fields = text.rpartition(")")[2].split()
+    return (int(fields[11]) + int(fields[12])) / ticks_per_second
+
+
 def cpu_seconds(pid: int) -> float:
+    try:
+        return proc_stat_seconds(Path(f"/proc/{pid}/stat").read_text(), os.sysconf("SC_CLK_TCK"))
+    except OSError:
+        pass
     out = subprocess.run(["ps", "-o", "cputime=", "-p", str(pid)],
                          capture_output=True, text=True, check=False)
     if out.returncode != 0 or not out.stdout.strip():

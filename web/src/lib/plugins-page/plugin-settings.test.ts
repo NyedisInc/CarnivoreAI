@@ -7,6 +7,7 @@ import { formIsShown, visibleSchema } from './plugin-extras';
 import '../plugins/builtin';
 import { saveCplug } from '../../plugins/save';
 import { cplugEnablement } from '../../plugins/host/enablement.svelte';
+import { preloadLazy } from '../../plugins/sdk/lazy.svelte';
 
 const t = (key: string): string => key;
 const ROW: CplugRow = {
@@ -111,6 +112,7 @@ describe('PluginSettings', () => {
     test('enabled save renders [data-save-settings] and no empty form', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
         cplugEnablement.enabled = { save: true };
+        await preloadLazy('save'); // the panel is a file of its own, which the window fetches while the feature is on
         const saveItem = toCplugItem({
             id: 'save',
             name_key: 'cplug.save.name',

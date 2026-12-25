@@ -1,6 +1,8 @@
 /* list, so the */
 import { POPOUT_CPLUGS } from '../popout';
 import type { CplugPopout } from '../sdk';
+import { preloadLazy } from '../sdk/lazy.svelte';
+import { tabFromSearch } from '../../lib/dynamic-tabs/tab-popout';
 import { cplugEnabled, followEnablement } from './enablement.svelte';
 import { setPanels } from '../../lib/cplug-ui/panel-views.svelte';
 import { setPluginTabs } from '../../lib/cplug-ui/plugin-tabs.svelte';
@@ -14,10 +16,12 @@ function applyPopoutPluginRows(rows: readonly StoreCplugRow[]): void {
 }
 
 export function startPopoutEnabled(cplugs: readonly CplugPopout[] = POPOUT_CPLUGS): void {
+  const shown = tabFromSearch(globalThis.location?.search ?? '');
   for (const part of cplugs) {
-    if (!part.start || !cplugEnabled(part.manifest)) continue;
+    if (!cplugEnabled(part.manifest)) continue;
+    if (part.tabs.some((tab) => tab.id === shown)) void preloadLazy(part.id);
     try {
-      part.start();
+      part.start?.();
     } catch (err) {
       console.error(`cplug ${part.id}: pop-out start failed`, err);
     }

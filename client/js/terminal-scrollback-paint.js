@@ -40,22 +40,51 @@ console.log('[TerminalScrollbackPaint Module] Loading...');
     function repaintUnder(controller, history, frames) {
         var term = controller.term;
         var view = null;
-        term.write('', function () { view = readView(term); });
+        var grid = null;
+        var end = { parts: [] };
+        var steps = [];
+        frames.forEach(function (frame) {
+            var last = steps[steps.length - 1];
+            if (!last || last.cols !== frame.cols || last.rows !== frame.rows) {
+                last = { cols: frame.cols, rows: frame.rows, parts: [] };
+                steps.push(last);
+            }
+            last.parts.push(frame.bytes);
+        });
+        steps.push(end);
+        var onto = function (step) {
+            if (!grid || term.cols !== grid.cols || term.rows !== grid.rows) return;
+            grid = { cols: step.cols, rows: step.rows };
+            if (term.cols === grid.cols && term.rows === grid.rows) return;
+            if (global.TerminalProvider) global.TerminalProvider.wrap(term).clearRenderer();
+            term.resize(grid.cols, grid.rows);
+        };
+        term.write('', function () {
+            view = readView(term);
+            grid = { cols: term.cols, rows: term.rows };
+            end.cols = term.cols;
+            end.rows = term.rows;
+            onto(steps[0]);
+        });
         var stdinOff = term.options && term.options.disableStdin;
         var quiet = term.parser && term.parser.registerOscHandler(REPLAY_OSC, function () {
             term.options.disableStdin = true;
             return true;
         });
         var head = new TextEncoder().encode('\x1bc\x1b]' + REPLAY_OSC + ';\x07\x1b[?1049l\x1b[2J\x1b[H');
-        var parts = [head, history].concat(frames);
-        var all = new Uint8Array(parts.reduce(function (n, part) { return n + part.length; }, 0));
-        parts.reduce(function (at, part) { all.set(part, at); return at + part.length; }, 0);
-        term.write(all, function () {
-            if (quiet) {
-                quiet.dispose();
-                term.options.disableStdin = stdinOff;
-            }
-            restoreView(controller, view);
+        steps[0].parts.unshift(head, history);
+        steps.slice(0, -1).forEach(function (step, i) {
+            var all = new Uint8Array(step.parts.reduce(function (n, part) { return n + part.length; }, 0));
+            step.parts.reduce(function (at, part) { all.set(part, at); return at + part.length; }, 0);
+            term.write(all, function () {
+                onto(steps[i + 1]);
+                if (steps[i + 1] !== end) return;
+                if (quiet) {
+                    quiet.dispose();
+                    term.options.disableStdin = stdinOff;
+                }
+                restoreView(controller, view);
+            });
         });
     }
 
@@ -65,9 +94,10 @@ console.log('[TerminalScrollbackPaint Module] Loading...');
         var connection = controller._connGen;
         var clearScrollback = !!(opts && opts.clearScrollback);
 
-        var frames = await (global.TerminalLayoutWait
-            ? global.TerminalLayoutWait.settleFrames(2)
-            : Promise.resolve());
+        var still = typeof controller._containerEl === 'function'
+            && global.TerminalReadiness?.unmoved?.(controller, controller._containerEl());
+        var frames = still || !global.TerminalLayoutWait ? 0
+            : await global.TerminalLayoutWait.settleFrames(2);
 
         if (opts && typeof opts.stillValid === 'function' && !opts.stillValid()) return 'stale';
 

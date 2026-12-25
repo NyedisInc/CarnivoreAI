@@ -190,6 +190,15 @@ describe('cold start and undecodable items', () => {
     expect(add).toHaveBeenCalledTimes(1);
   });
 
+  test('a row this browser saved last time knows no status: the session opens, not "already answered"', async () => {
+    install();
+    const row = { session: { id: 'ses_1' }, activity_status: 'unknown', startup_gate: null, provisional: true };
+    win.API = { listSessions: async () => [row] };
+    reply = { items: [] };
+    expect(await openApprovalFor('ses_1')).toBe('unknown');
+    expect(add).not.toHaveBeenCalled();
+  });
+
   test('a session on a startup screen with no item opens the session', async () => {
     install();
     win.API = { listSessions: async () => [{ session: { id: 'ses_1' }, activity_status: 'idle', startup_gate: 'awaiting_startup_prompt' }] };

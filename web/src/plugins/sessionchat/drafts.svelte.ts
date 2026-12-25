@@ -1,9 +1,8 @@
 import { SvelteMap } from 'svelte/reactivity';
+import { DRAFT_KEY_PREFIX, DRAFTS_KEY } from './stored-drafts';
 
 export const MAX_DRAFTS = 40;
 export const MAX_STORED_CHARS = 50_000;
-export const DRAFTS_KEY = 'carnivore.sessionchat.drafts.v1';
-export const DRAFT_KEY_PREFIX = 'carnivore.sessionchat.draft.v2.';
 
 export function draftKey(session: string): string {
   return DRAFT_KEY_PREFIX + session;

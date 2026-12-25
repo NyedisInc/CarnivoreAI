@@ -11,7 +11,8 @@ from typing import Any, Iterator
 
 import pytest
 
-from tests.helpers import temp_dir_cleanup
+from tests.helpers import built_bundle, temp_dir_cleanup
+from tests.helpers.built_bundle import pytest_runtest_makereport, pytest_runtest_setup  # noqa: F401
 
 temp_dir_cleanup.install()
 
@@ -22,6 +23,7 @@ _TEST_STATE_DIR = tempfile.mkdtemp(prefix="cc_test_state_")
 os.environ["CLOUDE_STATE_DIR"] = _TEST_STATE_DIR
 os.environ.pop("CARNIVORE_STATE_DIR", None)
 os.environ.pop("CLOUDECODE_STATE_DIR", None)
+os.environ["CARNIVORE_PLUGINS_LOAD_ALL"] = "1"
 
 os.environ.setdefault("DEFAULT_WORKING_DIR", tempfile.mkdtemp(prefix="cc_test_wd_"))
 
@@ -486,6 +488,9 @@ def _full_tier_files() -> frozenset[str]:
     )
 
 
+built_bundle.install()
+
+
 def pytest_collection_modifyitems(config, items) -> None:
     full_tier = _full_tier_files()
     root = Path(str(config.rootpath))
@@ -498,6 +503,7 @@ def pytest_collection_modifyitems(config, items) -> None:
             continue
         if rel in full_tier:
             item.add_marker(pytest.mark.full_tier)
+        built_bundle.mark_indirect(rel, item)
 
 
 @pytest.fixture

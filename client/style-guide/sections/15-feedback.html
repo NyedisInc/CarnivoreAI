@@ -158,8 +158,8 @@ a row. Loading is a word, never a spinner. Empty is a sentence and, when there i
         (<code>client/css/deep-link-notice.css</code>, <code>.deep-link-error__text</code>,
         <code>.deep-link-error__dismiss</code>).</dd>
     <dt>new version</dt>
-    <dd><code>VersionBanner.svelte</code> (<code>.vb-banner</code>): a reload offer when the server moved on, with reload and
-        dismiss (#576). It grows a collapsed what-is-new list (<code>.vb-news</code>, <code>.vb-list</code>, <code>.vb-row</code>, <code>.vb-tag</code>, <code>.vb-item</code>, <code>.vb-where</code>, <code>.vb-label</code>, <code>.vb-head</code>, <code>.vb-list--open</code>) fed by <code>GET /api/v1/whats-new</code> (#1196). The version chip in the footer is <code>.version-footer</code>.</dd>
+    <dd><code>VersionBanner.svelte</code> (<code>.vb-banner</code>): a reload offer when the server moved on, or when a screen's file did not
+        load (#3672), with reload and dismiss (#576). It grows a collapsed what-is-new list (<code>.vb-news</code>, <code>.vb-list</code>, <code>.vb-row</code>, <code>.vb-tag</code>, <code>.vb-item</code>, <code>.vb-where</code>, <code>.vb-label</code>, <code>.vb-head</code>, <code>.vb-list--open</code>) fed by <code>GET /api/v1/whats-new</code> (#1196). The version chip in the footer is <code>.version-footer</code>.</dd>
     <dt>offline marker</dt>
     <dd><code>OfflineMarker.svelte</code> (<code>.lsm</code>, <code>.lsm-label</code>, <code>.lsm-age</code>,
         <code>.lsm-retry</code>): the pop-out window's "offline, data may be stale" strip, bottom left. It shows only after

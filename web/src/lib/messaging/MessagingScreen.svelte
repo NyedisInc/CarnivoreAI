@@ -1,9 +1,9 @@
 <!-- settings > notifications > messaging -->
 <script lang="ts">
-    import { onMount } from 'svelte';
     import { t as reactiveT } from '../i18n/index.svelte';
     import { Button } from '../base';
     import type { Translate } from '../sessions/types';
+    import { cplugRow } from '../../plugins/host/enablement.svelte';
     import '../settings-page/panel-kit/panel-kit.css';
     import './messaging.css';
     import { createProvider, retryMessage, type Fetcher, type ProviderBody } from './api';
@@ -24,7 +24,9 @@
     let problem = $state('');
     let note = $state('');
 
-    onMount(() => attach(fetcher));
+    const off = $derived(cplugRow('messaging')?.enabled === false);
+
+    $effect(() => (off ? undefined : attach(fetcher)));
 
     async function act(work: () => Promise<void>, done = ''): Promise<boolean> {
         busy = true;
@@ -52,6 +54,7 @@
 
 <div class="tm" data-messaging="screen">
     <p class="tm__sub">{t('messaging.ui.intro')}</p>
+    {#if off}<p class="tm__note" data-messaging="off">{t('messaging.ui.off')}</p>{:else}
 
     <span class="oc-key">{t('messaging.ui.providers.title')}</span>
     {#each messaging.providers as provider (provider.id)}
@@ -92,4 +95,5 @@
     {#if note}<p class="tm__note" role="status" data-messaging="note">{note}</p>{/if}
     {#if problem}<p class="tm__problem" role="alert" data-messaging="problem">{problem}</p>{/if}
     {#if messaging.problem}<p class="tm__problem" role="alert" data-messaging="load-problem">{messaging.problem}</p>{/if}
+    {/if}
 </div>

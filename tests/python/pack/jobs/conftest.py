@@ -6,6 +6,7 @@ from typing import Iterator
 
 import pytest
 
+from src.core.federation import mesh_peers
 from src.core.pack.reserve.holds import HOLDS
 
 
@@ -14,6 +15,11 @@ def _empty_holds() -> Iterator[None]:
     HOLDS._entries.clear()
     yield
     HOLDS._entries.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_mesh_links(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mesh_peers, "REGISTRY", None)
 
 
 @pytest.fixture(autouse=True)

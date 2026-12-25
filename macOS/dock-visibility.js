@@ -6,7 +6,7 @@ function createDockVisibility({ app, BrowserWindow, platform = process.platform,
   let shown = null;
 
   function presentWindows() {
-    return BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isFocusable() && (w.isVisible() || w.isMinimized())).length;
+    return BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isFocusable()).length;
   }
 
   function refresh() {
@@ -32,7 +32,7 @@ function createDockVisibility({ app, BrowserWindow, platform = process.platform,
 
   function install() {
     app.on('browser-window-created', (_event, win) => {
-      for (const name of ['show', 'hide', 'minimize', 'restore', 'closed']) win.on(name, refresh);
+      for (const name of ['show', 'closed']) win.on(name, refresh);
       refresh();
     });
   }

@@ -59,7 +59,7 @@ describe('the Home load', () => {
       if (path === '/stats/catalog') return [];
       if (path === '/stats/settings') return { enabled: true, revision: 1 };
       if (path === '/stats/coverage') { await gate; side.coverage = true; return { minute_rows: 1 }; }
-      if (path.startsWith('/stats/dimensions')) { await gate; side.dimensions = true; return { items: [{ key: 'five_hour', label: '5-hour', filter_value: 'five_hour' }] }; }
+      if (path.startsWith('/stats/dimensions')) { await gate; side.dimensions = true; return { dimensions: { window: { items: [{ key: 'five_hour', label: '5-hour', filter_value: 'five_hour' }] } } }; }
       if (path === '/stats/query-batch') {
         const items = (JSON.parse(init?.body ?? '{}') as { items: QueryBody[] }).items;
         batches.push(items);

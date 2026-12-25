@@ -63,11 +63,23 @@ export function openMenuPages(doc: Document = document): MenuPage[] {
     return MENU_PAGES.filter((page) => doc.getElementById(page.containerId)?.firstElementChild);
 }
 
+const openingWatchers = new Set<() => void>();
+
+export function onMenuPageOpening(fn: () => void): () => void {
+    openingWatchers.add(fn);
+    return () => void openingWatchers.delete(fn);
+}
+
+export function pageOpening(): void {
+    for (const fn of [...openingWatchers]) fn();
+}
+
 export function closeMenuPagesExcept(
     except: string | null,
     doc: Document = document,
     deps: ShellDeps = defaultDeps,
 ): string[] {
+    if (except !== null) pageOpening();
     const ns = deps.web();
     const closed: string[] = [];
     for (const page of openMenuPages(doc)) {

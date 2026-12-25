@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional
 
 import structlog
 
@@ -23,7 +23,7 @@ from src.plugins.runtime.dispatch import HostDispatcher, HostServices
 from src.plugins.runtime.owner_tokens import OwnerTokens
 from src.plugins.runtime.process import REQUEST_TIMEOUT
 from src.plugins.runtime.socket_server import PluginSocketManager
-from src.plugins.runtime.supervisor import Supervisor, safe_mode_from_env
+from src.plugins.runtime.supervisor import STARTING, Supervisor, safe_mode_from_env
 from src.plugins.runtime.timers import TimerScheduler
 
 logger = structlog.get_logger()
@@ -110,6 +110,7 @@ class SidecarRuntime:
         self.supervisor.on_started = self._on_started
         self.index = sidecar_index.IndexAdapter(self, self._catalog_cache)
         self.folder_watch = folder_watch.FolderWatch(self)
+        self._boot_activation: Optional[asyncio.Task[None]] = None
         self._mcp_health_owner: Optional[str] = None
         self.mcp_health: Optional[HostMcpHealth] = None
         self.feed_fanout = feed_fanout.FeedFanout(
@@ -329,6 +330,7 @@ class SidecarRuntime:
 
         if any(self.safe_mode().values()) or not self.host.enabled(plugin_id):
             raise guards.Refused("disabled", "plugin_disabled")
+        await self.supervisor.settled(plugin_id)
         if self.supervisor.state(plugin_id) != TIER0_STATE:
             raise guards.Refused("disabled", self.supervisor.state(plugin_id))
         found = self.tier0_channels.get(plugin_id, channel)
@@ -362,6 +364,7 @@ class SidecarRuntime:
 
         if any(self.safe_mode().values()) or not self.host.enabled(plugin_id):
             raise guards.Refused("disabled", "plugin_disabled")
+        await self.supervisor.settled(plugin_id)
         if self.supervisor.state(plugin_id) != TIER0_STATE:
             raise guards.Refused("disabled", self.supervisor.state(plugin_id))
         d = sidecar_registry.find(plugin_id) or host_runtime.find(plugin_id)
@@ -426,20 +429,28 @@ class SidecarRuntime:
         return {"enabled": not why["off"], "safe_mode": {"env": why["env"], "owner": why["owner"], "active": why["env"] or why["owner"]},
                 "sandbox": self.sandbox_probe}
 
-    async def activate_enabled(self) -> None:
+    def _wanted(self) -> Iterator[Any]:
+        registry = sidecar_registry.current()
+        for d in registry.listed() if registry is not None else []:
+            if not any(self.safe_mode().values()) and self.host.enabled(d.id):
+                yield d
+
+    def _index_bound(self) -> bool:
+        return any(getattr(getattr(d, "manifest", None), "tier", None) == "catalog" for d in self._wanted())
+
+    async def activate_enabled(self, *, starting_only: bool = False) -> None:
+        if self._index_bound():
+            await self.index.ensure()
         if any(self.safe_mode().values()):
             return
-        registry = sidecar_registry.current()
-        wanted = [d for d in (registry.listed() if registry is not None else []) if self.host.enabled(d.id)]
-        if wanted:
-            if any(getattr(getattr(d, "manifest", None), "tier", None) == "catalog" for d in wanted):
-                await self.index.ensure()
-            for d in wanted:
-                try:
-                    await self.supervisor.activate(self.host.sidecar_spec(d))
-                    await self.mcp_health_switched(d.id, True)
-                except (sandbox.SandboxUnavailable, OSError, ValueError, KeyError) as exc:
-                    logger.warning("cplug_activate_failed", cplug=d.id, error_type=type(exc).__name__)
+        for d in self._wanted():
+            if starting_only and self.supervisor.state(d.id) != STARTING:
+                continue
+            try:
+                await self.supervisor.activate(self.host.sidecar_spec(d))
+                await self.mcp_health_switched(d.id, True)
+            except (sandbox.SandboxUnavailable, OSError, ValueError, KeyError) as exc:
+                logger.warning("cplug_activate_failed", cplug=d.id, error_type=type(exc).__name__)
         plugin_channels.sync_all(
             self.host,
             self._all_definitions(),
@@ -604,19 +615,40 @@ class SidecarRuntime:
         await self._apply()
         await prune_gone.prune_pass(self)
         await self.index.sync()
-        await self.activate_enabled()
+        if self._index_bound():
+            self.supervisor.expect([d.id for d in self._wanted()])
+            self._boot_activation = asyncio.create_task(self._activate_after_index())
+        else:
+            await self.activate_enabled()
         self.plugin_bus.start()
         from src.plugins.host import sideload_routes  # noqa: PLC0415
 
         sideload_routes.arm_expiry(self.app, self)
+        if self._boot_activation is None:
+            await self._report_boot()
+        self.folder_watch.start()
+
+    async def _activate_after_index(self) -> None:
+        try:
+            await self.activate_enabled(starting_only=True)
+        except Exception as exc:  # noqa: BLE001
+            logger.error("cplug_boot_activation_failed", error_type=type(exc).__name__)
+        finally:
+            self.supervisor.stop_expecting()
+        await self._report_boot()
+
+    async def _report_boot(self) -> None:
         if isinstance(self.host, Host):
             from src.core.plugin_health.boot import run_boot_report  # noqa: PLC0415
 
             await run_boot_report(self.host, self)
             self.host.publish(CPLUGS_TOPIC)
-        self.folder_watch.start()
 
     async def stop(self) -> None:
+        if self._boot_activation is not None:
+            self._boot_activation.cancel()
+            await asyncio.gather(self._boot_activation, return_exceptions=True)
+            self.supervisor.stop_expecting()
         await self.folder_watch.stop()
         self.runs.uninstall()
         await self.plugin_bus.stop()

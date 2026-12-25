@@ -77,6 +77,10 @@ def check_definitions(defs: Tuple[CplugDefinition, ...]) -> None:
             legacy_owner[m.renamed_from] = m.id
             legacy_field[m.renamed_from] = "renamed_from"
         s = m.surfaces
+        if s.feed:
+            raise RegistryError(f"{m.id}: feed plugins arrive with docs/cplugs.md section 8 slice 4")
+        if d.parked:
+            continue
         if bool(d.router) != s.routes:
             raise RegistryError(f"{m.id}: surfaces.routes is {s.routes} but the definition {'has' if d.router else 'has no'} router")
         if d.router is not None and d.router.prefix != router_prefix(m.id, third_party=m.tier not in TIERS):
@@ -88,8 +92,6 @@ def check_definitions(defs: Tuple[CplugDefinition, ...]) -> None:
                 raise RegistryError(f"{m.id}: tool {name} gate {spec.gate!r} is not one of {GATES}")
         if bool(d.storage) != s.storage:
             raise RegistryError(f"{m.id}: surfaces.storage is {s.storage} but the definition {'has' if d.storage else 'has no'} storage")
-        if s.feed:
-            raise RegistryError(f"{m.id}: feed plugins arrive with docs/cplugs.md section 8 slice 4")
     for old, owner in legacy_owner.items():
         if old in seen:
             what = "renamed_from" if legacy_field.get(old) == "renamed_from" else "retired plugin id"
@@ -110,6 +112,33 @@ def definitions() -> Tuple[CplugDefinition, ...]:
         plugin_ai.register_features(CPLUGS)
         _definitions = renamed.resolve_requires(CPLUGS)
     return _definitions
+
+
+_on_loaded: List[Callable[[CplugDefinition], None]] = []
+
+
+def on_loaded(listener: Callable[[CplugDefinition], None]) -> None:
+    _on_loaded.append(listener)
+
+
+async def load(cplug_id: str) -> Optional[Any]:
+    global _definitions
+    found = find(cplug_id)
+    if not isinstance(found, CplugDefinition) or not found.parked:
+        return found
+    from src.plugins.registry import load_plugin  # noqa: PLC0415
+
+    fresh = await asyncio.to_thread(load_plugin, cplug_id)
+    if not find(cplug_id).parked:
+        return find(cplug_id)
+    swapped = renamed.resolve_requires(tuple(fresh if d.id == cplug_id else d for d in definitions()))
+    check_definitions(swapped)
+    _definitions = swapped
+    loaded = find(cplug_id)
+    for listener in _on_loaded:
+        listener(loaded)
+    logger.info("cplug_loaded", cplug=cplug_id)
+    return loaded
 
 
 def hidden(d: CplugDefinition) -> bool:
@@ -355,6 +384,14 @@ class Host:
             owner_state.update(self.state_dir, d.manifest, None, mutate)
         return dict(moved)
 
+    async def _with_code(self, d: CplugDefinition) -> Optional[CplugDefinition]:
+        try:
+            return await load(d.id)
+        except Exception as exc:  # noqa: BLE001
+            logger.error("cplug_load_failed", cplug=d.id, error_type=type(exc).__name__, error=str(exc)[:300], exc_info=True)
+            self.unavailable[d.id] = f"could not be loaded: {type(exc).__name__}"
+            return None
+
     async def _hook(self, d: CplugDefinition, which: str, *, at_boot: bool = False) -> None:
         system = system_lifecycle.HOOKS.get(d.id)
         if which == "start":
@@ -377,7 +414,10 @@ class Host:
                 self.unavailable[d.id] = f"start hook failed: {type(exc).__name__}{reason}"
 
     async def start(self) -> None:
-        pending = [d for d in definitions() if self.enabled(d.id) and d.id not in self._started]
+        for d in definitions():
+            if d.parked and self.enabled(d.id):
+                await self._with_code(d)
+        pending = [d for d in definitions() if not d.parked and self.enabled(d.id) and d.id not in self._started]
         pending_ids = {d.id for d in pending}
         completed: set = set(self._started)
         try:
@@ -427,8 +467,12 @@ class Host:
             self.publish("browser_pages")
         if enabled and cplug_id not in self._started:
             self.unavailable.pop(cplug_id, None)
-            self._started.add(cplug_id)
-            await self._hook(d, "start")
+            loaded = await self._with_code(d)
+            if loaded is not None:
+                d = loaded
+            if loaded is not None and self.enabled(cplug_id) and cplug_id not in self._started:
+                self._started.add(cplug_id)
+                await self._hook(d, "start")
         elif not enabled and cplug_id in self._started:
             self._started.discard(cplug_id)
             await self._hook(d, "stop")
@@ -449,6 +493,16 @@ class Host:
             safe_mode_active=safe_active,
             supervisor=sup,
         )
+
+    async def follow_switches(self) -> None:
+        for d in definitions():
+            enabled = self.enabled(d.id)
+            if enabled == (d.id in self._started):
+                continue
+            try:
+                await self.switched(d.id, enabled)
+            except Exception as exc:  # noqa: BLE001
+                logger.error("cplug_follow_switch_failed", cplug=d.id, enabled=enabled, error_type=type(exc).__name__, error=str(exc)[:300], exc_info=True)
 
     async def _switch_sidecar(self, d: SidecarDefinition, enabled: bool) -> None:
         from src.plugins.host import plugin_channels, ui_slots  # noqa: PLC0415

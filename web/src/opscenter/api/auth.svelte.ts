@@ -188,11 +188,17 @@ export function authFetch<T>(
 ): Promise<T> {
   const dedupe = retrying ? undefined : (globalThis as { BootFetchDedupe?: BootFetchDedupe }).BootFetchDedupe;
   if (!dedupe) return request(path, init, retrying, readBody<T>);
-  return dedupe.run(`${BASE}${path}`, init, () => request(path, init, retrying, readBody<T>)) as Promise<T>;
+  return dedupe.run(`${BASE}${path}`, init, () => request(path, whileLoading(init, dedupe), retrying, readBody<T>)) as Promise<T>;
+}
+
+function whileLoading(init: RequestInit, dedupe: BootFetchDedupe): RequestInit {
+  const isRead = !init.method || init.method.toUpperCase() === 'GET';
+  return isRead && dedupe.isOpen?.() ? { priority: 'low', ...init } : init;
 }
 
 interface BootFetchDedupe {
   run(key: string, init: RequestInit, start: () => Promise<unknown>): Promise<unknown>;
+  isOpen?(): boolean;
 }
 
 export function authFetchBlob(path: string, init: RequestInit = {}): Promise<Blob> {
@@ -253,6 +259,8 @@ async function request<T>(
   }
 
   if (response.status === 401) {
+    const stored = read(ACCESS_KEY);
+    if (!retrying && stored && stored !== token) return request(path, init, false, answer);
     if (!retrying && hasRefreshToken()) {
       const rotated = await refreshTokens();
       if (rotated) return request(path, init, true, answer);

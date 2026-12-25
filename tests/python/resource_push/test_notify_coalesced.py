@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 
 from src.core import resource_push
 from src.core.resource_push.notifier import ResourceNotifier
-from src.core.resource_push.topics import PROJECTS, LAYOUTS
+from src.core.resource_push.topics import LAYOUTS, PROJECTS, PROJECTS_WORK
 
 
 def _run(coro):
@@ -40,7 +40,7 @@ def test_burst_sends_one_now_and_one_trailing_and_other_topics_are_immediate() -
 def test_work_stamp_path_coalesces(monkeypatch) -> None:
     from src.core import session_work_stamp as sws
 
-    async def scenario() -> int:
+    async def scenario() -> List[List[str]]:
         frames: List[Dict[str, Any]] = []
         notifier = ResourceNotifier(lambda f: frames.append(f) or 1, asyncio.get_running_loop(),
                                     window_seconds=0.0)
@@ -62,6 +62,6 @@ def test_work_stamp_path_coalesces(monkeypatch) -> None:
         notifier.close()
         resource_push.notifier._active = None
         assert counter["n"] == 10
-        return len([f for f in frames if PROJECTS in f["topics"]])
+        return [f["topics"] for f in frames]
 
-    assert _run(scenario()) == 1
+    assert _run(scenario()) == [[PROJECTS_WORK]]

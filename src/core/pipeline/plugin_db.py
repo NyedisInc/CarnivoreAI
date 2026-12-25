@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from src.core.db import MMAP_BYTES
 from src.core.db_reuse.thread_connections import ThreadConnections
 from src.core.pipeline import contract as C
 
@@ -38,7 +39,7 @@ def _connect(path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA cache_size=-32000")
     conn.execute("PRAGMA temp_store=MEMORY")
-    conn.execute("PRAGMA mmap_size=134217728")
+    conn.execute(f"PRAGMA mmap_size={MMAP_BYTES}")
     return conn
 
 

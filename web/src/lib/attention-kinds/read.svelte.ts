@@ -1,9 +1,11 @@
 /* the Task Manager */
 import { approvals, startApprovals } from '../approvals/approvals.svelte';
 import { isQuestionItem, type ApprovalItem } from '../approvals/approvals-model';
-import { holdAggregate, huddle, startTaskManager } from '../../plugins/taskmanager/huddle.svelte';
+import { huddle } from '../../plugins/taskmanager/huddle.svelte';
 import { alertCenter, startAlertCenter } from '../app-alerts/alerts.svelte';
 import { t } from '../i18n/index.svelte';
+import { holdList } from '../task-status-list/state.svelte';
+import { taskManagerAddonOn } from '../task-manager-schedules/task-manager-addon.svelte';
 import { acquireScheduledRuns, releaseScheduledRuns } from '../../opscenter/api/scheduled-runs.svelte';
 import { bellGroups, startBellGroups } from '../sidebar-waiting/waiting-groups.svelte';
 import { rowsInGroups } from '../sidebar-waiting/waiting-groups';
@@ -17,10 +19,9 @@ let holders = 0;
 /* the Task Manager */
 export function startAttentionSources(): () => void {
   startApprovals();
-  startTaskManager();
   startAlertCenter();
   startBellGroups();
-  const releaseTaskManager = holdAggregate();
+  const releaseTaskManager = holdList();
   runs = acquireScheduledRuns();
   holders += 1;
   let released = false;
@@ -60,5 +61,5 @@ export function attentionUnread(): boolean {
 }
 
 export function attentionBroken(): boolean {
-  return approvals.status === 'error' && huddle.status === 'error' && alertCenter.status !== 'ok';
+  return approvals.status === 'error' && (huddle.status === 'error' || !taskManagerAddonOn()) && alertCenter.status !== 'ok';
 }

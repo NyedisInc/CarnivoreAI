@@ -4,7 +4,6 @@ import json
 import os
 import shlex
 import sys
-import urllib.request
 
 EXEMPT = frozenset({
     "git", "gh", "ls", "cat", "head", "tail", "grep", "rg", "sed", "awk", "wc", "echo", "cd", "pwd", "mkdir", "mv", "cp", "rm",
@@ -121,6 +120,8 @@ def ask(path, payload):
     url, token, session = _env("HOOK_URL"), _env("HOOK_TOKEN"), _env("SESSION_ID")
     if not (url and token and session and "/api/v1/" in url):
         return None
+    import urllib.request
+
     base = url.split("/api/v1/", 1)[0]
     request = urllib.request.Request(
         base + "/api/v1/pack/jobs/" + path,

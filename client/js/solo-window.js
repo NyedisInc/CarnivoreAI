@@ -59,11 +59,12 @@
         return push && typeof push.rows === 'function' ? push.rows(name) : null;
     }
 
-    function readList() {
+    function readList(id) {
         var live = pushed('list');
         if (live) return Promise.resolve(live);
         if (!window.API || typeof window.API.listSessions !== 'function') return Promise.resolve(null);
-        return window.API.listSessions().then(function (rows) { return rows; }, function () { return null; });
+        return window.API.listSessions({ saved: function (rows) { return !!findRow(rows, id); } })
+            .then(function (rows) { return rows; }, function () { return null; });
     }
 
     function nameOf(info) {
@@ -120,7 +121,7 @@
         if (row === null || ended) return Promise.resolve();
         if (busy) { again = true; return Promise.resolve(); }
         busy = true;
-        return readList().then(function (rows) {
+        return readList(row).then(function (rows) {
             var info = findRow(rows, row);
             if (info && info.session && info.session.id) {
                 setTitle(info);
@@ -170,7 +171,7 @@
 
     function showRowInMain(id) {
         var NG = window.NavigationGeneration;
-        return readList().then(function (rows) {
+        return readList(id).then(function (rows) {
             var info = findRow(rows, id);
             if (!info || !info.session) return undefined;
             var nav = NG ? NG.begin('show-row:' + id, { gesture: false }) : null;

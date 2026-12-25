@@ -91,7 +91,6 @@ function settle(screenId, terminalFirst) {
     const { ctx, calls, setScreen } = load();
     setScreen('launchpad-screen');
     ctx.LaunchpadHost.enter();
-    calls.length = 0;
 
     setScreen(screenId);
     const home = () => {
@@ -131,13 +130,32 @@ test('the gate is read out of the document, not out of the transition', () => {
     assert.equal(ctx.DashboardPolls.wanted(), true);
 });
 
-test('a second sync in the same state is a no-op, not a second burst', () => {
+test('a switch between two agents restarts nothing; another screen, a sign-in or a new bundle does (#3668)', () => {
     const { ctx, calls, setScreen } = load();
-    setScreen('terminal-screen');
-    ctx.DashboardPolls.sync();
+    let token = 'one';
+    ctx.localStorage = { getItem: () => token };
     calls.length = 0;
+    setScreen('terminal-screen');
+    ctx.TerminalGridHost.apply();
+    assert.deepEqual(calls, ['resume']);
+    setScreen(null);
+    setScreen('terminal-screen');
+    ctx.TerminalGridHost.apply();
+    assert.deepEqual(calls, ['resume'], 'no second burst of reads');
+    token = 'two';
+    ctx.TerminalGridHost.apply();
+    assert.equal(calls.length, 2, 'new credentials are picked up');
+    setScreen('launchpad-screen');
+    ctx.TerminalGridHost.apply();
+    assert.equal(calls.length, 3, 'the home screen reads afresh');
+    ctx.CloudeWeb = { ...ctx.CloudeWeb };
     ctx.DashboardPolls.sync();
-    assert.ok(!calls.includes('pause'), 'a repeat sync must not pause a live screen');
+    assert.equal(calls.length, 4, 'a bundle that was never resumed is');
+    setScreen(null);
+    ctx.DashboardPolls.sync();
+    setScreen('launchpad-screen');
+    ctx.DashboardPolls.sync();
+    assert.deepEqual(calls.slice(4), ['pause', 'resume'], 'a pause is always undone');
 });
 
 test('a bundle that has not evaluated yet is not an error', () => {

@@ -24,6 +24,7 @@
 
     function alreadyAttachedTo(name) {
         if (!name) return false;
+        if (window.App && window.App.currentScreen === 'launchpad') return false;
         var sidebar = window.SessionSidebar;
         if (!sidebar || typeof sidebar.activeTmuxName !== 'function') return false;
         var active = sidebar.activeTmuxName();
@@ -35,12 +36,13 @@
         if (!sessionId || !window.API || !window.App) return Promise.resolve(false);
 
         if (alreadyAttachedTo(toast && toast.session_name)) {
+            if (window.NavigationGeneration) window.NavigationGeneration.claim();
             return Promise.resolve(true);
         }
 
         var nav = window.NavigationGeneration
             ? window.NavigationGeneration.begin('toast:' + sessionId, { gesture: true }) : null;
-        return window.API.listSessions()
+        return window.API.listSessions({ saved: function (rows) { return !!findSession(rows, sessionId); } })
             .then(function (sessions) {
                 if (!Array.isArray(sessions)) {
                     console.warn('[ToastNavigate] session listing was malformed, cannot confirm status');

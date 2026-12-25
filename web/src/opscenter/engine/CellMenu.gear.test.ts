@@ -18,6 +18,9 @@ import { homeLayout } from './layout.svelte';
 import { layoutEditor } from '../layout-editor/editor.svelte';
 import { drawerZone } from '../../lib/drawer-zone/zone-store.svelte';
 import { installPopoverPolyfill } from '../../lib/popover-jsdom-polyfill';
+import { cplugEnablement } from '../../plugins/host/enablement.svelte';
+
+cplugEnablement.enabled = { taskmanager: true }; // off on a new install (#3664); these cases are about a computer that has it on
 
 installPopoverPolyfill();
 

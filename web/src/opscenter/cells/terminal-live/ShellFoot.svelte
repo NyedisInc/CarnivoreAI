@@ -54,7 +54,7 @@
       flex-wrap: nowrap;
       gap: 10px;
       padding: 3px var(--oc-space-3);
-      min-height: 1.5em;
+      min-height: calc(var(--oc-foot-h) + 1px);
       background: var(--oc-ground-titlerow);
       border-top: 1px solid var(--oc-line-rule);
       font-size: var(--oc-fs-label);

@@ -10,6 +10,7 @@ import pytest
 from src.config.mcp import McpConfig
 from src.core.mcp import agent_tool_switches, tool_groups, tool_switches, tools
 from src.core.mcp.caller import AgentCaller
+from tests.python.cplugs.owner import task_manager_on_unless_stored  # noqa: F401
 from tests.python.mcp.test_mcp_endpoint import env  # noqa: F401
 
 pytestmark = pytest.mark.real_agent_tool_switches

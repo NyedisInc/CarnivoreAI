@@ -270,6 +270,9 @@ def test_all_visible_tiers_serve_sandboxed_views_with_frame_css(
         defn = SidecarDefinition(manifest, item_id or "acme/viewplug", "uuid-viewplug", code_root, tmp_path / "data", "KEY1")
 
     class _Sup:
+        async def settled(self, _pid: str) -> None:
+            pass
+
         def state(self, _pid: str) -> str:
             return "running"
 

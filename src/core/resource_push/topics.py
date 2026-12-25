@@ -137,5 +137,8 @@ def keyed(family: str, key: str) -> str:
     return f"{family}{KEY_SEPARATOR}{key}"
 
 
+PROJECTS_WORK = keyed(PROJECTS, "work")
+
+
 def family_of(topic: str) -> str:
     return topic.split(KEY_SEPARATOR, 1)[0]

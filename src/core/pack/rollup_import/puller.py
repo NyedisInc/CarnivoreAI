@@ -19,10 +19,10 @@ from src.core.pack.rollup_import import relay_pull, relay_store, signed, store, 
 logger = structlog.get_logger()
 
 ROLLUP_PATH = "/federation/pack/rollup"
-MIN_INTERVAL_SECONDS = 15.0
+MIN_INTERVAL_SECONDS = 60.0
+RETRY_SECONDS = 15.0
 SLOW_SECONDS = 10.0
 MAX_PAUSE_SECONDS = 300.0
-V2_REFRESH_INTERVAL_SECONDS = 60.0
 PAGE_BYTES = 512 * 1024
 BULK_MAX_BODY = 1024 * 1024 + 64 * 1024
 MAX_PAGES = 5000
@@ -54,6 +54,7 @@ class RollupImporter:
         self._self_id = self_id
         self._busy: Set[str] = set()
         self._last_attempt: Dict[str, float] = {}
+        self._last_done: Dict[str, float] = {}
         self._pause: Dict[str, Tuple[float, float]] = {}
         self._noted: Set[Tuple[str, str]] = set()
         self.members: FrozenSet[str] = frozenset()
@@ -136,6 +137,14 @@ class RollupImporter:
     def _paused(self, peer_id: str) -> bool:
         return self._clock() < self._pause.get(peer_id, (0.0, 0.0))[0]
 
+    def _spaced(self, key: str) -> bool:
+        now, never = self._clock(), float("-inf")
+        return (now - self._last_done.get(key, never) >= MIN_INTERVAL_SECONDS
+                and now - self._last_attempt.get(key, never) >= RETRY_SECONDS)
+
+    def finished(self, key: str) -> None:
+        self._last_done[key] = self._last_attempt.get(key, self._clock())
+
     def _watched(self, peer_id: str, post: PostFn) -> PostFn:
         async def call(method: str, path: str, body: Optional[dict]) -> Tuple[int, Any]:
             started, status = self._clock(), 0
@@ -146,7 +155,7 @@ class RollupImporter:
                 if status == 200 and self._clock() - started <= SLOW_SECONDS:
                     self._pause.pop(peer_id, None)
                 else:
-                    length = min(MAX_PAUSE_SECONDS, max(MIN_INTERVAL_SECONDS, self._pause.get(peer_id, (0.0, 0.0))[1] * 2))
+                    length = min(MAX_PAUSE_SECONDS, max(RETRY_SECONDS, self._pause.get(peer_id, (0.0, 0.0))[1] * 2))
                     self._pause[peer_id] = (self._clock() + length, length)
 
         return call
@@ -176,12 +185,11 @@ class RollupImporter:
         self._busy.add(peer_id)
         post = self._watched(peer_id, post)
         try:
-            now = self._clock()
-            if now - self._last_attempt.get(peer_id, float("-inf")) >= MIN_INTERVAL_SECONDS:
-                self._last_attempt[peer_id] = now
+            if self._spaced(peer_id):
+                self._last_attempt[peer_id] = self._clock()
                 await self._pull(peer_id, post, await asyncio.to_thread(self._read_state, peer_id))
             relay_key = peer_id + "#relay"
-            if not self._paused(peer_id) and caps_mod.has(caps, caps_mod.CAP_ROLLUP_RELAY) and self._clock() - self._last_attempt.get(relay_key, float("-inf")) >= MIN_INTERVAL_SECONDS:
+            if not self._paused(peer_id) and caps_mod.has(caps, caps_mod.CAP_ROLLUP_RELAY) and self._spaced(relay_key):
                 self._last_attempt[relay_key] = self._clock()
                 await relay_pull.pull_relay(self, peer_id, post)
         except asyncio.CancelledError:
@@ -232,14 +240,14 @@ class RollupImporter:
         if post is None or self._paused(peer_id):
             return
         post = self._watched(peer_id, post)
-        now = self._clock()
-        own_interval = MIN_INTERVAL_SECONDS if usage_or_init_due else V2_REFRESH_INTERVAL_SECONDS
-        if own_due and now - self._last_attempt.get(peer_id, float("-inf")) >= own_interval:
-            self._last_attempt[peer_id] = now
+        if own_due and state is None:
+            self._last_done.pop(peer_id, None)
+        if own_due and self._spaced(peer_id):
+            self._last_attempt[peer_id] = self._clock()
             await self._pull(peer_id, post, state)
         relay_key = peer_id + "#relay"
-        if relay_due and not self._paused(peer_id) and now - self._last_attempt.get(relay_key, float("-inf")) >= MIN_INTERVAL_SECONDS:
-            self._last_attempt[relay_key] = now
+        if relay_due and not self._paused(peer_id) and self._spaced(relay_key):
+            self._last_attempt[relay_key] = self._clock()
             await relay_pull.pull_relay(self, peer_id, post)
 
     def _relay_cursor(self, peer_id: str) -> int:
@@ -329,6 +337,7 @@ class RollupImporter:
                         await asyncio.to_thread(self._v2_signed, peer_id, *v2_later)
                     elif v2_unsigned is not None:
                         await asyncio.to_thread(self._v2_unsigned, peer_id, v2_unsigned[0], v2_unsigned[1])
+                self.finished(peer_id)
                 logger.debug("pack_rollup_pulled", peer=peer_id[:8], revision=until)
                 return
             nxt = page.get("next_cursor")

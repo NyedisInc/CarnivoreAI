@@ -57,7 +57,7 @@ def test_dimensions_range_is_optional_and_filters_are_explicit(monkeypatch, worl
     _call("stats_dimensions_list", {"dimension": "model"})
     (_, kw), = seen
     assert kw["from_"] is None and kw["to"] is None and kw["account_id"] is None and kw["window"] is None
-    assert (kw["limit"], kw["cursor"], kw["dimension"]) == (stats_tools.DEFAULT_CONTRIBUTION_ROWS, 0, "model")
+    assert (kw["limit"], kw["cursor"], kw["dimension"]) == (stats_tools.DEFAULT_CONTRIBUTION_ROWS, 0, ["model"])
 
 
 def test_annotations_event_log_and_conversations_pass_defaults(monkeypatch, world):

@@ -5,8 +5,8 @@ import { taskManagerPrefs } from './task-manager-prefs.svelte';
 import { LIST_PARAM } from './huddle-model';
 import { TASK_MANAGER_TAB } from './huddle-tab-id';
 
-const HuddleBody = lazyComponent(() => import('./HuddleBody.svelte'));
-const SwarmTitleActions = lazyComponent(() => import('./swarm/SwarmTitleActions.svelte'));
+const HuddleBody = lazyComponent(() => import('./HuddleBody.svelte'), 'taskmanager');
+const SwarmTitleActions = lazyComponent(() => import('./swarm/SwarmTitleActions.svelte'), 'taskmanager');
 
 export const taskManagerTab: DynamicTabDef = {
   id: TASK_MANAGER_TAB,

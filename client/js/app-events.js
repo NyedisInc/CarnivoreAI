@@ -190,6 +190,8 @@ console.log('[AppEvents Module] Loading...');
         if (!frame || typeof frame !== 'object') return false;
         var type = frame.type;
 
+        globalThis.BootFetchDedupe?.heard?.(frame);
+
         notify(frame);
 
         if (type === 'events.hello') {
@@ -198,6 +200,7 @@ console.log('[AppEvents Module] Loading...');
             return true;
         }
         if (type === 'session.status' || type === 'sessions.changed') {
+            // the pushed listing
             var push = globalThis.ListingPush;
             if (!(push && typeof push.isLive === 'function' && push.isLive())) {
                 refreshSessionSurfaces();

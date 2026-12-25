@@ -8,7 +8,7 @@ from collections import deque
 from typing import Any, Callable, Deque, Dict, Tuple
 
 import structlog
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from src.core.mcp import trusted_proxy
@@ -153,7 +153,7 @@ def _map_webhook_refusal(code: str) -> HTTPException:
     return _error(401, code, "webhook verification failed")
 
 
-@public_router.post("/cplugs/{cplug_id}/webhook/{hook_name}")
+@public_router.post("/cplugs/{cplug_id}/webhook/{hook_name}", dependencies=[Depends(sidecar_routes.judged)])
 async def receive_webhook(cplug_id: str, hook_name: str, request: Request) -> JSONResponse:
     """Verify and deliver an inbound webhook to an enabled plugin."""
     host = runtime.host_for(request.app)

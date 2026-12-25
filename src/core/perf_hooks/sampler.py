@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import gc
 import os
@@ -8,8 +9,9 @@ import sys
 import threading
 import time
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, TypeVar
 
 import structlog
 
@@ -34,10 +36,21 @@ _PARKED_LEAVES = frozenset({
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))) + os.sep
 _STDLIB = os.path.dirname(os.__file__) + os.sep
 _running = threading.Lock()
+T = TypeVar("T")
 
 
 class ProfileBusyError(Exception):
     pass
+
+
+@contextmanager
+def one_at_a_time() -> Iterator[None]:
+    if not _running.acquire(blocking=False):
+        raise ProfileBusyError("a profile or a memory report is already running")
+    try:
+        yield
+    finally:
+        _running.release()
 
 
 @dataclass(frozen=True)
@@ -236,11 +249,9 @@ def _tables(agg: _Aggregate, top: int, by_cpu: bool) -> Dict[str, Any]:
 
 def run_profile(request: ProfileRequest) -> Dict[str, Any]:
     request = _clamp(request)
-    if not _running.acquire(blocking=False):
-        raise ProfileBusyError("a profile is already running")
     gc_timer = _GcTimer()
     agg = _Aggregate()
-    try:
+    with one_at_a_time():
         job_counter.reset()
         call_counter.start()
         gc.callbacks.append(gc_timer)
@@ -270,13 +281,9 @@ def run_profile(request: ProfileRequest) -> Dict[str, Any]:
         logger.info("perf_profile_done", seconds=result["seconds"], ticks=ticks,
                     process_pct_of_core=result["process_pct_of_core"], samples=agg.samples)
         return result
-    finally:
-        _running.release()
 
 
-async def profile(request: ProfileRequest) -> Dict[str, Any]:
-    import asyncio
-
+async def on_own_thread(work: Callable[[], T], name: str) -> T:
     loop = asyncio.get_running_loop()
     future: asyncio.Future = loop.create_future()
 
@@ -290,16 +297,21 @@ async def profile(request: ProfileRequest) -> Dict[str, Any]:
 
     def body() -> None:
         try:
-            outcome = run_profile(request)
+            outcome = work()
         except Exception as exc:  # noqa: BLE001
             loop.call_soon_threadsafe(deliver, None, exc)
             return
         loop.call_soon_threadsafe(deliver, outcome, None)
 
+    threading.Thread(target=body, name=name, daemon=True).start()
+    return await future
+
+
+async def profile(request: ProfileRequest) -> Dict[str, Any]:
+    loop = asyncio.get_running_loop()
     attached = job_counter.attach(loop)
     try:
-        threading.Thread(target=body, name="perf-profiler", daemon=True).start()
-        return await future
+        return await on_own_thread(lambda: run_profile(request), "perf-profiler")
     finally:
         if attached:
             job_counter.detach(loop)

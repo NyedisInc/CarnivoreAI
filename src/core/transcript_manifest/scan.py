@@ -14,7 +14,7 @@ from src.core.transcript_manifest.tail import LastLine, read_last_line, serial_a
 logger = structlog.get_logger(__name__)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Observed:
 
     path: str
@@ -25,7 +25,7 @@ class Observed:
     kind: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Row:
 
     path: str
@@ -54,11 +54,12 @@ class Row:
     @classmethod
     def from_values(cls, values: Sequence[object]) -> "Row":
         row = object.__new__(cls)
-        row.__dict__.update(zip(_ROW_FIELDS, values, strict=True))
+        for put, value in zip(_ROW_SETTERS, values, strict=True):
+            put(row, value)
         return row
 
 
-_ROW_FIELDS = tuple(f.name for f in fields(Row))
+_ROW_SETTERS = tuple(getattr(Row, f.name).__set__ for f in fields(Row))
 
 
 @dataclass

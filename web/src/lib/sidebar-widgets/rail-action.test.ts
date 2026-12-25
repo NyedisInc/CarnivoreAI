@@ -12,6 +12,7 @@ vi.mock('../browser/select-push.svelte', async (original) => ({ ...(await origin
 
 import { cplugEnablement } from '../../plugins/host/enablement.svelte';
 import { cplugTabs } from '../../plugins/host/readers';
+import { preloadLazy } from '../../plugins/sdk/lazy.svelte';
 import { devwidgetlabCplug } from '../../plugins/devwidgetlab';
 import { SELECTION_KEY } from '../../plugins/devwidgetlab/lab-selection';
 import { installLabBus } from '../../plugins/devwidgetlab/lab-test-bus';
@@ -60,6 +61,7 @@ const viewer = (): Element | null => document.querySelector('#plugin-main-view .
 
 test('the lab viewer lies over the main area while its slide-out is open, with no tab; closing the slide-out restores the area, and reopening restores the pick', async () => {
   cplugEnablement.enabled = { devwidgetlab: true };
+  await preloadLazy('devwidgetlab');
   await railOn();
   const main = document.getElementById('main-pane')!;
   const before = main.innerHTML;

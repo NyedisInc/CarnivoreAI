@@ -884,7 +884,7 @@ class Terminal {
             console.log('Terminal: WebSocket closed', { code: closeCode });
             this.ws = null;
 
-            if (window.TerminalHistoryGate) { if (this._historyGate?.on && !this._socketEverOpened) this._historyGate.unpainted = true; window.TerminalHistoryGate.release(this, 'the socket closed'); }
+            if (window.TerminalHistoryGate) { if (this._historyGate?.on) this._historyGate.unpainted = true; window.TerminalHistoryGate.release(this, 'the socket closed'); }
             if (this._m('TerminalInputBuffer')) {
                 this._m('TerminalInputBuffer').abandon(this, 'the socket closed, code ' + closeCode);
             }

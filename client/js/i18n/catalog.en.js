@@ -874,6 +874,7 @@ export default {
     'home.nav.attach_failed': 'attach failed: {reason}',
     'home.nav.return_failed': 'failed to return to terminal: {reason}',
     'home.nav.session_not_found': 'session not found: {name}',
+    'home.nav.session_looking': 'looking for {name} among the running agents',
     'home.nav.deeplink_refuses_create': 'refusing to create a session for {name} while resolving a deep link',
 
     // could not reach
@@ -12238,6 +12239,7 @@ export default {
     'perf.overlay.pollers': 'timed pollers',
     'app_update.available': 'new version available',
     'app_update.client_ready': 'update ready',
+    'app_update.file_missing': 'a screen did not load',
     'app_update.reload': 'reload',
     'app_update.dismiss': 'dismiss',
     'app_update.whats_new': 'what is new',
@@ -14993,6 +14995,7 @@ export default {
     'messaging.notice.test': 'carnivore test message. nothing to do.',
     'app_alert.messaging.gap.title': 'messaging may have missed messages from {provider}',
     'messaging.ui.intro': 'bind sessions to your own messages. a text you send reaches the bound session, never while a dialog is open; a bound session can text you back. secrets go to the keychain and the screen only says whether one is set.',
+    'messaging.ui.off': 'messaging is off. turn on messaging destinations in settings > features to connect a provider.',
     'messaging.ui.cancel': 'cancel',
     'messaging.ui.set': 'set',
     'messaging.ui.unset': 'not set',

@@ -15,6 +15,25 @@ export const cplugEnablement = $state<{ read: boolean; enabled: Record<string, b
   settings: {},
 });
 
+const LAST_ANSWER_KEY = 'cc-features-on';
+
+function lastAnswer(): Record<string, unknown> {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(LAST_ANSWER_KEY) ?? '{}');
+    return kept && typeof kept === 'object' ? (kept as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+const atLoad = lastAnswer();
+
+function keepAnswer(enabled: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(LAST_ANSWER_KEY, JSON.stringify(enabled));
+  } catch {
+  }
+}
+
 function applyStoreRows(rows: readonly CplugRow[]): void {
   const next: Record<string, boolean> = {};
   const settings: Record<string, Record<string, unknown>> = {};
@@ -26,6 +45,7 @@ function applyStoreRows(rows: readonly CplugRow[]): void {
   cplugEnablement.enabled = next;
   cplugEnablement.settings = settings;
   cplugEnablement.read = true;
+  keepAnswer(next);
 }
 
 let bridgeWired = false;
@@ -74,7 +94,9 @@ export function defaultEnabled(manifest: CplugManifest): boolean {
 
 export function cplugEnabled(manifest: CplugManifest): boolean {
   const known = cplugEnablement.enabled[manifest.id];
-  return known ?? defaultEnabled(manifest);
+  if (known !== undefined) return known;
+  const before = atLoad[manifest.id];
+  return typeof before === 'boolean' ? before : defaultEnabled(manifest);
 }
 
 export function cplugSetting<T>(manifest: CplugManifest, key: string, fallback: T): T {

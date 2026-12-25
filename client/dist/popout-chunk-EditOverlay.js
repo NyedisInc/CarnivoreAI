@@ -1,1 +1,1 @@
-import"./popout-chunk-disclose-version.js";function e(e){}export{e as default};
+import"./popout-chunk-index-client.js";import"./popout-chunk-disclose-version.js";function e(e){}export{e as default};

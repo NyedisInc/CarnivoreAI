@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeAll, beforeEach, describe, it } from 'vitest';
 import { drawList, loadLegacyDrawer, paintDrawer, resetDrawer } from './legacy-fixture';
 import { unmountPanel } from '../mount';
+import { mergeLiveRow, type DrawerRow } from '../drawer/fetch';
 import * as Density from '../drawer/density';
 import * as Store from '../drawer/store';
 import * as GroupStore from '../drawer/group-store';
@@ -96,6 +97,21 @@ describe('issue #625: chevron, then light (collapsed only), then name', () => {
         assert.ok(collapsed.indexOf('session-sidebar-group__chevron') < collapsed.indexOf('session-sidebar-group__label'), 'chevron, then name');
         assert.ok(!collapsed.includes('session-sidebar-group__count'), 'no count element is drawn');
         assert.match(collapsed, /\(1 agent\)/, 'the count lives on in the title');
+    });
+
+    it('counts how many are live only from rows the server sent, never from the saved ones a start paints first', () => {
+        const LIVE = /\d+ live/g;
+        const loose = (over: Record<string, unknown>): Record<string, unknown> => {
+            const rows: DrawerRow[] = [];
+            mergeLiveRow(rows, { tmux_session: 'cloude_a', activity_status: 'unknown', session: {}, ...over });
+            assert.equal(rows.length, 1, 'setup: the drawer makes a row of it');
+            return rows[0] as unknown as Record<string, unknown>;
+        };
+        for (const [where, make] of [['in a project', row], ['in no project', loose]] as const) {
+            const counted = draw([make({})]).match(LIVE) ?? [];
+            assert.ok(counted.length > 0, `setup: a measured row ${where} is counted`);
+            assert.deepEqual(draw([make({ provisional: true })]).match(LIVE), null, `a saved row ${where} is not known to be live`);
+        }
     });
 
     it('a company heading', () => {

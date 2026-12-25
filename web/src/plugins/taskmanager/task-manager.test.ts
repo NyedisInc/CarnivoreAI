@@ -229,6 +229,7 @@ describe('the list', () => {
 
 describe('the tab setting (#1343)', () => {
   test('the tab is shown by default with no close key, the toggle hides it, and another browser follows', async () => {
+    cplugEnablement.enabled = { taskmanager: true }; // a new install starts without it (#3664)
     sidebarTabs.select('agents');
     server.prefs = { revision: 3, settings: {} };
     await refreshPrefs();

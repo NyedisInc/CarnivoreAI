@@ -38,9 +38,10 @@ def _wake_mesh_workspace() -> None:
         gossip.wake()
 
 
-async def _chart_changed(request: Request) -> None:
+async def _changed(request: Request, *named: str) -> None:
     revision = await asyncio.to_thread(_store(request).revision)
-    publish(request.app.state, {"type": "stats.changed", "revision": revision, "source_health": "ok"})
+    parts = {"metrics": [], **dict.fromkeys(("live", "events", "dimensions", "coverage", "tripwires", "clock_only", "charts"), False), **dict.fromkeys(named, True)}
+    publish(request.app.state, {"type": "stats.changed", "revision": revision, "source_health": "ok", **({"changed": parts} if named else {})})
     _wake_mesh_workspace()
 
 
@@ -174,7 +175,7 @@ async def patch_settings(request: Request, value: SettingsPatch) -> dict[str, An
         changed = scheduler.settings_changed(result)
         if asyncio.iscoroutine(changed):
             await changed
-    _wake_mesh_workspace()
+    await _changed(request)
     return result
 
 
@@ -238,7 +239,7 @@ async def get_contributions(
 
 @router.get("/dimensions", response_model=None)
 async def get_dimensions(
-    request: Request, dimension: Dimension,
+    request: Request, dimension: Annotated[list[Dimension], Query(min_length=1, max_length=len(Dimension.__args__))],
     from_: datetime | None = Query(None, alias="from"), to: datetime | None = None,
     provider: str | None = None, host: str | None = None,
     project: str | None = None, model: str | None = None,
@@ -247,7 +248,11 @@ async def get_dimensions(
     scope: Annotated[Literal["local", "pack"], Query()] = "pack",
     limit: int = Query(50, ge=1, le=200), cursor: int = Query(0, ge=0, le=100000),
 ) -> dict[str, Any]:
-    """Distinct values of one dimension (or the Pack's computers for `host`) under optional filters and a range, paged. 422 on a bad range or filter."""
+    """Distinct values of a dimension (or the Pack's computers for `host`) under optional filters and a range, paged. 422 on a bad range or filter.
+
+    One `dimension` answers its page. Several (`?dimension=model&dimension=host`) answer `{"dimensions": {<name>: <page>}}`, each on its own
+    deadline; one that failed reads `{"error": <detail>}` beside the others, and only when all failed is it the call's own error.
+    """
     if (from_ is None) != (to is None):
         raise HTTPException(422, detail={"code": "incomplete_range"})
     if from_ is not None and (from_.tzinfo is None or to.tzinfo is None or from_ >= to):
@@ -260,12 +265,26 @@ async def get_dimensions(
         }.items() if val is not None})
     except ValidationError as exc:
         raise HTTPException(422, detail={"code": "invalid_stats_filter"}) from exc
-    if dimension == "host":
-        self_label, online = await asyncio.to_thread(pack_scope.roster_view)
-        return await _run(pack_scope.host_dimension, await _on(request), self_label, online)
-    return await _run(dimensions.dimensions, await _on(request), dimension=dimension, filters=filters,
-                      start=int(from_.timestamp()) if from_ else None,
-                      end=int(to.timestamp()) if to else None, limit=limit, cursor=cursor, scope=scope)
+    store = await _on(request)
+
+    async def page(name: str) -> dict[str, Any]:
+        if name == "host":
+            self_label, online = await asyncio.to_thread(pack_scope.roster_view)
+            return await _run(pack_scope.host_dimension, store, self_label, online)
+        return await _run(dimensions.dimensions, store, dimension=name, filters=filters,
+                          start=int(from_.timestamp()) if from_ else None,
+                          end=int(to.timestamp()) if to else None, limit=limit, cursor=cursor, scope=scope)
+
+    names = list(dict.fromkeys(dimension))
+    if len(names) == 1:
+        return await page(names[0])
+    pages = await asyncio.gather(*(page(name) for name in names), return_exceptions=True)
+    failed = [found for found in pages if isinstance(found, BaseException)]
+    unexpected = next((exc for exc in failed if not isinstance(exc, HTTPException)), None)
+    if unexpected is not None or len(failed) == len(names):
+        raise unexpected or failed[0]
+    return {"dimensions": {name: {"error": found.detail} if isinstance(found, HTTPException) else found
+                           for name, found in zip(names, pages)}}
 
 
 @router.get("/events", response_model=None)
@@ -303,7 +322,7 @@ async def post_chart(request: Request, value: ChartWrite) -> dict[str, Any]:
         created = await _run(config.create_chart, _store(request), value)
     except sqlite3.IntegrityError as exc:
         raise HTTPException(409, detail={"code": "chart_exists"}) from exc
-    await _chart_changed(request)
+    await _changed(request, "charts")
     return created
 
 
@@ -319,7 +338,7 @@ async def patch_chart(request: Request, chart_id: UUID, value: ChartPatch) -> di
     if value.id and value.id != chart_id:
         raise HTTPException(422, detail={"code": "chart_id_mismatch"})
     saved = await _run(config.update_chart, _store(request), str(chart_id), value, value.revision)
-    await _chart_changed(request)
+    await _changed(request, "charts")
     return saved
 
 
@@ -327,14 +346,14 @@ async def patch_chart(request: Request, chart_id: UUID, value: ChartPatch) -> di
 async def delete_chart(request: Request, chart_id: UUID, revision: int = Query(ge=1)) -> None:
     """Delete a chart (revision-checked); answers 204."""
     await _run(config.delete_chart, _store(request), str(chart_id), revision)
-    await _chart_changed(request)
+    await _changed(request, "charts", "tripwires")
 
 
 @router.post("/annotations", response_model=None, status_code=201)
 async def post_annotation(request: Request, value: AnnotationWrite) -> dict[str, Any]:
     """Create an annotation."""
     created = await _run(config.create_annotation, _store(request), value)
-    _wake_mesh_workspace()
+    await _changed(request, "events")
     return created
 
 
@@ -343,7 +362,7 @@ async def patch_annotation(request: Request, annotation_id: UUID, value: Annotat
     """Update an annotation (revision-checked)."""
     updated = await _run(config.update_annotation, _store(request), str(annotation_id),
                          value, value.revision)
-    _wake_mesh_workspace()
+    await _changed(request, "events")
     return updated
 
 
@@ -352,7 +371,7 @@ async def delete_annotation(request: Request, annotation_id: UUID,
                             revision: int = Query(ge=1)) -> None:
     """Delete an annotation (revision-checked); answers 204."""
     await _run(config.delete_annotation, _store(request), str(annotation_id), revision)
-    _wake_mesh_workspace()
+    await _changed(request, "events")
 
 
 @router.post("/backfill", response_model=None, status_code=202)

@@ -79,7 +79,7 @@
 
   const status = $derived(recent.status);
   const resultOutcome = $derived(status === 'ok' ? outcome(recent.data) : null);
-  const liveRows = $derived((recent.data?.sessions ?? []) as SessionRecord[]);
+  const liveRows = $derived(((recent.data ?? recent.saved)?.sessions ?? []) as SessionRecord[]);
 
   const orderedRows = $derived(sortRows(liveRows, closedSessionsSortPref.value));
 
@@ -143,7 +143,7 @@
 <WidgetShell {widget} controls={sortControl}>
 <ShellScroll>
 
-{#if status === 'loading'}
+{#if status === 'loading' && !liveRows.length}
   <DataTable {columns} rows={[]} showHead rowHeight={26.8} headHeight={26} bodyType="oc-fs-label" headType="oc-fs-micro" rowKey={() => ''}>
     {#snippet cell()}{/snippet}
   </DataTable>

@@ -77,7 +77,7 @@ RESERVED_IDS: FrozenSet[str] = manifest_v2.RESERVED_IDS | frozenset({
     "deepsearch", "backup", "summarize", "save", "ntfy", "pushover", "n8n", "homeassistant", "spotify", "addons",
     "nudge", "publicboard",
     "handoff",
-    "argent", "crate", "devwidgetlab", "flow", "reviewboard", "sessionchat", "taskmanager", "timemachine", "tmdevtools",
+    "argent", "crate", "devwidgetlab", "flow", "messaging", "reviewboard", "sessionchat", "taskmanager", "timemachine", "tmdevtools",
 })
 
 

@@ -9,6 +9,9 @@ import { runSessionCardAction, sessionCardMenuItems } from './session-card-actio
 import { surfacesOf } from './registry';
 import { ACTION_ID, FLAG, unreadCplug } from '../../plugins/unread';
 import type { PluginContext, SessionCardRow } from './types';
+import { cplugEnablement } from '../../plugins/host/enablement.svelte';
+
+cplugEnablement.enabled = { taskmanager: true, share: true }; // off on a new install (#3664); these cases are about a computer that has them on
 
 const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 

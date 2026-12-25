@@ -1,6 +1,7 @@
 
 import { authFetch } from './auth.svelte';
 import { resource, type Resource } from './poll.svelte';
+import { PROJECT_LIST_TOPICS } from '../../lib/resource-push/projects-topics';
 import type { ProjectResponse } from './types';
 import { projects as demoProjects } from '../data/projects';
 
@@ -21,5 +22,5 @@ function demoList(): ProjectResponse[] {
 
 export const projects: Resource<ProjectResponse[]> = resource<ProjectResponse[]>(
   () => authFetch<ProjectResponse[]>('/projects'),
-  { intervalMs: PROJECTS_POLL_MS, name: 'projects', demo: demoList, topics: ['projects'] },
+  { intervalMs: PROJECTS_POLL_MS, name: 'projects', demo: demoList, topics: [...PROJECT_LIST_TOPICS] },
 );

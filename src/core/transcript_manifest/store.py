@@ -22,13 +22,21 @@ def _row(record: Any) -> Row:
     return Row(**data)
 
 
+_REPEATED = tuple(_COLUMNS.index(name) for name in ("family", "root", "kind", "status", "first_seen", "last_seen", "changed_at"))
 _SELECT = f"SELECT {', '.join(_COLUMNS)}, id FROM {K.TABLE}"
 _PATH_CHUNK = 500
 
 
 def _fetch(conn: sqlite3.Connection, where: str = "", args: Sequence[Any] = ()) -> Dict[str, Row]:
     conn.row_factory = sqlite3.Row
-    return {r[0]: Row.from_values(r) for r in conn.execute(f"{_SELECT}{where}", tuple(args))}
+    rows: Dict[str, Row] = {}
+    one_copy: Dict[str, str] = {}
+    for record in conn.execute(f"{_SELECT}{where}", tuple(args)):
+        values = list(record)
+        for at in _REPEATED:
+            values[at] = one_copy.setdefault(values[at], values[at])
+        rows[values[0]] = Row.from_values(values)
+    return rows
 
 
 def load_rows(conn: sqlite3.Connection) -> Dict[str, Row]:

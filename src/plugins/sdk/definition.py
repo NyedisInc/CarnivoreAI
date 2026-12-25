@@ -92,6 +92,7 @@ class CplugDefinition:
     settings_check: Optional[SettingsCheck] = None
     filled_roots: Tuple[str, ...] = ()
     code_root: Optional[Path] = None
+    parked: bool = False
 
     @property
     def id(self) -> str:

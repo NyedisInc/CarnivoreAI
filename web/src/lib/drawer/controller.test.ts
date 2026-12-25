@@ -358,3 +358,20 @@ describe('the last main view record (#1542)', () => {
     });
 });
 
+describe('the brand is the way home (#3683)', () => {
+    it('declares the navigation and leaves the address of a Layout that is still opening', () => {
+        loadClassic('navigation-generation.js');
+        document.body.innerHTML = ['toggle', 'panel', 'backdrop', 'list'].map((id) => `<div id="session-sidebar-${id}"></div>`).join('')
+            + '<button id="session-sidebar-brand"></button>';
+        const calls: unknown[] = [];
+        win.App = { showLaunchpad: () => calls.push('home') };
+        win.Router = { resetToLauncher: (leaving?: boolean) => calls.push(leaving) };
+        const ctrl = new SessionSidebarController();
+        ctrl.init();
+        const opening = win.NavigationGeneration.current();
+        document.getElementById('session-sidebar-brand')?.click();
+        delete win.Router;
+        assert.notEqual(win.NavigationGeneration.current(), opening);
+        assert.deepEqual(calls, [true, 'home']);
+    });
+});

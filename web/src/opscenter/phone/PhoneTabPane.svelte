@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import { phoneTabSource } from '../layouts/phone.svelte';
   import { PRIMARY_SLOT } from '../engine/model';
-  import { sessions } from '../api';
+  import { shownRows } from '../api/confirmed-rows.svelte';
   import { rowFor, sessionIdOf } from '../cells/terminal-viewer/meta';
   import { startLiveTerminal } from '../cells/terminal-live/client';
   import { bindTerminalTheme } from '../cells/terminal-live/theme';
@@ -21,11 +21,11 @@
   import { TERMINAL_FACE } from '../../lib/session-faces/registry.svelte';
 
   const active = $derived(phoneTabSource.active());
-  const sessionId = $derived(active === PRIMARY_SLOT ? '' : sessionIdOf(active, sessions.data));
-  const listed = $derived(!!sessionId && rowFor(sessions.data, sessionId) !== null);
+  const sessionId = $derived(active === PRIMARY_SLOT ? '' : sessionIdOf(active, shownRows()));
+  const listed = $derived(!!sessionId && rowFor(shownRows(), sessionId) !== null);
   const bound = useBoundSession();
   const shownId = $derived(active === PRIMARY_SLOT ? bound.id : sessionId);
-  const shownRow = $derived(rowFor(sessions.data, shownId));
+  const shownRow = $derived(rowFor(shownRows(), shownId));
   const face = $derived(shownId ? activeFace(shownRow) : null);
 
   let host = $state<HTMLElement | null>(null);
@@ -78,7 +78,7 @@
     const el = host;
     const id = sessionId;
     return untrack(() => {
-      const row = rowFor(sessions.data, id);
+      const row = rowFor(shownRows(), id);
       const page = (globalThis as { TerminalController?: unknown }).TerminalController;
       followTab(page, PRIMARY_SLOT, { active: false });
       const live = startLiveTerminal(el, tab, row);

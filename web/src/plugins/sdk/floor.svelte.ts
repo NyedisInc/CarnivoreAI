@@ -20,6 +20,7 @@ export interface FloorSession {
   projectName: string | null;
   harness: string | null;
   remote?: boolean;
+  /* the pushed listing */
   listing: ListingRow;
 }
 

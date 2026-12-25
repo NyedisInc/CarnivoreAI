@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import asyncio
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Awaitable, Callable, Union
 
@@ -21,6 +22,7 @@ from src.core.pipe_prune import PipePruner
 from src.core.product_identity import test_mode_enabled
 from src.core.retention.scheduler import run_forever as run_retention
 from src.core.resource_push import topics as resource_topics
+from src.core.shared_helpers import start as shared_helper_start
 from src.core.shared_helpers.pool import HELPERS
 from src.core.skills.auto_update import after_refresh_hook, run_auto_update_pass
 from src.core.skills.journal_recovery import recover_pending
@@ -151,7 +153,8 @@ def _start_auto_update(ctx: "BootContext", tasks: _Tasks) -> None:
     auto_update_hook = after_refresh_hook(services)
 
     async def _after_index_refresh() -> None:
-        await auto_update_hook()
+        if quiet_gate.is_open():
+            await auto_update_hook()
         from src.core.pack.skills.wiring import after_index_refresh as _pack_skills_after_refresh
 
         await _pack_skills_after_refresh()
@@ -201,6 +204,11 @@ async def _stop_retention(_ctx: "BootContext", tasks: _Tasks) -> None:
     await stop_task(tasks.by_name.get("retention"))
 
 
+def _start_shared_helpers(ctx: "BootContext", _tasks: _Tasks) -> None:
+    threading.Thread(target=shared_helper_start.warm, args=(ctx.auth_cfg.mcp.shared_helpers,), name="shared-helpers-warm",
+                     daemon=True).start()
+
+
 async def _stop_shared_helpers(_ctx: "BootContext", _tasks: _Tasks) -> None:
     await HELPERS.stop_all()
 
@@ -230,5 +238,6 @@ def steps() -> list[BootStep]:
                  stop=bind(_stop_turn_checkpoints), stop_order=teardown_slot(30)),
         BootStep(name="retention", order=416, stop_name="retention_task", start=bind(_start_retention), stop=bind(_stop_retention),
                  stop_order=teardown_slot(50)),
-        BootStep(name="shared_helpers", order=417, stop=bind(_stop_shared_helpers), stop_order=teardown_slot(51)),
+        BootStep(name="shared_helpers", order=417, start=bind(_start_shared_helpers), stop=bind(_stop_shared_helpers),
+                 stop_order=teardown_slot(51)),
     ]

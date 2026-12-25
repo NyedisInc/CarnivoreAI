@@ -13,6 +13,7 @@ import { entryFor } from '../../opscenter/cells/registry';
 import { metaFor } from '../../opscenter/engine/meta';
 import type { SlotId } from '../../opscenter/engine/types';
 import { resetReviewItemsStore, reviewItemsState } from './review-items-store.svelte';
+import { reviewWidget } from './review-widget';
 import ReviewWidget from './ReviewWidget.svelte';
 import TerminalReviewStrip from './TerminalReviewStrip.svelte';
 import TerminalFootTray from '../../lib/terminal-foot-bar/TerminalFootTray.svelte';
@@ -217,7 +218,7 @@ describe('reviewboard.review widget registration & gating', () => {
     expect(manifest?.instancing).toBe('singleton');
     expect(manifest?.scope).toBe('session');
     expect(allPluginManifests()['reviewboard.review']).toBeDefined();
-    expect(entryFor('reviewboard.review' as SlotId)?.component).toBe(ReviewWidget);
+    expect(entryFor('reviewboard.review' as SlotId)?.component).toBe(reviewWidget.component);
     expect(metaFor('reviewboard.review' as SlotId).titleKey).toBe('cplug.reviewboard.widget.title');
 
     const rows = groupRows({ onSurface: [], disabled: () => false, query: '', t: (k) => k });

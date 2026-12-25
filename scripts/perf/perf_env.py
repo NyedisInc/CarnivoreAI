@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -21,6 +22,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 VENV_PYTHON = REPO_ROOT / "venv" / "bin" / "python3"
 
 DEAD_PROXY = "http://127.0.0.1:9"
+
+RUNNING: list["PerfServer"] = []
 
 def _fresh_totp_secret() -> str:
     import pyotp
@@ -89,6 +92,7 @@ class PerfServer:
         env = {key: os.environ[key] for key in ("PATH", "LANG", "TMPDIR") if key in os.environ}
         private_home = self.root / "home"
         private_home.mkdir(exist_ok=True)
+        (private_home / ".npmrc").write_text("offline=true\n")
         env.update({"HOME": str(private_home), "SHELL": "/bin/sh", "ZDOTDIR": str(private_home)})
         env.update(
             {
@@ -115,6 +119,7 @@ class PerfServer:
         return env
 
     def start(self) -> "PerfServer":
+        RUNNING.append(self)
         python = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
         self._server_log = (self._log_dir / "server.log").open("w+")
         self._proc = subprocess.Popen(
@@ -173,6 +178,7 @@ class PerfServer:
 
 
     def stop(self) -> None:
+        deadline_left = signal.alarm(0)
         if self._proc is not None:
             try:
                 self._proc.terminate()
@@ -188,6 +194,9 @@ class PerfServer:
         refuse_live_socket(self.tmux_socket)
         kill_server_and_unlink(self.tmux_socket)
         shutil.rmtree(self.root, ignore_errors=True)
+        RUNNING[:] = [server for server in RUNNING if server is not self]
+        if deadline_left:
+            signal.alarm(deadline_left)
 
     def __enter__(self) -> "PerfServer":
         return self

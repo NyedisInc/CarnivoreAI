@@ -43,10 +43,10 @@ async def before_purge(app: Any, cplug_id: str) -> None:
     hook = PURGE_HOOKS.get(cplug_id)
     if hook is not None:
         await hook(app)
-    found = runtime.find(cplug_id)
-    if not isinstance(found, CplugDefinition) or found.before_purge is None:
-        return
     try:
+        found = await runtime.load(cplug_id)
+        if not isinstance(found, CplugDefinition) or found.before_purge is None:
+            return
         await asyncio.wait_for(found.before_purge(runtime.host_for(app).context(cplug_id, background=True)), timeout=runtime.HOOK_TIMEOUT_S)
     except PurgeHookFailed:
         raise

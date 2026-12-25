@@ -45,11 +45,11 @@ describe('the share entry on a board row', () => {
     expect(menuIds('p2')).not.toContain('share-link');
   });
 
-  it('opens the share window for the right board when selected', () => {
+  it('opens the share window for the right board when selected', async () => {
     host.cplugEnabled.mockReturnValue(true);
     const node = itemMenu('page', pageCtx('p1'), env)!.nodes.find((n) => n.id === 'share-link')!;
     expect(node.label).toBe('share link');
     node.run!();
-    expect(host.openModal).toHaveBeenCalledWith(ShareLinkModal, { slug: '20261013-nav' });
+    await vi.waitFor(() => expect(host.openModal).toHaveBeenCalledWith(ShareLinkModal, { slug: '20261013-nav' }));
   });
 });

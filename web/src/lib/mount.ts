@@ -83,11 +83,13 @@ export function mountAtAnchor<Props extends Record<string, unknown>>(
     anchor: Node,
     component: Component<Props, Record<string, unknown>>,
     props: Props,
+    context?: Map<unknown, unknown>,
 ): () => void {
     let instance: Record<string, unknown> | null = mount(component, {
         target,
         anchor,
         props,
+        context,
     }) as Record<string, unknown>;
     return () => {
         if (!instance) return;

@@ -35,8 +35,8 @@ extendPrototype(API, {
         });
     },
 
-    async listAttachableSessions() {
-        return await this._listingRead('attachable', '/sessions/attachable');
+    async listAttachableSessions(options) {
+        return await this._listingRead('attachable', '/sessions/attachable', options);
     },
 
     async listRecentSessions(includeArchived = false) {
@@ -47,12 +47,12 @@ extendPrototype(API, {
         );
     },
 
-    async listSessionRecords() {
-        return await this._listingRead('records', '/sessions/records');
+    async listSessionRecords(options) {
+        return await this._listingRead('records', '/sessions/records', options);
     },
 
-    async listSessionCompanions() {
-        return await this._listingRead('companions', '/sessions/companions');
+    async listSessionCompanions(options) {
+        return await this._listingRead('companions', '/sessions/companions', options);
     },
 
     async listArchivedSessionRecords() {

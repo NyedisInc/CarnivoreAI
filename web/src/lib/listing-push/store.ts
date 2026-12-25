@@ -49,9 +49,20 @@ export const PROVISIONAL_FIELDS: Readonly<Record<string, unknown>> = {
     status_source: 'none',
     startup_gate: null,
     unread: null,
+    ...Object.fromEntries([
+        'usage_limit', 'login_expired', 'stuck', 'stuck_expected', 'parked_summary', 'activity_hint', 'prompt_suggestion',
+        'subagents_state', 'subagents_running', 'subagents_total', 'subagents_stalled', 'workflow_active', 'stalled_agents',
+        'timers_state', 'timers_live', 'timers_next_fire_at', 'background_open', 'background_processes', 'local_servers',
+        'sleep_hold', 'sleep_verdict', 'agent_update', 'codex_helpers', 'mcp_health', 'rotate_offer', 'running_context_used_pct',
+        'stats',
+    ].map((field) => [field, null])),
 };
 
-export const PROVISIONAL_WINDOW_MS = 4000;
+const LIVE_ROW_COLLECTIONS: ReadonlySet<string> = new Set(['list', 'companions']);
+
+export const PROVISIONAL_WINDOW_MS = 15000;
+
+export const PROVISIONAL_CLOSED_MS = 4000;
 
 const KEY_OF: Record<string, (row: Record<string, unknown>) => string | null> = {
     list: (row) => {
@@ -98,6 +109,7 @@ export interface StoreDeps {
 export type ChangeListener = (names: string[]) => void;
 
 export const RESYNC_RETRY_MS = 5000;
+export const LANDING_MS = 100;
 
 export const RESYNC_RETRY_MAX_MS = 60000;
 
@@ -173,18 +185,23 @@ export class ListingStore {
 
     hydrate(snap: Snapshot | null): void {
         if (this.hasSynced || !snap || typeof snap !== 'object' || !snap.collections) return;
+        if (!['list', 'asleep', 'attachable', 'companions'].some((name) => snap.collections[name]?.rows?.length)) return;
         this.cached = snap;
         this.cachedUntil = Date.now() + PROVISIONAL_WINDOW_MS;
     }
 
     provisionalRows<T = Record<string, unknown>>(name: string): T[] | null {
-        if (this.live || this.hasSynced || !this.cached || Date.now() > this.cachedUntil) return null;
+        if (this.live || this.hasSynced || !this.cached) return null;
+        if (!this.syncing && Date.now() > this.cachedUntil) {
+            this.cached = null;
+            return null;
+        }
         const col = this.cached.collections[name];
         if (!col || col.ok === false || !Array.isArray(col.rows)) return null;
         const asleep = name === 'records' ? this.cached.collections.asleep : undefined;
         const rows = asleep && asleep.ok !== false && Array.isArray(asleep.rows) ? withAsleep(col.rows, asleep.rows) : col.rows;
         return rows.map((row) => (
-            name === 'list' ? { ...cloneRow(row), ...PROVISIONAL_FIELDS } : { ...cloneRow(row), provisional: true }
+            LIVE_ROW_COLLECTIONS.has(name) ? { ...cloneRow(row), ...PROVISIONAL_FIELDS } : { ...cloneRow(row), provisional: true }
         )) as T[];
     }
 
@@ -204,6 +221,7 @@ export class ListingStore {
     }
 
     closed(): void {
+        this.cachedUntil = Math.min(this.cachedUntil, Date.now() + PROVISIONAL_CLOSED_MS);
         this.cancelJitter();
         this.syncing = null;
         this.buffered = [];
@@ -279,7 +297,10 @@ export class ListingStore {
                 snap = await this.deps.fetchSnapshot();
             } catch (err) {
                 console.warn('ListingPush: snapshot unavailable, readers poll their routes:', (err as Error)?.message);
-                if (this.syncing === run) this.syncing = null;
+                if (this.syncing === run) {
+                    this.syncing = null;
+                    this.cached = null;
+                }
                 this.setLive(false);
                 this.scheduleRetry();
                 return;
@@ -306,6 +327,10 @@ export class ListingStore {
         })();
         this.syncing = run;
         return run;
+    }
+
+    async landing(): Promise<void> {
+        if (this.syncing) await Promise.race([this.syncing, new Promise((resolve) => setTimeout(resolve, LANDING_MS))]);
     }
 
     private resyncJittered(): Promise<void> {

@@ -149,6 +149,7 @@ def world(tmp_path, monkeypatch):
     app.state.sidecar_runtime = SimpleNamespace(
         tokens=None, safe_mode=lambda: flag["safe"],
         supervisor=SimpleNamespace(process=lambda name: proc if flag["running"] and name == NAME else None, state=lambda name: flag["state"],
+                                   settled=_async(lambda name: None),
                                    ensure=_async(lambda name: proc if flag["running"] and name == NAME else None)))
     monkeypatch.setattr(runtime.Host, "enabled", lambda self, cid: flag["on"] if cid == NAME else False)
     sidecar_ui._calls.clear()

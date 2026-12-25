@@ -100,6 +100,18 @@ test('begin says whether the owner\'s gesture began it; no options is AUTOMATIC,
     assert.deepEqual(heard.map((detail) => detail.gesture), [false, true, false, false]);
 });
 
+test('claim makes the navigation on screen the owner\'s without starting one (#3689): nothing in flight is discarded', () => {
+    const { window: w } = makeSandbox();
+    const NG = w.NavigationGeneration;
+    const before = NG.current();
+    const automatic = NG.begin('open:ses_a', { gesture: false });
+    assert.equal(NG.gestureSince(before), false);
+    NG.claim();
+    assert.equal(NG.gestureSince(before), true, 'an automatic step must see that the owner chose');
+    assert.equal(NG.isCurrent(automatic), true, 'the opening he clicked on must still finish');
+    assert.equal(NG.gestureSince(automatic), false, 'nothing replaced that opening');
+});
+
 test('two navigations to the SAME target are still two generations', () => {
     const { window: w } = makeSandbox();
     const NG = w.NavigationGeneration;
@@ -215,7 +227,7 @@ test('every entry path declares an intent, and the two App entries only READ one
             `${file} must declare exactly ${count} navigation intent(s)`);
     }
     for (const [file, count] of [
-        ['web/src/lib/launchpad/navigation.ts', 4],
+        ['web/src/lib/launchpad/navigation.ts', 5],
         ['web/src/lib/launchpad/create-flow.ts', 2],
     ]) {
         const hits = (read(file).match(/beginNav\(/g) || []).length;

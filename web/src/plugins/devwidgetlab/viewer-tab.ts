@@ -1,5 +1,6 @@
-import type { DynamicTabDef } from '../sdk';
-import LabViewer from './LabViewer.svelte';
+import { lazyComponent, type DynamicTabDef } from '../sdk';
+
+const LabViewer = lazyComponent(() => import('./LabViewer.svelte'), 'devwidgetlab');
 
 export const devwidgetlabViewerTab: DynamicTabDef = {
   id: 'devwidgetlab',

@@ -39,9 +39,10 @@ def merged_claude_discovery(roots: Iterable[Path], *, fresh: bool = False) -> Di
     for root in roots:
         outcome = shared_discovery("claude", root, fresh=fresh)
         for entry in outcome.entries:
-            if entry.source_path in seen:
+            source = entry.source_path
+            if source in seen:
                 continue
-            seen.add(entry.source_path)
+            seen.add(source)
             merged.entries.append(entry)
         merged.unrecognised_count += outcome.unrecognised_count
         merged.unrecognised_sample.extend(outcome.unrecognised_sample)

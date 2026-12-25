@@ -215,22 +215,28 @@ def run_node_scripts(workers: int) -> int:
     scripts = sorted((REPO / "tests").rglob("*.node.mjs"))
     if not scripts:
         raise Refusal("no tests/**/*.node.mjs scripts found")
+    sys.path.insert(0, str(REPO))
+    from tests.helpers.built_bundle import node_command
+
     print(f"== node scripts: {len(scripts)} at {workers} at a time", flush=True)
 
-    def one(script: Path) -> tuple[str, int, str]:
+    def one(script: Path, command: list[str]) -> tuple[str, int, str]:
         try:
-            done = subprocess.run(["node", str(script)], cwd=REPO, capture_output=True,
+            done = subprocess.run(command, cwd=REPO, capture_output=True,
                                   text=True, timeout=NODE_TIMEOUT_S)
         except subprocess.TimeoutExpired:
             return script.name, -1, f"timed out after {NODE_TIMEOUT_S} s"
         return script.name, done.returncode, (done.stdout + done.stderr)[-600:]
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        results = list(pool.map(one, scripts))
+        results = list(pool.map(one, scripts, map(node_command, scripts)))
     failed = [r for r in results if r[1] != 0]
     for name, rc, tail in failed:
         print(f"node script FAILED: {name} (exit {rc})\n{tail}", file=sys.stderr)
-    print(f"node scripts: {len(results) - len(failed)} passed, {len(failed)} failed", flush=True)
+    skipped = [(name, tail.split("SKIP-FILE:", 1)[1].strip()) for name, rc, tail in results if rc == 0 and "SKIP-FILE:" in tail]
+    for name, reason in skipped:
+        print(f"node script SKIPPED, not a pass: {name}: {reason}", flush=True)
+    print(f"node scripts: {len(results) - len(failed) - len(skipped)} passed, {len(skipped)} skipped, {len(failed)} failed", flush=True)
     return FAIL if failed else PASS
 
 

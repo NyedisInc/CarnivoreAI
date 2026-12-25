@@ -8,6 +8,7 @@
   import { resolveActiveSlots, runSlotDescriptorAction } from '../../../lib/plugins/slot-actions';
   import { pluginsStore } from '../../../lib/plugins/store.svelte';
   import { sessions, asleep, sleepSession } from '../../api';
+  import { shownRows } from '../../api/confirmed-rows.svelte';
   import { primarySessionId, openSettings } from '../../api/host';
   import { rowFor } from '../terminal-viewer/meta';
   import { armQuietLeave, releaseThisTab } from '../../../lib/drawer/row-menu-sleep';
@@ -43,7 +44,7 @@
   } = $props();
   let expanded = $state(false);
   let menuAnchor = $state<HTMLButtonElement | null>(null);
-  const row = $derived(rowFor(sessions.data, sessionId));
+  const row = $derived(rowFor(shownRows(), sessionId));
   const effectiveFamily = $derived(agentFamily ?? row?.agent_family ?? null);
 
   let step = $state('');

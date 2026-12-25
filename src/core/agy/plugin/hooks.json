@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I ./carnivore_precheck_hook.py",
+            "command": "python3 -I -S ./carnivore_precheck_hook.py",
             "timeout": 2
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I ./carnivore_precheck_hook.py",
+            "command": "python3 -I -S ./carnivore_precheck_hook.py",
             "timeout": 2
           }
         ]

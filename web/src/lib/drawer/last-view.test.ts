@@ -81,6 +81,12 @@ describe('restoreLastView', () => {
         rememberLastView({ kind: 'session', sessionId: 'ses_a', tmuxName: 'carnivore_a' });
         expect(restoreLastView({ gesture: true }, deps({ rows: () => [{ name: 'carnivore_a', session_id: 'ses_a', asleep: true }] }))).toBe(false);
     });
+    it('keeps the record while the rows are only saved ones: a saved copy cannot say a session is gone (#3683)', () => {
+        rememberLastView({ kind: 'session', sessionId: 'ses_new', tmuxName: 'carnivore_new' });
+        const saved = deps({ rows: () => [{ name: 'carnivore_a', session_id: 'ses_a', provisional: true }] });
+        expect(restoreLastView({ gesture: false }, saved)).toBe(false);
+        expect(readLastView()).toEqual({ kind: 'session', sessionId: 'ses_new', tmuxName: 'carnivore_new' });
+    });
     it('opens a held Layout, forgets a missing one, and tries an unloaded list', () => {
         rememberLastView({ kind: 'layout', uuid: 'u1' });
         const d = deps();

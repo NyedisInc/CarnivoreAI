@@ -1,7 +1,7 @@
 
 import { authFetch } from './auth.svelte';
 import { isOffloadedAnswer, promptRestore } from '../../lib/offload-prompt/offload-prompt';
-import { pushedRows, resource, type Resource } from './poll.svelte';
+import { pushedRows, resource, savedRows, type Resource } from './poll.svelte';
 import type { SessionRecord } from './types';
 import { liveRowAfterNotAsleep, WAKE_NOT_ASLEEP } from './wake-answer';
 import { reachWokenSession } from './sessions.svelte';
@@ -10,7 +10,7 @@ export const ASLEEP_POLL_MS = 5000;
 
 export const asleep: Resource<SessionRecord[]> = resource<SessionRecord[]>(
   async () => pushedRows<SessionRecord>('asleep') ?? authFetch<SessionRecord[]>('/sessions/asleep'),
-  { intervalMs: ASLEEP_POLL_MS, name: 'asleep', demo: () => [], pushed: ['asleep'] },
+  { intervalMs: ASLEEP_POLL_MS, name: 'asleep', demo: () => [], pushed: ['asleep'], saved: () => savedRows<SessionRecord>('asleep') },
 );
 
 /* pick a wrapper */

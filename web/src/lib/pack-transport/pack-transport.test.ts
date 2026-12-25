@@ -4,6 +4,8 @@ import { flushSync, mount, unmount, type Component } from 'svelte';
 
 const calls: { path: string; init?: RequestInit }[] = [];
 let publishRefusal: { files: string[]; more: number } | null = null;
+/* the project folder */
+let gh: { logins: string[]; remote: boolean } = { logins: ['NyedisAdam'], remote: false };
 
 vi.mock('../../opscenter/api/auth.svelte', async (original) => ({
   ...(await original<Record<string, unknown>>()),
@@ -17,14 +19,15 @@ vi.mock('../../opscenter/api/auth.svelte', async (original) => ({
     if (path.endsWith('/delegate-needs')) return { kinds: {}, vocabulary: [] };
     if (path.endsWith('/replicas')) return { pack_state: 'home', replicas: [] };
     if (path.endsWith('/github-account')) {
-      return { air_gap: false, account: null, source: 'none', needs_card: true, rung: 'carried', rung_reason: 'no remote', logged_in: ['NyedisAdam'] };
+      return { air_gap: false, account: null, source: 'none', needs_card: true, rung: gh.remote ? 'git' : 'carried', rung_reason: gh.remote ? 'a remote' : 'no remote', logged_in: gh.logins };
     }
-    return { name: 'notes', private: true, owner: null, account: null, account_source: 'none', asks: ['owner', 'account'], offered: true, reason: null };
+    return { name: 'notes', private: true, owner: null, account: null, account_source: 'none', asks: ['owner', 'account'], offered: !gh.remote, reason: gh.remote ? 'has_remote' : null };
   },
 }));
 
 import MachineBadge from '../../opscenter/ui/MachineBadge.svelte';
 import ProjectTransport from './ProjectTransport.svelte';
+import { resourcePush } from '../resource-push/boot';
 import { setLocale } from '../i18n/index.svelte';
 
 setLocale('en');
@@ -41,10 +44,12 @@ const place = (component: Component<any>, props: Record<string, unknown>): HTMLE
 const tick = async (): Promise<void> => { await new Promise((r) => setTimeout(r, 0)); flushSync(); };
 
 afterEach(async () => {
+  resourcePush().store.closed();
   for (const c of mounted.splice(0)) await unmount(c);
   document.body.replaceChildren();
   calls.length = 0;
   publishRefusal = null;
+  gh = { logins: ['NyedisAdam'], remote: false };
 });
 
 describe('the machine badge', () => {
@@ -109,5 +114,20 @@ describe('a refused publish', () => {
     const shown = root.querySelector('[data-pt="error"]')?.textContent ?? '';
     expect(shown).toContain('nothing was published');
     expect(shown).toContain('files: assets/logo.png, dump.bin and 3 more');
+  });
+});
+
+describe('a gh login or a git remote that comes while the window is open', () => {
+  test('nothing announces either, so the next last worked time of an agent corrects the page (#3682)', async () => {
+    resourcePush().store.hello({ resource_topics: ['projects'] });
+    gh = { logins: [], remote: false };
+    const root = place(ProjectTransport, { name: 'notes', page: 'github' });
+    await vi.waitFor(() => { flushSync(); expect(root.querySelector('[data-pt="publish"]')).not.toBeNull(); });
+    expect(root.querySelector('[data-pt="account-pick"]')).toBeNull();
+    gh = { logins: ['NyedisAdam'], remote: true };
+    resourcePush().store.frame({ topics: ['projects:work'] });
+    await vi.waitFor(() => { flushSync(); expect(root.querySelector('[data-pt="publish"]')).toBeNull(); });
+    expect(root.querySelector('[data-pt="account-pick"]')).not.toBeNull();
+    expect(root.querySelector('[data-pt="rung-line"]')?.getAttribute('data-rung')).toBe('git');
   });
 });

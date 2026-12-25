@@ -174,6 +174,25 @@ def test_the_hello_frame_advertises_every_pushed_resource_topic(events_app):
         assert {"browsers", "layouts", "toasts", "projects"} <= set(hello["resource_topics"])
 
 
+def test_the_hello_names_the_kinds_of_notice_a_loading_page_missed(events_app):
+    from fastapi.testclient import TestClient
+
+    from src.core import event_hub
+
+    hub = events_app.state.event_hub
+    hub.publish({"type": "resources.changed", "topics": ["layouts", "git_status:ses_secret"], "seq": 1})
+    hub.publish({"type": WSMessageType.SESSION_STATUS_CHANGED, "session_id": "ses_secret"})
+    hub.publish({"type": "sessions.changed"})
+    hub._last_notice[("sessions.changed", "")] -= event_hub.RECENT_NOTICE_SECONDS
+    client = TestClient(events_app)
+    with client.websocket_connect("/ws/events", subprotocols=["cloude.jwt.v1", _mint_token()]) as ws:
+        recent = ws.receive_json()["recent"]
+    ages = [notice.pop("age_ms") for notice in recent]
+    assert all(0 <= age < 15_000 for age in ages)
+    assert recent == [{"type": "resources.changed", "topics": ["layouts"]}, {"type": "resources.changed", "topics": ["git_status"]},
+                      {"type": "session.status"}]
+
+
 def test_a_published_notice_reaches_a_connected_client(events_app):
     from fastapi.testclient import TestClient
 

@@ -8,27 +8,46 @@ const { createDockVisibility } = require('../../macOS/dock-visibility.js');
 function fixture() {
   const calls = [];
   const handlers = {};
-  const win = { visible: true, isDestroyed: () => false, isFocusable: () => true, isVisible: () => win.visible, isMinimized: () => false, on: () => {} };
+  const makeWin = ({ focusable = true } = {}) => {
+    const w = { visible: true, destroyed: false, isDestroyed: () => w.destroyed, isFocusable: () => focusable, isVisible: () => w.visible, isMinimized: () => false, on: () => {} };
+    return w;
+  };
+  const win = makeWin();
+  const windows = [win];
   const app = {
     on: (name, fn) => { handlers[name] = fn; },
     dock: { show: () => { calls.push('show'); return Promise.resolve(); }, hide: () => calls.push('hide') },
   };
   let repaints = 0;
-  const dv = createDockVisibility({ app, BrowserWindow: { getAllWindows: () => [win] }, platform: 'darwin', onShown: () => { repaints += 1; } });
-  return { dv, win, calls, repaints: () => repaints };
+  const dv = createDockVisibility({ app, BrowserWindow: { getAllWindows: () => windows }, platform: 'darwin', onShown: () => { repaints += 1; } });
+  return { dv, win, windows, makeWin, calls, repaints: () => repaints };
 }
 
-test('every show re-paints the icon once it finishes; a hide does not', async () => {
+test('every show re-paints the icon once it finishes; closing all windows hides the Dock icon', async () => {
   const f = fixture();
   f.dv.refresh();
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(f.calls, ['show']);
   assert.equal(f.repaints(), 1);
-  f.win.visible = false;
+  f.win.destroyed = true;
+  f.windows.length = 0;
   f.dv.refresh();
-  f.win.visible = true;
+  f.windows.push(f.makeWin());
   f.dv.refresh();
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(f.calls, ['show', 'hide', 'show']);
   assert.equal(f.repaints(), 2);
+});
+
+test('hiding the app (Cmd-H) keeps the Dock icon and Cmd-Tab presence while a focusable window stays open (#3679)', async () => {
+  const f = fixture();
+  f.dv.refresh();
+  await new Promise((r) => setImmediate(r));
+  f.win.visible = false;
+  f.dv.refresh();
+  assert.deepEqual(f.calls, ['show']);
+  f.win.destroyed = true;
+  f.windows.splice(0, f.windows.length, f.makeWin({ focusable: false }));
+  f.dv.refresh();
+  assert.deepEqual(f.calls, ['show', 'hide']);
 });

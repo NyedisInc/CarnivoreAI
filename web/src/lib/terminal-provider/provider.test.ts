@@ -79,6 +79,17 @@ describe('xterm provider: the interface contract', () => {
     expect(viewport._innerRefresh()).toBeUndefined();
     expect(() => wrap({}).scrollBarWidth()).toThrow();
   });
+
+  test('single cells are read from the rows themselves, and a terminal without that shape says so', () => {
+    const row = (text: string) => ({ getCodePoint: (col: number) => text.codePointAt(col) ?? 0 });
+    const lines = [row('ab'), row('❯ x')];
+    const codes = wrap({ _core: { buffer: { lines: { get: (i: number) => lines[i] } } } }).cellCodes();
+    expect(codes?.(1, 0)).toBe('❯'.charCodeAt(0));
+    expect(codes?.(0, 9)).toBe(0);
+    expect(codes?.(7, 0)).toBe(0);
+    expect(wrap({}).cellCodes()).toBeNull();
+    expect(wrap(null).cellCodes()).toBeNull();
+  });
 });
 
 const REPO = resolve(__dirname, '../../../..');

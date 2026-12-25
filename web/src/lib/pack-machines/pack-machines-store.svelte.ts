@@ -171,7 +171,7 @@ export const packMachines: Resource<PackMachinesView> = resource<PackMachinesVie
 
 export const tracksMaster: Resource<{ tracks_master: boolean }> = resource<{ tracks_master: boolean }>(
   () => authFetch<{ tracks_master: boolean }>('/pack/tracks-master'),
-  { intervalMs: 30000, name: 'pack-tracks-master', topics: ['pack_tracks_master'] },
+  { intervalMs: 30000, name: 'pack-tracks-master', topics: ['pack_tracks_master'], onDemand: true },
 );
 
 export const packActivity = $state<{ busy: string | null; error: string | null }>({ busy: null, error: null });

@@ -6,9 +6,10 @@ let spent = '';
 let wake: () => void = () => {};
 const reload = vi.fn();
 
-function make() {
+function make(served?: () => Promise<boolean>) {
   return createAutoReloader({
     reload,
+    served,
     atRisk: () => risk,
     isHidden: () => false,
     readSpent: () => spent,
@@ -55,4 +56,31 @@ test('a cancel (dismiss) stops a pending reload', () => {
   r.consider(null);
   vi.advanceTimersByTime(10_000);
   expect(reload).not.toHaveBeenCalled();
+});
+
+test('asks for the page right before the reload; text typed, or the offer taken back, while the answer is out holds it', async () => {
+  let answer: (served: boolean) => void = () => {};
+  const served = vi.fn(() => new Promise<boolean>((done) => { answer = done; }));
+  const r = make(served);
+  const turn = (): Promise<unknown> => vi.advanceTimersByTimeAsync(2000);
+  r.consider('file');
+  await turn();
+  answer(false);
+  await turn();
+  expect([served.mock.calls.length, reload.mock.calls.length]).toEqual([2, 0]);
+  risk = true;
+  answer(true);
+  await turn();
+  expect(reload).not.toHaveBeenCalled();
+  risk = false;
+  await turn();
+  r.consider(null);
+  answer(true);
+  await turn();
+  expect([reload.mock.calls.length, spent]).toEqual([0, '']);
+  r.consider('file');
+  await turn();
+  answer(true);
+  await turn();
+  expect([reload.mock.calls.length, spent]).toEqual([1, 'file']);
 });

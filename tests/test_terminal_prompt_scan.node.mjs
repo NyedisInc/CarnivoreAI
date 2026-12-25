@@ -590,6 +590,27 @@ test('copilot: finds submitted column-1 prompts, strips the clock, ignores the c
     assert.equal(Scan.scan(makeBuf(rowsOf(COPILOT_SESSION)), {}).length, 0);
 });
 
+test('cellCode: the same prompts for every family, reading only the rows that hold the caret', () => {
+    const cases = [
+        [[plainRow('out'), promptRow('one'), contRow('more'), plainRow('⏺ reply'), promptRow('two'), plainRow('  ❯ not one')], {}],
+        [rowsOf(['› edit the file', '', '• I need to write a file.', '', '  Would you like to run this?', '  1. Yes', '  2. No']), { family: 'codex' }],
+        [rowsOf(AGY_SESSION), { family: 'agy' }],
+        [rowsOf(COPILOT_SESSION), { family: 'copilot' }],
+    ];
+    for (const [rows, opts] of cases) {
+        const plainScan = plain(Scan.scan(makeBuf(rows), opts));
+        assert.ok(plainScan.length > 0, 'the case holds a prompt');
+        const cellCode = (row, col) => String(rows[row].text).charCodeAt(col) || 0;
+        assert.deepEqual(plain(Scan.scan(makeBuf(rows), { ...opts, cellCode })), plainScan);
+    }
+    const buf = makeBuf([...Array.from({ length: 500 }, (_, i) => plainRow('line ' + i)), promptRow('one')]);
+    const read = [];
+    const getLine = buf.getLine;
+    buf.getLine = (i) => { read.push(i); return getLine.call(buf, i); };
+    Scan.scan(buf, { cellCode: (row) => (row === 500 ? CARET.charCodeAt(0) : 32) });
+    assert.ok(read.length > 0 && read.every((i) => i >= 499), `rows read: ${read}`);
+});
+
 test('the module stays under the 500-line guideline', () => {
     const lines = fs.readFileSync(
         path.join(CLIENT_JS, 'terminal-prompt-scan.js'), 'utf8').split('\n').length;

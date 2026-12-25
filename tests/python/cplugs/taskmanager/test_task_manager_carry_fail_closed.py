@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.plugins.host import plugin_fold, registry_store, renamed, renamed_entry, runtime, state as owner_state, swarm_default_migration
+from src.plugins.host import plugin_fold, registry_store, renamed, renamed_entry, runtime, state as owner_state
 from tests.python.cplugs.taskmanager.test_task_manager_flip_boot import ENTRY, cplugs, installed  # noqa: F401
 
 PLUMBING = {"work"}
@@ -26,7 +26,6 @@ def seed(state: Path, entry: Dict[str, Any]) -> None:
 
 def boot_steps(state: Path) -> renamed_entry.RenameOutcome:
     outcome = renamed_entry.migrate(state)
-    swarm_default_migration.migrate(state, False)
     plugin_fold.migrate(state)
     return outcome
 

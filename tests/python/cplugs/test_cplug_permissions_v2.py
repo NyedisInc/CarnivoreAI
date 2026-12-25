@@ -21,6 +21,7 @@ from src.plugins.sdk.manifest import parse_manifest
 from src.core.mcp import tools
 from src.core.mcp.caller import AgentCaller
 from tests.python.cplugs.owner import turn_on
+from tests.python.cplugs.owner import task_manager_on_unless_stored  # noqa: F401
 
 REASONS = {"sessions.read": "lists your sessions", "sessions.message": "types a line into a session you pick",
            "feed.view: raw": "reads transcripts", "network_hosts.write:api.example.com": "posts a summary",

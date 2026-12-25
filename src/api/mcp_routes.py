@@ -19,6 +19,7 @@ from src.core.mcp import channel_launch_probe as launch_probe
 from src.core.mcp import call_budget, protocol, token_store
 from src.core.mcp.attachment_probe import store as probe_store
 from src.core.mcp.caller import AgentCaller
+from src.plugins.host import mcp as cplug_mcp
 
 logger = structlog.get_logger()
 router = APIRouter()
@@ -62,18 +63,18 @@ async def mcp_post(
     Inputs: request (Request); caller (AgentCaller) - from ``require_agent``.
     Output: JSON reply, or 202 with no body for notifications, 499 when the client hung up mid-body (nobody reads it), 413 when the
       body is over the cap (``protocol.MAX_BODY_BYTES``, or a larger one only for one call of a tool that takes files inline,
-      ``protocol.body_allowed``; nothing past ``protocol.MAX_READ_BYTES`` is ever read).
+      ``protocol.body_allowed``; nothing past ``protocol.max_read_bytes()`` is ever read).
     """
     too_large = JSONResponse({"error": "request too large"}, status_code=413)
     declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > protocol.MAX_READ_BYTES:
+    if declared.isdigit() and int(declared) > protocol.max_read_bytes():
         return too_large
     chunks: list[bytes] = []
     size = 0
     try:
         async for chunk in request.stream():
             size += len(chunk)
-            if size > protocol.MAX_READ_BYTES:
+            if size > protocol.max_read_bytes():
                 return too_large
             chunks.append(chunk)
     except ClientDisconnect:
@@ -84,6 +85,7 @@ async def mcp_post(
         return too_large
     request.scope[LOG_EXTRA_KEY] = {"rpc": protocol.rpc_methods(raw)}
     proto = "https" if request.headers.get("x-forwarded-proto") == "https" else request.url.scheme
+    await cplug_mcp.boot_judged()
     with call_budget.using(call_budget.from_header(request.headers.get(call_budget.HEADER))), \
             probe_store.using_origin(request.headers.get("host", ""), proto):
         status, payload, headers = await protocol.handle_body(
@@ -115,6 +117,7 @@ async def mcp_stream(request: Request) -> Response:
     caller = await require_agent(request)
     if caller.external:
         return Response(status_code=405, headers={"Allow": "POST"})
+    await cplug_mcp.boot_judged()
     body = channel_events.stream_events(caller.tmux_name, caller.current_session_id,
                                         fingerprint=lambda: protocol.tool_fingerprint(caller, True),
                                         plugin=channel_events.plugin_requested(request.headers),

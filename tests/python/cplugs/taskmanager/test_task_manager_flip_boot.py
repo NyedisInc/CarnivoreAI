@@ -9,7 +9,7 @@ import pytest
 
 from src.core.work.capability import WorkCapability
 from src.core.work.storage import storage_for
-from src.plugins.host import plugin_fold, registry_store, renamed_entry, renamed_files, renamed_files_revert, swarm_default_migration
+from src.plugins.host import plugin_fold, registry_store, renamed_entry, renamed_files, renamed_files_revert
 from src.plugins.taskmanager import files as item_files
 from tests.python.work.test_work_open import seeded_copy, work_count
 
@@ -75,12 +75,11 @@ def test_the_reverse_switch_undoes_the_carry_and_the_move(installed: Path) -> No
 
 def boot_with_later_steps(state: Path) -> renamed_entry.RenameOutcome:
     outcome = renamed_entry.migrate(state)
-    swarm_default_migration.migrate(state, False)
     plugin_fold.migrate(state)
     return outcome
 
 
-@pytest.mark.parametrize("nudge", [None, {"enabled": False}], ids=["swarm default", "fold too"])
+@pytest.mark.parametrize("nudge", [None, {"enabled": False}], ids=["nothing to fold", "fold too"])
 def test_a_failed_carry_is_retried_and_never_overwritten_by_a_later_step(installed: Path, nudge: Any) -> None:
     if nudge is not None:
         doc = json.loads(registry_store.registry_path(installed).read_text(encoding="utf-8"))

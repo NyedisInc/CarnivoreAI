@@ -32,9 +32,10 @@ export interface VersionWatchState {
   pageClientBuild: string;
   latestClientBuild: string;
   dismissedClientBuild: string;
+  fileMissing: boolean;
 }
 
-export type BannerKind = 'version' | 'client' | null;
+export type BannerKind = 'version' | 'client' | 'file' | null;
 
 export const versionWatch: VersionWatchState = $state({
   pageVersion: readPageVersion(),
@@ -43,6 +44,7 @@ export const versionWatch: VersionWatchState = $state({
   pageClientBuild: readMeta(BUILD_META_NAME),
   latestClientBuild: '',
   dismissedClientBuild: '',
+  fileMissing: false,
 });
 
 export function normalizeVersion(value: string): string {
@@ -73,7 +75,7 @@ export function bannerKind(state: VersionWatchState): BannerKind {
   ) {
     return 'client';
   }
-  return null;
+  return state.fileMissing ? 'file' : null;
 }
 
 export interface WhatsNewEntry {
@@ -126,8 +128,13 @@ function syncAutoReload(): void {
   autoReloader ??= createAutoReloader(browserDeps());
   const kind = bannerKind(versionWatch);
   autoReloader.consider(
-    kind === null ? null : `${versionWatch.latestServerVersion}|${versionWatch.latestClientBuild}`,
+    kind === null || kind === 'file' ? kind : `${versionWatch.latestServerVersion}|${versionWatch.latestClientBuild}`,
   );
+}
+
+export function reloadForMissingFile(): void {
+  versionWatch.fileMissing = true;
+  syncAutoReload();
 }
 
 export interface VersionWatchOptions {
@@ -186,6 +193,7 @@ function startClientBuildPoll(): void {
 export function dismissVersionBanner(): void {
   versionWatch.dismissedVersion = versionWatch.latestServerVersion;
   versionWatch.dismissedClientBuild = versionWatch.latestClientBuild;
+  versionWatch.fileMissing = false;
   syncAutoReload();
 }
 

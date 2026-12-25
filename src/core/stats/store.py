@@ -8,6 +8,7 @@ from types import TracebackType
 import structlog
 
 from src.core.safe_io.readonly_db import READONLY_TIMEOUT_DEFAULT_S, connect_readonly
+from src.core.db import MMAP_BYTES
 from src.core.db_reuse.pooled_read import ReadPool
 
 logger = structlog.get_logger()
@@ -27,7 +28,7 @@ def _tune_stats_conn(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA cache_size=-32000")
     conn.execute("PRAGMA temp_store=MEMORY")
-    conn.execute("PRAGMA mmap_size=134217728")
+    conn.execute(f"PRAGMA mmap_size={MMAP_BYTES}")
 
 
 _PERF_INDEXES = (

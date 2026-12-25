@@ -48,6 +48,7 @@ vi.mock('../../../lib/browser/screen-host', async (importOriginal) => {
 import Cell from './Cell.svelte';
 
 async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
     for (let i = 0; i < 12; i += 1) { await Promise.resolve(); await tick(); }
     flushSync();
 }

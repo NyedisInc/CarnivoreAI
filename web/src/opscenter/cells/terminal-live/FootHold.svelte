@@ -1,5 +1,6 @@
 <!-- no longer holds -->
 <script lang="ts">
+    import { onMount } from 'svelte';
     import { sessions } from '../../api';
     import { rowFor } from '../terminal-viewer/meta';
     import { bannerItem, holdText, holds, startHoldFrames } from '../../../lib/budget-hold/hold-store.svelte';
@@ -7,6 +8,7 @@
     const { sessionId }: { sessionId: string } = $props();
 
     startHoldFrames();
+    onMount(() => { if (!holds.data) void holds.refresh(true); });
     const item = $derived.by(() => {
         void holds.data;
         return bannerItem(sessionId, rowFor(sessions.data, sessionId)?.session_row_id);

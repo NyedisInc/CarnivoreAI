@@ -6,7 +6,7 @@ import contextlib
 import os
 import time
 from pathlib import Path
-from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Mapping, Optional, Set
+from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Iterable, Mapping, Optional, Set
 
 import structlog
 
@@ -21,6 +21,7 @@ logger = structlog.get_logger()
 INTENTIONAL = frozenset({"disabled", "revoked", "safe_mode", "shutdown", "crash_loop", "killed", "restart", "idle", "paused"})
 IDLE = "idle"
 TIER0_STATE = "declarative"
+STARTING = "starting"
 NEEDS_APPROVAL = "needs_approval"
 IDLE_SECONDS = 600.0
 ALERT_CRASH_LOOP, ALERT_REVOKED, ALERT_INTEGRITY, ALERT_INDEX = "crash_loop", "revoked", "integrity", "index_expired"
@@ -76,6 +77,7 @@ class Supervisor:
         self._locks: Dict[str, asyncio.Lock] = {}
         self._lock_owners: Dict[str, asyncio.Task[Any]] = {}
         self._safe_mode_tasks: Set[asyncio.Task[Any]] = set()
+        self._boot_gates: Dict[str, asyncio.Event] = {}
         self._epochs: Dict[str, int] = {}
         self._last_used: Dict[str, float] = {}
         self._idle_timers: Dict[str, Any] = {}
@@ -91,6 +93,26 @@ class Supervisor:
 
     def state(self, plugin_id: str) -> str:
         return self._state.get(plugin_id, "unknown")
+
+    def expect(self, plugin_ids: Iterable[str]) -> None:
+        for pid in plugin_ids:
+            self._state[pid] = STARTING
+            self._boot_gates[pid] = asyncio.Event()
+
+    def stop_expecting(self, plugin_ids: Optional[Iterable[str]] = None) -> None:
+        for pid in list(self._boot_gates if plugin_ids is None else plugin_ids):
+            gate = self._boot_gates.pop(pid, None)
+            if gate is not None:
+                if self._state.get(pid) == STARTING:
+                    del self._state[pid]
+                gate.set()
+
+    async def settled(self, plugin_id: Optional[str] = None) -> None:
+        if plugin_id is None:
+            for gate in list(self._boot_gates.values()):
+                await gate.wait()
+        elif plugin_id in self._boot_gates and self._lock_owners.get(plugin_id) is not asyncio.current_task():
+            await self._boot_gates[plugin_id].wait()
 
     def is_paused(self, plugin_id: str) -> bool:
         return plugin_id in self._paused or self._state.get(plugin_id) == "paused"
@@ -275,7 +297,10 @@ class Supervisor:
 
     async def activate(self, spec: PluginSpec) -> str:
         async with self._hold_lock(spec.ctx.plugin_id):
-            return await self._activate_locked(spec)
+            try:
+                return await self._activate_locked(spec)
+            finally:
+                self.stop_expecting([spec.ctx.plugin_id])
 
     async def _activate_locked(self, spec: PluginSpec) -> str:
         pid = spec.ctx.plugin_id
@@ -301,6 +326,7 @@ class Supervisor:
         return self._state[pid]
 
     async def ensure(self, plugin_id: str) -> Optional[PluginProcess]:
+        await self.settled(plugin_id)
         async with self._hold_lock(plugin_id):
             if plugin_id in self._paused or self._state.get(plugin_id) == "paused":
                 return None
@@ -317,6 +343,8 @@ class Supervisor:
             return None if proc is None or bool(getattr(proc, "ended", None)) else proc
 
     async def deliver_event(self, plugin_id: str, family: str, seq: int, payload: Any) -> bool:
+        if self._state.get(plugin_id) == STARTING and plugin_id not in self._lock_owners:
+            return False
         proc = await self.ensure(plugin_id)
         return proc is not None and await proc.deliver_event(family, seq, payload)
 
@@ -538,6 +566,7 @@ class Supervisor:
         self._drop_idle(plugin_id)
         proc = self._procs.pop(plugin_id, None)
         self._state[plugin_id] = "disabled"
+        self.stop_expecting([plugin_id])
         await self._sockets.stop(plugin_id)
         if proc is not None:
             if stop_timeout is None:
@@ -560,6 +589,7 @@ class Supervisor:
             self._drop_idle(plugin_id)
             proc = self._procs.pop(plugin_id, None)
             self._state[plugin_id] = "paused"
+            self.stop_expecting([plugin_id])
             await self._sockets.stop(plugin_id)
             if proc is not None:
                 if stop_timeout is None:
@@ -676,7 +706,7 @@ class Supervisor:
         if task is not None:
             self._safe_mode_tasks.add(task)
         try:
-            targets = sorted({*self._procs, *(p for p, s in self._state.items() if s in (IDLE, TIER0_STATE))})
+            targets = sorted({*self._procs, *(p for p, s in self._state.items() if s in (IDLE, TIER0_STATE, STARTING))})
             for pid in targets:
                 owner = self._lock_owners.get(pid)
                 if owner is not None and owner is not task and owner in self._safe_mode_tasks:

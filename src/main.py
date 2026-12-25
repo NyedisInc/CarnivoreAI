@@ -1,4 +1,10 @@
 
+if __name__ == "__main__":
+    from src.core.perf_hooks import gc_tuning, no_docstrings
+
+    gc_tuning.set_running_thresholds()
+    no_docstrings.install()
+
 import structlog
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, Awaitable, Callable
@@ -11,12 +17,15 @@ from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import MutableHeaders
 from starlette.types import Receive, Scope, Send
 
+from src.api.route_table import index as route_index, on_demand
+
+on_demand.install()
+
 from src.core.launch_profiles.agent_resume import ResumePrefixNotApproved
 from src.core.launch_profiles.resume_origin import OwnerOriginMiddleware
 from src.core.launch_profiles.resume_refusal import ResumePrefixRefused
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIASGIMiddleware
 
 from src.config import settings, StateDirUnavailableError
 from src.core.server_log import redact as log_redaction
@@ -125,9 +134,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     async def _prewarm_boot_caches() -> None:
         from src.api import themes_routes as _themes_routes
+        from src.core.web_bundle.notice import warn_if_old as _warn_if_old
 
         tasks = [
             _executors.run_in(_executors.maintenance_executor(), _themes_routes.warm_themes_cache),
+            _executors.run_in(_executors.maintenance_executor(), _warn_if_old, Path(__file__).resolve().parents[1]),
         ]
         publisher = getattr(app.state, "listing_publisher", None)
         if publisher is not None:
@@ -222,7 +233,6 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 app.state.limiter = auth_limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-app.add_middleware(SlowAPIASGIMiddleware)
 
 app.add_middleware(
     HostGuardMiddleware,
@@ -264,6 +274,7 @@ app.include_router(browser_ws_router)
 install_static(app)
 app.include_router(shell_page_router)
 mesh_dark.install(app)
+route_index.install(app)
 
 
 if __name__ == "__main__":

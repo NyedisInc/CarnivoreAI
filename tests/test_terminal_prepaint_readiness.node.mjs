@@ -123,3 +123,53 @@ test('a checkpoint cannot cross controllers or a new empty prepaint', async () =
     await h.window.TerminalScrollbackPaint.paint(h.controller, '', 'rejoin');
     await h.wait(); assert.equal(h.counts.layout, 2);
 });
+
+async function settled() {
+    const h = harness();
+    h.window.TerminalLayoutWait.waitForLayout = async () => { h.counts.layout++; return { sized: true, settled: true, timedOut: false }; };
+    h.terminals = 1;
+    h.document.querySelectorAll = () => ({ length: h.terminals });
+    h.controller._containerEl = () => h.container;
+    await h.wait();
+    await h.window.TerminalReadiness.measure(h.controller);
+    h.counts.layout = 0;
+    h.controller._connGen++; h.controller._sessionId = () => 'session-b'; h.navigate();
+    return h;
+}
+
+test('a switch in a pane that has not moved since it settled waits for no box, again and again (#3668)', async () => {
+    const h = await settled();
+    for (let i = 0; i < 3; i++) {
+        assert.equal((await h.wait()).sized, true);
+        assert.equal((await h.window.TerminalReadiness.measure(h.controller)).fitted, true, 'the fit itself is never skipped');
+    }
+    assert.equal(h.counts.layout, 0);
+    assert.equal(await h.paint(), 'painted');
+    assert.equal(h.counts.settle, 0, 'the old lines wait for no frame either');
+    h.box.height -= 20;
+    await h.paint();
+    assert.equal(h.counts.settle, 1);
+});
+
+for (const [label, change] of [
+    ['the pane was resized', h => { h.box.height -= 20; }],
+    ['the grid is not the one it settled on', h => { h.controller.term.rows--; }],
+    ['the font changed', h => { h.controller.term.options.fontSize++; }],
+    ['a second terminal stands beside it (a layout)', h => { h.terminals = 2; }],
+    ['the tab is hidden', h => { h.document.visibilityState = 'hidden'; }],
+    ['the terminal screen was left and entered again', h => h.window.TerminalReadiness.forgetLayout(h.controller)],
+    ['the terminal is another one', h => { h.controller.term = { ...h.controller.term }; }],
+]) {
+    test('the full box wait runs when ' + label, async () => {
+        const h = await settled(); change(h); await h.wait();
+        assert.equal(h.counts.layout, 1);
+    });
+}
+
+test('a wait that never saw a painted, settled box leaves nothing to reuse', async () => {
+    const h = await settled();
+    h.box.width++;
+    h.window.TerminalLayoutWait.waitForLayout = async () => { h.counts.layout++; return { sized: true, settled: false, timedOut: true }; };
+    await h.wait(); await h.window.TerminalReadiness.measure(h.controller); await h.wait();
+    assert.equal(h.counts.layout, 2);
+});

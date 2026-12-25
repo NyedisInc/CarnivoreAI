@@ -13,6 +13,7 @@ from fastapi import HTTPException
 
 from src.core.messaging import batch, message_store, notices, store
 from src.core.session_delivery import bring_up, port
+from src.core.session_delivery.cards import session_cards
 from src.core.session_delivery.draft_retry import DraftRetry
 from src.core.session_delivery.outbox import Outbox
 from src.core.session_delivery.one_shot import TmuxPasteAdapter
@@ -27,15 +28,6 @@ _WAITED = {"dialog_open": batch.WAIT_DIALOG, "dialog_unreadable": batch.WAIT_DIA
 _TIMED_LOOK_REASONS = frozenset({"input_box_busy", "input_box_unread", "session_rotating", "paste_not_settled"})
 
 _META_SAFE = re.compile(r"[^A-Za-z0-9_]")
-
-
-async def session_cards(app: Any) -> Dict[str, dict]:
-    from src.core.crosstalk import directory
-    from src.core.mcp.protocol import BatchView
-
-    cards = await directory.list_cards(BatchView(app.state.session_manager, app), include_remote=False,
-                                       include_asleep=True)
-    return {str(c["session_uuid"]): c for c in cards if c.get("session_uuid")}
 
 
 def _row_exists(session_uuid: str) -> Optional[bool]:

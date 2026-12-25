@@ -63,6 +63,7 @@ def safe_step(label: str, fn: Callable[[], T], default: T) -> T:
 
 def _samples(run: BaselineRun, label: str, once: Callable[[], float]) -> list:
     samples = [safe_step(label, once, None) for _ in range(quick_reps(run.quick, 6, 2))]
+    run.result.setdefault("missed", {})[label] = samples.count(None)
     return [ms for ms in samples if ms is not None]
 
 

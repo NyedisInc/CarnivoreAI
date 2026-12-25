@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 from dataclasses import dataclass, field
-from typing import Any, AsyncGenerator, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, AsyncGenerator, Callable, Dict, List, Mapping, Optional, Set
 
 import structlog
 
 from src.core.mcp.protocol import METHOD_NOT_FOUND, _error
-from src.core.shared_helpers.launch_file import find_program, search_path
+from src.core.shared_helpers.start import HelperError, Start
 
 logger = structlog.get_logger()
 
@@ -24,15 +23,8 @@ TICK_S = 15.0
 CAPABILITIES = ("tools", "prompts", "resources", "completions")
 LISTS = {"tools": ("tools/list",), "prompts": ("prompts/list",), "resources": ("resources/list", "resources/templates/list")}
 
-ENV_NAMES = ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY",
-             "NO_PROXY", "http_proxy", "https_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS")
-
 HELPER_ERROR = -32000
-NOT_SUPPORTED = "not supported: this helper is shared by many agents"
-
-
-class HelperError(RuntimeError):
-    pass
+NOT_SUPPORTED = "not supported by a helper that Carnivore runs"
 
 
 @dataclass
@@ -44,24 +36,20 @@ class Call:
     inbox: "asyncio.Queue[Optional[dict]]" = field(default_factory=asyncio.Queue)
 
 
-def child_env(entry: Mapping[str, Any]) -> Dict[str, str]:
-    env = {name: os.environ[name] for name in ENV_NAMES if name in os.environ}
-    return {**env, "PATH": search_path(), **(entry.get("env") or {})}
-
-
 class HelperProcess:
 
-    def __init__(self, name: str, entry: Mapping[str, Any], made_from: Tuple[Any, ...],
-                 on_free: Callable[["HelperProcess"], None], on_stuck: Callable[["HelperProcess"], None],
-                 on_exit: Callable[["HelperProcess"], None]) -> None:
+    def __init__(self, name: str, start: Start, on_free: Callable[["HelperProcess"], None],
+                 on_stuck: Callable[["HelperProcess"], None], on_exit: Callable[["HelperProcess"], None]) -> None:
         self.name = name
-        self.made_from = made_from
+        self.made_from = start.made_from
         self.calls: Dict[int, Call] = {}
         self.info: Dict[str, Any] = {}
         self.lists: Dict[str, dict] = {}
+        self.refused: Set[str] = set()
+        self.lists_changed = False
         self.stopping = False
         self.closed = False
-        self._entry = entry
+        self._start = start
         self._on_free = on_free
         self._on_stuck = on_stuck
         self._on_exit = on_exit
@@ -71,17 +59,14 @@ class HelperProcess:
         self._proc: Optional[asyncio.subprocess.Process] = None
         self._reader: Optional["asyncio.Task[None]"] = None
 
-    async def start(self) -> None:
-        program = find_program(self._entry["command"])
-        if program is None:
-            raise HelperError(f"the shared {self.name} helper's program was not found")
+    async def start(self, read_lists: bool = True) -> None:
         try:
             self._proc = await asyncio.create_subprocess_exec(
-                program, *(self._entry.get("args") or []), env=child_env(self._entry), cwd=os.path.expanduser("~"),
+                *self._start.argv, env=self._start.env, cwd=self._start.cwd,
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                 limit=MAX_LINE_BYTES)
         except OSError as exc:
-            raise HelperError(f"the shared {self.name} helper could not be started ({type(exc).__name__})") from exc
+            raise HelperError(f"the {self.name} helper could not be started ({type(exc).__name__})") from exc
         self._reader = asyncio.create_task(self._read(self._proc), name=f"shared-helper-{self.name}")
         try:
             async with asyncio.timeout(START_TIMEOUT_S):
@@ -89,20 +74,20 @@ class HelperProcess:
                     "protocolVersion": PROTOCOL_VERSION, "capabilities": {},
                     "clientInfo": {"name": "carnivore-shared-helper", "version": "1"}})
                 self._write({"jsonrpc": "2.0", "method": "notifications/initialized"})
-                for ability, methods in LISTS.items():
+                for ability, methods in LISTS.items() if read_lists else ():
                     if ability in (self.info.get("capabilities") or {}):
                         for method in methods:
                             await self._remember_list(method)
         except (HelperError, TimeoutError) as exc:
             await self.stop()
-            raise HelperError(f"the shared {self.name} helper did not start") from exc
+            raise HelperError(f"the {self.name} helper did not start") from exc
         except asyncio.CancelledError:
             self.stopping = True
             if self._proc.returncode is None:
                 self._proc.kill()
             raise
         if self.closed:
-            raise HelperError(f"the shared {self.name} helper stopped while starting")
+            raise HelperError(f"the {self.name} helper stopped while starting")
 
     async def _remember_list(self, method: str) -> None:
         try:
@@ -110,6 +95,7 @@ class HelperProcess:
         except HelperError:
             if self.closed:
                 raise
+            self.refused.add(method)
             return
         if not result.get("nextCursor"):
             self.lists[method] = result
@@ -120,7 +106,7 @@ class HelperProcess:
                 if isinstance(message.get("result"), dict):
                     return message["result"]
                 break
-        raise HelperError(f"the shared {self.name} helper refused {method}")
+        raise HelperError(f"the {self.name} helper refused {method}")
 
     def initialize_result(self) -> dict:
         able = self.info.get("capabilities") or {}
@@ -128,7 +114,7 @@ class HelperProcess:
 
     async def call(self, owner: str, message: Mapping[str, Any]) -> AsyncGenerator[Optional[dict], None]:
         if self.closed or self._proc is None or self._proc.stdin is None:
-            raise HelperError(f"the shared {self.name} helper is not running")
+            raise HelperError(f"the {self.name} helper is not running")
         self._next += 1
         number = self._next
         params = message.get("params")
@@ -222,7 +208,7 @@ class HelperProcess:
     def end_calls(self) -> int:
         open_calls, self.calls = self.calls, {}
         for call in open_calls.values():
-            call.inbox.put_nowait(_error(call.caller_id, HELPER_ERROR, f"the shared {self.name} helper stopped during this call; "
+            call.inbox.put_nowait(_error(call.caller_id, HELPER_ERROR, f"the {self.name} helper stopped during this call; "
                                          "it was not sent again, so check before you repeat it"))
         self._cut = self._cut or bool(open_calls)
         return len(open_calls)
@@ -250,6 +236,7 @@ class HelperProcess:
                 call.inbox.put_nowait({**message, "params": {**params, "progressToken": call.progress_token}})
         elif method.endswith("/list_changed"):
             self.lists.clear()
+            self.lists_changed = True
 
     async def stop(self) -> None:
         self.stopping = True

@@ -49,6 +49,40 @@ def test_auth_and_revisioned_chart_round_trip(tmp_path):
     assert client.get("/api/v1/stats/charts").json()[0]["title"] == "Renamed"
 
 
+def test_a_chart_write_names_the_definitions_and_nothing_else(tmp_path, monkeypatch):
+    from src.api import stats_routes
+
+    frames = []
+    monkeypatch.setattr(stats_routes, "publish", lambda _state, frame: frames.append(frame["changed"]))
+    client = _client(tmp_path)
+    chart = {"id": "550e8400-e29b-41d4-a716-446655440000", "title": "Usage", "enabled": True, "series": [{"metric": "total_tokens"}],
+             "filters": {}, "range": {"mode": "global"}, "display": {"type": "line"}}
+    assert client.post("/api/v1/stats/charts", json=chart).status_code == 201
+    assert client.patch(f"/api/v1/stats/charts/{chart['id']}", json={**chart, "title": "Renamed", "revision": 1}).status_code == 200
+    assert client.delete(f"/api/v1/stats/charts/{chart['id']}?revision=2").status_code == 204
+    assert [sorted(name for name, moved in frame.items() if moved) for frame in frames] == [["charts"], ["charts"], ["charts", "tripwires"]]
+
+
+def test_every_other_definition_write_tells_the_open_windows_too(tmp_path, monkeypatch):
+    from src.api import stats_routes, stats_tripwire_routes
+    from tests.stats.test_tripwires import BODY
+
+    frames = []
+    monkeypatch.setattr(stats_routes, "publish", lambda _state, frame: frames.append(
+        sorted(name for name, moved in frame["changed"].items() if moved) if "changed" in frame else "all"))
+    client = _client(tmp_path)
+    client.app.include_router(stats_tripwire_routes.router, prefix="/api/v1")
+    settings = client.get("/api/v1/stats/settings").json()
+    assert client.patch("/api/v1/stats/settings", json={"enabled": True, "revision": settings["revision"]}).status_code == 200
+    note = client.post("/api/v1/stats/annotations", json={"occurred_at": "2026-03-08T06:00:00Z", "kind": "manual", "label": "a note", "scope": {}})
+    assert note.status_code == 201, note.text
+    assert client.delete(f"/api/v1/stats/annotations/{note.json()['id']}?revision={note.json()['revision']}").status_code == 204
+    wire = client.post("/api/v1/stats/tripwires", json=BODY)
+    assert wire.status_code == 201, wire.text
+    assert client.delete(f"/api/v1/stats/tripwires/{wire.json()['id']}").status_code == 204
+    assert frames == ["all", ["events"], ["events"], ["tripwires"], ["tripwires"]]
+
+
 def test_settings_disabled_gap_and_backfill_gate(tmp_path):
     client = _client(tmp_path)
     original = client.get("/api/v1/stats/settings").json()
@@ -105,6 +139,37 @@ def test_dimension_paging_and_scoped_events(tmp_path):
     events = client.get("/api/v1/stats/events", params={
         "from": "2026-03-08T00:00:00Z", "to": "2026-03-09T00:00:00Z", "project": "p"})
     assert [item["label"] for item in events.json()["items"]] == ["p"]
+
+
+def test_several_dimensions_answer_in_one_call_and_one_failure_spares_the_others(tmp_path, monkeypatch):
+    from src.core.stats import dimensions
+    from src.core.stats.query_buckets import QueryLimit
+
+    client = _client(tmp_path)
+    with client.app.state.stats_store.connect() as db:
+        stamp = int(datetime(2026, 3, 8, 6, tzinfo=timezone.utc).timestamp())
+        seed.execute(db, "INSERT INTO minute_usage VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                     (stamp, "local", "claude", "m1", "p", "m1", "main", 1, 0, 0, 0, 10, "v1", 1, 1, 0, "ok"))
+
+    def ask(*names):
+        return client.get("/api/v1/stats/dimensions", params=[("dimension", name) for name in names])
+
+    alone = {name: ask(name).json() for name in ("model", "host", "provider")}
+    assert [item["filter_value"] for item in alone["model"]["items"]] == ["m1"]
+    assert ask("model", "host", "provider").json() == {"dimensions": alone}
+    assert client.get("/api/v1/stats/dimensions").status_code == 422
+
+    real = dimensions.dimensions
+
+    def slow(store, *, dimension, **kwargs):
+        if dimension == "model":
+            raise QueryLimit("dimension deadline exceeded")
+        return real(store, dimension=dimension, **kwargs)
+
+    monkeypatch.setattr(dimensions, "dimensions", slow)
+    mixed = ask("model", "provider").json()["dimensions"]
+    assert mixed["provider"] == alone["provider"] and mixed["model"]["error"]["code"] == "invalid_stats_request"
+    assert ask("model").status_code == ask("model", "model").status_code != 200
 
 
 def test_analytics_uuid_cells_pass_server_layout_validation():

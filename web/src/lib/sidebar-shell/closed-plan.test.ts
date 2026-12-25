@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Store from '../drawer/store';
 import { addClosedRows } from '../drawer/closed';
 import { archivedRows } from '../drawer/archived-rows';
+import { resetSleepFoldBands, toggleSleepFoldBand } from '../drawer/sleep-fold.svelte';
 import { buildListPlan, type PaintInput } from './plan';
 import type { LegacyDrawer, SidebarRow } from './legacy';
 
@@ -57,6 +58,8 @@ beforeEach(() => {
     (globalThis as { SessionLabel?: unknown }).SessionLabel = { resolve: (r: { label?: string | null }) => r.label ?? null };
     localStorage.clear();
     Store.load();
+    resetSleepFoldBands();
+    toggleSleepFoldBand('p:5');
 });
 
 describe('closed, asleep and archived are three looks', () => {

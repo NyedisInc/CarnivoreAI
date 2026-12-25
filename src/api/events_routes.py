@@ -190,7 +190,8 @@ async def websocket_events(websocket: WebSocket) -> None:
                             "client_id": client.client_id,
                             "server_version": resolve_version(),
                             "client_build": client_build_key(),
-                            "resource_topics": list(all_topics())})
+                            "resource_topics": list(all_topics()),
+                            **({} if peer else {"recent": hub.recent_notices()})})
         client.stream.offer(hello, len(hello))
     except BaseException:
         if owner is not None:

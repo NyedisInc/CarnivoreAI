@@ -14,6 +14,7 @@ import { currentNav, beginNav, type NavToken } from '../../lib/launchpad/nav-gen
 import { t } from '../../lib/i18n/index.svelte';
 import { openSession, primarySessionId, primaryTmuxEpoch, primaryTmuxName } from '../api/host';
 import { sessions, subscribe, startEvents, type SessionInfo } from '../api';
+import { confirmSessions } from '../api/confirmed-rows.svelte';
 import { openModal } from '../../lib/modal';
 import { closeMenuPagesExcept } from '../../lib/menu-page/menu-page-shell.svelte';
 import AllDownModal from './AllDownModal.svelte';
@@ -80,11 +81,14 @@ function announce(line: string): void {
   terminalLayout.announce(line);
 }
 
+function inOrder(members: LayoutMember[]): LayoutMember[] {
+  return [...members].sort((a, b) => a.position - b.position);
+}
+
 function pickAnchor(
   members: LayoutMember[],
 ): { member: LayoutMember; sessionId: string; tmux: string; row: unknown } | null {
-  const ordered = [...members].sort((a, b) => a.position - b.position);
-  for (const member of ordered) {
+  for (const member of inOrder(members)) {
     const row = liveMemberRowFor(member.session_row_id);
     if (row?.session?.id) return { member, sessionId: row.session.id, tmux: row.tmux_session ?? '', row };
   }
@@ -245,7 +249,7 @@ export function focusMember(sessionUuid: string, keyboard = false): boolean {
   for (const slot of terminalComponents(terminalLayout.state.layout)) {
     if (tabsFor(terminalLayout, slot).includes(tab)) {
       openTab(terminalLayout, slot, tab);
-      if (keyboard) takeKeyboard(tab, sessions.data?.find((row) => row.session_row_id === member.session_row_id) ?? null);
+      if (keyboard) takeKeyboard(tab, liveRowFor(member.session_row_id));
       return true;
     }
   }
@@ -291,7 +295,9 @@ export async function openLayout(uuid: string, options: OpenLayoutOptions): Prom
   }
   let anchor = sessions.data ? pickAnchor(saved.members) : null;
   if (!anchor) {
-    await sessions.refresh(true);
+    const live = sessions.refresh(true);
+    const early = sessions.data ? Promise.resolve(false) : confirmSessions(inOrder(saved.members).map((one) => one.session_row_id));
+    await Promise.race([live, early.then((ok) => (ok ? undefined : live))]);
     if (currentNav() !== nav) return;
     anchor = pickAnchor(saved.members);
   }

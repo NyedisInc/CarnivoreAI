@@ -19,6 +19,7 @@ import {
   openHome, openSession as navigateTo, primarySessionId, primaryTmuxName, startNewSession, startNewSessionInProject,
 } from '../../api/host';
 import { sessions, asleep, recent, projects, wakeOrPick, openBlueprints } from '../../api';
+import { shownRows, waitedRow } from '../../api/confirmed-rows.svelte';
 import { openModal } from '../../../lib/modal';
 import LaunchModal from '../../../lib/blueprints/LaunchModal.svelte';
 import { listBlueprints } from '../../../lib/blueprints/api';
@@ -99,10 +100,10 @@ export function createTabController(instance: () => string, focusPane: (tab: str
   }
 
   function sessionOf(tab: string): string {
-    if (tab !== PRIMARY_SLOT) return sessionIdOf(tab, sessions.data);
-    if (rowFor(sessions.data, boundSession)) return boundSession;
+    if (tab !== PRIMARY_SLOT) return sessionIdOf(tab, shownRows());
+    if (rowFor(shownRows(), boundSession)) return boundSession;
     const tmux = primaryTmuxName();
-    const same = tmux ? sessions.data?.find((row) => row.tmux_session === tmux) : null;
+    const same = tmux ? shownRows()?.find((row) => row.tmux_session === tmux) : null;
     return same?.session?.id ?? boundSession;
   }
 
@@ -117,18 +118,19 @@ export function createTabController(instance: () => string, focusPane: (tab: str
       const widgetId = widgetIdOfTab(id);
       if (widgetId !== null) return widgetTabItem(id, widgetId);
       const sessionId = sessionOf(id);
-      const row = rowFor(sessions.data, sessionId);
+      const row = rowFor(shownRows(), sessionId);
       const rowId = row ? null : rowIdOfSlot(id);
       const sleeping = sleepingFor(rowId);
       // neither live nor asleep
       const stored = row || sleeping || rowId === null
         ? null
         : (recent.data?.sessions ?? []).find((rec) => rec.id === rowId) ?? null;
+      const waited = row || sleeping || stored ? null : waitedRow(rowId);
       return {
         id,
         name: displayName(
-          row?.label ?? sleeping?.title ?? stored?.title ?? null,
-          row?.tmux_session ?? sleeping?.tmux_name ?? stored?.tmux_name ?? (id === PRIMARY_SLOT ? primaryTmuxName() || null : null),
+          row?.label ?? sleeping?.title ?? stored?.title ?? waited?.label ?? null,
+          row?.tmux_session ?? sleeping?.tmux_name ?? stored?.tmux_name ?? waited?.tmux_session ?? (id === PRIMARY_SLOT ? primaryTmuxName() || null : null),
         ) || sessionId,
         family: row?.agent_family ?? sleeping?.agent_family ?? stored?.agent_family ?? null,
         tint: accentFor(row?.pinned_theme ?? sleeping?.pinned_theme ?? null),
@@ -155,7 +157,7 @@ export function createTabController(instance: () => string, focusPane: (tab: str
 
   const activePin = $derived.by(() => {
     if (isNonSessionTab(active)) return null;
-    const row = rowFor(sessions.data, sessionOf(active));
+    const row = rowFor(shownRows(), sessionOf(active));
     return row ? row.pinned_theme ?? null : sleepingFor(rowIdOfSlot(active))?.pinned_theme ?? null;
   });
 
@@ -189,7 +191,7 @@ export function createTabController(instance: () => string, focusPane: (tab: str
       return;
     }
     const id = sessionOf(next);
-    navigateTo(id, rowFor(sessions.data, id)?.tmux_session ?? null, { gesture: automatic !== true });
+    navigateTo(id, rowFor(shownRows(), id)?.tmux_session ?? null, { gesture: automatic !== true });
   }
 
   async function kill(tab: string): Promise<void> {
@@ -198,7 +200,7 @@ export function createTabController(instance: () => string, focusPane: (tab: str
       return;
     }
     const sessionId = sessionOf(tab);
-    const row = rowFor(sessions.data, sessionId);
+    const row = rowFor(shownRows(), sessionId);
     const tmuxName = row?.tmux_session ?? (tab === PRIMARY_SLOT ? primaryTmuxName() : '');
     if (!tmuxName) return;
     const real = browserRunningHost();
@@ -302,7 +304,7 @@ export function createTabController(instance: () => string, focusPane: (tab: str
     | null {
     if (!active || isNonSessionTab(active)) return null;
     const sessionId = sessionOf(active);
-    const row = rowFor(sessions.data, sessionId);
+    const row = rowFor(shownRows(), sessionId);
     const list = projects.data ?? [];
     if (!row || list.length === 0) return null;
     const wd = (row.session?.working_dir ?? '').replace(/\/+$/, '');

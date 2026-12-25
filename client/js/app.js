@@ -372,9 +372,9 @@ class AppController {
             });
     }
 
-    focusTerminal(names) {
+    focusTerminal(names, later = setTimeout) {
         const nav = window.NavigationGeneration?.current();
-        setTimeout(() => {
+        later(() => {
             if (nav !== undefined && !window.NavigationGeneration.keep(nav, 'focus')) return;
             if (window.TerminalSizeVote && window.TerminalSizeVote.faceCovered()) return;
             // the new session

@@ -117,6 +117,9 @@ def _setup_webhook_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         def state(self, _pid: str) -> str:
             return "running"
 
+        async def settled(self, _pid: str) -> None:
+            pass
+
         async def ensure(self, _pid: str):
             return _FakeProc()
 

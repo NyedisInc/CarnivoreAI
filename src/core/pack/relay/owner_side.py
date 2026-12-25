@@ -213,10 +213,12 @@ class Relay:
         logger.info("pack_relay_pushed", account=account_key, target=row.target_install_id, status=status)
         if status == 200:
             return "pushed"
-        if isinstance(data, dict) and isinstance(data.get("detail"), dict) and data["detail"].get("code") == NOT_ACCEPTED:
+        detail_code = data["detail"].get("code") if isinstance(data, dict) and isinstance(data.get("detail"), dict) else None
+        if detail_code == NOT_ACCEPTED:
             return "failed"
-        if member and status in (401, 403) and not (status == 403 and isinstance(data, dict) and isinstance(data.get("detail"), dict)
-                                                    and data["detail"].get("code") == "pack_restricted"):
+        if status == 422 and detail_code == "expired":
+            return "failed"
+        if member and status in (401, 403) and not (status == 403 and detail_code == "pack_restricted"):
             return "failed"
         return "refused" if status in (401, 403, 409, 422) else "failed"
 

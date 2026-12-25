@@ -146,6 +146,7 @@ class PlaceAnswer:
     why: List[dict] = field(default_factory=list)
     code: Optional[str] = None
     install: List[str] = field(default_factory=list)
+    full_here: bool = False
 
 
 @dataclass

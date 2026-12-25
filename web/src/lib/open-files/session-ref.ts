@@ -17,8 +17,10 @@ interface ListingRow {
 }
 
 export async function sessionRefFor(sessionId: string): Promise<SessionRef> {
-    const rows = await listingRows<ListingRow>('list', '/sessions/list');
-    const row = rows.find((r) => r.session?.id === sessionId);
+    // the pushed listing
+    const mine = (r: ListingRow): boolean => r.session?.id === sessionId;
+    const rows = await listingRows<ListingRow>('list', '/sessions/list', (saved) => saved.some(mine));
+    const row = rows.find(mine);
     if (!row) return { sessionId };
     return { sessionId, sessionRowId: row.session_row_id ?? null, sessionUuid: row.session_uuid ?? null, tmuxName: row.tmux_session ?? null };
 }
@@ -42,6 +44,7 @@ export function rememberSessionId(uuid: string, sessionId: string | null | undef
 export async function sessionIdForUuid(uuid: string): Promise<string | null> {
     const known = knownIds.get(uuid);
     if (known) return known;
+    // the pushed listing
     const rows = await listingRows<ListingRow>('list', '/sessions/list');
     const id = rows.find((r) => r.session_uuid === uuid)?.session?.id ?? null;
     if (id) knownIds.set(uuid, id);

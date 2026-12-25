@@ -56,7 +56,7 @@ beforeEach(() => {
   globalThis.localStorage?.clear();
   resetStore();
   stopOutbox();
-  cplugEnablement.enabled = {};
+  cplugEnablement.enabled = { taskmanager: true }; // a new install starts without it (#3664)
 });
 
 afterEach(() => {

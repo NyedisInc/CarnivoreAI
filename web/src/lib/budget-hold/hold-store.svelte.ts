@@ -8,7 +8,7 @@ interface HoldsPayload { enabled: boolean; holds: HoldRow[] }
 
 export const holds: Resource<HoldsPayload> = resource<HoldsPayload>(
   () => authFetch<HoldsPayload>('/argent/holds'),
-  { intervalMs: 60_000, name: 'argent-holds', demo: () => ({ enabled: false, holds: [] }), topics: ['argent_holds'] },
+  { intervalMs: 60_000, name: 'argent-holds', demo: () => ({ enabled: false, holds: [] }), topics: ['argent_holds'], onDemand: true },
 );
 
 const refused = $state<Record<string, string>>({});

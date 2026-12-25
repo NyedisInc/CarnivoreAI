@@ -1,5 +1,6 @@
 import { hostWindow, hostDocument } from '../sessions/env';
-import type { ProjectRow, RunningSessionRow } from '../sessions/types';
+import type { ProjectRow, RunningSessionRow, SessionListItem } from '../sessions/types';
+import { savedRows } from '../../opscenter/api/poll.svelte';
 import type { LaunchPrefill } from '../launch-picker/prefill';
 import { pinSession } from '../drawer/arrangement';
 
@@ -31,12 +32,15 @@ export interface NavHost {
     terminalDims(target?: string | null): Record<string, unknown>;
     reloadProjects(): Promise<unknown>;
     reloadRunningSessions(): Promise<unknown>;
+    savedListing(): Promise<SessionListItem[]>;
     runningSessions(): RunningSessionRow[];
     runningListingOk(): boolean;
     /* could not be read */
     runningListingReason(): string | null;
     announceSessionCreated(detail: Record<string, unknown>): void;
     rejectTarget(name: string): boolean;
+    warmTerminal?(): Promise<void>;
+    sayWaiting?(line: string): void;
     prepareTerminal(target?: string | null): Promise<{ cols: number; rows: number }>;
     returnToExistingTerminal(session: SessionLike): void;
     wait(ms: number): Promise<void>;
@@ -152,6 +156,7 @@ export function browserNavHost(): NavHost {
             const load = web()?.launchpad?.loadRunningSessions;
             return load ? load() : Promise.resolve();
         },
+        savedListing: async () => (await savedRows<SessionListItem>('list')) ?? [],
         runningSessions: () => web()?.launchpad?.sessions?.runningSessions ?? [],
         runningListingOk: () => web()?.launchpad?.sessions?.runningSessionsListing?.ok !== false,
         runningListingReason: () =>
@@ -159,6 +164,17 @@ export function browserNavHost(): NavHost {
         announceSessionCreated(detail) {
             const w = hostWindow() as unknown as Window | undefined;
             w?.dispatchEvent(new CustomEvent('session-created', { detail }));
+        },
+        async warmTerminal() {
+            const controller = win()?.TerminalController as { term?: unknown; init?: () => Promise<unknown> } | undefined;
+            try {
+                if (controller && !controller.term) await controller.init?.();
+            } catch (error) {
+                console.warn('CloudeWeb: the terminal could not be made ahead, the entry makes it:', error);
+            }
+        },
+        sayWaiting(line) {
+            (win()?.Router as { showError?: (m: string, stays?: boolean) => void } | undefined)?.showError?.(line, true);
         },
         rejectTarget(name) {
             const router = win()?.Router as { rejectTarget?: (n: string) => void } | undefined;

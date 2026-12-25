@@ -64,16 +64,17 @@ function sayAlreadyAnswered(): void {
   setTimeout(() => surface.dismiss?.(id), GONE_CARD_MS);
 }
 
-type ListingSurface = { listSessions?(): Promise<unknown> };
+type ListedRow = { id?: string; session?: { id?: string }; provisional?: boolean; activity_status?: string; startup_gate?: string };
+type ListingSurface = { listSessions?(options: { saved(rows: ListedRow[]): boolean }): Promise<unknown> };
 
-/* cannot be read waiting on the owner */
+/* waiting on the owner */
 async function sessionStillWaits(sessionId: string): Promise<boolean> {
   try {
-    const rows = await (hostWindow() as { API?: ListingSurface } | null)?.API?.listSessions?.();
+    const find = (rows: ListedRow[]): ListedRow | undefined => rows.find((r) => (r?.session?.id ?? r?.id) === sessionId);
+    const rows = await (hostWindow() as { API?: ListingSurface } | null)?.API?.listSessions?.({ saved: (held) => !!find(held) });
     if (!Array.isArray(rows)) return true;
-    const row = rows.find((r: { id?: string; session?: { id?: string } }) => (r?.session?.id ?? r?.id) === sessionId) as
-      { activity_status?: string; startup_gate?: string } | undefined;
-    return !!row && (row.activity_status === 'question' || row.startup_gate === 'awaiting_startup_prompt');
+    const row = find(rows);
+    return !!row && (row.provisional === true || row.activity_status === 'question' || row.startup_gate === 'awaiting_startup_prompt');
   } catch {
     return true;
   }

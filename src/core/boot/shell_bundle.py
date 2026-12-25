@@ -1,7 +1,6 @@
 
 from __future__ import annotations
 
-import gzip
 import hashlib
 import posixpath
 import re
@@ -16,7 +15,7 @@ import structlog
 from starlette.datastructures import Headers
 from starlette.responses import Response
 
-from src.core import static_asset_keys
+from src.core import static_asset_keys, static_cache
 
 _logger = structlog.get_logger()
 
@@ -40,6 +39,13 @@ _CSS_URL_RE = re.compile(r"""url\(\s*(['"]?)([^)'"]+)\1\s*\)""", re.IGNORECASE)
 
 _SOURCE_MAP_RE = re.compile(
     r"""(?:^|\n)[ \t]*(?://[#@][ \t]*sourceMappingURL=.*|/\*[#@][ \t]*sourceMappingURL=.*?\*/)[ \t]*(?=\n|$)"""
+)
+
+_CSS_TOKEN_RE = re.compile(
+    r"""/\*[^*]*\*+(?:[^/*][^*]*\*+)*/"""
+    r"""|"[^"\\\n]*(?:\\.[^"\\\n]*)*"|'[^'\\\n]*(?:\\.[^'\\\n]*)*'"""
+    r"""|/\*|[{}"']""",
+    re.DOTALL,
 )
 
 _LOCK = threading.Lock()
@@ -98,33 +104,16 @@ def _rewrite_css_urls(css_text: str, member_url: str) -> str:
 
 def _css_braces_balanced(css_text: str) -> bool:
     depth = 0
-    i = 0
-    n = len(css_text)
-    while i < n:
-        ch = css_text[i]
-        if ch == "/" and css_text.startswith("/*", i):
-            end = css_text.find("*/", i + 2)
-            if end < 0:
-                return False
-            i = end + 2
-            continue
-        if ch in "\"'":
-            i += 1
-            while i < n and css_text[i] != ch:
-                if css_text[i] == "\\":
-                    i += 1
-                elif css_text[i] == "\n":
-                    return False
-                i += 1
-            if i >= n:
-                return False
-        elif ch == "{":
+    for found in _CSS_TOKEN_RE.finditer(css_text):
+        token = found.group()
+        if token == "{":
             depth += 1
-        elif ch == "}":
+        elif token == "}":
             depth -= 1
             if depth < 0:
                 return False
-        i += 1
+        elif token in ("/*", '"', "'"):
+            return False
     return depth == 0
 
 
@@ -138,7 +127,8 @@ def _assemble_bundle(
     try:
         for url, path in members:
             text = path.read_text(encoding="utf-8")
-            text = _SOURCE_MAP_RE.sub("", text)
+            if "sourceMappingURL" in text:
+                text = _SOURCE_MAP_RE.sub("", text)
             if kind == "css":
                 if not _css_braces_balanced(text):
                     _logger.warning("shell_bundle_member_unbalanced", member=url, bundle=name)
@@ -150,7 +140,7 @@ def _assemble_bundle(
     separator = "\n" if kind == "css" else "\n;\n"
     raw = separator.join(parts).encode("utf-8")
     key = hashlib.sha256(raw).hexdigest()[: static_asset_keys.KEY_LENGTH]
-    gzipped = gzip.compress(raw, compresslevel=6)
+    gzipped = static_cache.compress(raw)
     media_type = "text/css; charset=utf-8" if kind == "css" else "application/javascript; charset=utf-8"
     return _BundleEntry(
         name=name,

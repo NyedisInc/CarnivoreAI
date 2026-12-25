@@ -165,14 +165,14 @@ test('a switch whose new socket never opens is retried, not taken for a leave', 
     assert.equal(self.ws, null, 'the dead socket is let go');
 });
 
-test('a socket that never opened still owes the old lines, one that opened does not', async () => {
+test('a socket that closes before the old lines landed still owes them, opened or not', async () => {
     for (const opened of [false, true]) {
         const { self, sock, window } = await connectAfterSwitch();
         const held = [];
         window.TerminalHistoryGate = { release: (c) => held.push(c._historyGate.unpainted) };
         Object.assign(self, { _historyGate: { on: true, unpainted: false }, _socketEverOpened: opened });
         sock.onclose({ code: 1006 });
-        assert.deepEqual(held, [!opened], 'the follow-up reads this mark: without it the late old lines are thrown away');
+        assert.deepEqual(held, [true], 'the follow-up reads this mark: without it the late old lines are thrown away');
     }
 });
 

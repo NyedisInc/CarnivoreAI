@@ -2,8 +2,9 @@ import { readLastView, restoreLastView } from '../drawer/last-view';
 import { legacyGlobal } from '../legacy-globals';
 import { SURFACE_MIN_WIDTH_PX } from '../menu-page/menu-page-surface';
 import { MENU_PAGE_OPEN_CLASS } from '../menu-page/menu-pages';
+import { onMenuPageOpening } from '../menu-page/menu-page-shell.svelte';
 import { primarySessionId, primaryTmuxName } from '../../opscenter/api/host';
-import { currentNav, keepNav, type NavToken } from './nav-generation';
+import { chosenSince, currentNav, keepNav, type NavToken } from './nav-generation';
 import { isResolvingDeepLink } from './navigation';
 import { chatLinkTaken } from '../chat-link/link-taken';
 
@@ -24,6 +25,8 @@ export interface BootRestoreDeps {
   held: () => boolean;
   nav: () => NavToken;
   keep: (token: NavToken) => boolean;
+  chosenSince: (token: NavToken) => boolean;
+  whenPageOpens: (fn: () => void) => () => void;
   restore: () => boolean;
   shownIsRestored: () => boolean;
   whenTerminalUp: (fn: () => void) => () => void;
@@ -62,6 +65,8 @@ function liveDeps(): BootRestoreDeps {
     held: () => isHeld(),
     nav: currentNav,
     keep: (token) => keepNav(token, 'home-boot-restore'),
+    chosenSince,
+    whenPageOpens: onMenuPageOpening,
     restore: () => restoreLastView({ gesture: false }),
     shownIsRestored: () => {
       const view = readLastView();
@@ -132,6 +137,7 @@ export function initHomeBootRestore(deps: BootRestoreDeps = liveDeps()): () => v
   let finished = false;
   let holding = false;
   let claimed: NavToken;
+  const armed = deps.nav();
 
   const releaseHold = (): void => {
     if (!holding) return;
@@ -151,21 +157,25 @@ export function initHomeBootRestore(deps: BootRestoreDeps = liveDeps()): () => v
     releaseHold();
   };
 
+  const putHomeBack = (): void => {
+    stopWaiting();
+    cancelTimer();
+    if (!deps.keep(claimed) || deps.chosenSince(armed)) return standDown();
+    deps.showHome();
+    stopWaiting = deps.whenHomeLeft(releaseHold);
+  };
+
   const onTerminalUp = (): void => {
     cancelTimer();
     if (!deps.shownIsRestored()) return standDown();
-    cancelTimer = deps.later(() => {
-      if (!deps.keep(claimed)) return standDown();
-      deps.showHome();
-      stopWaiting = deps.whenHomeLeft(releaseHold);
-    }, 0);
+    cancelTimer = deps.later(putHomeBack, 0);
   };
 
   const attempt = (): void => {
     if (finished) return;
     const screen = deps.screen();
     if (!screen) return;
-    if (screen !== 'launchpad' || !deps.wide() || deps.held()) return finish();
+    if (screen !== 'launchpad' || !deps.wide() || deps.held() || deps.chosenSince(armed)) return finish();
     if (readLastView()?.kind !== 'session') return finish();
     const view = readLastView();
     deps.holdPrimary(view?.kind === 'session' ? [view.sessionId, view.tmuxName] : []);
@@ -177,7 +187,12 @@ export function initHomeBootRestore(deps: BootRestoreDeps = liveDeps()): () => v
     }
     claimed = deps.nav();
     finish();
-    stopWaiting = deps.whenTerminalUp(onTerminalUp);
+    const stopUp = deps.whenTerminalUp(onTerminalUp);
+    const stopPages = deps.whenPageOpens(putHomeBack);
+    stopWaiting = () => {
+      stopUp();
+      stopPages();
+    };
     cancelTimer = deps.later(standDown, RESTORE_TIMEOUT_MS);
   };
 

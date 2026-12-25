@@ -11,6 +11,7 @@
   import { t } from '../i18n/index.svelte';
 
   const kind = $derived(bannerKind(versionWatch));
+  const TEXT = { version: 'app_update.available', client: 'app_update.client_ready', file: 'app_update.file_missing' };
   const TYPE_ORDER = ['added', 'changed', 'fixed', 'security', 'deprecated', 'removed'];
 
   const rows = $derived(
@@ -39,7 +40,7 @@
 {#if kind}
   <div class="vb-banner" role="status" aria-live="polite">
     <div class="vb-head">
-    <span class="vb-text">{t(kind === 'client' ? 'app_update.client_ready' : 'app_update.available')}</span>
+    <span class="vb-text">{t(TEXT[kind])}</span>
     <Button variant="confirm" size="sm" data-vb="reload" onclick={reloadForNewVersion}>
       {t('app_update.reload')}
     </Button>

@@ -41,8 +41,14 @@ def _probe_pack() -> bool:
     return _ask(_PACK_SQL)
 
 
-def _probe_messaging() -> bool:
+def messaging_provider_stored() -> bool:
     return _ask(_MESSAGING_SQL)
+
+
+def _probe_messaging() -> bool:
+    from src.plugins.host import gate
+
+    return gate.is_on("messaging") and messaging_provider_stored()
 
 
 def _probe_ai() -> bool:

@@ -1,10 +1,11 @@
 import { authFetch } from '../../opscenter/api/auth.svelte';
 import { subscribe } from '../../opscenter/api/events.svelte';
 import { resourcePush } from '../resource-push/boot';
+import { PROJECT_LIST_TOPICS } from '../resource-push/projects-topics';
 import type { DataAnswer } from './data-model';
 
 const POLL_MS = 30000;
-export const DATA_TOPICS: string[] = ['projects'];
+export const DATA_TOPICS: string[] = [...PROJECT_LIST_TOPICS];
 
 export function registerSessionDataTopic(topic: string): void {
     if (topic && !DATA_TOPICS.includes(topic)) DATA_TOPICS.push(topic);

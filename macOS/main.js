@@ -16,6 +16,7 @@ if (!hasSingleInstanceLock) {
   return;
 }
 require('./web-cache').wireWebCache(app);
+require('./web-heap').wireWebHeap(app);
 const crashReports = require('./crash-reports');
 crashReports.start({ app, crashReporter: require('electron').crashReporter, fs: require('fs') });
 crashReports.wire({ app, process, fs: require('fs'), logPath: path.join(app.getPath('userData'), 'logs', 'crash-events.log') });
@@ -44,6 +45,7 @@ const { updateUxFor, createNoticeMemo } = require('./update-ux');
 const { createUpdateNotice } = require('./update-notice');
 const { tokensCss } = require('./tray-menu/oc-token-values');
 const rebindAfterPair = require('./rebind-after-pair');
+const { waitForHealth, waitForFirstHealth } = require('./first-window');
 const { createMember } = require('./member-window');
 const { registerDesktopSettings, senderAllowed } = require('./desktop-settings');
 const { registerOpenInTerminal } = require('./open-in-terminal');
@@ -297,17 +299,9 @@ function rebindDeps() {
 
 const unitRestartEngine = () => require('./engine-host/unit-restart').unitRestartEngine(engineHostModule.getHost(), loginService);
 
-async function waitForServerHealth(timeoutMs = 30000) {
-  if (serverManager && serverManager.getState() === 'running' && serverManager.getCachedHealth(1500)) return true;
-  const start = Date.now();
-  const delays = [50, 100, 150, 250];
-  for (let attempt = 0; Date.now() - start < timeoutMs; attempt += 1) {
-    const health = await serverManager.getHealth();
-    if (health) return true;
-    await new Promise((r) => setTimeout(r, delays[Math.min(attempt, delays.length - 1)]));
-  }
-  return false;
-}
+const waitForServerHealth = (timeoutMs = 30000) => waitForHealth({ serverManager, timeoutMs });
+
+const waitForFirstWindow = () => waitForFirstHealth({ serverManager, appWindow, isQuitting: () => systemQuit || serverManager.quitting });
 
 function showAboutDialog() {
   require('./about-window').showAboutDialog({ app, BrowserWindow, shell });
@@ -447,7 +441,7 @@ app.whenReady().then(async () => {
   startStatsPolling(health);
 
   // once per launch
-  rebindAfterPair.maybeAutoOpenFirstRun({ serverManager, appWindow, waitForServerHealth, settle: () => rebindAfterPair.settleBeforeFirstWindow(rebindDeps()) }); // the first window
+  rebindAfterPair.maybeAutoOpenFirstRun({ serverManager, appWindow, waitForServerHealth: waitForFirstWindow, settle: () => rebindAfterPair.settleBeforeFirstWindow(rebindDeps()) }); // the first window
   if (!engineHostModule.getHost().serviceOwnsEngine() || unitRestartEngine()) rebindAfterPair.startWatch(rebindDeps());
   openWindowForThisLaunch();
 
@@ -472,7 +466,7 @@ function openWindowForThisLaunch() {
   const launch = lifecycle.launchDecision({ argv: process.argv, windowAtLogin: login.window === true, windowOnLaunch: login.launchWindow, startBlocked: !!serverManager.startBlockedReason });
   console.log(`[launch] ${launch.loginLaunch ? 'login launch' : 'user launch'}, window ${launch.openWindow ? 'opens' : 'stays closed'}`);
   if (!launch.openWindow) return;
-  waitForServerHealth().then(async (up) => {
+  waitForFirstWindow().then(async (up) => {
     if (!up) return; await rebindAfterPair.settleBeforeFirstWindow(rebindDeps());
     if (serverManager.startBlockedReason) return;
     if (!appWindow.isOpen()) appWindow.open();

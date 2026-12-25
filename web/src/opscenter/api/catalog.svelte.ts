@@ -84,9 +84,15 @@ export async function refreshIndex(): Promise<boolean> {
   }
 }
 
+const OPEN_AGAIN_MS = 60_000;
+let openedAt = -OPEN_AGAIN_MS;
+
 export async function refreshCatalogOnOpen(): Promise<void> {
+  if (performance.now() - openedAt < OPEN_AGAIN_MS) return;
+  openedAt = performance.now();
   try {
     await authFetch<unknown>('/catalog/refresh', { method: 'POST' });
   } catch {
+    openedAt = -OPEN_AGAIN_MS;
   }
 }

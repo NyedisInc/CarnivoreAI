@@ -78,7 +78,7 @@ export function armSnoozeWake(alerts: AppAlert[]): void {
 }
 
 function forgetSharedReads(): void {
-  (globalThis as { BootFetchDedupe?: { clear(): void } }).BootFetchDedupe?.clear();
+  (globalThis as { BootFetchDedupe?: { clearFor(key: string): void } }).BootFetchDedupe?.clearFor(`/api/v1${ALERTS_PATH}`);
 }
 
 function scheduleRefresh(): void {

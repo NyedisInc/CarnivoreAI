@@ -21,6 +21,7 @@ vi.mock('../../opscenter/api/auth.svelte', async (original) => ({
 
 import { auth } from '../../opscenter/api/auth.svelte';
 import { packMachines } from '../pack-machines/pack-machines-store.svelte';
+import { resourcePush } from '../resource-push/boot';
 import ProjectAutoDelegate from './ProjectAutoDelegate.svelte';
 import type { AutoDelegateApi, AutoDelegateBody, AutoDelegateView } from './auto-delegate-api';
 import { setLocale } from '../i18n/index.svelte';
@@ -65,6 +66,7 @@ const flipSwitch = async (): Promise<void> => { q('[data-ad="switch"]')!.click()
 
 beforeEach(() => { auth.state = 'signed-in'; puts.length = 0; answer = home(); refuse = null; putAnswer = null; });
 afterEach(async () => {
+  resourcePush().store.closed();
   for (const c of mounted.splice(0)) await unmount(c);
   document.body.replaceChildren();
 });
@@ -119,6 +121,19 @@ describe('the block states', () => {
     expect(q('[data-tile="auto-delegate"] .dk-sum')!.textContent).toContain('heavy commands may go to the ticked computers');
     expect((q('[data-ad="switch"]') as HTMLButtonElement).disabled).toBe(true);
     expect(q('[data-ad="jobs-running"]')).not.toBeNull();
+  });
+
+  test('a job that ended while the window is open: the next last worked time of an agent clears the warning and frees the switch (#3682)', async () => {
+    resourcePush().store.hello({ resource_topics: ['projects'] });
+    answer = home({ auto_delegate: true, live_jobs: 1 });
+    await render();
+    expect(q('[data-ad="jobs-running"]')).not.toBeNull();
+    answer = home({ auto_delegate: true, live_jobs: 0 });
+    resourcePush().store.frame({ topics: ['projects:work'] });
+    await settle();
+    await settle();
+    expect(q('[data-ad="jobs-running"]')).toBeNull();
+    expect((q('[data-ad="switch"]') as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

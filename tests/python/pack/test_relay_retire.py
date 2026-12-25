@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Tuple
 from src.config.provider_accounts import ProviderAccount
 from src.core.pack.relay import owner_side, retire, target_side, targets
 from src.core.pack.relay.ddl import apply_pack_relay
+from tests.python.pack.test_relay_credentials import on_the_keychain
 
 SENDER = "iid-owner"
 PREFIX = hashlib.sha256(SENDER.encode()).hexdigest()[:12]
@@ -26,6 +27,7 @@ def _doc(sender: str, refresh: bool = False) -> str:
 def _wire(monkeypatch, tmp_path: Path, items: Dict[str, str]) -> Path:
     from src.core.pack.relay import keychain_write
 
+    on_the_keychain(monkeypatch)
     monkeypatch.setattr(target_side.keychain, "read_password", lambda service, account=None: items.get(service))
     monkeypatch.setattr(keychain_write, "delete_item", lambda service, **_k: items.pop(service))
     return tmp_path

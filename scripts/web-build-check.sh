@@ -3,12 +3,14 @@ set -uo pipefail
 
 MODE=master
 GATE_MODE=warn
+GATE_ONLY=0
 for arg in "$@"; do
     case "${arg}" in
         --branch) MODE=branch ;;
         --gate=refuse) GATE_MODE=refuse ;;
         --gate=warn) GATE_MODE=warn ;;
-        *) echo "usage: web-build-check.sh [--branch] [--gate=refuse|warn]" >&2; exit 2 ;;
+        --gate-only) GATE_ONLY=1 ;;
+        *) echo "usage: web-build-check.sh [--branch] [--gate=refuse|warn] [--gate-only]" >&2; exit 2 ;;
     esac
 done
 
@@ -81,9 +83,9 @@ if [ "${MODE}" = "branch" ]; then
         echo "== BUNDLE CHANGE ON A BRANCH ==" >&2
         echo "this branch changes a generated file against its merge base with ${base_ref}:" >&2
         printf '%s\n' "${carried}" | sed 's/^/  /' >&2
-        echo "Branches do not commit client/dist, hosted/catalog/admin/dist, FEATURES.md, features/index.json or" >&2
-        echo "features/schema.json; scripts/dist-at-merge.sh builds all of them once, on" >&2
-        echo "master, at merge time. Drop them from the branch:" >&2
+        echo "Branches do not commit client/dist (only a version bump does, scripts/release/bump.sh), nor" >&2
+        echo "hosted/catalog/admin/dist, FEATURES.md, features/index.json or features/schema.json, which" >&2
+        echo "scripts/dist-at-merge.sh renders once on master at merge time. Drop them from the branch:" >&2
         echo "  git restore --source=${merge_base} --staged --worktree -- client/dist hosted/catalog/admin/dist FEATURES.md features/index.json features/schema.json" >&2
         echo "  git commit -m 'drop generated files from the branch' -- client/dist hosted/catalog/admin/dist FEATURES.md features/index.json features/schema.json" >&2
         echo "(if ${base_ref} is stale, git fetch first and re-run.)" >&2
@@ -128,6 +130,12 @@ case "${gate_rc}" in
        echo "web-build-check: WARNING - the top-down gate could not run (exit ${gate_rc}). Not refusing: only the master landing refuses (--gate=refuse)." >&2 ;;
 esac
 
+if [ "${GATE_ONLY}" = "1" ]; then
+    [ "${gate_rc}" -eq 0 ] || exit 2
+    echo "web-build-check: top-down gate green; --gate-only, so nothing was built."
+    exit 0
+fi
+
 echo "web-build-check: building web/ into client/dist ..."
 ( cd "${WEB_DIR}" && npm run build ) \
     || fail_cannot_evaluate "the vite build failed"
@@ -155,7 +163,7 @@ if [ "${MODE}" = "branch" ]; then
     echo "== BRANCH BUILDS =="
     echo "web/src builds, and the branch carries no client/dist change against ${base_ref}."
     echo "The fresh bundle is left unstaged for local tests. Do not commit it:"
-    echo "scripts/dist-at-merge.sh builds it on master at merge time."
+    echo "scripts/refresh-local-install.sh builds it for the install, and only a version bump commits it."
     exit 0
 fi
 if [ ${#untracked[@]} -gt 0 ]; then
@@ -164,7 +172,7 @@ if [ ${#untracked[@]} -gt 0 ]; then
     echo "these outputs exist but git does not track them, so a drift" >&2
     echo "check against the index can never see them move:" >&2
     printf '  %s\n' "${untracked[@]}" >&2
-    echo "Commit them:  git add client/dist && git commit" >&2
+    echo "The next version bump commits them (scripts/release/bump.sh); nothing to do between versions." >&2
     exit 1
 fi
 
@@ -179,11 +187,8 @@ if [ -n "${drift}" ]; then
         echo "(it was already dirty before this rebuild, so it may simply" >&2
         echo " be an uncommitted build rather than a forgotten one.)" >&2
     fi
-    echo "Commit the rebuilt bundle:  git add client/dist && git commit" >&2
-    if [ "${current_branch}" != "master" ] && [ -n "${current_branch}" ]; then
-        echo "(on a feature branch, run with --branch instead: branches do not" >&2
-        echo " commit client/dist, scripts/dist-at-merge.sh builds it at merge.)" >&2
-    fi
+    echo "Between versions that is normal: only a version bump commits client/dist (scripts/release/bump.sh, P15 a)." >&2
+    echo "The rebuilt files are in the tree now and good for local use; do not commit them. To check a branch, run with --branch." >&2
     exit 1
 fi
 

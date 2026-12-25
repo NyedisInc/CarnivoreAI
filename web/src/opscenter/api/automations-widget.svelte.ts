@@ -41,7 +41,10 @@ export function releaseAutomationsList(): void {
   }
 }
 
+/* the pushed listing */
 export async function sessionUuidOfRow(rowId: number): Promise<string | null> {
-  const rows = await listingRows<{ session_row_id?: number | null; session_uuid?: string | null }>('list', '/sessions/list');
-  return rows.find((r) => r.session_row_id === rowId)?.session_uuid ?? null;
+  type Row = { session_row_id?: number | null; session_uuid?: string | null };
+  const mine = (r: Row): boolean => r.session_row_id === rowId;
+  const rows = await listingRows<Row>('list', '/sessions/list', (saved) => saved.some(mine));
+  return rows.find(mine)?.session_uuid ?? null;
 }

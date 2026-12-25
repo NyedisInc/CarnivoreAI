@@ -1,6 +1,7 @@
-import { openModal, t } from '../../sdk';
+import { lazyModule, openLazy, openModal, t } from '../../sdk';
 import type { PageRowAction, PageRowActionPage } from '../../sdk';
-import ShareLinkModal from './ShareLinkModal.svelte';
+
+const shareWindow = lazyModule(() => import('./ShareLinkModal.svelte'), 'reviewboard');
 
 export const SHARE_ROW_ACTION_ID = 'share-link';
 
@@ -25,6 +26,6 @@ export function sharePageRowAction(enabled: () => boolean): PageRowAction {
     label: () => t('cplug.reviewboard.public.share.row'),
     enabled,
     targetOf: boardSlugOfPage,
-    run: (slug) => void openModal(ShareLinkModal, { slug }),
+    run: (slug) => void openLazy(shareWindow, ({ default: ShareLinkModal }) => openModal(ShareLinkModal, { slug })),
   };
 }

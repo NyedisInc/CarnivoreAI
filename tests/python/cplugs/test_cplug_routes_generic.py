@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from src.plugins.host import routes as host_routes, runtime
 from src.api.auth import require_auth
+from tests.python.cplugs.owner import turn_on
 
 
 @pytest.fixture
@@ -33,7 +34,7 @@ def test_every_cplug_route_needs_a_token_and_answers_409_while_off(app: FastAPI,
     assert "/api/v1/cplugs/taskmanager/lists" in paths
     with TestClient(app) as anonymous:
         for path in paths:
-            expected = 404 if "/artifact-view" in path else 409 if ("/cplugs/reviewboard/view/" in path or "/cplugs/devwidgetlab/draft-harness/" in path) else 401
+            expected = 409 if ("/artifact-view" in path or "/cplugs/reviewboard/view/" in path or "/cplugs/devwidgetlab/draft-harness/" in path) else 401
             assert anonymous.get(path).status_code == expected, path
     paths = [p for p in paths if p.startswith("/api/v1/cplugs/taskmanager/")]
     app.dependency_overrides[require_auth] = lambda: {"sub": "test"}
@@ -42,13 +43,11 @@ def test_every_cplug_route_needs_a_token_and_answers_409_while_off(app: FastAPI,
     monkeypatch.setattr(service, "project_names", lambda ctx: {})
     with TestClient(app) as client:
         fresh = client.get("/api/v1/cplugs/taskmanager").json()
-        assert fresh["enabled"] is True and fresh["state"] == "active" and fresh["revision"] == 0
-        assert fresh["grants"]["app"] == fresh["permissions"]["app"] and fresh["needs"] == []
-        off_first = client.put("/api/v1/cplugs/taskmanager", json={"revision": 0, "enabled": False}).json()
+        assert fresh["enabled"] is False and fresh["state"] == "disabled" and fresh["revision"] == 0
         for path in paths:
             refused = client.get(path)
             assert refused.status_code == 409 and refused.json()["detail"]["code"] == "cplug_disabled", path
-        on = client.put("/api/v1/cplugs/taskmanager", json={"revision": off_first["revision"], "enabled": True,
+        on = client.put("/api/v1/cplugs/taskmanager", json={"revision": 0, "enabled": True,
                                                         "grants": {"app": fresh["permissions"]["app"]}})
         row = on.json()
         assert on.status_code == 200 and row["state"] == "active" and row["grants"]["app"] == row["permissions"]["app"]
@@ -69,10 +68,10 @@ def test_the_host_routes_refuse_what_the_contract_refuses(app: FastAPI):
         listed = client.get("/api/v1/cplugs").json()["cplugs"]
         root = Path(__file__).resolve().parents[3]
         present = lambda ids: [i for i in ids if (root / "src/plugins" / i).is_dir()]  # noqa: E731
-        assert [a["id"] for a in listed] == present(["taskmanager", "unread", "share", "save", "flow", "reviewboard", "crate", "argent", "sessionchat", "timemachine"])
+        assert [a["id"] for a in listed] == present(["taskmanager", "unread", "share", "save", "flow", "reviewboard", "crate", "argent", "messaging", "sessionchat", "timemachine"])
         assert {a["id"]: a["enabled"] for a in listed} == {i: v for i, v in {
-            "taskmanager": True, "unread": True, "share": True, "save": False, "flow": False, "reviewboard": False, "crate": False, "argent": False, "sessionchat": False, "timemachine": False}.items() if i in present(list(
-            ["taskmanager", "unread", "share", "save", "flow", "reviewboard", "crate", "argent", "sessionchat", "timemachine"]))}
+            "taskmanager": False, "unread": True, "share": False, "save": False, "flow": False, "reviewboard": False, "crate": False, "argent": False, "messaging": False, "sessionchat": False, "timemachine": False}.items() if i in present(list(
+            ["taskmanager", "unread", "share", "save", "flow", "reviewboard", "crate", "argent", "messaging", "sessionchat", "timemachine"]))}
         assert client.get("/api/v1/cplugs/nope").json()["detail"]["code"] == "cplug_unknown"
         stale = client.put("/api/v1/cplugs/taskmanager", json={"revision": 7, "enabled": False})
         assert stale.status_code == 409 and stale.json()["detail"]["code"] == "stale_revision"
@@ -104,13 +103,14 @@ def test_purge_is_priced_first_and_refused_while_on(app: FastAPI, tmp_path: Path
         done = client.post("/api/v1/cplugs/taskmanager/purge", json={"dry_run": False, "confirm_token": price["confirm_token"]})
         assert done.status_code == 200 and (folder / "huddle.db").read_bytes() == b"x" * 10 and not (folder / "files").exists()
         row = client.get("/api/v1/cplugs/taskmanager").json()
-        assert row["enabled"] is True and row["revision"] == 0
+        assert row["enabled"] is False and row["revision"] == 0
         refused = client.post("/api/v1/cplugs/..x/purge", json={"dry_run": False, "confirm_token": "x"})
         assert refused.status_code == 404 and tmp_path.exists()
 
 
 def test_a_retired_plugin_id_acts_on_the_plugin_that_absorbed_it(app: FastAPI):
     app.dependency_overrides[require_auth] = lambda: {"sub": "test"}
+    turn_on(app.state.cplugs_host)
     with TestClient(app) as client:
         row = client.get("/api/v1/cplugs/nudge").json()
         assert row["id"] == "taskmanager" and row["enabled"] is True

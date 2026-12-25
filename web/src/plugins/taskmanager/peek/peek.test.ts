@@ -19,6 +19,9 @@ import { peekItem, registerPeek } from './peek';
 import {
   clearTaskManagerViewFilter, peekTaskManagerItem, taskManagerListHolds, taskManagerViewFilterOn, taskManagerViewHides,
 } from '../../sdk';
+import { cplugEnablement } from '../../host/enablement.svelte';
+
+cplugEnablement.enabled = { taskmanager: true }; // off on a new install (#3664); these cases are about a computer that has it on
 
 afterEach(() => { h.open.mockClear(); h.cleared.mockClear(); h.held = null; h.filter = false; });
 

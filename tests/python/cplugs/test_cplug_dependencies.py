@@ -15,6 +15,7 @@ from src.api.auth import require_auth
 from src.plugins.host import dependencies, routes as host_routes, runtime
 from src.plugins.sdk import core_features
 from src.plugins.sdk.manifest_v2 import ManifestV2Error, parse_manifest_v2
+from tests.python.cplugs.owner import task_manager_on_unless_stored  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[3]
 FLOW = tomllib.loads((ROOT / "src/plugins/flow/carnivore.toml").read_text())

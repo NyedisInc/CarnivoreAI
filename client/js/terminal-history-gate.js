@@ -31,6 +31,7 @@ console.log('[TerminalHistoryGate Module] Loading...');
         hold.direct = hold.direct && !!controller.term && !controller._paintHeld
             && !(controller.queue && controller.queue.length);
         if (hold.direct) {
+            hold.grids.push({ cols: controller.term.cols, rows: controller.term.rows });
             hold.shown += 1;
             hold.wrote = true;
             global.TerminalFont?.observeOutput?.(bytes);
@@ -83,6 +84,7 @@ console.log('[TerminalHistoryGate Module] Loading...');
         if (global.TerminalHistoryFollowup) global.TerminalHistoryFollowup.start(controller, hold, b64);
     }
 
+    /* the pushed listing */
     function sessionGone(controller, hold, err) {
         if (!global.NavigationGeneration?.gestureSince(hold.nav)) {
             global.WriteFailureNotice?.notify('session.row.switch_agent.failed', { detail: err.message },
@@ -107,7 +109,10 @@ console.log('[TerminalHistoryGate Module] Loading...');
                 outcome = await global.TerminalScrollbackPaint.paint(controller, b64, 'rejoin', {
                     stillValid: function () { return valid(controller, hold); },
                     replay: function () {
-                        var shown = hold.frames.splice(0, hold.shown);
+                        var grids = hold.grids.splice(0);
+                        var shown = hold.frames.splice(0, hold.shown).map(function (bytes, i) {
+                            return { bytes: bytes, cols: grids[i].cols, rows: grids[i].rows };
+                        });
                         hold.shown = 0;
                         hold.wrote = true;
                         return shown;
@@ -130,7 +135,7 @@ console.log('[TerminalHistoryGate Module] Loading...');
     function begin(controller, pending, opts) {
         discard(controller, 'a new hold begins');
         var hold = {
-            on: true, gen: controller._connGen, frames: [], bytes: 0, shown: 0, direct: true, wrote: false, timer: null,
+            on: true, gen: controller._connGen, frames: [], grids: [], bytes: 0, shown: 0, direct: true, wrote: false, timer: null,
             nav: controller._navToken, unpainted: false,
             name: typeof controller._currentTmuxName === 'function' ? controller._currentTmuxName() : null,
             sid: typeof controller._sessionId === 'function' ? controller._sessionId() : null

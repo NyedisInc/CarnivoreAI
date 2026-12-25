@@ -128,6 +128,7 @@ function createTrayMenu(deps) {
   return {
     refresh,
     api: () => data.api(),
+    /* the pushed listing */
     isQuiet: () => {
       const { listing } = data.parts();
       if (!listing.rows || !listing.reachable) return null;

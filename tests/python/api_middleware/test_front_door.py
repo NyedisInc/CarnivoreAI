@@ -250,7 +250,7 @@ def test_another_computers_tool_calls_and_move_plans_fit() -> None:
 
 
 def test_every_big_route_is_a_real_route_and_allows_its_own_cap() -> None:
-    from src.core.mcp.protocol import MAX_READ_BYTES
+    from src.core.mcp.protocol import max_read_bytes
     from src.api.ai_invoke_routes import MAX_AUDIO_BYTES
     from src.main import app
     from src.plugins.reviewboard import attachments, routes_scratch
@@ -264,7 +264,7 @@ def test_every_big_route_is_a_real_route_and_allows_its_own_cap() -> None:
     for path, cap in (("/api/v1/ai/transcribe", MAX_AUDIO_BYTES),
                       ("/api/v1/cplugs/reviewboard/scratch", routes_scratch.MAX_REQUEST_BYTES),
                       ("/api/v1/cplugs/reviewboard/boards/x/attachments", attachments.MAX_BODY_BYTES),
-                      ("/mcp", MAX_READ_BYTES)):
+                      ("/mcp", max_read_bytes())):
         assert body_limit.large_limit(path)[1] > cap, path
     uploads = [p for p in paths if re.search(r"upload|(?:/items/x|/inbox)/files$|/image$", p)]
     assert uploads and all(body_limit.large_limit(p)[0] for p in uploads), [p for p in uploads if not body_limit.large_limit(p)[0]]

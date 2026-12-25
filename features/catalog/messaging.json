@@ -6,8 +6,9 @@
   "area": "status-notifications",
   "status": "beta",
   "since": "2026-10-09",
-  "updated": "2026-10-13",
+  "updated": "2026-12-24",
   "surfaces": [
+    "settings, features, messaging destinations",
     "settings, notifications, messaging",
     "drawer row msg badge",
     "web/src/lib/messaging/MessagingScreen.svelte",
@@ -39,7 +40,8 @@
   "issues": [
     1499,
     1769,
-    1770
+    1770,
+    3664
   ],
   "keywords": [
     "messaging",
@@ -56,6 +58,7 @@
     "The drawer row: a small msg badge on a bound session, msg 2 held in yellow while texts wait."
   ],
   "how_to": [
+    "On a new install messaging starts off: turn on messaging destinations in settings, features. It takes effect at once.",
     "Open settings, notifications, messaging and press add provider. Enter the bridge address, its token (or an op:// reference) and your phone number or email; allow a private address and plain http only for a bridge on your own network. Save: Carnivore checks the bridge first.",
     "On the provider, press add conversation and add the conversation with you; only conversations the bridge lists as routable can be added.",
     "Ask an agent with the messaging tools to bind the session to the conversation (it names a direction: in and out, in only or out only); you approve the bind when it asks.",

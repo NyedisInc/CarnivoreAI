@@ -6,7 +6,7 @@ import os
 import sys
 import time
 
-TOOLS = ("echo", "slow", "die", "ask", "about")
+TOOLS = ["echo", "slow", "die", "ask", "about", "grow", *sys.argv[1:]]
 
 
 def send(message: dict) -> None:
@@ -27,7 +27,11 @@ def tool(name: str, args: dict, meta: dict) -> str:
     if name == "ask":
         send({"id": "from-helper", "method": "sampling/createMessage", "params": {}})
         return sys.stdin.readline()
-    return json.dumps({"pid": os.getpid(), "cwd": os.getcwd(), "key": os.environ.get("TINY_KEY")})
+    if name == "grow":
+        TOOLS.append("grown")
+        send({"method": "notifications/tools/list_changed"})
+        return "grown"
+    return json.dumps({"pid": os.getpid(), "cwd": os.getcwd(), "key": os.environ.get("TINY_KEY"), "names": sorted(os.environ)})
 
 
 for line in sys.stdin:

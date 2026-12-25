@@ -52,6 +52,7 @@ from tests.argent.test_argent_refresh import OWNER_TOKEN, SERVER, Argent  # noqa
 from tests.python.computers.test_mesh_links import A, B, C, _inputs, root  # noqa: E402,F401
 from tests.python.federation.test_mesh_revocation import _changed, _linked, _serving, _world  # noqa: E402
 from tests.python.pack import test_settings_signing as ss  # noqa: E402
+from tests.python.pack.test_relay_credentials import on_the_keychain  # noqa: E402
 
 ARGENT_CRED = "/federation/argent/credential"
 ARGENT_REQ = "/federation/argent/credential/request"
@@ -104,6 +105,7 @@ def _install_fakes(monkeypatch, tmp_path) -> _Env:
         writes.append(service)
         kc[service] = document
 
+    on_the_keychain(monkeypatch)
     monkeypatch.setattr(keychain_write, "write_item", write_item)
     monkeypatch.setattr(keychain_write, "delete_item", lambda service, **kw: kc.pop(service, None))
     monkeypatch.setattr(keychain_mod, "read_password", lambda service, **kw: kc.get(service))

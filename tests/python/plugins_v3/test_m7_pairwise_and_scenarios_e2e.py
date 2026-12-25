@@ -845,10 +845,11 @@ def test_tier4_scenario_c_polyglot_team_and_plugin_studio_creator_loop_e2e(
         assert r_svf.status_code == 200 and "carnivore-frame.css" in r_svf.text and "Content-Security-Policy" in r_svf.headers
         assert w.client.get(f"/api/v1/cplugs/{spid}/inspector", headers=w.owner_headers).status_code == 200
 
-        lic_bak = (ws_dir / "LICENSE.md").read_text(encoding="utf-8")
-        (ws_dir / "LICENSE.md").unlink()
+        manifest_bak = toml_p.read_text(encoding="utf-8")
+        assert 'license = "MIT"' in manifest_bak
+        toml_p.write_text(manifest_bak.replace('license = "MIT"', 'license = "BUSL-1.1"'), encoding="utf-8")
         assert w.client.get(f"/api/v1/cplug-owner/studio/workspaces/{sid}/readiness", headers=w.owner_headers).json()["ready"] is False
-        (ws_dir / "LICENSE.md").write_text(lic_bak, encoding="utf-8")
+        toml_p.write_text(manifest_bak, encoding="utf-8")
         assert w.client.get(f"/api/v1/cplug-owner/studio/workspaces/{sid}/readiness", headers=w.owner_headers).json()["ready"] is True
 
         assert w.client.post(f"/api/v1/cplug-owner/studio/workspaces/{sid}/test-sandbox", json={"unit_only": False, "smoke_only": False}, headers=w.owner_headers).json()["ok"] is True

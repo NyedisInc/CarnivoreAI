@@ -312,7 +312,7 @@ export function startTaskManager(initial: string | null = null): void {
   let livenessMoved = false;
   push.onChange((topics) => {
     livenessMoved = topics.includes(LIVENESS);
-    if (topics.some((topic) => familyOf(topic) === PROJECTS_TOPIC)) scheduleRefresh();
+    if (topics.includes(PROJECTS_TOPIC)) scheduleRefresh();
     else if (!deltaLive() && topics.some((topic) => familyOf(topic) === TASK_MANAGER_FAMILY)) scheduleRefresh();
   });
   push.pushOrPoll(() => {

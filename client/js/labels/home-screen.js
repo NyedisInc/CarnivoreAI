@@ -10,6 +10,7 @@ export const HOME_KEYS = {
     attachFailed: 'home.nav.attach_failed',
     returnFailed: 'home.nav.return_failed',
     sessionNotFound: 'home.nav.session_not_found',
+    sessionLooking: 'home.nav.session_looking',
     deepLinkRefusesCreate: 'home.nav.deeplink_refuses_create',
     refusedFallbackName: 'home.project.refused.fallback_name',
     refusedFallbackPath: 'home.project.refused.fallback_path',

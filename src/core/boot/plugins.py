@@ -24,6 +24,16 @@ class _HostHandle:
     host: Optional[object] = None
 
 
+def settle_feature_defaults(state_dir: Path, fresh_install: bool) -> None:
+    from src.core.mcp import family_signals
+    from src.plugins.host.default_off_migration import migrate as migrate_default_off
+
+    try:
+        migrate_default_off(state_dir, fresh_install, {"share": lambda: True, "messaging": family_signals.messaging_provider_stored})
+    except OSError as exc:
+        logger.error("feature_default_migration_failed", error=f"{type(exc).__name__}: {exc}")
+
+
 def _run_one_time_migrations(ctx: "BootContext", state_dir: Path) -> None:
     from src.plugins.host.state import StateWriteFailed
     from src.plugins.host.split_migration import migrate as migrate_split_plugins
@@ -46,12 +56,7 @@ def _run_one_time_migrations(ctx: "BootContext", state_dir: Path) -> None:
         migrate_vault_location(state_dir, config_path)
     except StateWriteFailed as exc:
         logger.error("vault_location_migration_failed", error=f"{type(exc).__name__}: {exc}")
-    from src.plugins.host.swarm_default_migration import migrate as migrate_swarm_default
-
-    try:
-        migrate_swarm_default(state_dir, fresh_install)
-    except StateWriteFailed as exc:
-        logger.error("cplug_swarm_default_migration_failed", error=f"{type(exc).__name__}: {exc}")
+    settle_feature_defaults(state_dir, fresh_install)
     from src.plugins.host.plugin_fold import migrate as migrate_folded_plugins
 
     try:

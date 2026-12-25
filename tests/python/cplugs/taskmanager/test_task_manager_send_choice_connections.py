@@ -1,6 +1,7 @@
 
 from __future__ import annotations
 
+from src.core.db_reuse import datastore_pool
 from src.plugins.taskmanager import service
 from src.plugins.host import runtime
 from tests.python.cplugs.taskmanager.test_task_manager_routes import app  # noqa: F401
@@ -10,18 +11,19 @@ ROWS = [{"id": "ses_a", "key": "key-a", "name": "a"}, {"id": "ses_b", "key": "ke
 
 def count_opens(ctx, monkeypatch) -> list:
     opened: list = []
-    real = ctx.storage._open
+    real, shared = ctx.storage._open, datastore_pool._POOL._opener
 
     def counting(write: bool):
         opened.append(write)
         return real(write)
 
     monkeypatch.setattr(ctx.storage, "_open", counting)
+    monkeypatch.setattr(datastore_pool._POOL, "_opener", lambda path: opened.append(False) or shared(path))
     return opened
 
 
 def go_cold(ctx) -> None:
-    ctx.storage._reads.forget(ctx.storage.db_path)
+    datastore_pool.forget(ctx.storage.db_path)
 
 
 def test_send_choice_opens_one_connection_and_answers_the_same(app, monkeypatch):

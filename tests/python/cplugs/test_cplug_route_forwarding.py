@@ -65,7 +65,7 @@ def world(tmp_path, monkeypatch):
         tokens=tokens, safe_mode=lambda: flag["safe"],
         supervisor=SimpleNamespace(process=lambda name: proc if flag["running"] and name == NAME else None,
                                    ensure=_async(lambda name: proc if flag["running"] and name == NAME else None),
-                                   state=lambda name: flag["state"]))
+                                   settled=_async(lambda name: None), state=lambda name: flag["state"]))
     monkeypatch.setattr(runtime.Host, "enabled", lambda self, cid: flag["on"] if cid == NAME else False)
     from src.plugins.host import sidecar_routes
 

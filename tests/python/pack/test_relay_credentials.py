@@ -64,6 +64,11 @@ FAKE_SECURITY = textwrap.dedent('''\
 ''')
 
 
+def on_the_keychain(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = target_side.uses_file_store
+    monkeypatch.setattr(target_side, "uses_file_store", lambda platform=None: real(platform or "darwin"))
+
+
 @pytest.fixture()
 def fake_security(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Tuple[Path, str]:
     bindir = tmp_path / "bin"
@@ -76,6 +81,7 @@ def fake_security(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Tuple[Path
     root.mkdir()
     monkeypatch.setenv("FAKE_SECURITY_DIR", str(root))
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    on_the_keychain(monkeypatch)
     return root, str(exe)
 
 
@@ -773,3 +779,77 @@ def test_joining_counts_as_the_members_own_yes_only_when_it_never_answered(monke
     assert saved[0].mode == "all" and restrictions == [{"may_receive_credentials": True, "may_receive_global_setup": True}]
     state.mode = "none"
     assert join_consent.accept_on_join() is False and len(saved) == 1
+
+
+def test_422_expired_is_transient_failed_not_sticky_refused(tmp_path):
+    db = tmp_path / "relay.db"
+
+    def open_db() -> sqlite3.Connection:
+        conn = sqlite3.connect(str(db))
+        conn.isolation_level = None
+        return conn
+
+    with open_db() as conn:
+        apply_pack_relay(conn)
+        targets.set_machines(conn, "larkspur", ["birch"], "iid-owner")
+
+    responses = [
+        (422, {"detail": {"code": "expired", "detail": "the credential was not written"}}),
+        (200, {"ok": True}),
+    ]
+    calls = []
+
+    async def post(method: str, path: str, body: Optional[dict]) -> Tuple[int, Any]:
+        calls.append(body)
+        return responses.pop(0)
+
+    now = [1000.0]
+    relay = owner_side.Relay(open_db=open_db, peer=lambda iid: (post, [owner_side.CAP_CREDENTIALS]), notify=lambda: None,
+                             self_id="iid-owner", clock=lambda: now[0])
+    when, expiry_ms = _expiry_ms()
+    assert asyncio.run(relay.push_account("larkspur", FakeCredential(FAKE_TOKEN, when))) == []
+    with open_db() as conn:
+        assert targets.list_all(conn)[0].state == "failed"
+
+    now[0] += owner_side.RETRY_SECONDS + 1
+    refreshed = FakeCredential(FAKE_TOKEN + "-fresh", when + timedelta(hours=8))
+    assert asyncio.run(relay.push_account("larkspur", refreshed)) == ["birch"]
+    assert len(calls) == 2
+    with open_db() as conn:
+        row = targets.list_all(conn)[0]
+        assert (row.state, row.last_expiry_pushed) == ("pushed", expiry_ms + 8 * 3600 * 1000)
+
+
+def test_linux_file_store_receive_update_conflict_and_revoke(tmp_path):
+    home = tmp_path / "home"
+    _, expiry_ms = _expiry_ms()
+
+    target_side.receive(SENDER, "larkspur", _name("larkspur", SENDER), FAKE_TOKEN, expiry_ms,
+                        scopes=["user:inference", "user:profile"], subscription_type="max",
+                        home=home, platform="linux")
+    profile_dir = Path(target_side.relay_profile_dir("larkspur", SENDER, home))
+    cred_file = profile_dir / ".credentials.json"
+    assert cred_file.is_file()
+    assert stat.S_IMODE(cred_file.stat().st_mode) == 0o600
+    doc = json.loads(cred_file.read_text(encoding="utf-8"))
+    assert doc["claudeAiOauth"]["accessToken"] == FAKE_TOKEN
+    assert doc["claudeAiOauth"]["expiresAt"] == expiry_ms
+    assert "refreshToken" not in doc["claudeAiOauth"]
+    assert doc["carnivoreRelay"] == {"from": SENDER}
+    assert target_side.existing_state(str(profile_dir), platform="linux") == f"mine:{SENDER}"
+
+    target_side.receive(SENDER, "larkspur", _name("larkspur", SENDER), FAKE_TOKEN + "-2", expiry_ms + 60000,
+                        scopes=["user:inference"], home=home, platform="linux")
+    assert json.loads(cred_file.read_text(encoding="utf-8"))["claudeAiOauth"]["accessToken"] == FAKE_TOKEN + "-2"
+
+    cred_file.write_text(json.dumps({"claudeAiOauth": {"accessToken": "x", "refreshToken": "real"}}), encoding="utf-8")
+    with pytest.raises(target_side.RelayRefused) as caught:
+        target_side.receive(SENDER, "larkspur", _name("larkspur", SENDER), FAKE_TOKEN, expiry_ms,
+                            scopes=["user:inference"], home=home, platform="linux")
+    assert (caught.value.code, caught.value.status) == ("relay_profile_conflict", 409)
+    assert target_side.revoke(SENDER, "larkspur", home=home, platform="linux") is False
+
+    cred_file.write_text(json.dumps({"claudeAiOauth": {"accessToken": "x"}, "carnivoreRelay": {"from": SENDER}}), encoding="utf-8")
+    assert target_side.revoke(SENDER, "larkspur", home=home, platform="linux") is True
+    assert not cred_file.exists()
+    assert target_side.existing_state(str(profile_dir), platform="linux") == "absent"

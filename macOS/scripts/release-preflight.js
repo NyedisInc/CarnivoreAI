@@ -44,6 +44,8 @@ function preflight(macOSDir) {
     run('npm', ['ci'], macOSDir, 'macOS/package-lock.json is out of sync with package.json: fix the lockfile');
     run('npm', ['ci'], webDir, 'web/package-lock.json is out of sync with web/package.json: fix the lockfile');
     if (!fs.existsSync(path.join(webDir, 'node_modules'))) throw new PreflightError(`${webDir}/node_modules is missing after npm ci (gen_notices needs it)`);
+    const bundle = path.resolve(macOSDir, '..', 'src', 'core', 'web_bundle', 'inputs.py');
+    if (fs.existsSync(bundle)) run('python3', [bundle, 'check'], webDir, 'the built front end (client/dist) is older than its sources: build from the version bump\'s own commit, or run `npm run build` in web/');
     if (!/^\d+\.\d+\.\d+$/.test(String(pin))) return;
     let problems = electronProblems(macOSDir, pin);
     if (problems.length > 0 && problems[0].startsWith('electron pinned')) {

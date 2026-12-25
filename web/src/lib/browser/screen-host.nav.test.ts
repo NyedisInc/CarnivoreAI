@@ -13,6 +13,7 @@ vi.mock('../../opscenter/api/auth.svelte', async (importOriginal) => {
 vi.mock('./browser-socket', () => ({ openBrowserSocket: () => ({ send: () => {}, reopen: () => {}, close: () => {} }) }));
 vi.mock('./pop-out', () => ({ popOutItem: async () => true }));
 
+import { onMenuPageOpening } from '../menu-page/menu-page-shell.svelte';
 import { browserBridge, closeBrowserScreen, dismissBrowserScreen, openBrowser } from './screen-host';
 
 const BROWSER_ID = '0123456789abcdef';
@@ -72,6 +73,17 @@ describe('the browser screen as a navigation', () => {
         expect(location.hash).toBe('');
         expect(headerCalls.at(-1)).toBe('cloude:ses 02c3ff15');
         expect(document.title).toBe('ses 02c3ff15 - Carnivore');
+    });
+
+    test('a start that still has to put Home back is told before the page goes up, so the page stays (#3689)', async () => {
+        const putHomeBack = vi.fn(fakeHideAllScreens);
+        const stop = onMenuPageOpening(putHomeBack);
+        openBrowser(BROWSER_ID);
+        stop();
+        await settle();
+        expect(putHomeBack).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('.bscreen')).not.toBeNull();
+        expect(location.hash).toBe(`#browser/${BROWSER_ID}`);
     });
 
     test('another navigation takes the browser screen down and does not restore the old screen', async () => {

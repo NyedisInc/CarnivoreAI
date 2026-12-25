@@ -9,7 +9,7 @@ let begin: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
     begin = vi.fn();
-    g.NavigationGeneration = { begin, isCurrent: () => true, keep: () => true };
+    g.NavigationGeneration = { begin, claim: () => {}, isCurrent: () => true, keep: () => true };
     g.App = { currentScreen: 'terminal', returnToExistingTerminal: vi.fn() };
     g.API = {
         getSession: vi.fn(), adoptSession: vi.fn(), setSessionUnread: vi.fn(async () => ({ success: true })),

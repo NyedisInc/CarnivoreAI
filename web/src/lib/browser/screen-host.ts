@@ -12,6 +12,7 @@ import { dropParkedScreens, occupyMainSection, parkCenterScreens, restoreParkedS
 import { reselectDrawer } from './drawer-repaint';
 import { fileById } from '../open-files/api.svelte';
 import { closeFileRow } from '../open-files/open-bridge';
+import { pageOpening } from '../menu-page/menu-page-shell.svelte';
 import { registerMainAreaLayer } from '../sidebar-widgets/main-area-layers';
 import type { Component } from 'svelte';
 import { failureReason } from '../errors/failure-reason';
@@ -52,6 +53,7 @@ export function openBrowserScreen(id: string): boolean {
     if (!BROWSER_ID.test(id)) return false;
     const screen = handle();
     if (!screen || typeof screen.show !== 'function') return false;
+    pageOpening();
     if ((screen.showing?.() ?? null) === null) parkCenterScreens();
     occupyMainSection();
     screen.show(id);

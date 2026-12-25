@@ -5,11 +5,13 @@ import path from 'node:path';
 
 import { openModal } from '../../lib/modal';
 import { appCssPaths } from '../../test-support/app-css';
+import type { Contribution, PluginContext, SessionCardRow } from '../sdk';
 
 const wire = vi.hoisted(() => ({
     rows: [] as Array<Record<string, unknown>>,
     all: [] as Array<Record<string, unknown>>,
     revokedAll: 0,
+    asked: [] as string[],
     relayAvailable: true,
     mintError: null as unknown,
     minted: {
@@ -25,7 +27,10 @@ vi.mock('./share-api', async (importOriginal) => {
     const actual = await importOriginal<typeof import('./share-api')>();
     return {
         ...actual,
-        listShares: async () => ({ links: wire.rows, relay_available: wire.relayAvailable }),
+        listShares: async (sessionId: string) => {
+            wire.asked.push(sessionId);
+            return { links: wire.rows, relay_available: wire.relayAvailable };
+        },
         mintShare: async () => {
             if (wire.mintError) throw wire.mintError;
             return wire.minted;
@@ -41,6 +46,14 @@ vi.mock('./share-api', async (importOriginal) => {
         },
     };
 });
+
+vi.mock('../../lib/carnivore-account/funnel', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../lib/carnivore-account/funnel')>()),
+    requireAccount: async ({ resume }: { resume: () => void }) => {
+        resume();
+        return 'resumed';
+    },
+}));
 
 const { default: ShareModal } = await import('./ShareModal.svelte');
 
@@ -98,6 +111,7 @@ beforeEach(() => {
     wire.rows = [];
     wire.all = [];
     wire.revokedAll = 0;
+    wire.asked = [];
     wire.relayAvailable = true;
     wire.mintError = null;
 });
@@ -415,4 +429,14 @@ describe('revoke every link on the install', () => {
             vi.useRealTimers();
         }
     });
+});
+
+test('the row menu item opens the panel for the row it was pressed on, though the panel is a file of its own', async () => {
+    const { shareCplug } = await import('./index');
+    const action = shareCplug.plugins![0] as Contribution<'session-card-action'>;
+    await action.payload.run({ sessionId: 'ses_7' } as SessionCardRow, {} as PluginContext);
+    await vi.waitFor(() => expect(wire.asked).toEqual(['ses_7']));
+    expect(overlay()?.querySelector('[data-share-create]')).not.toBeNull();
+    press('Escape');
+    await vi.waitFor(() => expect(overlay()).toBeNull());
 });

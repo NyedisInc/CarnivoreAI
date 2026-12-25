@@ -37,6 +37,7 @@ console.log('[TerminalReadiness Module] Loading...');
             attempts += 1;
             var verdict = metrics.guardedFit(controller);
             if (verdict.fitted) {
+                if (verdict.reason === 'ok') recordSettled(controller);
                 return { fitted: true, reason: verdict.reason, attempts: attempts,
                     waitedMs: now() - started };
             }
@@ -111,8 +112,31 @@ console.log('[TerminalReadiness Module] Loading...');
         });
     }
 
+    var settledLayouts = new WeakMap();
+    var paintedWaits = new WeakSet();
+
+    function recordSettled(controller) {
+        if (!controller || typeof controller._containerEl !== 'function') return;
+        var state = paintedWaits.has(controller) ? layoutState(controller, controller._containerEl()) : null;
+        if (state) settledLayouts.set(controller, state);
+        else settledLayouts.delete(controller);
+    }
+
+    /* on the terminal screen */
+    function unmoved(controller, container) {
+        var was = controller && settledLayouts.get(controller);
+        var now = was ? layoutState(controller, container) : null;
+        return !!now && ['term', 'container', 'fonts', 'ready', 'geometry'].every(function (key) {
+            return was[key] === now[key];
+        }) && global.document.querySelectorAll('#terminal-screen .xterm').length === 1;
+    }
+
+    function forgetLayout(controller) {
+        if (controller) settledLayouts.delete(controller);
+    }
+
     async function waitForContainer(container, controller) {
-        if (consumePrepaint(controller, container)) {
+        if (consumePrepaint(controller, container) || unmoved(controller, container)) {
             return { fonts: 'ready', sized: true, timedOut: false };
         }
         var fonts = 'unavailable';
@@ -135,6 +159,7 @@ console.log('[TerminalReadiness Module] Loading...');
         if (r && r.timedOut) {
             console.warn('Terminal: layout wait timed out, connecting anyway', r);
         }
+        if (controller) paintedWaits[r && r.settled && !r.timedOut ? 'add' : 'delete'](controller);
         return { fonts: fonts, sized: !!(r && r.sized), timedOut: !!(r && r.timedOut) };
     }
 
@@ -184,6 +209,8 @@ console.log('[TerminalReadiness Module] Loading...');
         XTERM_POLL_MS: XTERM_POLL_MS,
         measure: measure,
         recordPrepaint: recordPrepaint,
+        forgetLayout: forgetLayout,
+        unmoved: unmoved,
         waitForContainer: waitForContainer,
         xtermLoaded: xtermLoaded,
         waitForXterm: waitForXterm

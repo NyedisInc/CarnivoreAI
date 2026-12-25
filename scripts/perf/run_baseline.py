@@ -108,7 +108,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from types import ModuleType
-from typing import Optional
+from typing import Callable, Optional
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
@@ -180,7 +180,8 @@ def _start_background_sessions(server: PerfServer, client: PerfClient, n_session
     wait_until(lambda: len(client.list_sessions()) >= len(background_ids), timeout=30.0)
 
 
-def _measure_in_browser(perf_browser: ModuleType, result: dict, quick: bool, run_tag: str, server: PerfServer, client: PerfClient) -> None:
+def _measure_in_browser(perf_browser: ModuleType, result: dict, quick: bool, run_tag: str, server: PerfServer, client: PerfClient,
+                        run_phases: Callable[[BaselineRun], None] = run_browser_phases) -> None:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
@@ -190,7 +191,7 @@ def _measure_in_browser(perf_browser: ModuleType, result: dict, quick: bool, run
             perf_browser.install_instrumentation(context)
             run = BaselineRun(result=result, quick=quick, run_tag=run_tag, server=server, client=client,
                               pb=perf_browser, context=context, page=context.new_page())
-            run_browser_phases(run)
+            run_phases(run)
             context.close()
         finally:
             browser.close()

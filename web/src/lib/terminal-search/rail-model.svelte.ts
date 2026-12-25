@@ -1,3 +1,4 @@
+import { wrap } from '../terminal-provider/provider';
 import { matchFullTexts } from './prompt-full-text';
 import { headerControlsFor, headerPromptFor } from './prompt-header';
 import type { HeaderControls, PlacedPrompt } from './prompt-header';
@@ -102,6 +103,7 @@ export class RailModel {
                 baseY: buf.baseY,
                 rows: term.rows,
                 isRule: this.#host.isRule(),
+                cellCode: wrap(term).cellCodes() ?? undefined,
             })
             : [];
         this.prompts = found.map((p) => ({

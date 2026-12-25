@@ -1,8 +1,9 @@
-import { flushSync } from 'svelte';
+import { flushSync, untrack } from 'svelte';
 import { mountPanel, panelInstance, unmountPanel } from '../mount';
 import SessionListWidget from '../session-list/SessionListWidget.svelte';
 import { shellOwnsHeading } from './heading-events';
 import { isHeadingEditing, reconcileHeadingRename } from './heading-rename.svelte';
+import { keepUnchanged } from './keep-unchanged';
 import { legacyDrawer } from './legacy';
 import { buildListPlan, type ListPlan, type PaintInput } from './plan';
 import { paintSelection } from './row-activate';
@@ -30,6 +31,13 @@ function release(): void {
     el.removeAttribute(SHELL_ATTR);
 }
 
+const LIVE_PARTS: ReadonlySet<string> = new Set(['pack', 'search-agents', 'search-conversations']);
+
+export function keepDrawn(last: ListPlan | null, next: ListPlan): ListPlan {
+    const before = new Map((last?.parts ?? []).map((part) => [part.key, part]));
+    return { ...next, parts: next.parts.map((part) => (LIVE_PARTS.has(part.type) ? part : keepUnchanged(before.get(part.key), part))) };
+}
+
 function paint(listEl: Element, input: PaintInput): boolean {
     if (!listEl || !listEl.id) {
         release();
@@ -40,7 +48,7 @@ function paint(listEl: Element, input: PaintInput): boolean {
         release();
         return false;
     }
-    view.plan = plan;
+    view.plan = keepDrawn(untrack(() => view.plan), plan);
     if (mountedOn !== listEl || !panelInstance(listEl.id)) {
         release();
         listEl.replaceChildren();

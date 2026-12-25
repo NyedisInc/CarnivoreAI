@@ -83,7 +83,7 @@ async def run(app: Any, peer_install_id: str, call: ProxyCall) -> Dict[str, Any]
     from src.core.mcp import tools
     from src.core.mcp.protocol import BatchView
 
-    if not proxy_client.is_proxied(call.tool) or call.tool not in tools._TOOLS:
+    if not proxy_client.is_proxied(call.tool) or not tools.has_tool(call.tool):
         raise refused("tool_not_proxied", 409)
     if _names_remote(call.args):
         raise refused("not_local", 409)

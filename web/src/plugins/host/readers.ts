@@ -5,6 +5,7 @@ import type { Plugin, PluginContext, SessionCardRow } from '../../lib/plugins/ty
 import { runSessionCardAction } from '../../lib/plugins/session-card-actions';
 import { cplugEnabled, followEnablement } from './enablement.svelte';
 import { registerEnabledWidgets } from './widgets';
+import { preloadLazy } from '../sdk/lazy.svelte';
 import { registerPageSections } from '../../lib/drawer/page-sections';
 import { thirdPartyBarIndicators } from '../../lib/cplug-ui/bar-indicators.svelte';
 
@@ -86,9 +87,27 @@ export function startEnabled(cplugs: readonly CplugWeb[] = BUILTIN_CPLUGS): void
   }
 }
 
+const PRELOAD_WITHIN_MS = 1000;
+let preloading = false;
+
+export function preloadEnabled(cplugs: readonly CplugWeb[] = BUILTIN_CPLUGS): void {
+  if (preloading) return;
+  preloading = true;
+  const run = async (): Promise<void> => {
+    preloading = false;
+    for (const a of cplugs) if (cplugEnabled(a.manifest)) await preloadLazy(a.id);
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => void run(), { timeout: PRELOAD_WITHIN_MS });
+  else setTimeout(() => void run(), PRELOAD_WITHIN_MS);
+}
+
 export function startCplugs(): void {
-  startEnabled();
-  followEnablement(startEnabled);
+  const start = (): void => {
+    startEnabled();
+    preloadEnabled();
+  };
+  start();
+  followEnablement(start);
 }
 
 registerPageSections(BUILTIN_CPLUGS.flatMap((a) => {

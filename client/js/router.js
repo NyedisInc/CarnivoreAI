@@ -113,6 +113,8 @@
             return;
         }
         bootLayout = false;
+        if (window.ScreenChrome) window.ScreenChrome.apply('terminal');
+        if (window.SessionSidebar) window.SessionSidebar.show();
         if (window.AppBootComplete) window.AppBootComplete.announce();
         deliverLayoutTarget(0);
     }
@@ -162,12 +164,12 @@
         return /^#chat\/./.test(window.location.hash || '');
     }
 
-    function resetToLauncher() {
+    function resetToLauncher(leaving) {
         if (window.SoloWindow && window.SoloWindow.active()) return;
         if (window.DeepLinkTarget) return;
         if (window.TerminalEmptyEntry && window.TerminalEmptyEntry.isPending()) return;
         if (window.LayoutDeepLinkTarget) return;
-        if (LAYOUT_RX.test(window.location.pathname)) {
+        if (leaving !== true && LAYOUT_RX.test(window.location.pathname)) {
             var openLayout = window.CloudeWeb && window.CloudeWeb.layoutPage;
             if (!openLayout || typeof openLayout.isActive !== 'function' || !openLayout.isActive()) return;
         }
@@ -183,7 +185,7 @@
         return n && typeof n.tr === 'function' ? n.tr(key, params) : key;
     };
 
-    function showError(message) {
+    function showError(message, stays) {
         var el = document.getElementById('deep-link-error');
         if (!el) {
             console.warn('Router: #deep-link-error div missing, cannot display', message);
@@ -199,6 +201,7 @@
         bannerGeneration = window.NavigationGeneration
             ? window.NavigationGeneration.current() : null;
         clearDismissTimer();
+        if (stays === true) return;
         dismissTimerId = setTimeout(function () {
             dismissTimerId = null;
             clearError();

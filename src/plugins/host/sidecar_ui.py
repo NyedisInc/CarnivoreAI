@@ -31,7 +31,7 @@ class NoSuchSurface(RuntimeError):
     pass
 
 
-router = APIRouter(dependencies=[Depends(require_auth)], tags=["cplugs"])
+router = APIRouter(dependencies=[Depends(require_auth), Depends(sidecar_routes.judged)], tags=["cplugs"])
 _calls: Dict[str, Deque[float]] = {}
 _good: "OrderedDict[Tuple[str, str, Tuple[Tuple[str, str], ...]], Dict[str, Any]]" = OrderedDict()
 

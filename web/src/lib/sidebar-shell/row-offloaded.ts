@@ -1,4 +1,4 @@
-/* offloaded to the backup vault */
+/* offloaded to the backup vault the pushed listing */
 import { buttonAttrs, tagClass } from '../base/classes';
 import { t } from '../i18n/index.svelte';
 import type { SidebarRow } from './legacy';

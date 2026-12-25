@@ -5,7 +5,7 @@ import dataclasses
 import threading
 import time
 from dataclasses import dataclass
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Dict, Optional, Sequence, Tuple
 
 import structlog
 
@@ -13,6 +13,7 @@ from src.core.pack.jobs import engine_agent, load_store, locality, needs_policy,
 from src.core.pack.jobs.precheck_hook import expects_long, is_heavy
 from src.core.pack.jobs.types import JobError, JobRequest
 from src.core.pack.placement import workload
+from src.core.pack.placement.needs import Need
 from src.core.pack.reserve.holds import HOLDS, Holds
 
 logger = structlog.get_logger()
@@ -148,18 +149,26 @@ def _count_event(store, outcome: str) -> None:
         pass
 
 
+def checked_view(engine, project: dict, **how: bool):
+    view = engine._view_for(project["root"], project["uid"], **how)  # noqa: SLF001
+    if view is None:
+        return None
+    view = dataclasses.replace(view, ssh_hold=None)
+    try:
+        return dataclasses.replace(view, peer_overheads=load_store.peer_overheads(engine.store, project["uid"]))
+    except Exception:  # noqa: BLE001
+        return view
+
+
 def _placed(engine, project: dict, pol, req: JobRequest, *, agent: bool = False, agent_family: Optional[str] = None,
-            work: Optional[workload.Workload] = None, est_runtime_s: Optional[float] = None):
+            work: Optional[workload.Workload] = None, est_runtime_s: Optional[float] = None, view=None, setup: Optional[Sequence[Need]] = None):
     sized = work if work is not None else workload.resolve({"kind": workload.KIND_AGENT if agent else req.kind})
-    view = engine._view_for(project["root"], project["uid"])  # noqa: SLF001
-    if view is not None and engine.store is not None:
-        try:
-            view = dataclasses.replace(view, peer_overheads=load_store.peer_overheads(engine.store, project["uid"]))
-        except Exception:  # noqa: BLE001
-            pass
+    view = checked_view(engine, project) if view is None else view
     if agent and view is not None:
         view = engine._agent_view(view, family=agent_family)  # noqa: SLF001
-    asks = needs_policy.merge(engine.store, project["uid"], req, engine._setup_needs(project["uid"], req.folder, project["root"], pol))  # noqa: SLF001
+    if setup is None:
+        setup = engine._setup_needs(project["uid"], req.folder, project["root"], pol)  # noqa: SLF001
+    asks = needs_policy.merge(engine.store, project["uid"], req, setup)
     ask = {k: v for k, v in (("needs", asks.strict), ("filters", asks.filters), ("prefer", asks.prefer)) if v}
     if est_runtime_s is not None:
         ask["est_runtime_s"] = est_runtime_s

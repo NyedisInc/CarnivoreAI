@@ -34,7 +34,7 @@ describe('GET /stats/live has one reader per tab', () => {
       if (path === '/stats/charts') return [CHART];
       if (path === '/stats/catalog') return [];
       if (path === '/stats/settings') return { enabled: true, revision: 1 };
-      if (path.startsWith('/stats/dimensions')) return { items: [] };
+      if (path.startsWith('/stats/dimensions')) return { dimensions: {} };
       if (path === '/stats/live') return { state: 'ok', metrics: { running_sessions: 2 }, burn: {} };
       return {};
     });

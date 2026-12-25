@@ -150,7 +150,7 @@ async def board_verb(verb: str, body: BoardBody, request: Request, principal: Pr
 
     install = _peer(principal)
     task_manager = runtime.find(work_folders.CURRENT_ID)
-    if task_manager is None or verb not in task_manager.manifest.surfaces.mcp_tools or verb not in tools._TOOLS:
+    if task_manager is None or verb not in task_manager.manifest.surfaces.mcp_tools or not tools.has_tool(verb):
         raise proxy_server.refused("tool_not_proxied", 409)
     if proxy_server._names_remote(body.args):
         raise proxy_server.refused("not_local", 409)

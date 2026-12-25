@@ -61,10 +61,21 @@ async def test_readiness_catches_polyglot_secret_and_missing_license(tmp_path: P
     nocode_folder = Path(ws_nocode["folder"])
     (nocode_folder / "LICENSE.md").unlink()
     rep_lic = await readiness.check_readiness(nocode_folder, run_tests=False)
-    assert rep_lic["ready"] is False
+    assert rep_lic["ready"] is True
     lic_item = {item["id"]: item for item in rep_lic["items"]}["gate_08_license"]
-    assert lic_item["status"] == "fail"
+    assert lic_item["status"] == "advisory"
     assert lic_item["code"] == "license_file_missing"
+
+    manifest_toml = nocode_folder / "carnivore.toml"
+    manifest_toml.write_text(
+        manifest_toml.read_text(encoding="utf-8").replace('license = "MIT"', 'license = "SSPL-1.0"'),
+        encoding="utf-8",
+    )
+    rep_bad_lic = await readiness.check_readiness(nocode_folder, run_tests=False)
+    assert rep_bad_lic["ready"] is False
+    bad_lic_item = {item["id"]: item for item in rep_bad_lic["items"]}["gate_08_license"]
+    assert bad_lic_item["status"] == "fail"
+    assert bad_lic_item["code"] == "license_not_allowed"
 
     ws_sh, _ = scaffolder.create_workspace(state_dir, prompt="Bash eval test", template="bash", name="badshplug")
     sh_folder = Path(ws_sh["folder"])

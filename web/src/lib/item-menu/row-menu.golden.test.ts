@@ -10,6 +10,9 @@ import { goldenOfNodes, type GoldenEntry } from './golden-normalize';
 import './menus/all';
 import { itemMenu } from './registry';
 import type { RowMenuCtx } from './row-context';
+import { cplugEnablement } from '../../plugins/host/enablement.svelte';
+
+cplugEnablement.enabled = { taskmanager: true, share: true }; // off on a new install (#3664); these cases are about a computer that has them on
 
 const GOLDEN = path.join(__dirname, '__goldens__', 'row-menus.json');
 

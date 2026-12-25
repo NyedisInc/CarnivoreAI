@@ -376,12 +376,13 @@ READ_TOOLS: Dict[str, tuple] = {
 }
 WRITE_TOOLS: Dict[str, tuple] = {
     "delegate": (
-        "Call BEFORE ANY command that runs code (tests, builds, servers), or to hand a task to an agent of your own kind. Give "
-        "exactly one of command or task. Answers here at once when this computer has room: do it yourself. Else the owner "
-        "approves (unless Beast Mode is on) and changed files come back. A worker has push blocked by default, not sandboxed. "
-        "Same arguments re-attach. Still running: job_wait.",
+        "Call before a build, test suite, render or browser run expected to take over a minute, or to hand a task to an agent. "
+        "Not for reading, searching, git, file edits, short scripts, or commands that use paths outside the project. "
+        "Answers here when there is room: do it yourself. Else the owner approves (unless Beast Mode is on) and changed "
+        "files come back. Same arguments re-attach. Not sandboxed.",
         {"command": {"type": "string", "maxLength": 8000},
-         "task": {"type": "string", "maxLength": TASK_MAX, "description": "what an agent should do in a copy of this folder; shown whole to the owner"},
+         "task": {"type": "string", "maxLength": TASK_MAX,
+                  "description": "instead of command: what an agent of your own kind should do in a copy of this folder; shown whole to the owner; its push is blocked"},
          "agent_type": {"type": "string", "description": "with task: an agent definition's file name (project, then your profile, then ~/.claude/agents)"},
          "kind": {"type": "string", "enum": list(HEAVY_KINDS)},
          "folder": {"type": "string", "description": "default: this session's folder; must be inside it"},

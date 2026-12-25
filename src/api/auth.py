@@ -11,7 +11,6 @@ from typing import Optional
 
 import jwt
 import pyotp
-import qrcode
 import structlog
 from cachetools import TTLCache
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response

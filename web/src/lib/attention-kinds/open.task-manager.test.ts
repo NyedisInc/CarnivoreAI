@@ -48,6 +48,7 @@ describe('a huddle row opens in a Task Manager widget, never the Swarm tab', () 
 async function app(started: boolean) {
   vi.resetModules();
   const { openAttention } = await import('./open');
+  (await import('../../plugins/host/enablement.svelte')).cplugEnablement.enabled = { taskmanager: true }; // off on a new install (#3664)
   if (started) (await import('../../plugins/taskmanager/peek/peek')).registerPeek();
   const { t } = await import('../i18n/index.svelte');
   return { openAttention, t };

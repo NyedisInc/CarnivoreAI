@@ -29,6 +29,7 @@ export interface LiveInfo {
     session_uuid?: string | null;
     session?: { id?: string; working_dir?: string | null; tmux_created_epoch?: number | null } | null;
     activity_status?: string;
+    provisional?: boolean;
     unread?: boolean;
     created_by_us?: boolean;
     created_by_cloude?: boolean;
@@ -68,12 +69,15 @@ export interface LiveInfo {
     [field: string]: unknown;
 }
 
+interface SavedToo { saved: true }
+const SAVED_TOO: SavedToo = { saved: true };
+
 interface FetchGlobals {
     API?: {
-        listAttachableSessions(): Promise<unknown>;
-        listSessions?(): Promise<unknown>;
-        listSessionCompanions?(): Promise<unknown>;
-        listSessionRecords?(): Promise<unknown>;
+        listAttachableSessions(options?: SavedToo): Promise<unknown>;
+        listSessions?(options?: SavedToo): Promise<unknown>;
+        listSessionCompanions?(options?: SavedToo): Promise<unknown>;
+        listSessionRecords?(options?: SavedToo): Promise<unknown>;
     };
     UIFlags?: { ensure?(): unknown };
     SessionHeaderLed?: {
@@ -111,10 +115,10 @@ export async function load(activeTmuxName: string | null): Promise<{ rows: Drawe
 
     const api = G.API;
     const [attachableRes, liveRes, companionsRes, recordsRes] = await Promise.allSettled([
-        api!.listAttachableSessions(),
-        api && typeof api.listSessions === 'function' ? api.listSessions() : Promise.resolve([]),
-        api && typeof api.listSessionCompanions === 'function' ? api.listSessionCompanions() : Promise.resolve([]),
-        api && typeof api.listSessionRecords === 'function' ? api.listSessionRecords() : Promise.resolve([]),
+        api!.listAttachableSessions(SAVED_TOO),
+        api && typeof api.listSessions === 'function' ? api.listSessions(SAVED_TOO) : Promise.resolve([]),
+        api && typeof api.listSessionCompanions === 'function' ? api.listSessionCompanions(SAVED_TOO) : Promise.resolve([]),
+        api && typeof api.listSessionRecords === 'function' ? api.listSessionRecords(SAVED_TOO) : Promise.resolve([]),
     ]);
 
     if (attachableRes.status === 'fulfilled') {
@@ -309,6 +313,7 @@ export function mergeLiveRow(rows: DrawerRow[], info: LiveInfo, byName?: Map<str
         agent_family_source: orNull(info.agent_family_source),
         agent_wrapper_icon: orNull(info.agent_wrapper_icon),
         pinned_theme: info.pinned_theme || null,
+        ...(info.provisional ? { provisional: true } : {}),
         ...liveFields(info),
     } as DrawerRow;
     rows.push(created);

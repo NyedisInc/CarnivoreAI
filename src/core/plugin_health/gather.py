@@ -19,6 +19,7 @@ from src.core.skills import kinds
 from src.core.skills.ledger import InstallLedger
 from src.core.skills.ledger_types import InstalledItem
 from src.plugins.host import gate, identity, install_folder, registry_store, risk, runtime, sideload, sidecar_registry
+from src.plugins.runtime.supervisor import STARTING
 from src.plugins.sdk.api_contract import read_api_version
 from src.plugins.sdk.manifest_v2 import has_v2_manifest
 from src.plugins.host import state as owner_state
@@ -76,8 +77,8 @@ def sidecar_facts(host: Any, live: Optional[Any], item: InstalledItem, records: 
     st = owner_state.get(state_dir, d.manifest)
     admit, process, runtime_up, safe_flag = None, "unknown", live is not None, False
     if live is not None:
-        admit = _dry_admit(host, live, d)
         process = live.supervisor.state(d.id)
+        admit = _dry_admit(host, live, d) if process != STARTING else None
         why = live.safe_mode()
         safe_flag = bool(why.get("env") or why.get("owner"))
     return SidecarFacts(**base, enabled=st.enabled, consented=bool(st.digest),

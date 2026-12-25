@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import './pack-transport.css';
+  import { onDestroy } from 'svelte';
   import { t } from '../i18n/index.svelte';
   import { nonEmptyErrorMessageOr, withRefusedFiles } from '../errors/failure-reason';
   import Button from '../base/Button.svelte';
@@ -11,7 +12,9 @@
   import State from '../base/State.svelte';
   import Icon from '../../opscenter/ui/Icon.svelte';
   import InfoTip from '../info-tip/InfoTip.svelte';
-  import { projects } from '../../opscenter/api/projects.svelte';
+  import { projects, PROJECTS_POLL_MS } from '../../opscenter/api/projects.svelte';
+  import { resourcePush } from '../resource-push/boot';
+  import { PROJECT_LIST_TOPICS } from '../resource-push/projects-topics';
   import { packMachines } from '../pack-machines/pack-machines-store.svelte';
   import { stateWords } from '../pack-ssh-targets/ssh-state-words';
   import { loadSshTargets, sshTargets } from '../pack-ssh-targets/ssh-targets-store.svelte';
@@ -90,12 +93,7 @@
   const rungDoor = $derived(view ? `${t(`pack.transport.rung.${view.rung}`)}${card?.offered ? `, ${t('pack.deck.publish_offered')}` : ''}` : '');
   const repDoor = $derived(reps && reps.replicas.length > 0 ? t('pack.deck.running_on', { names: reps.replicas.map((r) => r.label).join(', ') }) : t('pack.replicas.none'));
 
-  let seen: number | null | undefined;
-  $effect(() => {
-    const stamp = projects.fetchedAt;
-    if (seen === undefined) { seen = stamp; return; }
-    if (stamp !== seen) { seen = stamp; void load(); }
-  });
+  onDestroy(resourcePush().pushOrPoll(() => void load(), PROJECTS_POLL_MS, PROJECT_LIST_TOPICS));
 
   function key(e: KeyboardEvent): void {
     if (e.key === 'Escape' && page !== 'home') { e.preventDefault(); e.stopPropagation(); page = 'home'; }

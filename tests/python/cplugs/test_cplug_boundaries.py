@@ -26,7 +26,7 @@ def violations(source: str, cplug_id: str) -> List[str]:
 
 
 def test_every_cplug_imports_only_the_sdk_and_itself():
-    shipped = ["argent", "crate", "devwidgetlab", "flow", "reviewboard", "save", "sessionchat", "share", "taskmanager", "timemachine", "tmdevtools", "unread"]
+    shipped = ["argent", "crate", "devwidgetlab", "flow", "messaging", "reviewboard", "save", "sessionchat", "share", "taskmanager", "timemachine", "tmdevtools", "unread"]
     assert feature_ids() == [i for i in shipped if (ROOT / "src" / "plugins" / i).is_dir()]
     found = {}
     for cplug_id in feature_ids():

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import taskManagerManifest from '../../../../src/plugins/taskmanager/carnivore.toml';
 import shareManifest from '../../../../src/plugins/share/carnivore.toml';
 import argentManifest from '../../../../src/plugins/argent/carnivore.toml';
@@ -16,14 +16,25 @@ afterEach(() => {
   cplugEnablement.read = false;
 });
 
-test('huddle ships on for a clean install: its default is on and a stored off from the server wins', () => {
-  expect(taskManager.default_enabled).toBe(true);
-  expect(defaultEnabled(taskManager)).toBe(true);
-  expect(cplugEnabled(taskManager)).toBe(true);
-  cplugEnablement.enabled = { taskmanager: false };
+test('the task manager ships off for a clean install and the answer from the server wins', () => {
+  expect(taskManager.default_enabled).toBe(false);
+  expect(defaultEnabled(taskManager)).toBe(false);
   expect(cplugEnabled(taskManager)).toBe(false);
   cplugEnablement.enabled = { taskmanager: true };
   expect(cplugEnabled(taskManager)).toBe(true);
+  cplugEnablement.enabled = { taskmanager: false };
+  expect(cplugEnabled(taskManager)).toBe(false);
+});
+
+test('a feature that was on when the page was last open is on before the server answers (#3664), and one it said is off is not', async () => {
+  vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'cc-features-on' ? JSON.stringify({ taskmanager: true, unread: false }) : null) });
+  vi.resetModules();
+  const fresh = await import('./enablement.svelte');
+  expect(fresh.cplugEnabled(taskManager)).toBe(true);
+  expect(fresh.cplugEnabled({ ...taskManager, id: 'unread', default_enabled: true })).toBe(false);
+  fresh.cplugEnablement.enabled = { taskmanager: false };
+  expect(fresh.cplugEnabled(taskManager)).toBe(false);
+  vi.unstubAllGlobals();
 });
 
 test('the rule can say on: core, default_enabled, or only free local permissions', () => {
@@ -90,7 +101,7 @@ test('v2 carnivore.toml top-level services, events, webhooks, ui.contribute, and
 });
 
 test('Batch 2 built-in carnivore.toml manifests preserve defaultEnabled() parity', () => {
-  expect(defaultEnabled(shareManifest as CplugManifest)).toBe(true);
+  expect(defaultEnabled(shareManifest as CplugManifest)).toBe(false);
   expect(defaultEnabled(argentManifest as CplugManifest)).toBe(false);
   expect(defaultEnabled(sessionchatManifest as CplugManifest)).toBe(false);
   expect(defaultEnabled(timemachineManifest as CplugManifest)).toBe(false);

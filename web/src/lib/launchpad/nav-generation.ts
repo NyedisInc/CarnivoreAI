@@ -8,7 +8,9 @@ export interface NavBeginOptions {
 
 interface NavigationGenerationApi {
     begin(target: string, options: NavBeginOptions): NavToken;
+    claim(): void;
     current(): NavToken;
+    gestureSince(token: NavToken): boolean;
     keep(token: NavToken, what: string): boolean;
 }
 
@@ -22,6 +24,14 @@ function navigationGeneration(): NavigationGenerationApi | null {
 
 export function beginNav(target: string, options: NavBeginOptions): NavToken {
     return navigationGeneration()?.begin(target, options) ?? null;
+}
+
+export function claimNav(): void {
+    navigationGeneration()?.claim();
+}
+
+export function chosenSince(token: NavToken): boolean {
+    return navigationGeneration()?.gestureSince(token) ?? false;
 }
 
 export function currentNav(): NavToken {

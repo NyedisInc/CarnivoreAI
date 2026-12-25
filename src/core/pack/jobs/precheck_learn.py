@@ -1,13 +1,12 @@
 
 from __future__ import annotations
 
-import re
 import time
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence
 
 from src.core.pack.jobs import load_store
-from src.core.pack.jobs.precheck_hook import EXEMPT, HEAVY_ARGS, HEAVY_PROGRAMS, _programs
+from src.core.pack.jobs.precheck_hook import known_heavy, shape  # noqa: F401
 from src.core.pack.jobs.types import JobRequest
 from src.core.pack.placement import workload
 
@@ -21,12 +20,6 @@ MAX_ROWS = 2000
 MAX_AGE_S = 30 * 86400.0
 LEARN_AGE_S = 24 * 3600.0
 MAX_GIVEWAYS = 500
-_SAFE_WORD = re.compile(r"^[A-Za-z0-9_.@:/-]{1,60}$")
-_INTERPRETERS = frozenset({"python", "python3", "python3.12", "python3.11", "node", "bun", "deno", "ruby", "perl", "bash", "sh", "zsh"})
-_INLINE_FLAGS = frozenset({"-c", "-e", "--eval"})
-_SCRIPT_ENDS = (".sh", ".py", ".mjs", ".js", ".ts")
-_HELPERS = frozenset({"curl", "uptime", "nc", "ping", "nl", "diff", "comm", "column", "du", "df", "vm_stat", "source"})
-_RANK_HEAVY, _RANK_SCRIPT, _RANK_INTERPRETER, _RANK_OTHER, _RANK_HELPER = 40, 30, 20, 10, 5
 WILD_RATIO = 5.0
 CAP_SHARE = 0.25
 
@@ -42,88 +35,6 @@ class ShapeProfile:
     max_wall_s: float = 0.0
 
 
-def _is_generic_inline(name: str, args: List[str]) -> bool:
-    if name not in _INTERPRETERS:
-        return False
-    if not args:
-        return True
-    for arg in args:
-        if arg == "-" or arg in _INLINE_FLAGS:
-            return True
-        if arg == "-m" or not arg.startswith("-"):
-            break
-    return False
-
-
-def _module(args: List[str]) -> str:
-    for i, arg in enumerate(args[:-1]):
-        if arg == "-m":
-            return args[i + 1]
-        if not arg.startswith("-"):
-            break
-    return ""
-
-
-def _segment_priority(name: str, args: List[str]) -> int:
-    module = _module(args) if name in _INTERPRETERS else ""
-    if name in HEAVY_PROGRAMS or (name in HEAVY_ARGS and HEAVY_ARGS[name] & set(args)) or module in HEAVY_PROGRAMS:
-        return _RANK_HEAVY
-    if name in ("node", "bun") and any("build" in a for a in args):
-        return _RANK_HEAVY
-    if name in _HELPERS or module == "json.tool":
-        return _RANK_HELPER
-    script = next((a for a in args if not a.startswith("-")), "") if name in _INTERPRETERS else name
-    if script.endswith(_SCRIPT_ENDS) or "/" in name:
-        return _RANK_SCRIPT
-    if name in _INTERPRETERS:
-        return _RANK_INTERPRETER
-    return _RANK_OTHER
-
-
-def _format_shape(name: str, args: List[str]) -> str:
-    words = [name]
-    positional = [a for a in args if not a.startswith("-")]
-    if name in _INTERPRETERS and args and args[0] == "-m" and len(args) >= 2:
-        mod = args[1]
-        words.append(re.sub(r"\d+", "N", mod) if _SAFE_WORD.match(mod) else "<arg>")
-    elif positional:
-        first = positional[0]
-        words.append("<path>" if first.startswith(("/", "~")) else (re.sub(r"\d+", "N", first) if _SAFE_WORD.match(first) else "<arg>"))
-        if name in ("npm", "pnpm", "yarn", "bun") and first == "run" and len(positional) > 1:
-            words.append(re.sub(r"\d+", "N", positional[1]) if _SAFE_WORD.match(positional[1]) else "<arg>")
-    words += sorted({a.split("=", 1)[0][:30] for a in args if a.startswith("-") and _SAFE_WORD.match(a.split("=", 1)[0].lstrip("-") or "x")})[:4]
-    return " ".join(words)[:120]
-
-
-def shape(command: str) -> Optional[str]:
-    try:
-        parts = _programs(command)
-    except ValueError:
-        return None
-    candidates: List[Tuple[int, int, str, List[str]]] = []
-    unread = False
-    for idx, (name, args) in enumerate(parts):
-        if name in EXEMPT:
-            continue
-        if name.startswith("$") or _is_generic_inline(name, args):
-            unread = True
-            continue
-        candidates.append((_segment_priority(name, args), -idx, name, args))
-    if not candidates:
-        return None
-    rank, _, best_name, best_args = max(candidates)
-    if unread and rank <= _RANK_HELPER:
-        return None
-    return _format_shape(best_name, best_args)
-
-
-def _known_heavy(command: str) -> bool:
-    try:
-        return any(_segment_priority(name, args) == _RANK_HEAVY for name, args in _programs(command))
-    except ValueError:
-        return False
-
-
 def guess_runtime_s(command: str, prof: Optional[ShapeProfile], kind: str, time_cap_s: Optional[int] = None) -> float:
     said = workload.est_runtime_s(kind)
     if time_cap_s and time_cap_s != JobRequest.time_cap_s:
@@ -131,7 +42,7 @@ def guess_runtime_s(command: str, prof: Optional[ShapeProfile], kind: str, time_
     if prof is None:
         return said
     wild = prof.max_wall_s >= max(HEAVY_SECONDS, WILD_RATIO * prof.p50_wall_s)
-    if prof.p50_wall_s >= HEAVY_SECONDS or _known_heavy(command) or (prof.runs >= MIN_RUNS_FOR_WALL and not wild):
+    if prof.p50_wall_s >= HEAVY_SECONDS or known_heavy(command) or (prof.runs >= MIN_RUNS_FOR_WALL and not wild):
         return prof.p50_wall_s
     return max(said, prof.p50_wall_s)
 
@@ -193,6 +104,16 @@ def learned_heavy(store, project_uid: str, command_shape: Optional[str], now: Op
         if med_cpu < MIN_HEAVY_CPU_S and med_ram < MIN_HEAVY_RAM_GB:
             return False
     return True
+
+
+def heavy_shapes(store, project_uids: Sequence[str], now: Optional[float] = None) -> List[str]:
+    at = time.time() if now is None else now
+    marks = ",".join("?" for _ in project_uids)
+    with store._borrow() as conn:  # noqa: SLF001
+        rows = conn.execute(f"SELECT project_uid, shape FROM command_runs WHERE at>=? AND (seconds>=? OR cpu_s>=?) AND project_uid IN ({marks}) "
+                            f"UNION SELECT project_uid, shape FROM shape_overrides WHERE mode='always_offload' AND project_uid IN ({marks})",
+                            (at - LEARN_AGE_S, HEAVY_SECONDS, SINGLE_RUN_CPU_S, *project_uids, *project_uids)).fetchall()
+    return sorted({r["shape"] for r in rows if learned_heavy(store, r["project_uid"], r["shape"], at)})
 
 
 def profile(store, project_uid: str, command_shape: Optional[str], now: Optional[float] = None) -> Optional[ShapeProfile]:

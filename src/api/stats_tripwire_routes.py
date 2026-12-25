@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 
 from src.api.auth import require_auth
-from src.api.stats_routes import _BoundedBodyRoute, _run, _store, _wake_mesh_workspace
+from src.api.stats_routes import _BoundedBodyRoute, _changed, _run, _store
 from src.core.stats import tripwires
 from src.models.stats import TripwireWrite
 
@@ -23,7 +23,7 @@ async def list_tripwires(request: Request) -> list[dict]:
 async def post_tripwire(request: Request, value: TripwireWrite) -> dict:
     """Create a tripwire (422 at the 64 limit or on an invalid query)."""
     created = await _run(tripwires.create_tripwire, _store(request), value)
-    _wake_mesh_workspace()
+    await _changed(request, "tripwires")
     return created
 
 
@@ -37,7 +37,7 @@ async def get_tripwire(request: Request, tripwire_id: UUID) -> dict:
 async def put_tripwire(request: Request, tripwire_id: UUID, value: TripwireWrite) -> dict:
     """Replace a tripwire; its state resets to unknown."""
     updated = await _run(tripwires.replace_tripwire, _store(request), str(tripwire_id), value)
-    _wake_mesh_workspace()
+    await _changed(request, "tripwires")
     return updated
 
 
@@ -45,4 +45,4 @@ async def put_tripwire(request: Request, tripwire_id: UUID, value: TripwireWrite
 async def delete_tripwire(request: Request, tripwire_id: UUID) -> None:
     """Delete a tripwire."""
     await _run(tripwires.delete_tripwire, _store(request), str(tripwire_id))
-    _wake_mesh_workspace()
+    await _changed(request, "tripwires")

@@ -12,9 +12,6 @@ import pyotp
 import structlog
 from dotenv import dotenv_values
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from qrcode import ERROR_CORRECT_M, make as make_qr
-from qrcode.exceptions import DataOverflowError
-from qrcode.image.svg import SvgPathFillImage
 
 from src.api import enrollment_gate as gate
 from src.api.auth import _totp_seen_cache, _totp_seen_lock, limiter, require_auth
@@ -55,6 +52,9 @@ def _disk_secret_differs(memory_secret: str) -> bool:
 
 
 def _render_qr(uri: str) -> str:
+    from qrcode import ERROR_CORRECT_M, make as make_qr
+    from qrcode.image.svg import SvgPathFillImage
+
     image = make_qr(uri, image_factory=SvgPathFillImage, border=4, error_correction=ERROR_CORRECT_M)
     buffer = io.BytesIO()
     image.save(buffer)
@@ -128,6 +128,8 @@ async def get_enrollment(request: Request, response: Response) -> dict[str, Any]
     if await asyncio.to_thread(_disk_secret_differs, secret):
         raise _refuse(409, "restart_pending")
     name = await asyncio.to_thread(computer_display_name)
+    from qrcode.exceptions import DataOverflowError
+
     try:
         uri = build_otpauth_uri(secret, name)
         qr_image = _render_qr(uri)

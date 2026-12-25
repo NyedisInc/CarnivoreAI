@@ -1,13 +1,15 @@
+/* the pushed listing */
 import { drawerController } from './controller-ref';
 import { readKey, writeKey } from './storage';
 import { drawerEnv } from './env';
 import { whenListingPushBooted } from '../listing-push/boot';
+import { PROJECTS_TOPIC } from '../resource-push/projects-topics';
 
 export const STORAGE_KEY = 'carnivore.session.sidebar.archived';
 export const PREFERENCE_FIELD = 'sidebar_show_archived';
 export const PANEL_ATTR = 'data-archived';
 export const WATCHED_COLLECTIONS: readonly string[] = ['records', 'recent'];
-export const WATCHED_TOPIC = 'projects';
+export const WATCHED_TOPIC = PROJECTS_TOPIC;
 
 export interface ArchivedProject {
     id: number;
@@ -127,13 +129,14 @@ export function freshen(): Promise<void> {
     return Promise.resolve();
 }
 
+/* the pushed listing */
 function subscribe(): void {
     if (subscribed) return;
     subscribed = true;
     const resources = g().ResourcePush;
     if (resources && typeof resources.onChange === 'function') {
         resources.onChange((topics) => {
-            if (!shown || !topics.some((t) => t === WATCHED_TOPIC || t.startsWith(`${WATCHED_TOPIC}:`))) return;
+            if (!shown || !topics.includes(WATCHED_TOPIC)) return;
             stale = true;
             redraw();
         });

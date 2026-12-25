@@ -15,7 +15,6 @@ KNOWN: Dict[str, Set[str]] = {
     "session_fields.py": {"unread"},
     "sidecar_page.py": {"flow"},
     "split_migration.py": {"save"},
-    "swarm_default_migration.py": {"taskmanager"},
     "system_lifecycle.py": {"share"},
 }
 

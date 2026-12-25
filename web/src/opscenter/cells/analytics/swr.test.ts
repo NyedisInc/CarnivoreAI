@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { holdWhileRefreshing, mergeDimensions, planShape } from './swr';
+import { holdWhileRefreshing, planShape } from './swr';
 import type { QueryBody } from './types';
 
 const body = (from: string, to: string): QueryBody => ({
@@ -27,15 +27,5 @@ describe('stale while revalidate', () => {
     const shape = planShape([body('a', 'b')], []);
     expect(holdWhileRefreshing(null, shape, 42, null)).toBeNull();
     expect(holdWhileRefreshing(shape, 'other', 42, null)).toBeNull();
-  });
-
-  test('a failed dimension read keeps the previous list', () => {
-    const previous = { window: [{ filter_value: 'five_hour', label: '5h' }] } as never;
-    const merged = mergeDimensions(previous, ['window', 'model'], [
-      { status: 'rejected', reason: new Error('boom') },
-      { status: 'fulfilled', value: [] },
-    ]);
-    expect(merged.window).toHaveLength(1);
-    expect(merged.model).toEqual([]);
   });
 });

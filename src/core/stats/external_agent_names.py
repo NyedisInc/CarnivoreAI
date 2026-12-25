@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import sys
 import threading
 import time
 from pathlib import Path
@@ -305,8 +306,8 @@ def _cursor_rows(store: StatsStoreLike, *, now: Optional[float] = None) -> List[
         top = int(conn.execute("SELECT MAX(rowid) FROM plugin_cursors").fetchone()[0] or 0)
         read_at, seen, rows = hit if hit is not None and clock - hit[0] < CURSOR_CACHE_SECONDS and top >= hit[1] else (clock, 0, [])
         if top > seen:
-            rows = rows + [(str(cid), str(path), str(fam)) for cid, path, fam in conn.execute(
-                "SELECT conversation_id, path, family FROM plugin_cursors WHERE rowid > ?", (seen,)).fetchall() if cid and path]
+            rows = rows + [(str(cid), str(path), sys.intern(str(fam))) for cid, path, fam in conn.execute(
+                "SELECT conversation_id, path, family FROM plugin_cursors WHERE rowid > ?", (seen,)) if cid and path]
     except sqlite3.Error:
         return []
     finally:

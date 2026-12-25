@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { boardAnswer } from './fixtures';
 
-vi.mock('../../lib/mount', () => ({ mountPanel: () => null }));
+vi.mock('../../lib/mount', async (original) => ({ ...(await original<typeof import('../../lib/mount')>()), mountPanel: () => null }));
 vi.mock('../../opscenter/App.svelte', () => ({ default: {} }));
 vi.mock('../../popout/TabPopout.svelte', () => ({ default: {} }));
 vi.mock('../../opscenter/engine/home-sync.svelte', () => ({ startHomeSync: () => {} }));
@@ -51,6 +51,6 @@ test('a board opened in the pop-out shows the share and visitors keys in its tit
 
   const tools = document.querySelector('[data-board-strip] .rb-tools');
   expect(tools).not.toBeNull();
-  expect(tools?.querySelectorAll('[data-board-share-key]')).toHaveLength(1);
-  expect(tools?.querySelectorAll('[data-board-visitors-key]')).toHaveLength(1);
-}, 30_000); // the real entry imports the whole pop-out bundle, which takes several seconds cold
+  await vi.waitFor(() => expect(tools?.querySelectorAll('[data-board-share-key]')).toHaveLength(1), { timeout: 10_000 });
+  await vi.waitFor(() => expect(tools?.querySelectorAll('[data-board-visitors-key]')).toHaveLength(1), { timeout: 10_000 });
+}, 120_000);

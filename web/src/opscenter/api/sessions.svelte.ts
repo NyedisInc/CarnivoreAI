@@ -1,5 +1,5 @@
 
-import { resource, listingRows, pushedRows, type Resource } from './poll.svelte';
+import { resource, listingRows, pushedRows, savedRows, type Resource } from './poll.svelte';
 import { authFetch } from './auth.svelte';
 import { mergeWoken, reachWoken, WOKEN_HOLD_MS, type WokenKey } from './woken-rows';
 import type { SessionInfo } from './types';
@@ -140,4 +140,5 @@ export const sessions: Resource<SessionInfo[]> = resource<SessionInfo[]>(readSes
   name: 'sessions',
   demo: demoSessions,
   pushed: ['list'],
+  saved: () => savedRows<SessionInfo>('list'),
 });

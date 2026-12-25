@@ -41,10 +41,11 @@ export function browserConversationOpenHost(): ConversationOpenHost {
     const sessions = browserSessionsSearchHost();
     return {
         async liveSessionFor(conversationId) {
-            const api = (hostWindow() as unknown as { API?: { listSessions?(): Promise<unknown[]> } } | undefined)?.API;
+            const api = (hostWindow() as unknown as { API?: { listSessions?(options: { saved(rows: unknown[]): boolean }): Promise<unknown[]> } } | undefined)?.API;
             if (!api?.listSessions) return null;
             try {
-                return liveFromRows((await api.listSessions()) ?? [], conversationId);
+                const named = (rows: unknown[]): LiveSession | null => liveFromRows(rows ?? [], conversationId);
+                return named(await api.listSessions({ saved: (rows) => named(rows) !== null }));
             } catch (err) {
                 console.warn('ConversationOpen: the session list could not be read', err);
                 return null;

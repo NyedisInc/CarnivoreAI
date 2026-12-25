@@ -3,6 +3,8 @@ import { handleWithoutPrefix } from '../product-identity';
 import { HOME_KEYS } from '../../../../client/js/labels/home-screen.js';
 import { reasonOf as failureReason } from './failure-reason';
 import { findRunningSessionBySlug } from './deep-link';
+import { derivedDisplayName } from '../sessions/session-label';
+import { filterDeadPanes, mergeLiveSessions } from '../sessions/running';
 import { refusedWith } from './refusal-shape';
 import { showError, updateStatus, explainRefusedProject } from './status-report';
 import { buildOpenProjectPayload, isRemoteRoot } from './open-project-payload';
@@ -12,12 +14,14 @@ import { newRequestId, refusalReason, sessionPlaceApi, startedLine } from '../se
 import { prefillFor, sourceOfProject } from '../launch-picker/prefill';
 import { beginNav, currentNav, keepNav, withNav, type NavToken } from './nav-generation';
 import type { NavHost, SessionLike } from './nav-host';
-import type { ProjectRow, RunningSessionRow } from '../sessions/types';
+import type { ProjectRow, RunningSessionRow, SessionListItem } from '../sessions/types';
 import type { Translate } from './recent';
 
 export const DEEP_LINK_ATTEMPTS = 5;
 
 export const DEEP_LINK_BACKOFF_MS = 300;
+
+export const LOOKING_AFTER_MS = 500;
 
 export const DETACH_SETTLE_MS = 0;
 
@@ -34,6 +38,7 @@ export async function returnToActiveSession(
     declared: NavToken = beginNav('session:' + String(sessionId ?? ''), { gesture: true }),
 ): Promise<void> {
     const nav = declared;
+    if (!keepNav(nav, 'launcher rejoin')) return;
     try {
         const { cols, rows } = await host.prepareTerminal(sessionId);
         const info = await host.getSession(sessionId, {
@@ -122,15 +127,48 @@ export async function resolveDeepLink(
     return null;
 }
 
+function rowNamed(items: SessionListItem[], target: string): RunningSessionRow | null {
+    const row = findRunningSessionBySlug(filterDeadPanes(mergeLiveSessions([], items)), target);
+    return row && derivedDisplayName(row.name ?? null) === derivedDisplayName(target) ? row : null;
+}
+
+/* could not be read */
+async function readSavedSession(id: string, target: string, host: NavHost): Promise<SessionLike | null> {
+    try {
+        const info = await host.getSession(id, { includeScrollback: true, parallelHistory: true });
+        return info && rowNamed([info as SessionListItem], target) ? info as SessionLike : null;
+    } catch (error) {
+        console.warn('CloudeWeb: the saved deep-link session did not open, asking the live list:', error);
+        return null;
+    }
+}
+
 export async function openProjectByName(
     name: string,
     host: NavHost,
     t: Translate,
 ): Promise<void> {
     resolvingDeepLink = true;
-    const deepLinkNav = currentNav();
+    let deepLinkNav = currentNav();
     try {
-        const session = await resolveDeepLink(name, host);
+        const savedId = rowNamed(await host.savedListing(), name)?.session_id;
+        if (!keepNav(deepLinkNav, 'deep-link resolve')) return;
+        if (savedId) {
+            deepLinkNav = beginNav('session:' + savedId, { gesture: true });
+            const made = host.warmTerminal?.();
+            const info = await readSavedSession(savedId, name, host);
+            await made;
+            if (!keepNav(deepLinkNav, 'deep-link resolve')) return;
+            if (info) {
+                host.returnToExistingTerminal(info);
+                return;
+            }
+        }
+        let looking = true;
+        void host.wait(LOOKING_AFTER_MS).then(() => {
+            if (looking && currentNav() === deepLinkNav) host.sayWaiting?.(t(HOME_KEYS.sessionLooking, { name }));
+        });
+        const session = await resolveDeepLink(name, host).finally(() => { looking = false; });
         if (!keepNav(deepLinkNav, 'deep-link resolve')) return;
         if (session) {
             if (session.is_active) {

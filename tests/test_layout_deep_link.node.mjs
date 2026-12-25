@@ -87,6 +87,20 @@ test('NEGATIVE CONTROL: a load on any other path paints home at the boot', () =>
     assert.equal(home, 1);
 });
 
+test('a cold Layout link opens the agent list at once and names no screen (#3683)', () => {
+    const s = sandbox('/layout/5f0c9d2e');
+    const seen = [];
+    s.w.CloudeWeb = { layoutPage: { openFromUrl: () => seen.push('layout') } };
+    s.w.SessionSidebar = { show: () => seen.push('list') };
+    s.w.ScreenChrome = { apply: (screen) => seen.push(screen) };
+    s.w.Router.init();
+    s.run();
+    const app = { showLaunchpad: () => seen.push('home') };
+    s.w.Router.bootScreen(app);
+    assert.deepEqual(seen, ['terminal', 'list', 'layout']);
+    assert.equal(app.currentScreen, undefined);
+});
+
 test('NEGATIVE CONTROL: a /session link is not handed to the Layout page', () => {
     const s = sandbox('/session/api');
     const opened = [];

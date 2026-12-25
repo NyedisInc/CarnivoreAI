@@ -105,6 +105,10 @@ def agent_command(
         if carnivore_mcp_url:
             servers_file = launch_file.launch_args(servers_file, shared_helpers, resolve_state_dir)
         app_args = servers_file + app_args
+        if carnivore_mcp_url:
+            app_args = launch_file.with_plugin_helpers(
+                app_args, shared_helpers, profile_flags=profile.flags,
+                profile_env={r.name: r.value for r in profile.env}, working_dir=working_dir)
         if launch_line:
             from src.core.pack.jobs.launch_line import add_to_args
             app_args = add_to_args(app_args, launch_line)

@@ -58,6 +58,9 @@ for d in web macOS; do
         echo "$want" > "$WT/$d/node_modules/.suite-lock-stamp"
     fi
 done
+if [ -f "$WT/src/core/web_bundle/inputs.py" ] && ! python3.12 "$WT/src/core/web_bundle/inputs.py" check; then
+    ( cd "$WT/web" && npm run build >/dev/null ) || { echo "suite-host-run: the front end of $SHA did not build on $(hostname -s)" >&2; exit 2; }
+fi
 
 mkdir -p "$RUNS"
 rm -rf "$RUNS/junit" "$RUNS/suite.log" "$RUNS/suite.log.failures" "$RUNS/suite.log.flakes"; mkdir -p "$RUNS/junit"

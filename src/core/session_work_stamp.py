@@ -159,7 +159,8 @@ def persist_instance_stamp(
                 )
         if source is not None:
             resource_push.notify_coalesced(
-                resource_topics.PROJECTS, tmux_name, PROJECTS_NOTIFY_MIN_INTERVAL_SECONDS
+                resource_topics.PROJECTS, tmux_name, PROJECTS_NOTIFY_MIN_INTERVAL_SECONDS,
+                detail=resource_topics.PROJECTS_WORK,
             )
         if source is None:
             logger.debug(

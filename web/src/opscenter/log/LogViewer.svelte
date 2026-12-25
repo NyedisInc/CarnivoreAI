@@ -1,4 +1,5 @@
 <script lang="ts">
+  /* the tab is hidden */
   import { onDestroy } from 'svelte';
   import { t } from '../../lib/i18n/index.svelte';
   import { ApiLogSource } from './api-source';

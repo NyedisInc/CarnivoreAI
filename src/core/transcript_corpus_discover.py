@@ -17,12 +17,21 @@ SUBAGENTS_DIRNAME = "subagents"
 OUTCOME_SAMPLE_LIMIT = 50
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class CorpusEntry:
 
-    abs_path: Path
-    source_path: str
+    folder: str
+    prefix: str
+    name: str
     kind: str
+
+    @property
+    def abs_path(self) -> str:
+        return f"{self.folder}/{self.name}"
+
+    @property
+    def source_path(self) -> str:
+        return f"{self.prefix}/{self.name}"
 
 
 def default_corpus_root() -> Path:
@@ -51,9 +60,9 @@ MAX_CACHED_DIRS = 50_000
 
 _FILE, _DIR, _OTHER = "f", "d", "o"
 _Listing = Tuple[Tuple[str, str], ...]
-_Item = Tuple[int, Any, Optional[str], Optional[Path]]
+_Item = Tuple[int, Any, Any, Any]
 _Items = Tuple[_Item, ...]
-_ENTRY, _UNRECOGNISED, _SUBDIR = 0, 1, 2
+_FILES, _SUBDIR = 0, 1
 _JSONL = ".jsonl"
 
 
@@ -82,17 +91,19 @@ class DirListingCache:
     def __init__(self, *, max_dirs: int = MAX_CACHED_DIRS) -> None:
         self._max = max_dirs
         self._lock = threading.Lock()
-        self._dirs: Dict[str, Tuple[int, _Listing, Dict[Any, Any]]] = {}
+        self._dirs: Dict[str, Tuple[int, Optional[_Listing], Dict[Any, Any]]] = {}
 
-    def _lookup(self, path: Path) -> Tuple[_Listing, Dict[Any, Any]]:
+    def _lookup(self, path: Path, key_wanted: Any = None) -> Tuple[Optional[_Listing], Dict[Any, Any]]:
         key = str(path)
         mtime = os.stat(path).st_mtime_ns
         with self._lock:
             hit = self._dirs.get(key)
-        if hit is not None and hit[0] == mtime and time.time_ns() - mtime > TRUST_AFTER_NS:
-            return hit[1], hit[2]
-        entries = _list_dir(path)
         slot: Dict[Any, Any] = {}
+        if hit is not None and hit[0] == mtime and time.time_ns() - mtime > TRUST_AFTER_NS:
+            if hit[1] is not None or key_wanted in hit[2]:
+                return hit[1], hit[2]
+            slot = hit[2]
+        entries = _list_dir(path)
         with self._lock:
             if len(self._dirs) >= self._max:
                 self._dirs.clear()
@@ -103,26 +114,46 @@ class DirListingCache:
         return self._lookup(path)[0]
 
     def derived(self, path: Path, key: Any, build: Callable[[_Listing], Any]) -> Any:
-        listing, slot = self._lookup(path)
+        listing, slot = self._lookup(path, key)
         try:
             return slot[key]
         except KeyError:
-            return slot.setdefault(key, build(listing))
+            value = slot.setdefault(key, build(listing))
+        with self._lock:
+            held = self._dirs.get(str(path))
+            if held is not None and held[2] is slot:
+                self._dirs[str(path)] = (held[0], None, slot)
+        return value
 
 
 def _build_items(path: Path, prefix: str, entry_kind: str, listing: _Listing) -> _Items:
     items: List[_Item] = []
+    entries: List[CorpusEntry] = []
+    sample: List[str] = []
+    count = 0
+    folder = str(path)
     for name, kind in listing:
         if kind == _FILE:
-            source = f"{prefix}/{name}"
             if name.endswith(_JSONL) and len(name) > len(_JSONL):
-                items.append((_ENTRY, CorpusEntry(abs_path=path / name, source_path=source, kind=entry_kind), None, None))
+                entries.append(CorpusEntry(folder, prefix, name, entry_kind))
             else:
-                items.append((_UNRECOGNISED, source, None, None))
+                count = _note(count, sample, name)
         elif kind == _DIR:
+            if entries or count:
+                items.append((_FILES, tuple(entries), tuple(sample), count))
+                entries, sample, count = [], [], 0
             child = path / name
             items.append((_SUBDIR, child, name, child / SUBAGENTS_DIRNAME if entry_kind == "session" else None))
+    if entries or count:
+        items.append((_FILES, tuple(entries), tuple(sample), count))
     return tuple(items)
+
+
+def _add_files(outcome: DiscoveryOutcome, prefix: str, entries: Tuple[CorpusEntry, ...], names: Tuple[str, ...], count: int) -> None:
+    outcome.entries.extend(entries)
+    outcome.unrecognised_count += count
+    room = OUTCOME_SAMPLE_LIMIT - len(outcome.unrecognised_sample)
+    outcome.unrecognised_sample.extend(f"{prefix}/{name}" for name in names[:room])
 
 
 def _iter_dir(
@@ -165,11 +196,9 @@ def walk_subagents(
     items = _classify_dir(sub, prefix, "subagent", outcome, cache)
     if items is None:
         return
-    for tag, value, name, _ in items:
-        if tag == _ENTRY:
-            outcome.entries.append(value)
-        elif tag == _UNRECOGNISED:
-            outcome.unrecognised_count = _note(outcome.unrecognised_count, outcome.unrecognised_sample, value)
+    for tag, value, name, count in items:
+        if tag == _FILES:
+            _add_files(outcome, prefix, value, name, count)
         else:
             walk_subagents(value, f"{prefix}/{name}", outcome, cache)
 
@@ -192,10 +221,8 @@ def discover_corpus_detailed(
         if listing is None:
             continue
         for item_tag, value, name, sub in listing:
-            if item_tag == _ENTRY:
-                outcome.entries.append(value)
-            elif item_tag == _UNRECOGNISED:
-                outcome.unrecognised_count = _note(outcome.unrecognised_count, outcome.unrecognised_sample, value)
+            if item_tag == _FILES:
+                _add_files(outcome, slug, value, name, sub)
             elif not sub.is_dir():
                 outcome.unrecognised_count = _note(
                     outcome.unrecognised_count,

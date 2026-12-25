@@ -1,7 +1,8 @@
 import manifest from '../../../../src/plugins/save/carnivore.toml';
 import type { Component } from 'svelte';
-import { registerSessionDataTopic, type CplugManifest, type CplugWeb, type Contribution } from '../sdk';
-import SaveSettings from './SaveSettings.svelte';
+import { lazyComponent, registerSessionDataTopic, type CplugManifest, type CplugWeb, type Contribution } from '../sdk';
+
+const SaveSettings = lazyComponent(() => import('./SaveSettings.svelte'), 'save');
 
 registerSessionDataTopic('cplug.save.offload');
 

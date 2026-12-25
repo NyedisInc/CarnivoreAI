@@ -28,26 +28,30 @@ PLACEHOLDERS = tuple(n for n in OUTPUTS if n != "app.js")
 
 FAKE_NPM = r"""#!/usr/bin/env bash
 # Stub npm: `npm ci` is a no-op, `npm run build` writes ../client/dist from
-# the sorted web/src/*.txt. FAKE_NPM_FAIL makes the build fail.
-# FAKE_NPM_RACE names a script run once, during the first build, to move
+# the sorted web/src/*.txt and names its sources as the real one does. Every
+# call is written to $HOME/npm-calls. FAKE_NPM_FAIL makes a build fail.
+# FAKE_NPM_RACE names a script run once, during the first admin build, to move
 # master under the caller.
+echo "$*" >> "${HOME}/npm-calls"
 case "$1" in
   ci) mkdir -p node_modules; exit 0 ;;
   run)
+    [ -n "${FAKE_NPM_FAIL:-}" ] && exit 1
     if [ "$2" = admin:build ]; then
       mkdir -p ../hosted/catalog/admin/dist
       { echo admin; cat $(ls src/*.txt | sort); } > ../hosted/catalog/admin/dist/admin.js
+      if [ -n "${FAKE_NPM_RACE:-}" ] && [ ! -e "${FAKE_NPM_RACE}.done" ]; then
+        touch "${FAKE_NPM_RACE}.done"
+        bash "${FAKE_NPM_RACE}" >/dev/null 2>&1
+      fi
       exit 0
     fi
     [ "$2" = build ] || exit 1
-    [ -n "${FAKE_NPM_FAIL:-}" ] && exit 1
+    python3 ../src/core/web_bundle/inputs.py begin
     mkdir -p ../client/dist
     cat $(ls src/*.txt | sort) > ../client/dist/app.js
     for f in __PLACEHOLDERS__; do mkdir -p "$(dirname "../client/dist/$f")"; printf '%s\n' "$f" > "../client/dist/$f"; done
-    if [ -n "${FAKE_NPM_RACE:-}" ] && [ ! -e "${FAKE_NPM_RACE}.done" ]; then
-      touch "${FAKE_NPM_RACE}.done"
-      bash "${FAKE_NPM_RACE}" >/dev/null 2>&1
-    fi
+    python3 ../src/core/web_bundle/inputs.py finish
     exit 0 ;;
 esac
 exit 1
@@ -113,12 +117,16 @@ class World:
             REPO_ROOT / "scripts" / "lib", seed / "scripts" / "lib",
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
         )
+        (seed / "src" / "core" / "web_bundle").mkdir(parents=True)
+        shutil.copy2(REPO_ROOT / "src/core/web_bundle/inputs.py", seed / "src/core/web_bundle/inputs.py")
         (seed / "scripts" / "design").mkdir()
         (seed / "scripts" / "design" / "check_top_down.sh").write_text(FAKE_GATE)
         (seed / "scripts" / "design" / "check_top_down.sh").chmod(0o755)
         (seed / "web" / "src").mkdir(parents=True)
         (seed / "web" / "src" / "base.txt").write_text("base\n")
         (seed / "web" / "vite.admin.config.ts").write_text("// stub\n")
+        for name in ("package.json", "package-lock.json"):
+            (seed / "web" / name).write_text("{}\n")
         (seed / "hosted" / "catalog" / "admin" / "dist").mkdir(parents=True)
         (seed / "hosted" / "catalog" / "admin" / "dist" / "admin.js").write_text("admin\nbase\n")
         (seed / "client" / "dist").mkdir(parents=True)
@@ -172,6 +180,15 @@ class World:
 
     def master_file(self, path: str) -> str:
         return _git(self.root, self.env, "--git-dir", str(self.origin), "show", f"master:{path}") + "\n"
+
+    def npm_calls(self) -> list[str]:
+        log = self.root / "npm-calls"
+        calls = log.read_text().splitlines() if log.exists() else []
+        log.unlink(missing_ok=True)
+        return calls
+
+    def expected_admin(self) -> str:
+        return "admin\n" + self.expected_bundle()
 
     def expected_bundle(self) -> str:
         names = _git(
@@ -262,14 +279,14 @@ def test_back_to_back_merges_each_leave_master_current(world: World) -> None:
 
     for clone, branch in ((a, "feat/5-a"), (b, "feat/6-b")):
         world.merge(branch)
-        assert world.master_mode() == 1, "the control: a merged branch leaves master stale"
+        assert world.master_file("hosted/catalog/admin/dist/admin.js") != world.expected_admin(), "the control: stale after a merge"
         proc = world.dist_at_merge(clone)
         assert proc.returncode == 0, proc.stdout + proc.stderr
         assert "pushed rebuild" in proc.stdout
-        assert world.master_file("client/dist/app.js") == world.expected_bundle()
-        assert world.master_mode() == 0
+        assert world.master_file("hosted/catalog/admin/dist/admin.js") == world.expected_admin()
+        assert world.master_file("client/dist/app.js") == "base\n", "a landing committed the front end"
 
-    assert world.master_file("client/dist/app.js") == "a\nb\nbase\n"
+    assert "run build" not in world.npm_calls(), "a landing built the front end; the refresh does that"
     subject = _git(world.root, world.env, "--git-dir", str(world.origin), "log", "-1", "--format=%s", "master")
     assert subject == "rebuild generated files"
 
@@ -278,19 +295,26 @@ def test_back_to_back_merges_each_leave_master_current(world: World) -> None:
     assert again.returncode == 0 and "already current" in again.stdout
     assert world.commits() == before, "a current master must not get a commit"
 
-    assert _git(a, world.env, "worktree", "list").count("\n") == 0, "build worktree left behind"
+    assert _git(a, world.env, "worktree", "list").count("\n") == 1, "exactly one kept build tree beside the clone"
     assert list((world.root / "tmp").iterdir()) == []
 
 
-def test_in_flight_branch_bundle_is_overwritten(world: World) -> None:
+def test_a_landing_that_changes_nothing_in_the_front_end_runs_no_npm(world: World) -> None:
     worker = world.clone("worker")
-    world.branch(worker, "feat/7-c", "c", bundle="stale from the branch\n")
+    world.branch(worker, "feat/7-c", "c")
     world.merge("feat/7-c")
-    assert world.master_file("client/dist/app.js") == "stale from the branch\n"
+    assert world.dist_at_merge(worker).returncode == 0
+    assert world.npm_calls() == ["ci --no-fund --no-audit", "run admin:build"]
+    _git(worker, world.env, "checkout", "--quiet", "-B", "feat/8-server", "origin/master")
+    (worker / "src" / "server.py").write_text("x = 1\n")
+    _git(worker, world.env, "add", "--", "src/server.py")
+    _git(worker, world.env, "commit", "--quiet", "-m", "server only")
+    _git(worker, world.env, "push", "--quiet", "origin", "HEAD:master")
+    (world.root / "gate-args").unlink()
     proc = world.dist_at_merge(worker)
-    assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert world.master_file("client/dist/app.js") == "base\nc\n"
-    assert world.master_mode() == 0
+    assert proc.returncode == 0 and "already current" in proc.stdout, proc.stdout + proc.stderr
+    assert world.npm_calls() == []
+    assert (world.root / "gate-args").exists(), "the gate was skipped along with the build"
 
 
 def test_a_rejected_push_rebuilds_on_the_new_tip(world: World) -> None:
@@ -307,8 +331,7 @@ def test_a_rejected_push_rebuilds_on_the_new_tip(world: World) -> None:
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "push rejected" in proc.stderr
     assert "attempt 2/3" in proc.stdout
-    assert world.master_file("client/dist/app.js") == "base\nd\nr\n"
-    assert world.master_mode() == 0
+    assert world.master_file("hosted/catalog/admin/dist/admin.js") == "admin\nbase\nd\nr\n"
     assert "skipped the check on the pushed commit" in proc.stdout
 
 
@@ -326,8 +349,7 @@ def test_a_moved_master_touching_only_docs_is_rebased_with_no_rebuild(world: Wor
     assert "touching only non-input paths" in proc.stderr
     assert "attempt 2/3" not in proc.stdout
     assert world.master_file("docs/x.md") == "x\n"
-    assert world.master_file("client/dist/app.js") == "base\ne\n"
-    assert world.master_mode() == 0
+    assert world.master_file("hosted/catalog/admin/dist/admin.js") == "admin\nbase\ne\n"
 
 
 def test_a_moved_master_touching_a_docs_plugins_file_rebuilds(world: World) -> None:
@@ -354,7 +376,7 @@ def test_a_failed_build_is_cannot_evaluate_and_pushes_nothing(world: World) -> N
     assert world.commits() == before
 
 
-def test_stale_feature_catalog_is_rebuilt_alongside_dist_in_one_commit(world: World) -> None:
+def test_stale_feature_catalog_is_rebuilt_in_one_commit_without_the_front_end(world: World) -> None:
     worker = world.clone("worker")
     world.branch(worker, "feat/10-f", "f")
     world.merge("feat/10-f")
@@ -367,7 +389,8 @@ def test_stale_feature_catalog_is_rebuilt_alongside_dist_in_one_commit(world: Wo
     assert subject == "rebuild generated files"
     touched = _git(world.root, world.env, "--git-dir", str(world.origin),
                     "show", "--stat", "--format=", "master")
-    for path in ("client/dist/app.js", "FEATURES.md", "features/index.json", "features/schema.json"):
+    assert "client/dist" not in touched, touched
+    for path in ("hosted/catalog/admin/dist/admin.js", "FEATURES.md", "features/index.json", "features/schema.json"):
         assert path in touched, f"{path} missing from the merge-time commit:\n{touched}"
 
     md = world.master_file("FEATURES.md")

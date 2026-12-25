@@ -18,7 +18,7 @@ from src.api.auth import require_auth
 from src.plugins.host import identity, runtime
 from src.plugins.host.preview_check import MEDIA_TYPES, PreviewError, read_icon, read_preview, read_screenshot
 from src.plugins.host.sidecar_registry import SidecarDefinition
-from src.plugins.host.sidecar_routes import _error, held_down, held_off, tier0_held_down
+from src.plugins.host.sidecar_routes import _error, held_down, held_off, judged, tier0_held_down
 from src.plugins.sdk import signed_links
 from src.plugins.sdk.manifest import ID_PATTERN
 from src.plugins.sdk.manifest_v2 import VIEW_TYPES
@@ -369,7 +369,7 @@ async def custom_icon_image(cplug_id: str) -> Response:
     return Response(content=body, media_type=MEDIA_TYPES[kind], headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache"})
 
 
-@router.post("/cplugs/{cplug_id}/view/{name}/ticket")
+@router.post("/cplugs/{cplug_id}/view/{name}/ticket", dependencies=[Depends(judged)])
 async def view_ticket(cplug_id: str, name: str, request: Request) -> dict:
     """The path a frame loads for one view. Output: ``{path, expires_in}``; ``path`` is relative to the app origin and valid for an hour.
 
@@ -382,7 +382,7 @@ async def view_ticket(cplug_id: str, name: str, request: Request) -> dict:
     return {"path": f"/api/v1/cplugs/{cplug_id}/view/{name}/{ticket}/index.html", "expires_in": TICKET_TTL_S}
 
 
-@public_router.get("/cplugs/{cplug_id}/view/{name}/{ticket}/{rest:path}")
+@public_router.get("/cplugs/{cplug_id}/view/{name}/{ticket}/{rest:path}", dependencies=[Depends(judged)])
 async def view_file(cplug_id: str, name: str, ticket: str, rest: str, request: Request) -> Response:
     """One declared file of a view, under the view's own policy. The ticket in the path is the credential (no bearer; an iframe cannot send one).
 

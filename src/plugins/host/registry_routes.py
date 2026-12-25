@@ -22,14 +22,21 @@ class ResolveBody(BaseModel):
 
 @router.put("/registry/resolve")
 async def put_resolve(body: ResolveBody, request: Request) -> Dict[str, Any]:
-    """Keep the older file or use the backup, then allow plugin writes again. Output: ``{ok: true}``; 409 ``no_readable_copy`` when ``backup`` found nothing."""
+    """Keep the older file or use the backup, allow plugin writes again, then start and stop features as the chosen copy says.
+
+    Output: ``{ok: true}``; 409 ``no_readable_copy`` when ``backup`` found nothing.
+    """
     import asyncio  # noqa: PLC0415
 
+    from src.core.boot.plugins import settle_feature_defaults  # noqa: PLC0415
     from src.plugins.host import runtime  # noqa: PLC0415
 
-    state_dir = runtime.host_for(request.app).state_dir
-    if not await asyncio.to_thread(registry_boot.resolve, state_dir, body.choice):
+    host = runtime.host_for(request.app)
+    if not await asyncio.to_thread(registry_boot.resolve, host.state_dir, body.choice):
         raise HTTPException(status_code=409, detail={"code": "no_readable_copy", "detail": "no readable copy was found; plugin settings stay read only"})
+    await asyncio.to_thread(settle_feature_defaults, host.state_dir, False)
+    await host.follow_switches()
+    host.publish(runtime.CPLUGS_TOPIC)
     return {"ok": True}
 
 

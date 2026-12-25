@@ -48,6 +48,7 @@
         return !!channels && relativeLuminance(channels) > 0.5;
     }
 
+    /* the tab is hidden */
     function isThemeEffectVisible() {
         try {
             var status = document.documentElement.dataset.themeEffects;

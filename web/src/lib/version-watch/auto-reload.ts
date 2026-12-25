@@ -3,11 +3,15 @@ export const AUTO_RELOAD_SETTLE_MS = 2_000;
 
 export const AUTO_RELOAD_RECHECK_MS = 2_000;
 
+const SERVED_WITHIN_MS = 5_000;
+
 export const AUTO_RELOAD_STORAGE_KEY = 'carnivore.autoReload.lastKey';
 
 export interface AutoReloadDeps {
   reload: () => void;
+  served?: () => Promise<boolean>;
   atRisk: (hidden: boolean) => boolean;
+  /* the tab is hidden */
   isHidden: () => boolean;
   readSpent: () => string;
   writeSpent: (key: string) => boolean;
@@ -25,6 +29,7 @@ export function createAutoReloader(deps: AutoReloadDeps): AutoReloader {
   const recheckMs = deps.recheckMs ?? AUTO_RELOAD_RECHECK_MS;
   let pending: string | null = null;
   let settled = false;
+  let asking = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let unlisten: (() => void) | null = null;
 
@@ -37,15 +42,23 @@ export function createAutoReloader(deps: AutoReloadDeps): AutoReloader {
     unlisten = null;
   }
 
-  function attempt(): void {
-    if (pending === null || !settled) return;
+  async function attempt(): Promise<void> {
+    if (pending === null || !settled || asking) return;
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    if (deps.atRisk(deps.isHidden())) {
+    const key = pending;
+    let safe = !deps.atRisk(deps.isHidden());
+    if (safe && deps.served) {
+      asking = true;
+      safe = await deps.served();
+      asking = false;
+      if (pending !== key) return attempt();
+      safe &&= !deps.atRisk(deps.isHidden());
+    }
+    if (!safe) {
       timer = setTimeout(attempt, recheckMs);
       return;
     }
-    const key = pending;
     stop();
     if (deps.writeSpent(key)) deps.reload();
   }
@@ -59,10 +72,10 @@ export function createAutoReloader(deps: AutoReloadDeps): AutoReloader {
       if (key === pending) return;
       stop();
       pending = key;
-      unlisten = deps.listen(attempt);
+      unlisten = deps.listen(() => void attempt());
       timer = setTimeout(() => {
         settled = true;
-        attempt();
+        void attempt();
       }, settleMs);
     },
   };
@@ -76,6 +89,7 @@ function shown(el: Element): boolean {
   return el.getClientRects().length > 0;
 }
 
+/* the tab is hidden */
 export function pageHasRisk(hidden: boolean): boolean {
   const fields = document.querySelectorAll<HTMLElement>('input, textarea, [contenteditable]');
   for (const el of Array.from(fields)) {
@@ -97,6 +111,13 @@ export function pageHasRisk(hidden: boolean): boolean {
 export function browserDeps(): AutoReloadDeps {
   return {
     reload: () => location.reload(),
+    served: async () => {
+      try {
+        return (await fetch(location.pathname, { cache: 'no-store', signal: AbortSignal.timeout(SERVED_WITHIN_MS) })).ok;
+      } catch {
+        return false;
+      }
+    },
     atRisk: pageHasRisk,
     isHidden: () => document.visibilityState === 'hidden',
     readSpent: () => {

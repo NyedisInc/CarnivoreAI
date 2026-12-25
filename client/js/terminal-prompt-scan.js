@@ -166,7 +166,8 @@
         var lastAfter = -1;
         var i = 0;
         while (i < length) {
-            var head = copilot ? copilotHead(rowText(buf, i))
+            var head = o.cellCode && o.cellCode(i, copilot ? 1 : 0) !== caret.charCodeAt(0) ? ''
+                : copilot ? copilotHead(rowText(buf, i))
                 : (isPromptCell(cellAt(buf, i, shared), caret) ? rowText(buf, i) : '');
             if (!(copilot ? head !== '' : isPromptHead(head, caret))) {
                 i++;

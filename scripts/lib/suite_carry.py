@@ -19,6 +19,7 @@ from scripts.lib import suite_rerun  # noqa: E402
 
 GREEN = "last-green-ledger.tsv"
 RED = "last-red-ledger.jsonl"
+BUNDLE_SUBJECT = "release: build the front end"
 NARROW_PREFIXES = ("docs/", "features/changes/", "features/catalog/", "features/capture/", "features/media/")
 NARROW_EXCLUDED_PREFIXES = ("docs/user-guide/",)
 NARROW_EXACT = {"features/index.json", "features/schema.json", "FEATURES.md"}
@@ -34,6 +35,17 @@ def git(repo: Path, *args: str) -> str:
     if done.returncode != 0:
         raise CarryError(f"git {' '.join(args)} failed: {done.stderr.strip()[:200]}")
     return done.stdout
+
+
+def trunk_commit(repo: Path, sha: str) -> str:
+    try:
+        if git(repo, "show", "-s", "--format=%s", sha).strip() != BUNDLE_SUBJECT:
+            return sha
+        parent = git(repo, "rev-parse", f"{sha}^").strip()
+        changed = git(repo, "diff", "--name-only", parent, sha).splitlines()
+    except CarryError:
+        return sha
+    return parent if all(p.startswith("client/dist/") for p in changed) else sha
 
 
 def is_narrow(path: str) -> bool:
@@ -127,6 +139,7 @@ def build_targets(repo: Path, sha: str, anchor: dict, with_selection: bool) -> t
 
 def plan(repo: Path, out: Path, sha: str) -> dict:
     try:
+        sha = trunk_commit(repo, sha)
         anchor = find_anchor(repo, out, sha)
         if anchor is None:
             return {"mode": "full", "reason": "no real full run anchors this sha"}
@@ -170,7 +183,7 @@ def record_red(out: Path, sha: str, host: str, rc: int, log: Path, fails: Path, 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["record-red", "plan", "recheck", "carried-row", "verdict"])
+    ap.add_argument("cmd", choices=["record-red", "plan", "recheck", "carried-row", "verdict", "ledger-sha"])
     ap.add_argument("--out", default="")
     ap.add_argument("--repo", default=".")
     ap.add_argument("--sha", default="")
@@ -195,6 +208,8 @@ def main(argv: list[str]) -> int:
     elif a.cmd == "carried-row":
         with (out / GREEN).open("a", encoding="utf-8") as f:
             f.write("\t".join([a.sha, a.host, a.secs, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "0", f"carried:{a.anchor}"]) + "\n")
+    elif a.cmd == "ledger-sha":
+        print(trunk_commit(repo, a.sha))
     elif a.cmd == "verdict":
         ids = [l for l in Path(a.ids_file).read_text().splitlines() if l]
         still = set(suite_rerun.parse_ids(Path(a.fails).read_text())) if Path(a.fails).exists() else set()

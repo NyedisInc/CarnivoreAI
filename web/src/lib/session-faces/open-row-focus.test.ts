@@ -19,7 +19,7 @@ beforeEach(() => {
   row = document.querySelector('.session-sidebar-row') as HTMLElement;
   focusTerminal = vi.fn();
   g.App = { currentScreen: 'terminal', focusTerminal, returnToExistingTerminal: vi.fn() };
-  g.NavigationGeneration = { begin: vi.fn(), current: () => 1, isCurrent: () => true, keep: () => true };
+  g.NavigationGeneration = { claim: () => {}, begin: vi.fn(), current: () => 1, isCurrent: () => true, keep: () => true };
   g.API = { setSessionUnread: vi.fn(async () => ({})), getSession: vi.fn(async () => null), adoptSession: vi.fn() };
   ctrl = { _activeTmuxName: 'cloude_a', _pendingSelection: null, _closeAfterSwitch: vi.fn(), rows: () => [] };
 });

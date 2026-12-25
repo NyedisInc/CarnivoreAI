@@ -23,10 +23,8 @@ def _dir_and_state(provider: str, sender: str, account_key: str, home: Optional[
     if provider == "codex":
         folder = codex_target.codex_relay_profile_dir(account_key, sender, home)
         return folder, codex_target._existing_state(Path(folder) / codex_target.AUTH_FILE)
-    from src.core.provider_ledger.credentials import claude_keychain_services
-
     folder = target_side.relay_profile_dir(account_key, sender, home)
-    return folder, target_side._existing_state(claude_keychain_services(folder)[0])
+    return folder, target_side.existing_state(folder)
 
 
 def _has_conversations(folder: Path, provider: str = "claude") -> bool:

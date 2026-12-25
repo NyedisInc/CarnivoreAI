@@ -247,6 +247,46 @@ function rsyncDirAsync(srcDir, dstDir, keep = []) {
   });
 }
 
+const BUILT_OVER_FILE = '.built-over';
+
+function shipsOwnFrontEnd(own, list) {
+  if (!fs.existsSync(list)) return true;
+  if (!['app.js', 'app.css'].every((name) => fs.existsSync(path.join(own, name)))) return false;
+  const installedAt = fs.statSync(list).mtimeMs;
+  const writtenAfter = (e) => e.isFile() && !e.name.startsWith('.') && fs.statSync(path.join(e.parentPath, e.name)).mtimeMs > installedAt;
+  if (!fs.readdirSync(own, { recursive: true, withFileTypes: true }).some(writtenAfter)) return false;
+  const asCommitted = (line) => {
+    const [, id, name] = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line) || [];
+    if (!name || !fs.existsSync(path.join(own, name))) return false;
+    const bytes = fs.readFileSync(path.join(own, name));
+    return require('crypto').createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex') === id;
+  };
+  const lastVersion = fs.readFileSync(list, 'utf8').split('\n').filter(Boolean);
+  return lastVersion.length === 0 || !lastVersion.every(asCommitted);
+}
+
+function keepNames(item, { serverDir, bundleResourcesDir, isPackagedBundle }) {
+  const keep = item.keep || [];
+  if (item.name !== 'client' || isPackagedBundle) return keep;
+  let ship = false;
+  try {
+    ship = shipsOwnFrontEnd(path.join(bundleResourcesDir, 'client', 'dist'), path.join(serverDir, 'client', 'dist', BUILT_OVER_FILE));
+  } catch (err) {
+    console.warn(`[bootstrap] the checkout's built front end could not be read (${err.message}); keeping the installed one`);
+  }
+  return [...keep, ship ? `/dist/${BUILT_OVER_FILE}` : '/dist'];
+}
+
+function warnOldFrontEnd(checkout, dist) {
+  const script = path.join(checkout, 'src', 'core', 'web_bundle', 'inputs.py');
+  if (!fs.existsSync(script)) return;
+  require('child_process').execFile('python3', [script, 'check', checkout, dist], { encoding: 'utf8', timeout: 60000 }, (err) => {
+    if (!err) return;
+    console.warn(`[bootstrap] ${err.code === 1 ? `the front end being served is older than the sources in ${checkout}, or nothing says what it was built from`
+      : `cannot tell whether the front end is current (${err.message.trim()})`}; build and install the commit's with: scripts/refresh-local-install.sh (your own edits: npm run build in web/, then start again)`);
+  });
+}
+
 const SYNC_STAMP_FILE = '.carnivore-sync-stamp.json';
 
 function statFingerprint(p) {
@@ -338,7 +378,7 @@ function syncBundledAssets({ serverDir, bundleResourcesDir, isPackaged, appVersi
     }
 
     if (item.isDir) {
-      const res = rsyncDir(src, dst, item.keep || []);
+      const res = rsyncDir(src, dst, keepNames(item, { serverDir, bundleResourcesDir, isPackagedBundle }));
       if (!res.ok) {
         return {
           ok: false,
@@ -417,7 +457,11 @@ async function syncBundledAssetsAsync({ serverDir, bundleResourcesDir, isPackage
       return { ok: true, skipped: `${item.name} (not in bundle)` };
     }
     if (item.isDir) {
-      const res = await rsyncDirAsync(src, dst, item.keep || []);
+      const keep = keepNames(item, { serverDir, bundleResourcesDir, isPackagedBundle });
+      if (item.name === 'client' && !isPackagedBundle) {
+        warnOldFrontEnd(bundleResourcesDir, path.join(keep.includes('/dist') ? dst : src, 'dist'));
+      }
+      const res = await rsyncDirAsync(src, dst, keep);
       if (!res.ok) {
         return {
           ok: false,

@@ -44,7 +44,7 @@ class Engine(engine_run.RunMixin, engine_agent.AgentMixin):
 
     def __init__(self, *, state_dir: Path, jobs_root: Path, install_id: str, store: Optional[JobStore] = None,
                  open_db: Optional[Callable[[], sqlite3.Connection]] = None,
-                 view_for: Callable[[str, str], place.PlaceView] = place.live_view,
+                 view_for: Callable[..., place.PlaceView] = place.live_view,
                  target_for: Callable[[str], target.Target] = target.target_for,
                  spawn: Callable[[Coroutine[Any, Any, None]], "asyncio.Task[None]"] = asyncio.ensure_future,
                  clock: Callable[[], float] = time.time, sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,

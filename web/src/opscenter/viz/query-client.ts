@@ -1,3 +1,4 @@
+/* the tab is hidden */
 import { authFetch } from '../api/auth.svelte';
 import { labelResult } from './dimension-label';
 import { getShared, publishShared } from './stats-bus';

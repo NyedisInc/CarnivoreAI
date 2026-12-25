@@ -27,7 +27,7 @@ from tests.helpers.catalog_surface import FrozenClock
 from tests.test_skill_installer import FakeInstallRoots
 
 SHIPPED = plugin_folders(PLUGINS_ROOT)
-EXPECTED_SHIPPED = ["taskmanager", "unread", "share", "save", "flow", "reviewboard", "tmdevtools", "crate", "devwidgetlab", "argent", "sessionchat", "timemachine"]
+EXPECTED_SHIPPED = ["taskmanager", "unread", "share", "save", "flow", "messaging", "reviewboard", "tmdevtools", "crate", "devwidgetlab", "argent", "sessionchat", "timemachine"]
 
 
 class Env:

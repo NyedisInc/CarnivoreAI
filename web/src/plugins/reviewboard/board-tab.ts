@@ -1,6 +1,6 @@
 import { lazyComponent, type DynamicTabDef } from '../sdk';
 
-const BoardScreen = lazyComponent(() => import('./BoardScreen.svelte'));
+const BoardScreen = lazyComponent(() => import('./BoardScreen.svelte'), 'reviewboard');
 
 export const reviewboardTab: DynamicTabDef = {
   id: 'reviewboard',

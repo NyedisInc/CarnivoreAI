@@ -350,11 +350,11 @@ def test_m63_e2e_scaffold_hot_reload_multitheme_inspector_readiness_sandbox_inst
         assert r_red.status_code == 200, r_red.text
         red = r_red.json()
         assert red["ready"] is False
-        assert red["summary"]["fail"] >= 3
+        assert red["summary"]["fail"] >= 2
         red_by_id = {item["id"]: item["status"] for item in red["items"]}
         assert red_by_id["gate_06_static_scans"] == "fail"
         assert red_by_id["gate_07_secrets"] == "fail"
-        assert red_by_id["gate_08_license"] == "fail"
+        assert red_by_id["gate_08_license"] == "advisory"
     finally:
         main_path.write_text(updated_main, encoding="utf-8")
         (folder / "LICENSE.md").write_text(saved_license, encoding="utf-8")

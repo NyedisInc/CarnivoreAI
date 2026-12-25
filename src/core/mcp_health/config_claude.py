@@ -55,6 +55,7 @@ class ClaudeConfig:
 
     servers: Tuple[ServerSpec, ...] = ()
     excluded: FrozenSet[str] = frozenset()
+    configured: FrozenSet[str] = frozenset()
 
 
 def claude_servers(command: str, cwd: Optional[str], config_dir: Optional[str]) -> ClaudeConfig:
@@ -63,7 +64,8 @@ def claude_servers(command: str, cwd: Optional[str], config_dir: Optional[str]) 
         doc = read_json(value) if isinstance(value, str) else value
         flag_groups.append(_servers_of(doc, SCOPE_FLAG_FILE if isinstance(value, str) else SCOPE_FLAG))
     if STRICT_FLAG in (command or "").split():
-        return ClaudeConfig(servers=_merge(flag_groups, frozenset()))
+        only = _merge(flag_groups, frozenset())
+        return ClaudeConfig(servers=only, configured=frozenset(s.key for s in only))
     claude_json_path = os.path.join(config_dir, CLAUDE_JSON) if config_dir else os.path.join(
         os.path.expanduser("~"), CLAUDE_JSON)
     claude_json = read_json(claude_json_path)
@@ -86,8 +88,9 @@ def claude_servers(command: str, cwd: Optional[str], config_dir: Optional[str]) 
             else:
                 unapproved |= {spec.key}
     servers = _merge(flag_groups + [local, project, user], excluded)
+    configured = unapproved | {s.key for group in (*flag_groups, local, project, user) for s in group}
     unapproved -= {s.key for s in servers}
-    return ClaudeConfig(servers=servers, excluded=excluded | unapproved)
+    return ClaudeConfig(servers=servers, excluded=excluded | unapproved, configured=configured)
 
 
 def not_started(servers: Iterable[ServerSpec], attempted: Optional[FrozenSet[str]]) -> FrozenSet[str]:

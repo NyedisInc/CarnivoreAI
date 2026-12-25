@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { findRunningSessionBySlug } from './deep-link';
 import {
@@ -11,7 +11,7 @@ import {
     selectProject,
 } from './navigation';
 import type { NavHost, SessionLike } from './nav-host';
-import type { RunningSessionRow } from '../sessions/types';
+import type { RunningSessionRow, SessionListItem } from '../sessions/types';
 
 const t = (key: string, params?: Record<string, unknown> | null): string =>
     params ? `${key}:${JSON.stringify(params)}` : key;
@@ -76,6 +76,7 @@ function fakeHost(patch: Partial<FakeHost> = {}): FakeHost {
             note('reloadRunningSessions');
             return null;
         },
+        savedListing: async () => [],
         runningSessions: () => host.rows,
         runningListingOk: () => host.listingOk,
         runningListingReason: () => 'probe_unavailable',
@@ -212,6 +213,62 @@ describe('deep-link resolution NEVER creates a session', () => {
         };
         await expect(openProjectByName('x', host, t)).rejects.toThrow('router exploded');
         expect(isResolvingDeepLink()).toBe(false);
+    });
+});
+
+describe('before the first live list, a deep link starts from the row this browser saved (#3674)', () => {
+    const listed = (patch: Record<string, unknown> = {}): SessionListItem =>
+        ({ tmux_session: 'cloude_api', label: null, session: { id: 'ses_1', status: 'running' }, ...patch }) as unknown as SessionListItem;
+    const noList = () => new Promise<never>(() => {});
+    afterEach(() => vi.unstubAllGlobals());
+
+    test('it opens the session the server answers for, without waiting for the list', async () => {
+        const served = listed({ activity_status: 'idle' });
+        const host = fakeHost({ savedListing: async () => [listed({ provisional: true })], reloadRunningSessions: noList, getSession: async () => served as SessionLike });
+        await openProjectByName('api', host, t);
+        expect(host.calls).toEqual([{ method: 'returnToExistingTerminal', arg: served }]);
+    });
+
+    test.each([
+        ['it ended', async () => { throw new Error('No active session'); }],
+        ['it has another name now', async () => listed({ tmux_session: 'cloude_web' }) as SessionLike],
+        ['its process is gone', async () => listed({ activity_status: 'dead', session: { id: 'ses_1', status: 'dead' } }) as SessionLike],
+    ])('memory never decides: %s, so the live list does', async (_why, getSession) => {
+        const host = fakeHost({ savedListing: async () => [listed({ provisional: true })], getSession });
+        await openProjectByName('api', host, t);
+        expect(methods(host)).toEqual(['reloadRunningSessions', 'rejectTarget']);
+    });
+
+    test('an agent that ended is said to be looked for until the live list settles it, with its terminal made meanwhile (#3683)', async () => {
+        const said: string[] = [];
+        const order: string[] = [];
+        let land = (): void => undefined;
+        const list = new Promise<null>((resolve) => { land = () => resolve(null); });
+        const host = fakeHost({
+            savedListing: async () => [listed()], sayWaiting: (line) => { said.push(line); }, warmTerminal: async () => { order.push('terminal'); },
+            getSession: async () => { order.push('read'); throw new Error('No active session'); }, reloadRunningSessions: () => list,
+        });
+        const opening = openProjectByName('api', host, t);
+        await vi.waitFor(() => expect(said).toEqual([t('home.nav.session_looking', { name: 'api' })]));
+        expect(order).toEqual(['terminal', 'read']);
+        expect(methods(host)).toEqual([]);
+        land();
+        await opening;
+        expect(methods(host)).toEqual(['rejectTarget']);
+    });
+
+    test('a saved title that only looks like the target is not taken', async () => {
+        const host = fakeHost({ savedListing: async () => [listed({ tmux_session: 'cloude_web', label: 'api' })] });
+        await openProjectByName('api', host, t);
+        expect(methods(host)).toEqual(['reloadRunningSessions', 'rejectTarget']);
+    });
+
+    test('an answer that comes after the owner went elsewhere opens nothing', async () => {
+        let now = 1;
+        vi.stubGlobal('window', { NavigationGeneration: { begin: () => ++now, current: () => now, keep: (token: number) => token === now } });
+        const host = fakeHost({ savedListing: async () => [listed()], getSession: async () => { now += 1; return listed() as SessionLike; } });
+        await openProjectByName('api', host, t);
+        expect(host.calls).toEqual([]);
     });
 });
 

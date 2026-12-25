@@ -1,4 +1,4 @@
-import { sessions } from '../api';
+import { shownRows } from '../api/confirmed-rows.svelte';
 import type { SessionInfo } from '../api/types';
 import { rowFor } from '../cells/terminal-viewer/meta';
 import { PRIMARY_SLOT } from '../engine/model';
@@ -16,14 +16,14 @@ export function displayName(label: string | null | undefined, tmuxName: string |
 }
 
 export function nameForTab(tab: string): string {
-  const id = tab === PRIMARY_SLOT ? primarySessionId() : sessionForSlot(tab, sessions.data);
-  const row = rowFor(sessions.data, id);
+  const id = tab === PRIMARY_SLOT ? primarySessionId() : sessionForSlot(tab, shownRows());
+  const row = rowFor(shownRows(), id);
   return displayName(row?.label, row?.tmux_session) || id;
 }
 
 export function liveRowFor(rowId: number | null): SessionInfo | null {
   if (rowId === null) return null;
-  return (sessions.data ?? []).find((row) => row.session_row_id === rowId) ?? null;
+  return (shownRows() ?? []).find((row) => row.session_row_id === rowId) ?? null;
 }
 
 export function isLiveRow(row: SessionInfo | null | undefined): row is SessionInfo {
@@ -36,7 +36,7 @@ export function liveMemberRowFor(rowId: number | null): SessionInfo | null {
 }
 
 export function rowIdForSession(sessionId: string): number | null {
-  const found = rowFor(sessions.data, sessionId)?.session_row_id;
+  const found = rowFor(shownRows(), sessionId)?.session_row_id;
   return typeof found === 'number' && Number.isFinite(found) ? found : null;
 }
 
@@ -44,7 +44,7 @@ export function primaryRowId(): number | null {
   const byId = rowIdForSession(primarySessionId());
   if (byId !== null) return byId;
   const tmux = primaryTmuxName();
-  const found = tmux ? (sessions.data ?? []).find((row) => row.tmux_session === tmux)?.session_row_id : null;
+  const found = tmux ? (shownRows() ?? []).find((row) => row.tmux_session === tmux)?.session_row_id : null;
   return typeof found === 'number' && Number.isFinite(found) ? found : null;
 }
 

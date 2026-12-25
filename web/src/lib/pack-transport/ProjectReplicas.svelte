@@ -1,5 +1,6 @@
 <script lang="ts">
   /* run the project */
+  import { onDestroy } from 'svelte';
   import { t } from '../i18n/index.svelte';
   import { nonEmptyErrorMessageOr } from '../errors/failure-reason';
   import Button from '../base/Button.svelte';
@@ -9,7 +10,9 @@
   import Select from '../base/Select.svelte';
   import State from '../base/State.svelte';
   import InfoTip from '../info-tip/InfoTip.svelte';
-  import { projects } from '../../opscenter/api/projects.svelte';
+  import { PROJECTS_POLL_MS } from '../../opscenter/api/projects.svelte';
+  import { resourcePush } from '../resource-push/boot';
+  import { PROJECTS_TOPIC } from '../resource-push/projects-topics';
   import { packMachines } from '../pack-machines/pack-machines-store.svelte';
   import ComputerGlyph from './ComputerGlyph.svelte';
   import { replicasApi, type ReplicasApi, type ReplicasView } from './transport-api';
@@ -61,12 +64,7 @@
 
   void load();
 
-  let seen: number | null | undefined;
-  $effect(() => {
-    const stamp = projects.fetchedAt;
-    if (seen === undefined) { seen = stamp; return; }
-    if (stamp !== seen) { seen = stamp; void load(); }
-  });
+  onDestroy(resourcePush().pushOrPoll(() => void load(), PROJECTS_POLL_MS, [PROJECTS_TOPIC]));
 </script>
 
 <div class="dk-pagebody" data-pt="replicas">

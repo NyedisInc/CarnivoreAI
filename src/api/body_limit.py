@@ -43,7 +43,7 @@ def _uploads() -> int:
 def _mcp() -> int:
     from src.core.mcp import protocol  # noqa: PLC0415
 
-    return protocol.MAX_READ_BYTES + MiB
+    return protocol.max_read_bytes() + MiB
 
 
 _LARGE: tuple[tuple[re.Pattern[str], Callable[[], Optional[int]]], ...] = tuple(

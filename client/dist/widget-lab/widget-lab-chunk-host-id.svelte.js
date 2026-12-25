@@ -1,1 +1,1 @@
-import{on as e}from"./widget-lab-chunk-failure-reason.js";var t=e({selfId:null});function n(e){let n=typeof e==`string`&&e.trim().length>0?e.trim():null;t.selfId!==n&&(t.selfId=n)}function r(){return t.selfId}export{n,r as t};
+import{bt as e}from"./widget-lab-chunk-index-client.js";var t=e({selfId:null});function n(e){let n=typeof e==`string`&&e.trim().length>0?e.trim():null;t.selfId!==n&&(t.selfId=n)}function r(){return t.selfId}export{n,r as t};

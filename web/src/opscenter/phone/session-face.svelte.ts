@@ -1,4 +1,5 @@
-import { sessions, type SessionInfo } from '../api';
+import type { SessionInfo } from '../api';
+import { shownRows } from '../api/confirmed-rows.svelte';
 import { primarySessionId } from '../api/host';
 import { rowFor } from '../cells/terminal-viewer/meta';
 import { isWidgetOffered } from '../lib/widget-offer';
@@ -51,7 +52,7 @@ function willCover(row: SessionInfo): boolean {
 }
 
 function rowForTarget(key: string): SessionInfo | null {
-  return rowFor(sessions.data, key) ?? (sessions.data ?? []).find((row) => row.tmux_session === key) ?? null;
+  return rowFor(shownRows(), key) ?? (shownRows() ?? []).find((row) => row.tmux_session === key) ?? null;
 }
 
 export function faceChosen(): boolean {

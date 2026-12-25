@@ -40,6 +40,12 @@ router = APIRouter(dependencies=[Depends(refuse_peer_token_writes), Depends(requ
 _calls: Dict[str, Deque[float]] = {}
 
 
+async def judged(request: Request, cplug_id: str) -> None:
+    live = runtime.host_for(request.app).sidecar_runtime()
+    if live is not None:
+        await live.supervisor.settled(cplug_id)
+
+
 class ActBody(BaseModel):
     """The owner's click: which plugin route, and optionally the session the gesture named."""
 
@@ -139,6 +145,7 @@ async def _target(request: Request, cplug_id: str, route: Optional[str]) -> Tupl
         raise _error(404, "cplug_unknown", "no such plugin route")
     from src.plugins.host import dev_routes  # noqa: PLC0415
 
+    await judged(request, cplug_id)
     async with dev_routes.reload_lock(host.state_dir, cplug_id):
         d = runtime.find(cplug_id)
         if not isinstance(d, SidecarDefinition) or runtime.hidden(d) or (route is not None and route not in d.manifest.routes):
@@ -247,6 +254,7 @@ async def owner_act(body: ActBody, request: Request) -> Response:
             live = host.sidecar_runtime()
             if live is None:
                 raise _error(503, "sidecar_runtime_unavailable", "the plugin runtime is not running")
+            await judged(request, d0.id)
             if tier0_held_down(host, d0, live):
                 raise held_off(host, d0, live)
             try:

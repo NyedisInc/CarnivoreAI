@@ -165,8 +165,13 @@ def test_boot_logs_one_line_of_counts_with_no_paths_and_changes_nothing(tmp_path
 
         w.rt.index.sync = w.rt.index.ensure = no_fetch
         before = snapshot(tmp_path)
+
+        async def boot() -> None:
+            await w.rt.start()
+            await w.rt._boot_activation
+
         with capture_logs() as logs:
-            asyncio.run(w.rt.start())
+            asyncio.run(boot())
         lines = [e for e in logs if e["event"] == "plugin_health_boot"]
         assert len(lines) == 1
         line = lines[0]

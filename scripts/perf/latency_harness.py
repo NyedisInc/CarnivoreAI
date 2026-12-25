@@ -22,13 +22,15 @@ selected metric measured nothing (a check that looked at nothing must not
 pass); 2 in --budget mode when the 1-minute loadavg is over 4 (or unreadable)
 before or after the run: "could not measure", never a pass.
 
---budget runs all four metrics and prints one line per DECISIONS item 15
-number ("<item>: <measured> <= <budget> pass|fail", or "not measured" for the
-ones this harness cannot take yet). It exits 0 only when every targeted item
-passes, so a not-measured item keeps it at 1. It cannot be combined with --only.
+--budget runs keystroke, burst and boot, then a second server with 30 agents
+and a headless browser on it (budget_window.py), and prints one line per
+DECISIONS item 15 number ("<item>: <measured> <= <budget> pass|fail", or
+"not measured" for the ones this harness cannot take yet). It exits 0 only when
+every targeted item passes, so a not-measured item keeps it at 1. It cannot be
+combined with --only. version_budget.py runs the same for a version bump.
 
-What it does NOT measure: browser paint, xterm.js write queue, Electron
-open-to-interactive. The 4 MiB client queue is invisible from here.
+What it does NOT measure: xterm.js write queue, Electron open-to-interactive.
+The 4 MiB client queue is invisible from here.
 
 Example:
     venv/bin/python3 scripts/perf/latency_harness.py --json-out run.json
@@ -211,10 +213,11 @@ async def measure_burst(term: Terminal, total_bytes: int, reopen) -> dict:
         term = await reopen()
         start_frames = 0
     t1 = time.perf_counter()
-    if not arrivals:
-        return {"error": "no frames during burst", "measured": 0}
     last_close = term.close_code
     await term.close()
+    if not finished:
+        return {"error": f"the burst never arrived whole: {received / 1048576:.1f} of {total_bytes / 1048576:.0f} MB, "
+                         f"close code {last_close}, {overflows} overflow closes", "measured": 0, "missed": 1}
     return {"measured": len(arrivals), "finished": finished,
             "total_s": round(t1 - t0, 3), "bytes_received": received,
             "longest_gap_ms": longest_gap_ms(arrivals),
@@ -255,7 +258,7 @@ def measure_boot(boots: int) -> dict:
 async def run(args: argparse.Namespace) -> dict:
     from perf_client import PerfClient
     from perf_env import PerfServer
-    selected = [m for m in METRICS if args.only in (None, m)]
+    selected = [m for m in METRICS if args.only in (None, m) and not (args.budget and m == "idle_cpu")]
     results: dict = {}
     live_metrics = [m for m in selected if m != "boot"]
     if live_metrics:
@@ -334,16 +337,23 @@ def _load_refusal(load: Optional[float], when: str) -> Optional[str]:
     return None
 
 
+def run_budget(args: argparse.Namespace) -> dict:
+    from budget_window import measure_many
+    doc = asyncio.run(run(args))
+    doc["results"].update(measure_many(args.idle_seconds))
+    return doc
+
+
 def main_budget(args: argparse.Namespace) -> int:
     if args.only:
-        print("--budget runs all four metrics and cannot be combined with --only")
+        print("--budget runs every metric and cannot be combined with --only")
         return 1
     before = read_loadavg_1m()
     refusal = _load_refusal(before, "before")
     if refusal:
         print(refusal)
         return 2
-    doc = asyncio.run(run(args))
+    doc = run_budget(args)
     after = read_loadavg_1m()
     doc["loadavg_1m_before"], doc["loadavg_1m_after"] = before, after
     if args.json_out:
@@ -357,7 +367,7 @@ def main_budget(args: argparse.Namespace) -> int:
     return budget_exit_code(lines)
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--only", choices=METRICS, default=None)
     ap.add_argument("--keys", type=int, default=500)
@@ -367,7 +377,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--json-out", default=None)
     ap.add_argument("--budget", action="store_true",
                     help="print the item 15 budget lines; exit 2 when loadavg is over 4")
-    args = ap.parse_args(argv)
+    return ap
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = parser().parse_args(argv)
     if args.budget:
         return main_budget(args)
     doc = asyncio.run(run(args))

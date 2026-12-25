@@ -203,6 +203,9 @@ class PluginChannelSender:
     ) -> DeliveryResult:
         del secrets
         t0 = time.monotonic()
+        sup = _supervisor_of(self._host, None)
+        if sup is not None and hasattr(sup, "settled"):
+            await sup.settled(self._plugin_id)
         d = self._find_definition()
         if d is None or not effective_state_allows(self._host, d):
             _audit_channel(self._host, self._plugin_id, self._channel_name, status="blocked", allowed=False, detail="plugin_disabled")

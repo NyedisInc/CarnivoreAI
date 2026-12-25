@@ -61,6 +61,21 @@ describe('stats.changed follower', () => {
     stop();
   });
 
+  test("the page's first hello refreshes at once, beside the opening reads; a later one is a reconnect and waits for its burst", () => {
+    vi.useFakeTimers();
+    const refreshAll = vi.fn();
+    const stop = followStatsFrames({ refreshAll, apply: vi.fn(), hidden: () => false });
+    emit({ type: 'events.hello' });
+    expect(refreshAll).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(COALESCE_MS);
+    expect(refreshAll).toHaveBeenCalledTimes(1);
+    emit({ type: 'events.hello' });
+    expect(refreshAll).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(COALESCE_MS);
+    expect(refreshAll).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   test('a chart keeps its tick unless a metric it plots moved', () => {
     analytics.refreshedAt = 1000;
     analytics.metricTicks = { working_seconds: 5000 };
@@ -115,6 +130,23 @@ describe('a data frame with unchanged fingerprints skips the coverage and tripwi
     await vi.advanceTimersByTimeAsync(COALESCE_MS);
     expect(urls().some((url) => url.includes('/stats/coverage'))).toBe(true);
     expect(urls().some((url) => url.includes('/stats/tripwires'))).toBe(true);
+    stop();
+  });
+});
+
+describe('a saved chart changed, here or in another window (#3688)', () => {
+  test('only the definitions are read again, and the new title is taken', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify([{ id: 'c1', title: 'Renamed', series: [] }]), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    const refreshAll = vi.fn();
+    const stop = followStatsFrames({ refreshAll, apply: (changed) => void applyStatsChanged(changed), hidden: () => false });
+    emit({ type: 'stats.changed', changed: change(['observed_seconds'], { coverage: false, tripwires: false, clock_only: true }) });
+    emit({ type: 'stats.changed', changed: change([], { coverage: false, tripwires: false, clock_only: false, charts: true }) });
+    await vi.advanceTimersByTimeAsync(COALESCE_MS);
+    expect(fetch.mock.calls.map(([url]) => String(url).split('/api/v1')[1])).toEqual(['/stats/charts']);
+    expect(analytics.charts.c1?.title).toBe('Renamed');
+    expect(refreshAll).not.toHaveBeenCalled();
     stop();
   });
 });

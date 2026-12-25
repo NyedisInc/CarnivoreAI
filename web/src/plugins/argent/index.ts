@@ -1,7 +1,8 @@
 import manifest from '../../../../src/plugins/argent/carnivore.toml';
 import type { Component } from 'svelte';
-import type { CplugManifest, CplugWeb, Contribution } from '../sdk';
-import ArgentSettings from './ArgentSettings.svelte';
+import { lazyComponent, type CplugManifest, type CplugWeb, type Contribution } from '../sdk';
+
+const ArgentSettings = lazyComponent(() => import('./ArgentSettings.svelte'), 'argent');
 
 export const SETTINGS_PANEL_ID = 'argent';
 

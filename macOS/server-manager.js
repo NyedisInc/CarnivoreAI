@@ -932,8 +932,10 @@ class ServerManager {
     let port;
     try {
       port = portOverride || this.getPort();
+      this._healthPortError = null;
     } catch (err) {
-      console.error(`[port] getHealth: ${err.message}`);
+      if (this._healthPortError !== err.message) console.error(`[port] getHealth: ${err.message}`); // the first window
+      this._healthPortError = err.message;
       return null;
     }
 

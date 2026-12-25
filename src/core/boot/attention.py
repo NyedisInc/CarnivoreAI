@@ -42,7 +42,6 @@ _LATE_WATCH_NAMES = ("git_status_watch", "session_tasks_watch", "machine_stats_w
 class _Held:
 
     tasks: dict[str, "asyncio.Task[object]"] = field(default_factory=dict)
-    messaging_installed: Optional[object] = None
     notify_sources_task: Optional[object] = None
 
 
@@ -68,19 +67,6 @@ async def _start_dispatcher(ctx: "BootContext", _held: _Held) -> None:
 def _stop_dispatcher(ctx: "BootContext", _held: _Held) -> None:
     if ctx.app.state.crosstalk_dispatcher is not None:
         ctx.app.state.crosstalk_dispatcher.close()
-
-
-async def _start_messaging(ctx: "BootContext", held: _Held) -> None:
-    from src.core.messaging import runtime as messaging_runtime
-
-    ctx.app.state.messaging = None
-    held.messaging_installed = await messaging_runtime.install(ctx.app) if ctx.datastore_state.healthy else None
-
-
-async def _stop_messaging(_ctx: "BootContext", held: _Held) -> None:
-    from src.core.messaging import runtime as messaging_runtime
-
-    await messaging_runtime.uninstall(held.messaging_installed)
 
 
 async def _start_watcher(ctx: "BootContext", held: _Held) -> None:
@@ -139,7 +125,7 @@ def _start_listing_push(ctx: "BootContext", held: _Held) -> None:
     from src.plugins.sdk import turn_events
 
     app = ctx.app
-    build_watch = ClientBuildWatch(client_build_key)
+    build_watch = ClientBuildWatch(client_build_key, every_s=10.0)
 
     def after_pass() -> None:
         build_watch.check()
@@ -255,8 +241,6 @@ def steps() -> list[BootStep]:
                  stop_order=teardown_slot(24)),
         BootStep(name="crosstalk_dispatcher", order=430, start=bind(_start_dispatcher), stop=bind(_stop_dispatcher),
                  stop_order=teardown_slot(27)),
-        BootStep(name="messaging", order=440, stop_name="messaging_runtime", start=bind(_start_messaging), stop=bind(_stop_messaging),
-                 stop_order=teardown_slot(28)),
         BootStep(name="attention_watcher", order=450, stop_parts=("attention_watcher_task", "attention_reader_state"), start=bind(_start_watcher), stop=bind(_stop_watcher),
                  stop_order=teardown_slot(29)),
         BootStep(name="notify_sources", order=480, start=bind(_start_notify_sources), stop=bind(_stop_notify_sources),

@@ -99,6 +99,7 @@ export function scoreTexts(tokens: readonly string[], texts: readonly string[], 
     return total;
 }
 
+/* part of a word */
 export function highlightSegments(text: string, tokens: readonly string[], mode: SearchMode = 'fuzzy'): Segment[] {
     const marks: Array<[number, number]> = [];
     for (const span of wordSpans(text)) {

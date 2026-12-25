@@ -12,7 +12,7 @@
   import { phoneTabSource } from '../layouts/phone.svelte';
   import TerminalUtilities from '../cells/terminal-live/TerminalUtilities.svelte';
   import { registerTerminalActions } from '../cells/terminal-live/actions';
-  import { sessions } from '../api';
+  import { shownRows } from '../api/confirmed-rows.svelte';
   import { rowFor, sessionIdOf } from '../cells/terminal-viewer/meta';
   import { overlayClient } from './overlay-client.svelte';
   import { useBoundSession } from './bound-session.svelte';
@@ -37,8 +37,8 @@
 
   const active = $derived(phoneTabSource.active());
   const bound = useBoundSession();
-  const shownId = $derived(active === PRIMARY_SLOT ? bound.id : sessionIdOf(active, sessions.data));
-  const shownRow = $derived(rowFor(sessions.data, shownId));
+  const shownId = $derived(active === PRIMARY_SLOT ? bound.id : sessionIdOf(active, shownRows()));
+  const shownRow = $derived(rowFor(shownRows(), shownId));
   const controller = $derived(active === PRIMARY_SLOT ? pageController() : overlayClient.slot === active ? overlayClient.client : null);
 </script>
 

@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import itertools
 import json
-from typing import Any, Callable, Dict, List, Optional
+import time
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import structlog
 
@@ -24,6 +25,8 @@ MAX_EVENT_QUEUE_BYTES = 1 * 1024 * 1024
 EVENTS_OVERFLOW_CLOSE_CODE = OVERFLOW_CLOSE_CODE
 
 FRAME_TOO_BIG = -1
+
+RECENT_NOTICE_SECONDS = 15.0
 
 
 class EventClient:
@@ -49,6 +52,7 @@ class EventHub:
         self._max_items = max_items
         self._max_bytes = max_bytes
         self._listeners: List[Callable[[Optional[str]], None]] = []
+        self._last_notice: Dict[Tuple[str, str], float] = {}
 
 
     def register(self, reduced: bool = False, family: Optional[str] = None, max_bytes: Optional[int] = None, peer: bool = False) -> EventClient:
@@ -91,8 +95,19 @@ class EventHub:
         return any(not c.reduced for c in self._clients.values())
 
 
+    def _remember(self, frame: Dict[str, Any]) -> None:
+        kind = getattr(frame.get("type"), "value", frame.get("type"))
+        for topic in frame.get("topics") or ("",):
+            self._last_notice[(str(kind), str(topic).split(":", 1)[0])] = time.monotonic()
+
+    def recent_notices(self) -> List[Dict[str, Any]]:
+        now = time.monotonic()
+        return [{"type": kind, "age_ms": int((now - at) * 1000), **({"topics": [family]} if family else {})}
+                for (kind, family), at in self._last_notice.items() if now - at < RECENT_NOTICE_SECONDS]
+
     def publish(self, frame: Dict[str, Any], reduced: Optional[Dict[str, Any]] = None, only_family: Optional[str] = None,
                 peer_frame: Optional[Dict[str, Any]] = None, browsers_only: bool = False, refuse_oversize: bool = False) -> int:
+        self._remember(frame)
         if self._listeners:
             self._notify_listeners(frame)
         if not self._clients:

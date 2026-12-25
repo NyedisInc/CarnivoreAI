@@ -3,6 +3,7 @@
   import './pack-machines.css';
   import './pack-settings.css';
   import './pack-work.css';
+  import { onMount } from 'svelte';
   import { t } from '../i18n/index.svelte';
   import Check from '../../opscenter/ui/Check.svelte';
   import Button from '../base/Button.svelte';
@@ -20,6 +21,8 @@
   import { countOnline, stateWord } from '../sidebar-shell/pack-stats';
   import { meshLinkOf } from '../sidebar-shell/pack-source.svelte';
   import { packActivity, packMachines, setTracksMaster, tracksMaster, type PackMachine } from './pack-machines-store.svelte';
+
+  onMount(() => { if (!tracksMaster.data) void tracksMaster.refresh(true); });
 
   const view = $derived(packMachines.data);
   const alpha = $derived(view?.machines.find((m) => m.is_master));

@@ -518,8 +518,12 @@ def cmd_point(args: argparse.Namespace) -> int:
     slot = Slot(args.slot)
     require_lease(slot)
     t0 = time.monotonic()
+    worktree = Path(args.worktree).expanduser().resolve()
+    if (freshness := worktree / "src/core/web_bundle/inputs.py").is_file():
+        if (done := subprocess.run([sys.executable, str(freshness), "check"], capture_output=True, text=True)).returncode == 1:
+            print(f"testsrv: {done.stdout.strip()}", file=sys.stderr)
     stop(slot)
-    boot = start(slot, Path(args.worktree).expanduser().resolve(), args.timeout)
+    boot = start(slot, worktree, args.timeout)
     login(slot)
     print(f"TESTSRV_RESTART_S={time.monotonic() - t0:.1f}\nTESTSRV_BOOT_S={boot:.1f}")
     return 0

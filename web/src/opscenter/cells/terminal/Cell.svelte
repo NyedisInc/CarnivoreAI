@@ -6,7 +6,8 @@
 
 <script lang="ts">
   import type { CellProps } from '../../lib/cell';
-  import { sessions, statusHue, statusLabel, type SessionInfo, type StatusHue } from '../../api';
+  import { statusHue, statusLabel, type SessionInfo, type StatusHue } from '../../api';
+  import { shownRows } from '../../api/confirmed-rows.svelte';
   import { hostOffline, usageLimitLabel } from '../../../lib/led';
   import { atLeast } from '../../lib/states';
   import { primarySessionId } from '../../api/host';
@@ -63,7 +64,7 @@
   const shownSession = $derived(
     layoutMode.holding && layoutMode.anchorSessionId ? layoutMode.anchorSessionId : boundSession,
   );
-  const boundRow = $derived(rowFor(sessions.data, shownSession));
+  const boundRow = $derived(rowFor(shownRows(), shownSession));
   const boundHue = $derived<StatusHue>(
     boundRow
       ? statusHue(boundRow.activity_status, boundRow.startup_gate, boundRow.unread, hostOffline(boundRow), usageLimitLabel(boundRow), boundRow.activity_hint)
@@ -119,7 +120,7 @@
   // the new session
   let arrival = $state<string[] | null>(null);
   const namedRow = (names: string[]): SessionInfo | null =>
-    sessions.data?.find((row) => names.includes(row.session?.id) || names.includes(row.tmux_session ?? '')) ?? null;
+    shownRows()?.find((row) => names.includes(row.session?.id) || names.includes(row.tmux_session ?? '')) ?? null;
   const focusPaneTerminal = (): void => paneHost?.querySelector<HTMLElement>('.xterm-helper-textarea')?.focus();
   const paneHasKeyboard = (): boolean => paneHost?.querySelector('.xterm-helper-textarea') === document.activeElement;
   const arrivalFace = (): Element => paneHost?.parentElement ?? document.createElement('div');

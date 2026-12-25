@@ -72,6 +72,7 @@ export function rowMenuItems(ctx: RowMenuCtx): ResolvedRowItem[] {
     return out;
 }
 
+/* the pushed listing */
 function pushedProject(uuid: string | null | undefined, tmuxName: string): { id: number | null; name: string | null } {
     const rows = ((globalThis as { ListingPush?: { rows?(n: string): unknown[] | null } }).ListingPush?.rows?.('list') ?? []) as Array<{
         session_uuid?: string | null; tmux_session?: string | null; project_id?: number | null; project_name?: string | null;

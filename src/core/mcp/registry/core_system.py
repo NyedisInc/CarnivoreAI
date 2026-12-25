@@ -70,7 +70,7 @@ TABLE: Mapping[str, Tuple[str, str]] = {
                    "Check Carnivore's own health: iCloud placeholders, free space, tmux, claude CLI, disk access."),
     "perf_profile": ("system.health.profile.run",
                      "Run a few-second CPU profile of the Carnivore server: per thread, hottest stacks, subprocesses, file "
-                     "and sqlite opens."),
+                     "and sqlite opens; or, with memory, what its memory holds."),
     "beastmode_status": ("system.beast_mode.get",
                          "Read Beast Mode: whether the owner armed it, whether it answers permission prompts, when it ends, and the "
                          "grid of prompt kinds handled with Beast off and on."),

@@ -41,6 +41,7 @@ function onVisibility(): void {
   if (!tabHidden() && missed) readUnlessHidden();
 }
 
+/* the tab is hidden */
 export function holdSteps(): void {
   holders += 1;
   if (stop) return;

@@ -113,7 +113,7 @@ console.log('[SessionHeaderLed Module] Loading...');
         if (!window.API || typeof window.API.listSessions !== 'function') return;
         const request = beginRequest();
         try {
-            const live = await window.API.listSessions();
+            const live = await window.API.listSessions({ saved: true });
             if (sidebar.activeTmuxName() !== name) return;
             const rows = (Array.isArray(live) ? live : []).map(rowFromInfo);
             update(rows, name, request);

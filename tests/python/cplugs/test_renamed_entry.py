@@ -184,10 +184,10 @@ def test_the_revert_command_uses_the_given_state_dir(temp_state: Path, capsys: p
     assert "huddle" in capsys.readouterr().out
 
 
-def test_the_boot_step_runs_before_the_split_swarm_default_and_fold_steps() -> None:
+def test_the_boot_step_runs_before_the_split_defaults_and_fold_steps() -> None:
     source = inspect.getsource(boot_plugins._run_one_time_migrations)
     first = source.index("migrate_renamed_entries(")
-    for later in ("migrate_split_plugins(", "migrate_swarm_default(", "migrate_folded_plugins("):
+    for later in ("migrate_split_plugins(", "settle_feature_defaults(", "migrate_folded_plugins("):
         assert first < source.index(later), later
 
 

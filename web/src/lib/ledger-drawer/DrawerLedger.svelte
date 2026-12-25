@@ -52,6 +52,7 @@
     activeAccount?: string | null;
     startOpen?: boolean;
     embedded?: boolean;
+    /* the pushed listing */
     sessionRows?: readonly ProviderSession[];
     widget?: WidgetHandle;
   } = $props();

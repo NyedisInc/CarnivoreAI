@@ -67,7 +67,11 @@ def world(tmp_path, monkeypatch):
     assert sidecar_registry.current().reload() == 1 and sidecar_registry.find(NAME).manifest.views[0]["name"] == "walk"
     flag = {"on": True, "state": "running", "safe": {"off": False}}
     app.state.cplugs_host = runtime.Host(state, app)
-    app.state.sidecar_runtime = SimpleNamespace(safe_mode=lambda: flag["safe"], supervisor=SimpleNamespace(state=lambda name: flag["state"]))
+
+    async def settled(name: str) -> None:
+        """``Supervisor.settled`` for a plugin the boot has judged: nothing to wait for."""
+
+    app.state.sidecar_runtime = SimpleNamespace(safe_mode=lambda: flag["safe"], supervisor=SimpleNamespace(state=lambda name: flag["state"], settled=settled))
     monkeypatch.setattr(runtime.Host, "enabled", lambda self, cid: flag["on"] if cid == NAME else False)
     yield SimpleNamespace(root=root, state=state, flag=flag, key=record.uuid)
     del app.state.cplugs_host

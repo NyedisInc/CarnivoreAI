@@ -1,6 +1,5 @@
 import { createChart, deleteChart, dimensionValues, getChart, listCharts, metricCatalog, updateChart } from './api';
 import { agentsUpgrade } from './agents-upgrade';
-import { mergeDimensions } from './swr';
 import { loadTripwires, tripwires } from '../../viz/tripwires.svelte';
 import type { ChartConfig, DimensionItem, MetricCatalogEntry, StatsFilters } from './types';
 import { ApiError, authFetch } from '../../api/auth.svelte';
@@ -341,6 +340,10 @@ async function pruneStaleCharts(): Promise<void> {
   if (complete) markPruneDone();
 }
 
+function adoptCharts(charts: ChartConfig[]): void {
+  analytics.charts = Object.fromEntries(charts.map((chart) => [chart.id, viewTimers.has(chart.id) && analytics.charts[chart.id] ? analytics.charts[chart.id]! : chart]));
+}
+
 let loadedAt = 0;
 
 async function fetchAnalytics(): Promise<void> {
@@ -348,7 +351,7 @@ async function fetchAnalytics(): Promise<void> {
     const [charts, catalog, settings] = await Promise.all([
       listCharts(), metricCatalog(), authFetch<{ enabled: boolean; revision: number }>('/stats/settings'),
     ]);
-    analytics.charts = Object.fromEntries(charts.map((chart) => [chart.id, viewTimers.has(chart.id) && analytics.charts[chart.id] ? analytics.charts[chart.id]! : chart]));
+    adoptCharts(charts);
     analytics.catalog = catalog;
     analytics.enabled = settings.enabled;
     analytics.settingsRevision = settings.revision;
@@ -366,16 +369,14 @@ export const INITIAL_HELLO_MS = 15_000;
 const DIMENSION_NAMES = ['provider', 'host', 'project', 'model', 'agent_kind', 'account_id', 'window'];
 
 async function loadSideReads(): Promise<void> {
-  const names = DIMENSION_NAMES;
-  const from = new Date(Date.now() - 24 * 3600_000).toISOString();
-  const to = new Date().toISOString();
   void loadTripwires();
-  const [coverage, ...values] = await Promise.allSettled([
-    authFetch<typeof analytics.coverage>('/stats/coverage'),
-    ...names.map((name) => dimensionValues(name, from, to)),
-  ]);
+  const [coverage] = await Promise.allSettled([authFetch<typeof analytics.coverage>('/stats/coverage'), loadDimensions()]);
   if (coverage.status === 'fulfilled') analytics.coverage = coverage.value;
-  analytics.dimensions = mergeDimensions(analytics.dimensions, names, values as PromiseSettledResult<DimensionItem[]>[]);
+}
+
+async function loadDimensions(): Promise<void> {
+  const found = await dimensionValues(DIMENSION_NAMES);
+  analytics.dimensions = { ...analytics.dimensions, ...found };
 }
 
 export const REQUERY_MIN_MS = 60_000;
@@ -411,8 +412,8 @@ function release(): void {
 
 let pendingRefresh: Promise<void> | null = null;
 
-export function refreshAnalytics(): Promise<void> {
-  if (pendingRefresh) return pendingRefresh;
+export function refreshAnalytics(afterRunning = false): Promise<void> {
+  if (pendingRefresh) return afterRunning ? pendingRefresh.then(() => refreshAnalytics()) : pendingRefresh;
   pendingRefresh = fetchAnalytics().finally(() => { pendingRefresh = null; });
   return pendingRefresh;
 }
@@ -425,6 +426,7 @@ export interface StatsChanged {
   coverage?: boolean;
   tripwires?: boolean;
   clock_only?: boolean;
+  charts?: boolean;
 }
 
 export function chartTick(config: Pick<ChartConfig, 'series'> | undefined): number {
@@ -435,7 +437,6 @@ export function chartTick(config: Pick<ChartConfig, 'series'> | undefined): numb
 
 export async function applyStatsChanged(changed: StatsChanged | undefined): Promise<void> {
   if (!changed) return refreshAnalytics();
-  const now = Date.now();
   if (changed.metrics.length > 0) requestTick(changed.metrics);
   const reads: Promise<void>[] = [];
   const dataMoved = changed.metrics.length > 0 && !changed.clock_only;
@@ -443,11 +444,8 @@ export async function applyStatsChanged(changed: StatsChanged | undefined): Prom
     reads.push(authFetch<typeof analytics.coverage>('/stats/coverage').then((coverage) => { analytics.coverage = coverage; }));
   }
   if (changed.tripwires ?? dataMoved) reads.push(loadTripwires());
-  if (changed.dimensions) {
-    const names = DIMENSION_NAMES;
-    reads.push(Promise.allSettled(names.map((name) => dimensionValues(name, new Date(now - 24 * 3600_000).toISOString(), new Date(now).toISOString())))
-      .then((values) => { analytics.dimensions = mergeDimensions(analytics.dimensions, names, values); }));
-  }
+  if (changed.dimensions) reads.push(loadDimensions());
+  if (changed.charts) reads.push(listCharts().then(adoptCharts));
   await Promise.allSettled(reads);
 }
 

@@ -84,7 +84,6 @@ FILE_PATCHES: Tuple[Tuple[Pattern[str], Pattern[str], str, str], ...] = (
            "envelope requires"),
     _patch("src/plugins/order.json", r'\["huddle",', '["taskmanager",', "ship order"),
     _patch("src/plugins/sdk/tool_families.py", r'\(\"huddle\", \"reviewboard\"', '("taskmanager", "reviewboard"', "tool family members"),
-    _patch("src/plugins/host/swarm_default_migration.py", r'^SWARM_ID = "huddle"$', 'SWARM_ID = "taskmanager"', "Swarm default step", re.M),
     _patch("web/src/plugins/{huddle,taskmanager}/{index,popout}.ts", r"\bid: 'huddle'", "id: 'taskmanager'", "web plugin id"),
     _patch("web/src/plugins/{huddle,taskmanager}/chat/index.ts", r"\bname: 'chat'", "name: 'huddle.chat'", "web widget keeps its id (S9)"),
     _patch("web/src/lib/plugins-page/plugin-settings-link.ts", r"cplugId: 'huddle'", "cplugId: 'taskmanager'", "legacy settings link"),

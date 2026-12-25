@@ -12,6 +12,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set,
 
 import structlog
 
+from src.core.db import MMAP_BYTES
 from src.core.db_reuse.thread_connections import ThreadConnections
 from src.core.pack.jobs import ddl
 from src.core.pack.jobs.install import InstallRow
@@ -24,6 +25,7 @@ def _open(path: Path) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=15000")
+    conn.execute(f"PRAGMA mmap_size={MMAP_BYTES}")
     for stmt in ddl.DDL:
         conn.execute(stmt)
     ddl.migrate(conn)

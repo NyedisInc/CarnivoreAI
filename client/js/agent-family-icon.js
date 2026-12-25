@@ -135,12 +135,17 @@ console.log('[AgentFamilyIcon Module] Loading...');
             : 'unknown';
     }
 
+    var drawn = {};
+
     function svg(family, size) {
         var px = (typeof size === 'number' && size > 0) ? size : DEFAULT_SIZE;
-        return (
-            '<svg width="' + px + '" height="' + px + '" viewBox="0 0 16 16" '
-            + 'fill="none" aria-hidden="true">' + MARKS[normalize(family)] + '</svg>'
-        );
+        var key = normalize(family);
+        var id = key + ':' + px;
+        if (!drawn[id]) {
+            drawn[id] = '<svg width="' + px + '" height="' + px + '" viewBox="0 0 16 16" '
+                + 'fill="none" aria-hidden="true">' + MARKS[key] + '</svg>';
+        }
+        return drawn[id];
     }
 
     function labelFor(family) {

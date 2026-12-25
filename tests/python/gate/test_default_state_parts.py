@@ -14,11 +14,24 @@ def test_the_walk_finds_every_screen_the_router_serves() -> None:
     assert all(h.startswith("#") and h == h.lower() for h in hashes)
 
 
+def test_an_old_address_is_judged_by_the_page_it_opens() -> None:
+    pages = (ds.REPO / "web/src/lib/menu-page/menu-pages.ts").read_text(encoding="utf-8")
+    for route, container in ds.SCREEN_ID.items():
+        assert any(f"containerId: '{container}'" in line and f"'{route}'" in line for line in pages.splitlines()), route
+
+    class Page:
+
+        def evaluate(self, _script: str, container: str) -> str:
+            return container
+
+    assert ds.page_diag(Page(), "#projects") == "sessions-screen" and ds.page_diag(Page(), "#ledger") == "ledger-screen"
+
+
 def test_default_plugin_states_follow_each_manifest() -> None:
     states = ds.default_plugin_states()
-    assert states[work_folders.CURRENT_ID] is True and work_folders.OLD_ID not in states
-    assert states["share"] is True and states["unread"] is True
-    assert states["save"] is False and states["flow"] is False
+    assert states[work_folders.CURRENT_ID] is False and work_folders.OLD_ID not in states
+    assert states["unread"] is True
+    assert states["share"] is False and states["save"] is False and states["flow"] is False
     assert "tmdevtools" not in states and "devwidgetlab" not in states, "the dev tier is hidden on a fresh install"
 
 

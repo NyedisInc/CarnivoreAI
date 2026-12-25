@@ -1,7 +1,8 @@
 import manifest from '../../../../src/plugins/share/carnivore.toml';
-import { openModal, requireAccount, t } from '../sdk';
+import { lazyModule, openLazy, openModal, requireAccount, t } from '../sdk';
 import type { CplugManifest, CplugWeb, Contribution } from '../sdk';
-import ShareModal from './ShareModal.svelte';
+
+const shareWindow = lazyModule(() => import('./ShareModal.svelte'), 'share');
 
 export const ACTION_ID = 'share-read-only';
 
@@ -20,9 +21,8 @@ const contribution: Contribution<'session-card-action'> = {
         console.error('[share] row carries no session id');
         return;
       }
-      const open = async (): Promise<void> => {
-        await openModal<null, Record<string, unknown>>(ShareModal as never, { sessionId });
-      };
+      const open = (): Promise<unknown> => openLazy(shareWindow, ({ default: ShareModal }) =>
+        openModal<null, Record<string, unknown>>(ShareModal as never, { sessionId }));
       await requireAccount({ feature: 'share_link', src: 'share_link', resume: () => void open() });
     },
   },

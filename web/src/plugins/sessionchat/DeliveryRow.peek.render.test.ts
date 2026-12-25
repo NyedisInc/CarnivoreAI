@@ -12,6 +12,9 @@ vi.mock('../../lib/drawer-zone/zone-store.svelte', () => ({ drawerZone: { items:
 import DeliveryRow from './DeliveryRow.svelte';
 import { registerPeek } from '../taskmanager/peek/peek';
 import type { Delivery } from './deliveries';
+import { cplugEnablement } from '../host/enablement.svelte';
+
+cplugEnablement.enabled = { taskmanager: true }; // off on a new install (#3664); these cases are about a computer that has it on
 
 const delivery: Delivery = { kind: 'task_manager', from: null, what: 'changed', itemId: 345, listKey: '12', named: 'ship the export', body: '' };
 const apps: Array<ReturnType<typeof mount>> = [];

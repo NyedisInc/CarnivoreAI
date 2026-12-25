@@ -3,6 +3,7 @@ import { switchTiming } from '../switch-timing';
 import { runWake } from '../drawer/row-menu-sleep';
 import { activate as activateBrowserRow } from '../drawer/browser-rows';
 import { runRestart as runRestartFlow } from '../drawer/restart-click';
+import { claimNav } from '../launchpad/nav-generation';
 import { closeMenuPagesExcept } from '../menu-page/menu-page-shell.svelte';
 import { handOpenRowToPane } from '../session-faces/open-row-focus';
 import { endArrivalHold } from '../session-faces/arrival-hold';
@@ -136,6 +137,7 @@ export async function activateRow(ctrl: RowController, rowEl: Element, viaClick 
     const NG = g.NavigationGeneration;
     if (ctrl._pendingSelection?.name === name && (!NG || NG.isCurrent(ctrl._pendingSelection.nav))) return;
     if (name === ctrl._activeTmuxName && !ctrl._pendingSelection && g.CloudeWeb?.browsers?.showing?.()) {
+        claimNav();
         g.CloudeWeb.browsers.dismiss?.();
         ctrl._closeAfterSwitch?.();
         if (viaClick) handOpenRowToPane(rowEl);
@@ -143,6 +145,7 @@ export async function activateRow(ctrl: RowController, rowEl: Element, viaClick 
     }
     const onHome = onHomeScreen();
     if (name === ctrl._activeTmuxName && !ctrl._pendingSelection && !onHome) {
+        claimNav();
         closeMenuPagesExcept(null);
         ctrl._closeAfterSwitch?.();
         void markActiveRowRead(name);

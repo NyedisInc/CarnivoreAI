@@ -262,7 +262,7 @@ def test_a_large_request_reaches_only_the_scratch_post(env: Env):
     assert not protocol.body_allowed(other, TOKEN)
     assert not protocol.body_allowed(b"[" + scratch_call + b"]", TOKEN)
     assert not protocol.body_allowed(scratch_call, AgentCaller("r", "r", "r", token_name="ro", scope="read"))
-    assert not protocol.body_allowed(scratch_call + b" " * protocol.MAX_READ_BYTES, TOKEN)
+    assert not protocol.body_allowed(scratch_call + b" " * protocol.max_read_bytes(), TOKEN)
 
 
 

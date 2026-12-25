@@ -7,7 +7,7 @@
     type Resource,
     type SessionTokenUsage,
   } from '../../api';
-  import { sessions } from '../../api';
+  import { shownRows } from '../../api/confirmed-rows.svelte';
   import { ledger } from '../../api/ledger.svelte';
   import { accountSwitch } from '../../../lib/account-switch/switch-store.svelte';
   import { footAccount, remoteFootAccount } from './foot-account';
@@ -60,7 +60,7 @@
   const resolvedCollapsedOption = $derived(resolveFootBarCollapsedOption(collapsedOption ?? footBarLayout.collapsed));
   const resolvedOpenOption = $derived(resolveSessionControlOption(openOption ?? footBarLayout.open));
 
-  const footRow = $derived(rowFor(sessions.data, sessionId));
+  const footRow = $derived(rowFor(shownRows(), sessionId));
   const footKind = $derived(footKindFor(footRow?.agent_family));
   const isShell = $derived(footKind === 'shell');
   const noSource = $derived(footKind === 'none');

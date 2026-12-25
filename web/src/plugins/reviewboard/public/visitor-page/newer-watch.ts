@@ -1,4 +1,4 @@
-/* a newer revision */
+/* a newer revision the tab is hidden */
 import type { NextResult } from './board-client';
 
 export const BACKOFF_S = 30;
@@ -15,6 +15,7 @@ export function watchNewer(ask: () => Promise<NextResult>, newer: (revision: str
   let stopped = false;
   let running = false;
 
+  /* the tab is hidden */
   async function loop(): Promise<void> {
     if (running) return;
     running = true;

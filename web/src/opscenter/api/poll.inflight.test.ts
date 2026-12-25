@@ -67,3 +67,23 @@ describe('a pushed resource created before the listing push boots', () => {
     delete (globalThis as { API?: unknown }).API;
   });
 });
+
+describe('rows this browser saved last time', () => {
+  it('stand beside the answer, never as it, for a list made before the push is published', async () => {
+    (globalThis as { localStorage?: unknown }).localStorage = signedInStorage();
+    vi.resetModules();
+    const { resource, savedRows } = await import('./poll.svelte');
+    const live = [{ tmux_session: 'a' }];
+    const saved = [{ ...live[0], provisional: true }];
+    let answer: (rows: unknown[]) => void = () => {};
+    const server = new Promise<unknown[]>((resolve) => { answer = resolve; });
+    const list = resource<unknown[]>(() => server, { intervalMs: 5000, name: 'test', saved: () => savedRows('list') });
+    (globalThis as { ListingPush?: unknown }).ListingPush = { provisionalRows: async () => saved };
+    await vi.waitFor(() => expect(list.saved).toEqual(saved));
+    expect([list.status, list.data, list.fetchedAt]).toEqual(['loading', null, null]);
+    answer(live);
+    await vi.waitFor(() => expect(list.status).toBe('ok'));
+    expect([list.data, list.saved]).toEqual([live, null]);
+    list.stop();
+  });
+});

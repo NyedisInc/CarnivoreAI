@@ -93,17 +93,17 @@ it('a snoozed row is listed with the open ones, so a full page whose only closed
   expect(manager.shown.size).toBe(1);
 });
 
-it('a re-read caused by a frame first forgets the boot-window shared reads, so a page younger than 8 s never gets the old answer', async () => {
+it('a re-read caused by a frame first forgets the alerts\' boot-window shared read and no other, so a page younger than 8 s never gets the old answer', async () => {
   vi.useFakeTimers();
   const log: string[] = [];
-  vi.stubGlobal('BootFetchDedupe', { clear: () => log.push('clear'), run: (_key: string, _init: unknown, start: () => Promise<unknown>) => start() });
+  vi.stubGlobal('BootFetchDedupe', { clearFor: (key: string) => log.push(`forget ${key.slice(0, 14)}`), run: (_key: string, _init: unknown, start: () => Promise<unknown>) => start() });
   vi.stubGlobal('ToastManager', fakeManager([]));
   vi.stubGlobal('fetch', vi.fn(async () => { log.push('fetch'); return new Response(JSON.stringify({ alerts: [], counts: { error: 0, warn: 0, info: 0 } }), { status: 200 }); }));
   await onFrame({ type: 'app_alert.resolved', id: 1 } as never);
   await vi.advanceTimersByTimeAsync(400);
-  expect(log).toEqual(['clear', 'fetch']);
+  expect(log).toEqual(['forget /api/v1/alerts', 'fetch']);
   log.length = 0;
   await onFrame({ type: 'app_alert.raised', id: 2 } as never);
-  expect(log.slice(0, 2)).toEqual(['clear', 'fetch']);
+  expect(log.slice(0, 2)).toEqual(['forget /api/v1/alerts', 'fetch']);
   vi.useRealTimers();
 });

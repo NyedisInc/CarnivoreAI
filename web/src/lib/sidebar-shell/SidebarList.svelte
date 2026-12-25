@@ -14,6 +14,9 @@
     let { view }: { view: ShellView } = $props();
 
     type Item = { key: string; part: BandPart | null; companies: CompaniesPlan | null; inner: BandPart[] };
+    const same = (a: Item, b: Item): boolean =>
+        a.part === b.part && a.companies === b.companies && a.inner.length === b.inner.length && a.inner.every((p, i) => p === b.inner[i]);
+    let drawn = new Map<string, Item>();
     const items = $derived.by((): Item[] => {
         const parts = view.plan ? view.plan.parts : [];
         const out: Item[] = [];
@@ -28,7 +31,9 @@
             out.push({ key: part.key, part: null, companies: part, inner: parts.slice(i + 1, end) });
             i = end - 1;
         }
-        return out;
+        const kept = out.map((item) => { const was = drawn.get(item.key); return was && same(was, item) ? was : item; });
+        drawn = new Map(kept.map((item) => [item.key, item]));
+        return kept;
     });
 </script>
 

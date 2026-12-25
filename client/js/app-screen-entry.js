@@ -36,6 +36,7 @@
         setPageTitle({ label: label, name: sessionName });
     }
 
+    /* the pushed listing */
     function catchUp(info, was, full, nav) {
         if (!full) return;
         var newer = function (key) {
@@ -66,6 +67,17 @@
         };
     }
 
+    function whenBound(run, ms) {
+        var timer = null;
+        var once = function () {
+            clearTimeout(timer);
+            window.removeEventListener('cloude:primary-session-bound', once);
+            run();
+        };
+        window.addEventListener('cloude:primary-session-bound', once);
+        timer = setTimeout(once, ms);
+    }
+
     async function enterTerminal(app, session, inner, what, connect) {
         var nav = window.NavigationGeneration
             ? window.NavigationGeneration.current() : null;
@@ -75,6 +87,7 @@
         var cameFromTerminal = app.currentScreen === 'terminal';
         app.hideAllScreens();
         document.getElementById('terminal-screen').classList.add('active');
+        if (!cameFromTerminal) window.TerminalReadiness?.forgetLayout?.(window.TerminalController);
         revealAuthedChrome(app);
         app.currentScreen = 'terminal';
         window.ScreenChrome.apply('terminal');
@@ -94,7 +107,7 @@
         if (window.TerminalPrimaryHold) {
             window.TerminalPrimaryHold.navigatedTo([session && session.id, inner && inner.id, tmuxNameOf(session, inner)]);
         }
-        app.focusTerminal([session && session.id, inner && inner.id, tmuxNameOf(session, inner)]);
+        app.focusTerminal([session && session.id, inner && inner.id, tmuxNameOf(session, inner)], cameFromTerminal ? whenBound : setTimeout);
     }
 
     window.AppScreenEntry = {

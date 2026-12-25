@@ -135,7 +135,7 @@ export type { ViewedMarker } from './task-viewed';
 export { formatMicros } from '../../lib/argent-cost/money';
 export { loadBudgetRequests } from '../../lib/argent-cost/budget-ask';
 export type { BudgetRequestRow } from '../../lib/argent-cost/budget-ask';
-export { lazyComponent } from './lazy.svelte';
+export { lazyComponent, lazyFailed, lazyModule, openLazy } from './lazy.svelte';
 export { subscribe as subscribeEvents } from '../../opscenter/api/events.svelte';
 export { activeTerminalSessionId } from '../../opscenter/lib/active-terminal';
 export type { SessionScope } from '../../opscenter/widgets/session-scope';

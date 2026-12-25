@@ -12,6 +12,7 @@
   import { switchTiming } from '../../../lib/switch-timing';
   import { atLeast } from '../../lib/states';
   import { sessions, statusHue, statusLabel, type StatusHue } from '../../api';
+  import { shownRows } from '../../api/confirmed-rows.svelte';
   import { hostOffline, usageLimitLabel } from '../../../lib/led';
   import { inputFocus } from '../../lib/input-focus.svelte';
   import { rowFor, sessionIdOf, VIEWER_KEYS } from '../terminal-viewer/meta';
@@ -41,7 +42,7 @@
 
   const widget = useWidget(LIVE_TERMINAL_WIDGET, () => ({ width, height, meta, instance }));
 
-  const sessionId = $derived(sessionIdOf(instance, sessions.data));
+  const sessionId = $derived(sessionIdOf(instance, shownRows()));
 
   // the page terminal
   $effect(() => {
@@ -54,7 +55,7 @@
   const showsPane = $derived(atLeast(meta.heightStates, heightState, 'pane'));
   const showsStatusWord = $derived(atLeast(meta.widthStates, widthState, 'wide'));
 
-  const row = $derived(rowFor(sessions.data, sessionId));
+  const row = $derived(rowFor(shownRows(), sessionId));
 
   let askedFor = $state('');
 

@@ -13,7 +13,7 @@ from typing import Iterator, List
 import pytest
 
 from src.api import session_listing_push_routes
-from src.core.boot import quiet_gate
+from src.core.boot import background, quiet_gate
 from src.core.pack.skills import scan_cache, secrets_gate
 from src.core.pack.skills.scan import scan_root
 
@@ -129,6 +129,35 @@ def test_reading_the_listing_is_what_opens_the_gate() -> None:
     ran: List[object] = []
     _thread_job(ran, "after").join(SOON)
     assert ran == [("after", True)] and gate.is_open
+
+
+def test_a_refreshed_index_updates_nothing_while_the_first_list_is_being_built(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran: List[str] = []
+
+    async def updates() -> None:
+        ran.append("updates")
+
+    async def ready() -> None:
+        pass
+
+    monkeypatch.setattr(background, "after_refresh_hook", lambda _services: updates)
+    monkeypatch.setattr(background, "IndexRefresher", lambda *_a, **_k: SimpleNamespace(start=lambda: None))
+    monkeypatch.setattr("src.core.pack.skills.wiring.after_index_refresh", ready)
+    cache = SimpleNamespace(after_refresh=None)
+    ctx = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()), services=SimpleNamespace(catalog=SimpleNamespace(index_cache=cache)))
+
+    async def scenario() -> None:
+        tasks = SimpleNamespace(by_name={"skill_journal": asyncio.create_task(ready())})
+        gate = quiet_gate.arm(bound=NEVER, settle=NEVER)
+        background._start_auto_update(ctx, tasks)
+        await cache.after_refresh()
+        assert ran == []
+        tasks.by_name["skill_auto_update"].cancel()
+        gate.open("test")
+        await cache.after_refresh()
+
+    asyncio.run(scenario())
+    assert ran == ["updates"]
 
 
 def _count_scans(monkeypatch: pytest.MonkeyPatch) -> List[str]:

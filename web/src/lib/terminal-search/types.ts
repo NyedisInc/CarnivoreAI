@@ -56,6 +56,7 @@ export interface PromptScanApi {
             rows?: number;
             isRule?: (text: string) => boolean;
             family?: string | null;
+            cellCode?: (row: number, col: number) => number;
         },
     ): ScannedPrompt[];
     layoutTicks(

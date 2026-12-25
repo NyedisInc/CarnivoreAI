@@ -34,6 +34,22 @@ def test_put_relay_off_announces_pack_relay(seams: List[str]) -> None:
     assert seams == [topics.PACK_RELAY]
 
 
+def test_put_relay_enable_triggers_poll_soon(seams: List[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    poked: List[str] = []
+    monkeypatch.setattr(pack_relay_routes.poller, "poll_soon", poked.append)
+    wired = SimpleNamespace(
+        peers=lambda: [SimpleNamespace(install_id="iid-birch", label="birch")],
+        runtime=SimpleNamespace(install_id="iid-self", resolve=lambda name, peers: "iid-birch"),
+    )
+    monkeypatch.setattr(pack_relay_routes.machines_runtime, "wiring", lambda: wired)
+    monkeypatch.setattr(pack_relay_routes.direction, "contained", lambda iid: False)
+    _put("larkspur", ["birch"])
+    assert poked == ["larkspur"]
+    assert seams == [topics.PACK_RELAY]
+
+
 def test_put_relay_unknown_account_announces_nothing(seams: List[str]) -> None:
     with pytest.raises(HTTPException):
         _put("nope", [])

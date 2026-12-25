@@ -522,10 +522,11 @@
         if (started) return;
         started = true;
         var client = api || window.API;
-        setTimeout(function () { check(client); }, FIRST_CHECK_DELAY_MS);
+        var answered = false;
+        setTimeout(function () { if (!answered) check(client); }, FIRST_CHECK_DELAY_MS);
         var recheck = function () {
             if (typeof document !== 'undefined' && document.hidden) return;
-            check(client);
+            check(client).then(function (res) { answered = answered || res !== null; });
         };
         var push = globalThis.ResourcePush;
         if (push && typeof push.pushOrPoll === 'function') {

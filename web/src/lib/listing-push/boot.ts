@@ -19,6 +19,7 @@ export interface ListingPushGlobal {
     onChange(fn: (names: string[]) => void): () => void;
     pushOrPoll(refresh: () => void, intervalMs: number, collections: readonly string[]): () => void;
     clearUnreadAtRest(sessionId: string): boolean;
+    landing(): Promise<void>;
     provisionalRows<T = Record<string, unknown>>(name: string): Promise<T[] | null>;
 }
 
@@ -54,6 +55,7 @@ export function bootListingPush(): ListingPushGlobal {
         onChange: (fn) => store.onChange(fn),
         pushOrPoll: (refresh, ms, names) => pushOrPoll(store, refresh, ms, names),
         clearUnreadAtRest: (sessionId) => store.clearUnreadAtRest(sessionId),
+        landing: () => store.landing(),
         provisionalRows: async <T>(name: string) => {
             await hydrated;
             return store.provisionalRows<T>(name);

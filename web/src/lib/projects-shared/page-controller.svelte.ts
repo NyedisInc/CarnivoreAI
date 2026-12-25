@@ -1,5 +1,6 @@
 import type { Company } from '../companies';
 import { resourcePush } from '../resource-push/boot';
+import { PROJECT_LIST_TOPICS } from '../resource-push/projects-topics';
 import type { Translate } from '../sessions/types';
 import type { HistoryApi, HistoryGroup, HistoryPage, HistorySession } from './history-api';
 import { pickImageFile } from './image-picker';
@@ -417,7 +418,7 @@ export class ProjectsController {
 
     #followSwarm(name: string): void {
         this.#stopFollower(name);
-        const stop = resourcePush().pushOrPoll(() => void this.#followTick(name), PACK_POLL_MS, ['projects']);
+        const stop = resourcePush().pushOrPoll(() => void this.#followTick(name), PACK_POLL_MS, PROJECT_LIST_TOPICS);
         this.#followers.set(name, stop);
     }
 

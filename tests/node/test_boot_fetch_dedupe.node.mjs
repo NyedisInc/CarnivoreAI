@@ -39,6 +39,7 @@ function load(answer, opts = {}) {
         return { ok: status >= 200 && status < 300, status, async json() { return JSON.parse(JSON.stringify(body)); } };
     };
     if (opts.auth) sandbox.Auth = opts.auth;
+    if (opts.loading) sandbox.document = { readyState: 'loading', addEventListener: (name, done) => { if (name === 'DOMContentLoaded') sandbox.loaded = done; } };
     sandbox.window = sandbox;
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
@@ -176,6 +177,32 @@ function wiredOnlyInAuthFetch(src) {
     return Boolean(a && a.includes('BootFetchDedupe') && b && !b.includes('BootFetchDedupe') && r && !r.includes('BootFetchDedupe'));
 }
 
+await test('10. boot-reads.js sends the sign-in check and the preferences before the bundle, and their owners take those answers however late the bundle is', async () => {
+    const { api, sandbox, requests } = load(ok({ fine: true }), { loading: true });
+    let t = 1000;
+    sandbox.BootFetchDedupe.configure({ now: () => t, windowMs: 60000, reuseMs: 1500 });
+    const source = fs.readFileSync(path.join(ROOT, 'client/js/boot-reads.js'), 'utf8');
+    sandbox.API = api;
+    sandbox.Auth = { isAuthenticated: () => false };
+    vm.runInContext(source, sandbox);
+    assert.equal(requests.length, 0, 'nothing is sent for a page nobody signed in to');
+    sandbox.Auth = { isAuthenticated: () => true };
+    vm.runInContext(source, sandbox);
+    assert.deepEqual(requests.map((r) => r.url.replace(/^.*\/api\/v1/, '')), ['/auth/status', '/preferences']);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    t += 5000;
+    sandbox.loaded();
+    await api.checkAuthStatus();
+    await api.call('/preferences');
+    assert.equal(requests.length, 2, 'the owners must take the answers that were sent for ahead');
+    t += 2000;
+    await api.call('/preferences');
+    assert.equal(requests.length, 3, 'past the reuse span after the load a GET fetches again');
+    const order = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
+    const at = ['api.js', 'auth.js', 'boot-reads.js', 'dist/app.js'].map((name) => order.search(new RegExp(`<script[^>]*src="/static/(js/)?${name.replace('.', '\\.')}`)));
+    assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2] && at[2] > 0 && at[3] > 0, `scripts missing or out of order: ${at}`);
+});
+
 await test('8. web side: authFetch shares, authFetchBlob and request do not (with a control)', async () => {
     const real = fs.readFileSync(path.join(ROOT, 'web/src/opscenter/api/auth.svelte.ts'), 'utf8');
     assert.ok(wiredOnlyInAuthFetch(real), 'auth.svelte.ts must call BootFetchDedupe from authFetch only');
@@ -183,6 +210,56 @@ await test('8. web side: authFetch shares, authFetchBlob and request do not (wit
     assert.equal(wiredOnlyInAuthFetch(neither), false, 'the scan must fail on a file that wires nothing');
     const registry = fs.readFileSync(path.join(ROOT, 'client/js/themes/registry.js'), 'utf8');
     assert.ok(bodyOf(registry, /async function fetchManifests\(/)?.includes('BootFetchDedupe'), 'fetchManifests must go through the sharer');
+});
+
+await test('11. a POST that changes nothing keeps the shared answers of its family; a real write of the same family still forgets them (#3688)', async () => {
+    const { api, requests } = load(ok({ v: 1 }));
+    const reads = () => requests.filter((r) => (r.init.method || 'GET') === 'GET').length;
+    for (const [read, post] of [['/stats/charts', '/stats/query-batch'], ['/ui/show', '/ui/activity'], ['/catalog/items', '/catalog/refresh']]) {
+        const before = reads();
+        await api.call(read);
+        await api.call(post, { method: 'POST', body: {} });
+        await api.call(read);
+        assert.equal(reads() - before, 1, `${post} threw away the answer of ${read}`);
+    }
+    const before = reads();
+    await api.call('/catalog/index/refresh', { method: 'POST' });
+    await api.call('/catalog/items');
+    assert.equal(reads() - before, 1, 'a write that does change the catalog must forget it');
+});
+
+await test('12. what the server says changed is forgotten, also while its read is under way; a frame that is only data forgets nothing (#3688)', async () => {
+    let version = 1;
+    const { api, sandbox, requests } = load(() => ({ status: 200, body: { version } }));
+    const { heard } = sandbox.BootFetchDedupe;
+    await api.call('/catalog/items');
+    const running = api.call('/projects');
+    version = 2;
+    for (const type of ['session.progress', 'session.bell', 'pong', 'session.status', 'stats.changed']) heard({ type });
+    assert.equal((await api.call('/catalog/items')).version, 1, 'none of those is about the catalog');
+    heard({ type: 'a.frame.nobody.listed' });
+    assert.equal((await api.call('/catalog/items')).version, 2, 'an unknown frame is about everything');
+    assert.equal((await api.call('/projects')).version, 2, 'a read under way when the change came may be from before it');
+    await running;
+    heard({ type: 'resources.changed', topics: ['cplugs', 'constructor'] });
+    await api.call('/projects');
+    assert.equal(requests.length, 5);
+});
+
+await test('13. the history of a terminal is asked for again every time, settled or still on its way: nobody announces what an agent prints (#3688)', async () => {
+    let printed = 'one';
+    const { api, sandbox, requests } = load(() => ({ status: 200, body: { initial_scrollback_b64: printed } }));
+    const open = () => api.getSession('a', { includeScrollback: true, scrollbackLines: 5000 });
+    await open();
+    printed = 'two';
+    assert.equal((await open()).initial_scrollback_b64, 'two', 'coming back to an agent painted the history from before it printed more');
+    const leaving = open();
+    const back = open();
+    await Promise.all([leaving, back]);
+    assert.equal(requests.length, 4, 'a history still on its way was captured before the return too');
+    await Promise.all([api.getSession('a'), api.getSession('a')]);
+    assert.equal(requests.length, 5, 'the details of the same session are still shared');
+    assert.ok(sandbox.BootFetchDedupe.isOpen(), 'all of it inside the window in which reads are shared');
 });
 
 process.exit(failures === 0 ? 0 : 1);

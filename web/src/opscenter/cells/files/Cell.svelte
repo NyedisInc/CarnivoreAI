@@ -25,6 +25,7 @@
 </script>
 
 <script lang="ts">
+  /* the tab is hidden */
   import { tick, untrack } from 'svelte';
   import type { CellProps } from '../../lib/cell';
   import { sessions } from '../../api/sessions.svelte';

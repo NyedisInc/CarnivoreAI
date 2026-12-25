@@ -2,13 +2,14 @@
 import { authFetch } from './auth.svelte';
 import { resource, type Resource } from './poll.svelte';
 import { resourcePush } from '../../lib/resource-push/boot';
+import { PROJECTS_TOPIC } from '../../lib/resource-push/projects-topics';
 import { listProjectChoices, type Automation } from '../../lib/automations/api';
 import { TASK_MANAGER_TOPICS, readTaskManagerSchedules, type TaskManagerSchedule } from '../../lib/task-manager-schedules/task-manager-scheduled';
 import type { RunRow } from '../cells/developer/model';
 
 export const SCHEDULED_RUNS_POLL_MS = 15000;
 export const SCHEDULED_RUNS_TOPICS: readonly string[] = ['automations', 'automation_runs'];
-export const PROJECT_NAMES_TOPIC = 'projects';
+export const PROJECT_NAMES_TOPIC = PROJECTS_TOPIC;
 export const RUNS_READ = 40;
 
 export interface ScheduledRuns {

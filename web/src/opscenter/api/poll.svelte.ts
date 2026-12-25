@@ -11,6 +11,7 @@ export type ResourceStatus = 'loading' | 'ok' | 'error' | 'unavailable' | 'signe
 export interface Resource<T> {
   readonly status: ResourceStatus;
   readonly data: T | null;
+  readonly saved?: T | null;
   readonly fetchedAt: number | null;
   readonly error: string | null;
   refresh(explicit?: boolean): Promise<void>;
@@ -23,11 +24,14 @@ export interface ResourceOptions<T> {
   name: string;
   demo?: () => T;
   pushed?: readonly string[];
+  saved?: () => Promise<T | null>;
   topics?: readonly string[];
   body?: { key: string; read: (body: unknown) => T | null; renewMs?: number };
   afterPush?: () => void;
+  /* the pushed listing */
   pollWhile?: () => boolean;
   haltOnUnavailable?: boolean;
+  onDemand?: boolean;
 }
 
 interface PushSource {
@@ -40,23 +44,29 @@ export function pushedRows<T>(name: string): T[] | null {
   return found && typeof found.rows === 'function' ? found.rows(name) : null;
 }
 
-async function provisionalRows<T>(name: string): Promise<T[] | null> {
+export async function savedRows<T>(name: string): Promise<T[] | null> {
+  if (!pushPublished()) await new Promise((resolve) => setTimeout(resolve, 0));
   const found = (globalThis as { ListingPush?: { provisionalRows?(n: string): Promise<T[] | null> } }).ListingPush;
-  return found && typeof found.provisionalRows === 'function' ? found.provisionalRows(name) : null;
+  const rows = found && typeof found.provisionalRows === 'function' ? await found.provisionalRows(name) : null;
+  return rows?.length ? rows : null;
 }
 
-function hasProvisional(): boolean {
-  return typeof (globalThis as { ListingPush?: { provisionalRows?: unknown } }).ListingPush?.provisionalRows === 'function';
+export function areSavedRows(rows: readonly unknown[]): boolean {
+  return rows.some((row) => (row as { provisional?: unknown } | null)?.provisional === true);
+}
+
+function pushPublished(): boolean {
+  return !!(globalThis as { ListingPush?: unknown }).ListingPush;
 }
 
 const routeFlights = new Map<string, Promise<unknown>>();
 
-export async function listingRows<T>(name: string, path: string): Promise<T[]> {
+export async function listingRows<T>(name: string, path: string, enough?: (saved: T[]) => boolean): Promise<T[]> {
   const pushed = pushedRows<T>(name);
   if (pushed) return pushed;
-  if (hasProvisional()) {
-    const cached = await provisionalRows<T>(name);
-    if (cached) return cached;
+  if (enough) {
+    const cached = await savedRows<T>(name);
+    if (cached && enough(cached)) return cached;
     const live = pushedRows<T>(name);
     if (live) return live;
   }
@@ -114,9 +124,10 @@ export function resource<T>(fetcher: () => Promise<T>, options: ResourceOptions<
   const held = $state<{
     status: ResourceStatus;
     data: T | null;
+    saved: T | null;
     fetchedAt: number | null;
     error: string | null;
-  }>({ status: 'loading', data: null, fetchedAt: null, error: null });
+  }>({ status: 'loading', data: null, saved: null, fetchedAt: null, error: null });
 
   if (isDemo() && options.demo) {
     held.data = options.demo();
@@ -133,11 +144,14 @@ export function resource<T>(fetcher: () => Promise<T>, options: ResourceOptions<
     };
   }
 
+  void options.saved?.().then((rows) => { held.saved = rows; });
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inFlight: Promise<void> | null = null;
   let failures = 0;
   let stopped = false;
   let disposed = false;
+  let waiting = options.onDemand === true;
   let missed = false;
   let settled = false;
   let lastRead = 0;
@@ -178,6 +192,7 @@ export function resource<T>(fetcher: () => Promise<T>, options: ResourceOptions<
   function dropRows(): void {
     held.status = 'signed-out';
     held.data = null;
+    held.saved = null;
     held.fetchedAt = null;
     held.error = null;
   }
@@ -287,7 +302,7 @@ export function resource<T>(fetcher: () => Promise<T>, options: ResourceOptions<
   let offTopics: (() => void) | null = null;
   if (options.topics && options.topics.length) {
     offTopics = resourcePush().onChange((names, bodies) => {
-      if (disposed || signedOut()) return;
+      if (disposed || waiting || signedOut()) return;
       const named = names.some((n) => options.topics!.includes(n));
       if (!named && (stopped || !names.includes(LIVENESS))) return;
       if (topicsLive()) {
@@ -309,7 +324,8 @@ export function resource<T>(fetcher: () => Promise<T>, options: ResourceOptions<
   const entry = {
     describe: () => ({ name: options.name, intervalMs: options.intervalMs, running: !stopped && timer !== undefined }),
     async refresh(explicit = false): Promise<void> {
-      if (disposed || (stopped && !explicit) || signedOut()) return;
+      if (explicit) waiting = false;
+      if (disposed || waiting || (stopped && !explicit) || signedOut()) return;
       if (explicit && inFlight) await inFlight;
       if (disposed || signedOut()) return;
       await run();
@@ -318,7 +334,7 @@ export function resource<T>(fetcher: () => Promise<T>, options: ResourceOptions<
     restart(): void {
       stopped = false;
       failures = 0;
-      void tick();
+      if (!waiting) void tick();
     },
     pause(): void {
       stopped = true;
@@ -331,13 +347,14 @@ export function resource<T>(fetcher: () => Promise<T>, options: ResourceOptions<
 
   if (auth.state === 'signed-out') {
     dropRows();
-  } else {
+  } else if (!waiting) {
     void tick();
   }
 
   return {
     get status() { return held.status; },
     get data() { return held.data; },
+    get saved() { return held.status === 'loading' ? held.saved : null; },
     get fetchedAt() { return held.fetchedAt; },
     get error() { return held.error; },
     refresh: entry.refresh,

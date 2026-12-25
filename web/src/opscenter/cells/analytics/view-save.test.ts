@@ -19,7 +19,7 @@ function serve(): void {
     if (path === '/stats/charts') return [chart];
     if (path === '/stats/catalog') return [];
     if (path === '/stats/settings') return { enabled: true, revision: 1 };
-    if (path.startsWith('/stats/dimensions')) return { items: [] };
+    if (path.startsWith('/stats/dimensions')) return { dimensions: {} };
     return { state: 'ok' };
   });
 }

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -36,20 +37,20 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
-def _root_of(entry: CorpusEntry) -> str:
-    text = str(entry.abs_path)
-    return text[: len(text) - len(entry.source_path) - 1]
+def _root_of(path: str, source: str) -> str:
+    return sys.intern(path[: len(path) - len(source) - 1])
 
 
 def claude_observed(entry: CorpusEntry) -> Observed:
-    parts = entry.source_path.split("/")
+    path, source = entry.abs_path, entry.source_path
+    parts = source.split("/")
     if entry.kind == "subagent":
         kind, conv = K.KIND_SUBAGENT, (parts[1] if len(parts) > 1 else None)
     elif entry.kind == "session":
         kind, conv = K.KIND_CONVERSATION, _stem(parts[-1])
     else:
         kind, conv = K.KIND_OTHER, None
-    return Observed(str(entry.abs_path), K.FAMILY_CLAUDE, _root_of(entry), entry.source_path, conv, kind)
+    return Observed(path, K.FAMILY_CLAUDE, _root_of(path, source), source, conv, kind)
 
 
 def _stem(name: str) -> str:
@@ -58,8 +59,8 @@ def _stem(name: str) -> str:
 
 
 def codex_observed(entry: CorpusEntry) -> Observed:
-    return Observed(str(entry.abs_path), K.FAMILY_CODEX, _root_of(entry), entry.source_path,
-                    Path(entry.abs_path).stem[-_UUID_CHARS:], K.KIND_CONVERSATION)
+    path, source = entry.abs_path, entry.source_path
+    return Observed(path, K.FAMILY_CODEX, _root_of(path, source), source, _stem(entry.name)[-_UUID_CHARS:], K.KIND_CONVERSATION)
 
 
 def agy_observed(conversation: dict, root: str) -> Observed:
@@ -170,5 +171,5 @@ def _scan_on(conn: sqlite3.Connection, found: Walk, now: str, write: bool, state
 
 def claude_entries(result: ScanResult) -> List[CorpusEntry]:
     kinds = {K.KIND_CONVERSATION: "session", K.KIND_SUBAGENT: "subagent"}
-    return [CorpusEntry(abs_path=Path(r.path), source_path=r.source_path, kind=kinds[r.kind])
+    return [CorpusEntry(r.path.rpartition("/")[0], *r.source_path.rsplit("/", 1), kinds[r.kind])
             for r in result.present if r.family == K.FAMILY_CLAUDE and r.kind in kinds]

@@ -108,6 +108,7 @@
         }
     }
     void load();
+    /* the tab is hidden */
     const reload = (): void => {
         if (loading || document.visibilityState === 'hidden') {
             dirty = true;

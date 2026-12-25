@@ -109,7 +109,7 @@
   }
   const plan = $derived(rowPlanFor(heightState));
 
-  const liveRows = $derived((sessions.data ?? []) as SessionInfo[]);
+  const liveRows = $derived((sessions.data ?? sessions.saved ?? []) as SessionInfo[]);
   const subagentTotal = $derived(runningTotal(liveRows));
   const projectRows = $derived(projects.data ?? []);
   const majority = $derived(majorityProject(liveRows, projectRows));
@@ -118,7 +118,7 @@
 
   const orderedRows = $derived.by(() => {
     const liveNames = new Set(liveRows.map((row) => row.tmux_session).filter((n): n is string => !!n));
-    return [...liveOrdered, ...asleepRows(asleep.data ?? [], liveNames)];
+    return [...liveOrdered, ...asleepRows(asleep.data ?? asleep.saved ?? [], liveNames)];
   });
 
   let wakeNotice = $state<string | null>(null);
@@ -220,7 +220,7 @@
 
 <WidgetShell {widget} controls={headerControls}>
 <ShellScroll>
-{#if sessions.status === 'loading'}
+{#if sessions.status === 'loading' && !liveRows.length}
   <DataTable {columns} rows={[]} showHead rowHeight={37} headHeight={33} rowKey={() => ''}>
     {#snippet cell()}{/snippet}
   </DataTable>

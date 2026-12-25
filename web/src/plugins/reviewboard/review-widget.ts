@@ -1,6 +1,7 @@
-import type { CplugWidget } from '../sdk';
-import ReviewWidget from './ReviewWidget.svelte';
+import { lazyComponent, type CplugWidget } from '../sdk';
 import { reviewWidgetMeta } from './review-widget-meta';
+
+const ReviewWidget = lazyComponent(() => import('./ReviewWidget.svelte'), 'reviewboard');
 
 export const reviewWidget: CplugWidget = {
   name: 'review',

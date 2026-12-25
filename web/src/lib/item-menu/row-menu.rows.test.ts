@@ -14,6 +14,9 @@ vi.mock('../sidebar-shell/group-assign', async (importOriginal) => ({
 import { contextFromRow, contextFromTrigger, triggerHtml, type RowContextOptions } from './row-context';
 import { runRestart } from '../drawer/restart-click';
 import { bench, ctxOf, idsOf, itemsOf, loadRunTable, triggerFrom, win } from './row-test-env';
+import { cplugEnablement } from '../../plugins/host/enablement.svelte';
+
+cplugEnablement.enabled = { taskmanager: true, share: true }; // off on a new install (#3664); these cases are about a computer that has them on
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 

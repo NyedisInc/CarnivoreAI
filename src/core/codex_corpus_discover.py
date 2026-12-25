@@ -44,8 +44,9 @@ def _walk_codex(directory: Path, prefix: str, outcome: DiscoveryOutcome) -> None
             if codex_conversation_id(item.name) is not None:
                 outcome.entries.append(
                     CorpusEntry(
-                        abs_path=item,
-                        source_path=f"{prefix}/{item.name}",
+                        folder=str(directory),
+                        prefix=prefix,
+                        name=item.name,
                         kind="session",
                     )
                 )

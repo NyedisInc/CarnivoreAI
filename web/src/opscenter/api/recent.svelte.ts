@@ -1,7 +1,7 @@
 /* and the three */
 
 import { authFetch } from './auth.svelte';
-import { pushedMeta, pushedRows, resource, type Resource } from './poll.svelte';
+import { pushedMeta, pushedRows, resource, savedRows, type Resource } from './poll.svelte';
 import type { RecentSessionsResponse } from './types';
 import { closed as demoClosed } from '../data/sessions';
 import { t } from '../../lib/i18n/index.svelte';
@@ -50,5 +50,11 @@ export const recent: Resource<RecentSessionsResponse> = resource<RecentSessionsR
     if (rows && meta) return { ...meta, sessions: rows } as RecentSessionsResponse;
     return authFetch<RecentSessionsResponse>('/sessions/recent');
   },
-  { intervalMs: RECENT_POLL_MS, name: 'recent', demo: demoRecent, pushed: ['recent'] },
+  {
+    intervalMs: RECENT_POLL_MS, name: 'recent', demo: demoRecent, pushed: ['recent'],
+    saved: async () => {
+      const rows = await savedRows<RecentSessionsResponse['sessions'][number]>('recent');
+      return rows && { state: 'ok', sessions: rows };
+    },
+  },
 );

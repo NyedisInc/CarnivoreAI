@@ -14,6 +14,7 @@ export interface TerminalHandle {
   mouseEventsActive(): boolean;
   mouseEncoding(): string | null;
   mouseService(): Record<string, unknown> | undefined;
+  cellCodes(): ((row: number, col: number) => number) | null;
   syncInputTextarea(): void;
   clearRenderer(): void;
   quiesceViewport(): void;
@@ -40,6 +41,11 @@ function build(term: Xterm): TerminalHandle {
     mouseEventsActive: () => !!(core()?.coreMouseService?.areMouseEventsActive),
     mouseEncoding: () => core()?.coreMouseService?.activeEncoding ?? null,
     mouseService: () => core()?._mouseService,
+    cellCodes: () => {
+      const lines = core()?.buffer?.lines;
+      if (typeof lines?.get !== 'function' || typeof lines.get(0)?.getCodePoint !== 'function') return null;
+      return (row, col) => lines.get(row)?.getCodePoint(col) ?? 0;
+    },
     syncInputTextarea: () => { const c = core(); if (c && typeof c._syncTextArea === 'function') c._syncTextArea(); },
     clearRenderer: () => { const r = core()?._renderService; if (r && typeof r.clear === 'function') r.clear(); },
     quiesceViewport: () => {

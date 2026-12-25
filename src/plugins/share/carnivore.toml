@@ -12,7 +12,7 @@ author = "Alex (example-owner)"
 license = "MIT"
 min_app_version = "1.12.20"
 tier = "builtin"
-default_enabled = true
+default_enabled = false
 data = []
 
 [ui]

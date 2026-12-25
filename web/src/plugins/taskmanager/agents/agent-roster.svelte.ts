@@ -32,7 +32,12 @@ export interface RosterAgent {
   effort?: string | null;
 }
 
-export const swarmRoster = $state<{ agents: RosterAgent[]; read: boolean; threadsReady: boolean | null }>({ agents: [], read: false, threadsReady: null });
+class SwarmRoster {
+  agents: RosterAgent[] = $state.raw([]);
+  read = $state(false);
+  threadsReady: boolean | null = $state(null);
+}
+export const swarmRoster = new SwarmRoster();
 
 let users = 0;
 let off: (() => void) | null = null;

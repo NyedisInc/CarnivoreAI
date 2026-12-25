@@ -6,6 +6,7 @@ import { toCplugItem, type CplugRow } from './cplugs-adapter';
 import { hasPluginSettings, pluginLinkOf, pluginSettingsHash } from './plugin-settings-link';
 import '../plugins/builtin';
 import { cplugEnablement } from '../../plugins/host/enablement.svelte';
+import { preloadLazy } from '../../plugins/sdk/lazy.svelte';
 import type { ManagerAdapter } from '../manager-frame/types';
 
 const t = (key: string): string => key;
@@ -93,11 +94,13 @@ describe('the deep link', () => {
     });
 
     test('#swarm-settings opens the Task Manager\'s pane, with the swarm block inside the same section', async () => {
+        cplugEnablement.enabled = { taskmanager: true }; // a new install starts without it (#3664)
         await draw('#swarm-settings');
         const section = document.querySelector('#plugin-settings-taskmanager');
         expect(section).not.toBeNull();
         expect(section?.querySelector('[data-huddle-swarm-settings]')).not.toBeNull();
         expect(document.querySelector('#plugin-settings-flow')).toBeNull();
+        cplugEnablement.enabled = {};
     });
 
     test('a plain #plugins opens no pane', async () => {
@@ -128,6 +131,7 @@ describe('the panels that moved out of Settings', () => {
     test('conversation backups draw their panel inside the settings section', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
         cplugEnablement.enabled = { save: true };
+        await preloadLazy('save'); // the panel is a file of its own, which the window fetches while the feature is on
         try {
             const blocks: Array<[string, string]> = [['save', 'data-save-settings']];
             for (const [id, marker] of blocks) {

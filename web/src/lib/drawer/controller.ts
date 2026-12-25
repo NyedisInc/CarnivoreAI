@@ -26,7 +26,9 @@ import { noteDrawerClosed } from '../menu-page/menu-page-origin';
 import { sidebarTabs } from '../dynamic-tabs/tab-store.svelte';
 import type { ListingPushGlobal } from '../listing-push/boot';
 import { setFlag } from '../page-flags/page-flags';
+import { beginNav } from '../launchpad/nav-generation';
 
+/* the pushed listing */
 function listingPush(): ListingPushGlobal | null {
     const found = (drawerEnv() as { ListingPush?: ListingPushGlobal }).ListingPush;
     return found && typeof found.pushOrPoll === 'function' ? found : null;
@@ -42,6 +44,7 @@ interface ControllerGlobals {
     SessionHeaderLed?: { beginRequest?(): unknown; update?(rows: unknown[], active: string | null): void };
     SessionEntryToasts?: { dismissFor?(id: string | null, name: string | null): void };
     App?: { showLaunchpad?(): void };
+    Router?: { resetToLauncher?(leaving?: boolean): void };
     CloudeWeb?: {
         layoutPage?: { isActive?(): boolean; holds?(sessionId: string, tmuxName: string): boolean };
         browsers?: { showing?(): string | null };
@@ -132,6 +135,8 @@ export class SessionSidebarController {
         if (this.brandBtn) {
             this.brandBtn.addEventListener('click', () => {
                 if (!Pin.isEffectivelyPinned()) this.close();
+                beginNav('launchpad', { gesture: true });
+                g().Router?.resetToLauncher?.(true);
                 const app = g().App;
                 if (app && typeof app.showLaunchpad === 'function') app.showLaunchpad();
             });
@@ -307,6 +312,7 @@ export class SessionSidebarController {
                 console.warn('SessionSidebar: poll tick failed:', err);
             });
         };
+        // the pushed listing
         const push = listingPush();
         if (push) {
             this._pushStop = push.pushOrPoll(tick, SessionSidebarController.POLL_MS,

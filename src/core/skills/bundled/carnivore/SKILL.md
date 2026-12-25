@@ -35,7 +35,7 @@ You are running inside Carnivore, an app that drives live AI coding sessions in 
 - `session_notes_put` requires the revision returned by `session_notes_get`.
 
 ## 6. Pack delegation & spawning
-- Call `delegate` before heavy work (builds, tests, browsers, renders, or an agent task). It answers run-it-here immediately when this machine has room, or routes to a Pack computer with room.
+- Call `delegate` before a build, test suite, render or browser run expected to take over a minute, or to hand a task to an agent; not for reading, searching, git, file edits, short scripts, or commands that use paths outside the project. It answers run-it-here immediately when this machine has room, or routes to a Pack computer with room.
 - Answer a delegated job's question with `job_reply`.
 - Start new agents with `agent_spawn` (placement onto a computer with room is automatic).
 

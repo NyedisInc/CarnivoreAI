@@ -194,6 +194,9 @@ async def install(app: Any) -> Optional[MessagingRuntime]:
     try:
         await asyncio.to_thread(store.refresh_index)
         await runtime.start()
+    except asyncio.CancelledError:
+        await runtime.close()
+        raise
     except (DatastoreUnreadableError, sqlite3.Error, OSError) as exc:
         log.warning("messaging_install_failed", error_type=type(exc).__name__)
         app.state.messaging = None

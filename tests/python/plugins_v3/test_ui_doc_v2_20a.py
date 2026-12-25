@@ -167,6 +167,9 @@ def test_owner_act_allows_omitted_session_ref(tmp_path: Path, owner_jwt, monkeyp
         def is_paused(self, pid: str) -> bool:
             return False
 
+        async def settled(self, _pid: str) -> None:
+            pass
+
         async def ensure(self, pid: str) -> Any:
             return _FakeProc()
 

@@ -425,7 +425,7 @@ def test_backward_compat_and_v1_to_v2_upgrade_hydration(tmp_path: Path, monkeypa
 
 
 def test_v2_payload_bounding_and_cadence_constants() -> None:
-    assert puller.MIN_INTERVAL_SECONDS == 15.0
+    assert (puller.MIN_INTERVAL_SECONDS, puller.RETRY_SECONDS) == (60.0, 15.0)
     assert member_pull.MEMBER_PULL_INTERVAL_SECONDS == 30.0
     assert envelope.KIND_ROLLUP_V2 in envelope.KINDS
     assert caps.CAP_ROLLUP_V2 == "pack.rollup_v2"
